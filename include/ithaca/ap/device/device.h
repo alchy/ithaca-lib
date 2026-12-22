@@ -553,12 +553,14 @@ public:
     // `timeout_ms` na token nohy od relay; overeni protejsku pak hlida Session::waitOpen().
     // Chyba: Io (spojeni neni otevrene nebo spadlo), InvalidArgument (cil neni v seznamu, je to toto
     // zarizeni, jmeno aplikace), NotFound (cil je offline), Busy (relay omezuje nebo je nedostupny,
-    // nebo uz jedno spojovani s timto cilem bezi), Timeout.
+    // nebo uz jedno spojovani s timto cilem bezi), Timeout, VerificationFailed (behem otevirani prestal
+    // protejsek patrit do seznamu zarizeni nebo kontaktu, nebo ucet neni registrovany; relace se zavre).
     Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms);
     // Totez; `failure` navic rekne typovane proc (napr. PeerOffline -> nechat zpravu ve schrance).
     Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
                                                ConnectFailure& failure);
-    // Prijme prichozi relaci z udalosti IncomingSession. Chyba: NotFound (zadost neni nebo vyprsela), Io.
+    // Prijme prichozi relaci z udalosti IncomingSession. Chyba: NotFound (zadost neni nebo vyprsela), Io,
+    // VerificationFailed (jako u connectTo: protejsek uz relaci mit nesmi; relace se zavre).
     Result<std::unique_ptr<Session>> acceptIncoming(const control::Id16& session_id);
     // Odmitne ji: noha se neotevre (volajicimu skonci casovou mezi parovani nohy). Chyba: NotFound.
     Status rejectIncoming(const control::Id16& session_id);

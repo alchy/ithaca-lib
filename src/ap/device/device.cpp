@@ -354,6 +354,16 @@ public:
     RevocationWork collectRevokedLocked(const std::optional<identity::DeviceList>& old_list,
                                         const std::optional<identity::DeviceList>& new_list);
     RevocationWork collectAccountLostLocked();
+    // Smi relace k protejsku jeste vzniknout? Ucet registrovany (ne ztraceny) a protejsek je ve
+    // vlastnim seznamu zarizeni (relace uctu), nebo v povolenych kontaktech (relace kontaktu).
+    bool sessionAllowedLocked(const SessionInfo& info) const;
+    // Zaradi otevrenou relaci mezi relace zarizeni, jen kdyz ji sessionAllowedLocked jeste pusti -
+    // overeni a zarazeni jsou pod jednim zamkem. Relace se otevira bez zamku (zadost u relay, prima
+    // cesta, handshake); kdyby mezitim prislo odvolani, ztrata uctu nebo odebrani kontaktu, uz by ji
+    // nezavrelo. Jinak relaci zavre a vrati VerificationFailed.
+    static Result<std::unique_ptr<Session>> admit(const std::shared_ptr<DeviceCore>& self,
+                                                  std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
+                                                  std::shared_ptr<SessionPath> path);
 
     // Seznam, ktery relace prijala od protejsku (vola vlakno aplikace z relace).
     void peerDeviceList(const std::vector<uint8_t>& signed_device_list);
@@ -826,6 +836,29 @@ Session::Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::S
     if (core_ == nullptr) return;   // adopt(): relace bez Device
     const std::lock_guard<std::mutex> lock(core_->mutex);
     core_->sessions.push_back(this);
+}
+
+bool DeviceCore::sessionAllowedLocked(const SessionInfo& info) const {
+    if (profile->registrationState() != profile::RegistrationState::Registered) return false;
+    if (!info.peer_account_fp.has_value()) return isOwnDevice(info.peer_device_id);
+    return findContactPeer(info.peer_device_id).has_value();
+}
+
+Result<std::unique_ptr<Session>> DeviceCore::admit(const std::shared_ptr<DeviceCore>& self,
+                                                   std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
+                                                   std::shared_ptr<SessionPath> path) {
+    // Bez jadra (core_ == nullptr) se relace do sessions nezaradi; jadro se priradi az pod zamkem.
+    std::unique_ptr<Session> session(new Session(nullptr, std::move(connection), std::move(info), std::move(path)));
+    {
+        const std::lock_guard<std::mutex> lock(self->mutex);
+        if (self->sessionAllowedLocked(session->info_)) {
+            session->core_ = self;
+            self->sessions.push_back(session.get());
+            return session;
+        }
+    }
+    session->close();
+    return makeError(ErrorCode::VerificationFailed, "the peer is no longer allowed (device list or contacts changed)");
 }
 
 Result<std::unique_ptr<Session>> Session::adopt(std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
@@ -1958,8 +1991,9 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
         const std::lock_guard<std::mutex> lock(core.mutex);
         info.peer_name = core.nameOf(device_id);
     }
-    failure = ConnectFailure::None;
-    return std::unique_ptr<Session>(new Session(core_, session.take(), std::move(info), std::move(path)));
+    Result<std::unique_ptr<Session>> admitted = DeviceCore::admit(core_, session.take(), std::move(info), std::move(path));
+    if (admitted.ok()) failure = ConnectFailure::None;
+    return admitted;
 }
 
 Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& session_id) {
@@ -2008,7 +2042,7 @@ Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& ses
     info.incoming = true;
     info.opened_at_ms = transport::systemNowMs();
     info.peer_account_fp = peer_account_fp;
-    return std::unique_ptr<Session>(new Session(core_, session.take(), std::move(info), std::move(path)));
+    return DeviceCore::admit(core_, session.take(), std::move(info), std::move(path));
 }
 
 Status Device::rejectIncoming(const control::Id16& session_id) {
