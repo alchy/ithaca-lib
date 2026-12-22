@@ -7,9 +7,12 @@
 
 #include <ithaca/io/private_file.h>
 
+#include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <system_error>
+#include <thread>
 #include <vector>
 
 #if !defined(_WIN32)
@@ -143,6 +146,30 @@ TEST_CASE("private_directory: zprisneni existujici slozky necha soukrome soubory
     CHECK(sub.value());
 #endif
     CHECK(io::ensurePrivateDirectory(target.string()).ok());   // idempotentni
+}
+
+TEST_CASE("private_directory: soubory mizejici behem zprisneni (soubezny zapis .tmp) nezpusobi chybu") {
+    // Potomek, ktery zmizi mezi vypisem a otevrenim, se preskoci (na Windows po overeni novym
+    // vypisem slozky). Kazde kolo ma novou nesoukromou slozku, aby se potomci opravdu prochazeli.
+    test_support::TempDir dir("private-dir-vanishing");
+    for (int round = 0; round < 30; ++round) {
+        const std::filesystem::path target = dir.path / ("profile-" + std::to_string(round));
+        std::filesystem::create_directories(target);
+        for (int index = 0; index < 20; ++index) std::ofstream(target / ("keep-" + std::to_string(index))) << "x";
+        std::atomic<bool> stop{false};
+        std::thread       churn([&] {
+            for (int index = 0; !stop.load(); ++index) {
+                const std::filesystem::path temp = target / ("w-" + std::to_string(index % 64) + ".tmp");
+                std::ofstream(temp) << "data";
+                std::error_code ignored;
+                std::filesystem::remove(temp, ignored);
+            }
+        });
+        const Status status = io::ensurePrivateDirectory(target.string());
+        stop.store(true);
+        churn.join();
+        CHECK_MESSAGE(status.ok(), "round ", round, ": ", status.message);
+    }
 }
 
 #if defined(_WIN32)

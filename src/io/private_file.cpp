@@ -683,13 +683,22 @@ std::string childPathOf(const std::string& path, const std::wstring& name) noexc
     }
 }
 
-// Je objekt s id `id` stale ve slozce `dir`? Novy vypis pres vlastni handle (ReOpenFile), at se
-// nerozbije rozpracovany vypis volajiciho. 0 = vypis probehl (vysledek v `listed`), jinak kod chyby.
+// Je objekt s id `id` stale ve slozce `dir`? Novy vypis pres vlastni handle te same slozky (at se
+// nerozbije rozpracovany vypis volajiciho). Slozka se otevre podle sveho id (FileIdInfo +
+// OpenFileById), ne podle jmena: ReOpenFile na handle slozky selhava s ERROR_ACCESS_DENIED.
+// 0 = vypis probehl (vysledek v `listed`), jinak kod chyby.
 DWORD entryStillListed(HANDLE dir, const FILE_ID_128& id, bool& listed) {
     listed = false;
+    FILE_ID_INFO own{};
+    if (!GetFileInformationByHandleEx(dir, FileIdInfo, &own, sizeof(own))) return GetLastError();
+    FILE_ID_DESCRIPTOR descriptor{};
+    descriptor.dwSize = sizeof(descriptor);
+    descriptor.Type = ExtendedFileIdType;
+    descriptor.ExtendedFileId = own.FileId;
     ScopedHandle fresh;
-    fresh.handle = ReOpenFile(dir, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                              FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
+    fresh.handle = OpenFileById(dir, &descriptor, FILE_LIST_DIRECTORY | SYNCHRONIZE,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
     if (fresh.handle == INVALID_HANDLE_VALUE) return GetLastError();
     std::vector<uint8_t> buffer(64 * 1024);
     bool                 first = true;

@@ -31,7 +31,10 @@ std::mutex g_mutex;   // chrani stav cteni stdin (g_pending); vsechny funkce *Lo
 
 #if defined(_WIN32)
 
-constexpr DWORD kUnitsPerRead = 1024;   // jednotek UTF-16 na jedno ReadConsoleW (vlozeny text naraz)
+// Jednotek UTF-16 na jedno ReadConsoleW. V radkovem rezimu conhost radek delsi nez buffer potichu
+// orizne (vrati kUnitsPerRead - 2 znaku + "\r\n"): buffer proto vetsi nez jakykoli rozumny radek a
+// radek, ktery ho zaplnil, se hlasi jako prilis dlouhy (viz readConsoleLineLocked).
+constexpr DWORD kUnitsPerRead = 16384;
 
 // Bajty UTF-8 z posledniho ReadConsoleW, ktere si volajici jeste nevzal, a nesparovany horni
 // surrogat (jeho dvojice prijde dalsim ctenim). Kazda jednotka dava nejvys 3 bajty (+3 za
@@ -42,6 +45,7 @@ struct PendingInput {
     size_t        end = 0;
     wchar_t       high_surrogate = 0;
     bool          skip_lf = false;   // radek skoncil samotnym '\r': nasledujici '\n' k nemu patri
+    bool          full = false;      // posledni ReadConsoleW zaplnil cely buffer (radek mohl byt oriznut)
 };
 PendingInput g_pending;
 
@@ -67,8 +71,10 @@ bool fillFromConsoleLocked(HANDLE input) noexcept {
     DWORD          got = 0;
     if (!ReadConsoleW(input, units, kUnitsPerRead, &got, nullptr) || got == 0) {
         g_pending.high_surrogate = 0;
+        g_pending.full = false;
         return false;
     }
+    g_pending.full = got == kUnitsPerRead;
     size_t end = 0;
     for (DWORD index = 0; index < got; ++index) {
         const wchar_t unit = units[index];
@@ -154,10 +160,14 @@ size_t readLocked(uint8_t* out, size_t capacity) noexcept {
 // Radek z konzole: bere z g_pending jen po konec radku, zbytek tam necha pro dalsi cteni.
 // Konec radku je "\r\n", "\n" i samotne "\r" (konzole bez ENABLE_LINE_INPUT posle na Enter jen '\r').
 // Selhani cteni (i uprostred radku, napr. preruseni Ctrl+C) = false: rozepsane heslo neplati.
+// Radek z cteni, ktere zaplnilo cely buffer, mohl conhost oriznout: hlasi se jako prilis dlouhy
+// (line.size() == max_bytes + 1), i kdyz prisly bajty by se do max_bytes vesly.
 bool readConsoleLineLocked(HANDLE input, std::string& line, size_t max_bytes) {
+    bool overflow = false;
     for (;;) {
         while (g_pending.begin == g_pending.end) {
             if (!fillFromConsoleLocked(input)) return false;
+            overflow = overflow || g_pending.full;
         }
         while (g_pending.begin < g_pending.end) {
             const char byte = static_cast<char>(g_pending.bytes[g_pending.begin]);
@@ -178,6 +188,7 @@ bool readConsoleLineLocked(HANDLE input, std::string& line, size_t max_bytes) {
                 }
                 wipe(g_pending.bytes, g_pending.begin);   // prectena cast (radek muze byt heslo)
                 dropTakenLocked();
+                if (overflow && line.size() <= max_bytes) line.resize(max_bytes + 1, '\0');
                 return true;
             }
             if (line.size() <= max_bytes) line.push_back(byte);   // nejvys max_bytes + 1

@@ -11,6 +11,8 @@
 #if defined(_WIN32)
 #  include <windows.h>
 
+#  include <chrono>
+#  include <future>
 #  include <vector>
 #endif
 
@@ -83,6 +85,37 @@ private:
 // Stav cteni (mezipamet prevedeneho vstupu) je spolecny pro proces: test, ktery selze se
 // zbytkem v mezipameti, ho preda dalsimu testu.
 constexpr DWORD kLineMode = ENABLE_LINE_INPUT | ENABLE_PROCESSED_INPUT;
+// Rezim vstupu vzdaleneho shellu (TerminalMode::raw v CLI): bez radkoveho vstupu, s VT.
+constexpr DWORD kShellMode = ENABLE_VIRTUAL_TERMINAL_INPUT;
+
+// Spusti cteni s mezi 5 s: kdyz visi, probudi ho stisky Enter a test selze (misto zaseknuti ctest).
+template <typename Read>
+bool readGuarded(const OwnConsole& console, Read read) {
+    std::future<void> done = std::async(std::launch::async, read);
+    if (done.wait_for(std::chrono::seconds(5)) == std::future_status::ready) {
+        done.get();
+        return true;
+    }
+    while (done.wait_for(std::chrono::milliseconds(100)) != std::future_status::ready) console.type(L"\r");
+    done.get();
+    return false;
+}
+
+bool lineGuarded(const OwnConsole& console, std::string& line, size_t max_bytes, bool& got) {
+    return readGuarded(console, [&] { got = util::readInputLine(line, max_bytes); });
+}
+
+// Cte readInput, dokud neprijde aspon `want` bajtu (po kusech nejvys `chunk_size`).
+bool inputGuarded(const OwnConsole& console, std::string& got, size_t want, size_t chunk_size = 16) {
+    return readGuarded(console, [&] {
+        uint8_t chunk[16] = {};
+        while (got.size() < want) {
+            const size_t size = util::readInput(chunk, chunk_size);
+            if (size == 0 || size > chunk_size) return;
+            got.append(reinterpret_cast<const char*>(chunk), size);
+        }
+    });
+}
 
 }  // namespace
 
@@ -93,7 +126,9 @@ TEST_CASE("readInputLine: radek z konzole prijde v UTF-8 i se znaky mimo ASCII a
     REQUIRE(console.type(std::wstring(kTyped) + L"\r"));
 
     std::string line;
-    REQUIRE(util::readInputLine(line, 256));
+    bool        got = false;
+    REQUIRE(lineGuarded(console, line, 256, got));
+    REQUIRE(got);
     CHECK(line == kUtf8);
 }
 
@@ -106,11 +141,33 @@ TEST_CASE("readInputLine: delsi radek se orizne na max_bytes + 1 bajtu bez realo
     std::string line;
     line.reserve(66);   // mimo SSO: kontrola adresy neco dokazuje
     const char* storage = line.data();
-    REQUIRE(util::readInputLine(line, 64));
+    bool        got = false;
+    REQUIRE(lineGuarded(console, line, 64, got));
+    REQUIRE(got);
     CHECK(line == std::string(65, 'x'));
     CHECK(line.data() == storage);
-    REQUIRE(util::readInputLine(line, 64));
+    REQUIRE(lineGuarded(console, line, 64, got));
+    REQUIRE(got);
     CHECK(line == "dalsi");
+}
+
+TEST_CASE("readInputLine: radek delsi nez 1022 znaku prijde cely, delsi nez max_bytes se pozna") {
+    const OwnConsole console;
+    REQUIRE(console.ok());
+    REQUIRE(console.setMode(kLineMode));
+
+    std::string line;
+    line.reserve(4096 + 2);
+    bool got = false;
+    REQUIRE(console.type(std::wstring(1500, L'a') + L"\r"));
+    REQUIRE(lineGuarded(console, line, 4096, got));
+    REQUIRE(got);
+    CHECK(line == std::string(1500, 'a'));
+
+    REQUIRE(console.type(std::wstring(5000, L'b') + L"\r"));
+    REQUIRE(lineGuarded(console, line, 4096, got));
+    REQUIRE(got);
+    CHECK(line.size() == 4097);   // volajici radek odmitne
 }
 
 TEST_CASE("readInputLine: Ctrl+Z na zacatku radku je konec vstupu") {
@@ -120,37 +177,36 @@ TEST_CASE("readInputLine: Ctrl+Z na zacatku radku je konec vstupu") {
     REQUIRE(console.type(L"\x1a\r"));
 
     std::string line = "stare";
-    CHECK_FALSE(util::readInputLine(line, 64));
+    bool        got = true;
+    REQUIRE(lineGuarded(console, line, 64, got));
+    CHECK_FALSE(got);
     CHECK(line.empty());
 }
 
 TEST_CASE("readInputLine: bez radkoveho rezimu konci radek samotnym Enter ('\\r')") {
     const OwnConsole console;
     REQUIRE(console.ok());
-    REQUIRE(console.setMode(0));
+    REQUIRE(console.setMode(kShellMode));
     REQUIRE(console.type(L"ab\rcd\r"));
 
     std::string line;
-    REQUIRE(util::readInputLine(line, 64));
+    bool        got = false;
+    REQUIRE(lineGuarded(console, line, 64, got));
+    REQUIRE(got);
     CHECK(line == "ab");
-    REQUIRE(util::readInputLine(line, 64));
+    REQUIRE(lineGuarded(console, line, 64, got));
+    REQUIRE(got);
     CHECK(line == "cd");
 }
 
 TEST_CASE("readInput: bez radkoveho rezimu prijdou klavesy hned; znak se nerozdeli mezi volani") {
     const OwnConsole console;
     REQUIRE(console.ok());
-    REQUIRE(console.setMode(0));
+    REQUIRE(console.setMode(kShellMode));
     REQUIRE(console.type(L"a\U0001F600\u017E"));
 
     std::string got;
-    uint8_t     chunk[4] = {};
-    while (got.size() < 7) {
-        const size_t size = util::readInput(chunk, 4);
-        REQUIRE(size > 0);
-        REQUIRE(size <= 4);
-        got.append(reinterpret_cast<const char*>(chunk), size);
-    }
+    REQUIRE(inputGuarded(console, got, 7, 4));
     CHECK(got == "a\xF0\x9F\x98\x80\xC5\xBE");
 }
 
@@ -160,68 +216,46 @@ TEST_CASE("readInput po readInputLine: konec radku hesla neprijde do vstupu shel
     REQUIRE(console.setMode(kLineMode));
     REQUIRE(console.type(L"pw\r"));
     std::string line;
-    REQUIRE(util::readInputLine(line, 64));
+    bool        got_line = false;
+    REQUIRE(lineGuarded(console, line, 64, got_line));
+    REQUIRE(got_line);
     CHECK(line == "pw");
 
-    REQUIRE(console.setMode(0));
+    REQUIRE(console.setMode(kShellMode));
     REQUIRE(console.type(L"x"));
-    uint8_t      chunk[16] = {};
-    const size_t size = util::readInput(chunk, sizeof(chunk));
-    CHECK(std::string(reinterpret_cast<const char*>(chunk), size) == "x");
+    std::string got;
+    REQUIRE(inputGuarded(console, got, 1));
+    CHECK(got == "x");
 }
 
-TEST_CASE("readInput po readInputLine: CRLF rozdeleny mezi dve cteni konzole") {
+TEST_CASE("readInput po readInputLine v rezimu shellu: '\\n' jako prvni klavesa projde") {
     const OwnConsole console;
     REQUIRE(console.ok());
-    REQUIRE(console.setMode(kLineMode));
-    REQUIRE(console.type(std::wstring(1023, L'x') + L"\r"));   // 1023 + '\r' = cele prvni cteni
-    std::string line;
-    REQUIRE(util::readInputLine(line, 2048));
-    CHECK(line == std::string(1023, 'x'));
-
-    REQUIRE(console.setMode(0));
-    REQUIRE(console.type(L"y"));
-    uint8_t      chunk[16] = {};
-    const size_t size = util::readInput(chunk, sizeof(chunk));
-    CHECK(std::string(reinterpret_cast<const char*>(chunk), size) == "y");
-}
-
-TEST_CASE("readInput po readInputLine bez radkoveho rezimu: '\\n' jako prvni klavesa projde") {
-    const OwnConsole console;
-    REQUIRE(console.ok());
-    REQUIRE(console.setMode(0));
+    REQUIRE(console.setMode(kShellMode));   // s VT konzole samotne LF propusti (rezim 0 ho zahodi)
     REQUIRE(console.type(L"ab\r"));
     std::string line;
-    REQUIRE(util::readInputLine(line, 64));
+    bool        got_line = false;
+    REQUIRE(lineGuarded(console, line, 64, got_line));
+    REQUIRE(got_line);
     CHECK(line == "ab");
 
     REQUIRE(console.type(L"\nz"));
     std::string got;
-    uint8_t     chunk[16] = {};
-    while (got.size() < 2) {
-        const size_t size = util::readInput(chunk, sizeof(chunk));
-        REQUIRE(size > 0);
-        got.append(reinterpret_cast<const char*>(chunk), size);
-    }
+    REQUIRE(inputGuarded(console, got, 2));
     CHECK(got == "\nz");
 }
 
 TEST_CASE("readInput: osamely surrogat se nahradi znakem U+FFFD") {
     const OwnConsole console;
     REQUIRE(console.ok());
-    REQUIRE(console.setMode(0));
+    REQUIRE(console.setMode(kShellMode));
     std::wstring typed;
     typed.push_back(static_cast<wchar_t>(0xD83D));   // horni polovina bez dolni
     typed.push_back(L'b');
     REQUIRE(console.type(typed));
 
     std::string got;
-    uint8_t     chunk[16] = {};
-    while (got.size() < 4) {
-        const size_t size = util::readInput(chunk, sizeof(chunk));
-        REQUIRE(size > 0);
-        got.append(reinterpret_cast<const char*>(chunk), size);
-    }
+    REQUIRE(inputGuarded(console, got, 4));
     CHECK(got == "\xEF\xBF\xBD" "b");
 }
 
