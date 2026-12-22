@@ -689,7 +689,7 @@ DWORD entryStillListed(HANDLE dir, const FILE_ID_128& id, bool& listed) {
     listed = false;
     ScopedHandle fresh;
     fresh.handle = ReOpenFile(dir, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                              FILE_FLAG_BACKUP_SEMANTICS);
+                              FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
     if (fresh.handle == INVALID_HANDLE_VALUE) return GetLastError();
     std::vector<uint8_t> buffer(64 * 1024);
     bool                 first = true;
