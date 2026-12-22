@@ -4,7 +4,8 @@
 // @thread    any
 //
 // Kazdy bezici ap (gui i listen) po `interval_ms` zmeri svou cestu k relay a s kazdym online
-// pocitacem uctu otevre relaci aplikace `route`. Obe strany poslou STEJNOU zpravu (svou posledni
+// pocitacem uctu otevre relaci aplikace `route` (nezdarena vymena se zkusi znovu za 1 s, 2 s, 4 s ...
+// nejvys po `interval_ms`). Obe strany poslou STEJNOU zpravu (svou posledni
 // cestu), prijmou jednu, zkontroluji ji, ulozi a relaci zavrou. Zadny dotaz neexistuje: prichozi
 // zprava nic nespousti, jen se ulozi. Obsah chrani ap obal (jen overena zarizeni uctu); relay
 // vidi jen sifru. Hodnoty od protejsku jsou jeho tvrzeni - jen k zobrazeni.

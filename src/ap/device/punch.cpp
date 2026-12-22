@@ -5,6 +5,7 @@
 #include <ithaca/ap/device/punch.h>
 
 #include "candidates.h"
+#include "connect_retry.h"
 #include "frame.h"
 
 #include <ithaca/ap/codec/cbor.h>
@@ -80,7 +81,13 @@ PunchReport punchDevice(Device& device, const control::DeviceId& peer) {
     gather(probe, device.status().settings.relay, report);
     offer.candidates = report.mine;
 
-    Result<std::unique_ptr<Session>> opened = device.connectTo(peer, kPunchApplication, kOpenMs);
+    // Bezi-li k protejsku jiny pokus o spojeni (napr. vymena `route` na pozadi), pockat a zkusit znovu
+    // v mezi kOpenMs - jinak by zkouska skoncila hned chybou Busy.
+    ConnectFailure                   failure = ConnectFailure::None;
+    Result<std::unique_ptr<Session>> opened = connectWaitingInProgress(
+        kOpenMs, failure,
+        [&](int timeout_ms, ConnectFailure& why) { return device.connectTo(peer, kPunchApplication, timeout_ms, why); },
+        sleepMs);
     if (!opened.ok()) {
         report.error = opened.error().message;
         return report;
