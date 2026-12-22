@@ -54,17 +54,16 @@ bool requireProcessUtf8(std::string_view program, bool gui) noexcept {
 
 ConsoleUtf8::ConsoleUtf8() noexcept {
 #if defined(_WIN32)
-    // Bez konzole vraci GetConsoleCP / GetConsoleOutputCP 0: nic se nemeni.
-    const UINT input = GetConsoleCP();
+    // Bez konzole vraci GetConsoleOutputCP 0: nic se nemeni. Stranka vstupu (SetConsoleCP) se
+    // zamerne nemeni: conhost s 65001 vraci pro znaky mimo ASCII nulove bajty; vstup cte
+    // readInput / readInputLine (console_input.h) po UTF-16.
     const UINT output = GetConsoleOutputCP();
-    if (input != 0 && input != CP_UTF8 && SetConsoleCP(CP_UTF8)) input_ = input;
     if (output != 0 && output != CP_UTF8 && SetConsoleOutputCP(CP_UTF8)) output_ = output;
 #endif
 }
 
 ConsoleUtf8::~ConsoleUtf8() {
 #if defined(_WIN32)
-    if (input_ != 0) SetConsoleCP(input_);
     if (output_ != 0) SetConsoleOutputCP(output_);
 #endif
 }

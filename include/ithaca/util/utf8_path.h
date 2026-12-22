@@ -47,9 +47,10 @@ bool processIsUtf8() noexcept;
 //   }
 bool requireProcessUtf8(std::string_view program, bool gui) noexcept;
 
-// Konzole procesu v UTF-8 po dobu zivota objektu (Windows: SetConsoleCP a SetConsoleOutputCP na
-// CP_UTF8, destruktor vrati puvodni stranky). Manifest kodovou stranku konzole nemeni: bez toho by
-// text psany do konzole (napr. heslo s diakritikou) mel jine bajty nez v GUI. Bez konzole a jinde
+// Vystup do konzole v UTF-8 po dobu zivota objektu (Windows: SetConsoleOutputCP na CP_UTF8,
+// destruktor vrati puvodni stranku). Manifest kodovou stranku konzole nemeni. Stranka vstupu se
+// nemeni (s 65001 vraci conhost pro znaky mimo ASCII nulove bajty): text psany do konzole (napr.
+// heslo s diakritikou) se cte pres readInput / readInputLine (console_input.h). Bez konzole a jinde
 // nez na Windows nic nedela (konzole pripojena az pozdeji se neprepne). Vytvari se hned po
 // requireProcessUtf8. Konzole je sdilena s rodicovskym shellem: pri exit() nebo Ctrl+C se destruktor
 // nezavola a stranky zustanou v UTF-8. Vlakno: hlavni; jeden objekt na program (v main) - vnorene objekty by vracely
@@ -62,7 +63,7 @@ public:
     ConsoleUtf8& operator=(const ConsoleUtf8&) = delete;
 
 private:
-    [[maybe_unused]] unsigned int input_ = 0;    // puvodni stranka vstupu (0 = nemenilo se; jen Windows)
+    [[maybe_unused]] unsigned int input_ = 0;    // nepouziva se (drive stranka vstupu); zustava kvuli rozlozeni tridy
     [[maybe_unused]] unsigned int output_ = 0;   // puvodni stranka vystupu (0 = nemenilo se; jen Windows)
 };
 

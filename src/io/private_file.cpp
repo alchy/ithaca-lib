@@ -9,6 +9,7 @@
 #include <ithaca/log/log.h>
 #include <ithaca/util/utf8_path.h>
 
+#include <cstring>
 #include <filesystem>
 #include <optional>
 #include <system_error>
@@ -682,6 +683,36 @@ std::string childPathOf(const std::string& path, const std::wstring& name) noexc
     }
 }
 
+// Je objekt s id `id` stale ve slozce `dir`? Novy vypis pres vlastni handle (ReOpenFile), at se
+// nerozbije rozpracovany vypis volajiciho. 0 = vypis probehl (vysledek v `listed`), jinak kod chyby.
+DWORD entryStillListed(HANDLE dir, const FILE_ID_128& id, bool& listed) {
+    listed = false;
+    ScopedHandle fresh;
+    fresh.handle = ReOpenFile(dir, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              FILE_FLAG_BACKUP_SEMANTICS);
+    if (fresh.handle == INVALID_HANDLE_VALUE) return GetLastError();
+    std::vector<uint8_t> buffer(64 * 1024);
+    bool                 first = true;
+    for (;;) {
+        const FILE_INFO_BY_HANDLE_CLASS kind = first ? FileIdExtdDirectoryRestartInfo : FileIdExtdDirectoryInfo;
+        first = false;
+        if (!GetFileInformationByHandleEx(fresh.handle, kind, buffer.data(), static_cast<DWORD>(buffer.size()))) {
+            const DWORD code = GetLastError();
+            return code == ERROR_NO_MORE_FILES ? ERROR_SUCCESS : code;
+        }
+        size_t offset = 0;
+        for (;;) {
+            const auto* entry = reinterpret_cast<const FILE_ID_EXTD_DIR_INFO*>(buffer.data() + offset);
+            if (std::memcmp(entry->FileId.Identifier, id.Identifier, sizeof(id.Identifier)) == 0) {
+                listed = true;
+                return ERROR_SUCCESS;
+            }
+            if (entry->NextEntryOffset == 0) break;
+            offset += entry->NextEntryOffset;
+        }
+    }
+}
+
 // Zprisni vse pod slozkou `dir` (otevreny handle s FILE_LIST_DIRECTORY): obsah se vypise pres tento
 // handle a kazdy potomek se otevre podle sveho id (OpenFileById; id plati pro cely svazek, takze
 // objekt presunuty mezi vypisem a otevrenim se otevre tam, kde je - kontroly nize jsou proto pres
@@ -690,7 +721,7 @@ std::string childPathOf(const std::string& path, const std::wstring& name) noexc
 // bez sireni podle jmen (setProtectedDacl).
 // FAIL-CLOSED: odkaz nebo jiny reparse point, soubor s vice jmeny (hardlink) nebo cizi vlastnik = Io
 // (volajici slozku samotnou zprisni az po uspechu - opakovani potomky projde znovu). Potomek, ktery
-// mezi vypisem a otevrenim zmizel (64bitove id, ERROR_FILE_NOT_FOUND), se preskoci. Soubor zalozeny
+// mezi vypisem a otevrenim zmizel (novy vypis ho uz nema - entryStillListed), se preskoci. Soubor zalozeny
 // behem pruchodu, kdy slozka jeste ma stary ACL, zdedi stara prava a pozdejsi volani ho neprojdou.
 Status tightenChildren(HANDLE dir, const std::string& path, PSID user, PACL dir_acl, PACL file_acl, int depth) {
     if (depth > 64) return ioError("directory tree is too deep: " + path);
@@ -738,13 +769,19 @@ Status tightenChildren(HANDLE dir, const std::string& path, PSID user, PACL dir_
                                              FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
                 if (opened.handle == INVALID_HANDLE_VALUE) {
                     const DWORD code = GetLastError();
-                    // Zmizel mezi vypisem a otevrenim (napr. .tmp soubezneho zapisu): neni co zprisnit. Jen
-                    // u 64bitoveho id a jen "nenalezeno" - jine chyby (i "tento druh id nejde") = Io, at
-                    // se potomci tise nepreskoci.
-                    if (narrow && code == ERROR_FILE_NOT_FOUND) {
-                        if (entry->NextEntryOffset == 0) break;
-                        offset += entry->NextEntryOffset;
-                        continue;
+                    // Zmizel mezi vypisem a otevrenim (napr. .tmp soubezneho zapisu): neni co zprisnit.
+                    // NTFS pak vraci "nenalezeno" nebo "neplatny parametr" (smazany zaznam MFT). Preskoci
+                    // se jen, kdyz ho ani novy vypis slozky uz nema - jinak (i "tento druh id nejde") = Io,
+                    // at se potomci tise nepreskoci.
+                    if (code == ERROR_FILE_NOT_FOUND || code == ERROR_INVALID_PARAMETER) {
+                        bool        listed = true;
+                        const DWORD relist = entryStillListed(dir, entry->FileId, listed);
+                        if (relist != ERROR_SUCCESS) return ioError("cannot list " + path + ": " + systemError(relist));
+                        if (!listed) {
+                            if (entry->NextEntryOffset == 0) break;
+                            offset += entry->NextEntryOffset;
+                            continue;
+                        }
                     }
                     return ioError("cannot open " + child_path + ": " + systemError(code));
                 }
