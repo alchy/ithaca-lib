@@ -354,9 +354,24 @@ public:
     RevocationWork collectRevokedLocked(const std::optional<identity::DeviceList>& old_list,
                                         const std::optional<identity::DeviceList>& new_list);
     RevocationWork collectAccountLostLocked();
-    // Smi relace k protejsku jeste vzniknout? Ucet registrovany (ne ztraceny) a protejsek je ve
-    // vlastnim seznamu zarizeni (relace uctu), nebo v povolenych kontaktech (relace kontaktu).
+    // Smi relace k protejsku jeste vzniknout? Ucet registrovany (ztraceny ucet zavira vsechny relace,
+    // i kontaktu - collectAccountLostLocked) a protejsek je ve vlastnim seznamu zarizeni (relace uctu),
+    // nebo v povolenych kontaktech se stejnym otiskem uctu (relace kontaktu).
     bool sessionAllowedLocked(const SessionInfo& info) const;
+    // Odmitne cekajici prichozi zadosti od zarizeni, ktere neni ve vlastnim seznamu ani v kontaktech
+    // (in_list = je ve vlastnim seznamu; otisk uctu zadost jeste nenese, overi ho admit).
+    template <class InList>
+    void rejectIncomingNotAllowedLocked(const InList& in_list) {
+        for (auto it = incoming.begin(); it != incoming.end();) {
+            const control::DeviceId& peer = it->second.event.from_device_id;
+            if (!in_list(peer) && !findContactPeer(peer).has_value()) {
+                direct->reject(peer, it->first);
+                it = incoming.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
     // Je zarizeni kontaktu porad v povolenych kontaktech se stejnym otiskem uctu?
     bool contactStillAllowedLocked(const control::DeviceId& device_id, const std::array<uint8_t, 32>& account_fp) const {
         const std::optional<ContactPeer> contact = findContactPeer(device_id);
@@ -497,15 +512,7 @@ DeviceCore::RevocationWork DeviceCore::collectRevokedLocked(const std::optional<
             }
         }
     }
-    for (auto it = incoming.begin(); it != incoming.end();) {
-        const control::DeviceId& peer = it->second.event.from_device_id;
-        if (!inNew(peer) && !findContactPeer(peer).has_value()) {
-            direct->reject(peer, it->first);
-            it = incoming.erase(it);
-        } else {
-            ++it;
-        }
-    }
+    rejectIncomingNotAllowedLocked(inNew);
     for (Session* session : sessions) {
         if (!session->peerAccountFp().has_value() && !inNew(session->peerDeviceId())) {
             work.sessions_to_close.push_back(session->connection_);
@@ -1110,34 +1117,25 @@ void Device::setProxyPassword(std::string password) {
 }
 
 void Device::setContactPeers(std::vector<ContactPeer> peers) {
-    std::vector<std::shared_ptr<connection::SessionConnection>> to_close;
+    DeviceCore::RevocationWork work;   // jen relace k zavreni (bez callbacku odvolani vlastnich zarizeni)
     {
         const std::lock_guard<std::mutex> lock(core_->mutex);
         core_->contact_peers = std::move(peers);
         // Volani pod core_->mutex zajisti shodne poradi aktualizaci i pri soubeznem setContactPeers().
         if (core_->connection != nullptr) core_->connection->setContactPeers(core_->contact_peers);
         // Odebrany kontakt (nebo jeho zarizeni) uz relaci mit nesmi: zavrou se otevrene relace
-        // kontaktu i cekajici prichozi zadosti (protejsek ani ve vlastnim seznamu uctu neni).
+        // kontaktu (i pri jinem otisku uctu) a cekajici prichozi zadosti od zarizeni mimo vlastni seznam
+        // a kontakty.
         for (Session* session : core_->sessions) {
             const std::optional<std::array<uint8_t, 32>> fp = session->peerAccountFp();
             if (fp.has_value() && !core_->contactStillAllowedLocked(session->peerDeviceId(), *fp)) {
-                to_close.push_back(session->connection_);
+                work.sessions_to_close.push_back(session->connection_);
             }
         }
-        for (auto it = core_->incoming.begin(); it != core_->incoming.end();) {
-            const control::DeviceId& peer = it->second.event.from_device_id;
-            if (!core_->isOwnDevice(peer) && !core_->findContactPeer(peer).has_value()) {
-                core_->direct->reject(peer, it->first);
-                it = core_->incoming.erase(it);
-            } else {
-                ++it;
-            }
-        }
+        DeviceCore& core = *core_;
+        core.rejectIncomingNotAllowedLocked([&core](const control::DeviceId& peer) { return core.isOwnDevice(peer); });
     }
-    // Zavreni mimo zamek (jako RevocationWork::execute).
-    for (const auto& connection : to_close) {
-        if (connection != nullptr) connection->close();
-    }
+    work.execute();   // zavreni mimo zamek
 }
 
 std::vector<ContactPeer> Device::contactPeers() const {

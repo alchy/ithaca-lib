@@ -218,7 +218,7 @@ enum class ConnectFailure : uint8_t {
     Throttled,      // relay omezuje (Busy, retry_after v OperationFailed)
     Unavailable,    // relay je docasne nedostupny (Busy)
     Timeout,        // relay neodpovedel nebo se neotevrela relace (Timeout)
-    Other,          // jina chyba (relace, prima cesta, ...)
+    Other,          // jina chyba (relace, prima cesta, VerificationFailed z overeni pri zarazeni relace, ...)
 };
 // "none", "not_connected", "invalid", "in_progress", "peer_offline", ... Vlakno: libovolne, RT-SAFE.
 const char* connectFailureName(ConnectFailure failure) noexcept;
@@ -404,8 +404,10 @@ public:
     // Heslo k HTTP proxy (jen Basic, s uzivatelem v nastaveni `proxy`): jen v pameti, od pristiho spojeni.
     void setProxyPassword(std::string password);
     // Registr overenych zarizeni cizich kontaktu (thread-safe; plati okamzite i pro dalsi spojeni).
-    // Relace zarizeni, ktere v novem registru neni (nebo ma jiny otisk uctu), se zavrou a cekajici
-    // prichozi zadosti od nej se odmitnou.
+    // Relace kontaktu, jehoz zarizeni v novem registru neni (nebo ma jiny otisk uctu), se zavrou;
+    // cekajici prichozi zadosti od zarizeni mimo vlastni seznam a registr se odmitnou. Knihovna registr
+    // sama nemeni (ani pri ContactRemoved): aplikace ho ma predat hned po odebrani nebo blokaci
+    // kontaktu. Muze cekat na zavreni relaci - nevolat z vlakna relace.
     void                     setContactPeers(std::vector<ContactPeer> peers);
     std::vector<ContactPeer> contactPeers() const;
     // Volitelny sekundarni relay pro Active-Passive failover (od pristiho connect()).

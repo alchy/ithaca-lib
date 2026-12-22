@@ -129,7 +129,7 @@ private:
 
     // Prvni clen: zanika posledni, az po spojeni (adopt; u relaci z Device prazdne).
     std::shared_ptr<const void>                    keep_alive_;
-    std::shared_ptr<DeviceCore>                    core_;         // nullptr = relace z adopt()
+    std::shared_ptr<DeviceCore>                    core_;         // nullptr = relace z adopt(), nebo jeste nezarazena / odmitnuta v DeviceCore::admit
     std::shared_ptr<connection::SessionConnection> connection_;
     SessionInfo                                    info_;
     std::shared_ptr<SessionPath>                   path_;
