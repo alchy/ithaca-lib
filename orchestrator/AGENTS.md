@@ -9,6 +9,18 @@ Orchestrátor je lokální portál projektu: pasivní tabule s plánem, deníkem
 rozhodnutími, nálezy a výsledky kontrol. Nic nespouští. Zdrojem pravdy pro návrh, pravidla a plán jsou
 soubory v repu; portál je zobrazuje. Ovládá se skriptem `project-web/run.sh` v repu projektu.
 
+## Odkud se bere a kdy si ho přizpůsobit
+
+- Orchestrátor si **nainstaluješ z repozitáře ithaca-lib** (složka `orchestrator/`; postup v `README.md` této
+  složky) a používáš ho tak, jak je.
+- Když projektu v něčem nevyhovuje, **smíš si ho přizpůsobit**. Nejdřív zkus nastavení (`project-web/project.json`),
+  vlastní dokumenty a vlastní generátory. Když to nestačí, založ si místní instanci:
+  `project-web/run.sh localize` zkopíruje nástroj do `project-web/orchestrator/`.
+- Od té chvíle pracuješ s **místní instancí**: `run.sh` ji používá sám, upravuješ ji v repozitáři projektu
+  a commituješ ji tam. **Do ithaca-lib se její změny necommitují** a do knihovny nezasahuješ.
+- Po úpravě pusť její testy (`python3 project-web/orchestrator/orchestrator.py test`), portál restartuj
+  (`project-web/run.sh restart`) a změnu zapiš do deníku. Co jsi změnil a proč, patří i do návodu projektu.
+
 ## Než začneš
 
 ```

@@ -438,15 +438,20 @@ do zdroje si ho přečti, protože se mezi instalacemi portálu liší.
 
 ## 18. Úpravy samotného portálu
 
-- Základ portálu je sdílený a žije v ithaca-lib. Projekt si ho přizpůsobuje v tomto pořadí:
+- Portál se instaluje z repozitáře ithaca-lib (složka `orchestrator/`) a používá se tak, jak je. Když projektu
+  v něčem nevyhovuje, přizpůsobí si ho v tomto pořadí:
   1. nastavením v `project.json` (úseky, vlastníci, kořeny dokumentace, vlastní stránky `pages`),
   2. vlastními soubory v repu, které portál zobrazí (pravidla, katalogy, stránky),
   3. vlastními generátory a obalovými skripty v nástrojích projektu,
-  4. úpravou kódu portálu, pokud předchozí kroky nestačí.
-- Agent smí portál svého projektu doplnit, když mu pro řízení něco chybí. Postup: krátká větev, testy portálu,
-  vizuální kontrola stránky na snímku obrazovky, sloučení, restart služby z hlavního checkoutu.
-- Doplněk užitečný i jiným projektům se vrací do ithaca-lib, aby se kopie nerozcházely. V ithaca-lib se rozhraní
-  jen přidává, nemění, a změna jde vždy s testem a dokumentací.
+  4. úpravou kódu portálu ve vlastní místní instanci, pokud předchozí kroky nestačí.
+- Místní instanci založí `{{WEB_DIR}}/run.sh localize`: zkopíruje nástroj do `{{WEB_DIR}}/orchestrator/` a zapíše
+  do souboru `ORIGIN`, z jakého commitu knihovny vznikla. `run.sh` ji pak používá přednostně.
+- Místní instance patří tomuto repozitáři: upravuje se a commituje tady. Do ithaca-lib se její změny
+  necommitují a agent projektu do knihovny nezasahuje.
+- Postup úpravy: krátká větev, testy instance (`python3 {{WEB_DIR}}/orchestrator/orchestrator.py test`),
+  vizuální kontrola stránky na snímku obrazovky, sloučení, restart služby z hlavního checkoutu
+  (`{{WEB_DIR}}/run.sh restart`).
+- Novější verzi z knihovny si projekt přebírá sám a vědomě; samo se nic neaktualizuje.
 - Data projektu do ithaca-lib nepatří.
 - Po změně portálu aktualizuj jeho příručku a zapiš změnu do deníku.
 

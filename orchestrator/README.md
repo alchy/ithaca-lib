@@ -62,6 +62,7 @@ a datovou složku a příkaz předá vstupnímu bodu beze změny, takže zná p�
 | `layers` | ano | vygeneruje `docs/layers.json` (mapa povolených závislostí pro lint) z návrhu: každý modul a jeho `depends_on`, k tomu komponenty z klíče `lint_extra` (testy, skripty). `check` hlásí, když soubor návrhu neodpovídá |
 | `lint` | ano | hlavičky zdrojových souborů (`@component`, `@purpose`, `@depends`) a závislosti podle `docs/layers.json`. Vynechává složky `docs`, `deps`, složku portálu, cizí kód a prázdné soubory (bez obsahu nebo jen s bílými znaky, např. prázdný `__init__.py`) |
 | `junit "<běh>" <úsek> <xml nebo složka>` | ano | generátor: z JUnit XML zapíše výsledky testů a bránu `tests`; nula vykonaných testů je neúspěch (kód 1). **Testy nespouští**: nejdřív je pusť sám. Soubor XML starší než poslední commit repozitáře odmítne (kód 1, nic nezapíše); `--allow-stale` ho zapíše s poznámkou v poli `text` a nejvýš jako `partial`. Volby `--feature <id> --platform <p>` navážou výsledek na funkci z katalogu, `--command "<příkaz>"` jen uloží text příkazu k výsledku (nic nepustí). Zapisuje vždy pod jménem `generator`, i když ho spustí agent |
+| `localize` | ano | zkopíruje nástroj do `project-web/orchestrator/` jako místní instanci projektu, kterou jde upravovat (kapitola 9). `run.sh` ji pak používá přednostně. Existující kopii nepřepíše |
 | `backup [cíl]` | ano | konzistentní kopie databáze a náhledů. Bez cíle do `~/Backups/<projekt>-portal/<čas>`; zadaný cíl se použije přesně tak, jak je (bez podsložky s časem), a existující zálohu v něm nepřepíše |
 | `doctor` | ne | co na stroji chybí |
 | `test` | ne | testy samotného nástroje a lint jeho zdrojových souborů |
@@ -250,10 +251,24 @@ ručně nezapisuje.
 
 ## 9. Úpravy a rozšíření
 
-- Projekt si portál přizpůsobuje v tomto pořadí: `project.json` (úseky, stránky `pages`, kořeny dokumentace),
-  vlastní dokumenty v repu, vlastní generátory v nástrojích projektu, teprve potom úprava kódu portálu.
-- Doplněk užitečný i jiným projektům patří sem, do ithaca-lib, aby se kopie portálu nerozcházely.
-  Rozhraní se jen přidává, nemění. Změna jde s testem a dokumentací.
+**Jak projekt s nástrojem pracuje.** Projekt si orchestrátor instaluje z repozitáře ithaca-lib (kapitola 5)
+a používá ho tak, jak je. Když mu v něčem nevyhovuje, přizpůsobí si ho, v tomto pořadí:
+
+1. nastavením v `project.json` (úseky, stránky `pages`, kořeny dokumentace),
+2. vlastními dokumenty v repu a vlastními generátory v nástrojích projektu,
+3. úpravou kódu portálu ve **vlastní místní instanci**.
+
+Místní instanci založí `project-web/run.sh localize`: zkopíruje nástroj do `project-web/orchestrator/` a do
+souboru `ORIGIN` zapíše, z jakého commitu knihovny kopie vznikla. Od té chvíle:
+
+- `run.sh` používá místní instanci přednostně (před knihovnou); příkazy se nemění,
+- kód instance patří repozitáři projektu: upravuje se a commituje tam, **do ithaca-lib se necommituje**,
+- po změně kódu se portál restartuje (`run.sh restart`) a změna se zapíše do deníku,
+- pustit její testy jde `python3 project-web/orchestrator/orchestrator.py test`,
+- novější verzi z knihovny si projekt přebírá sám a vědomě (porovnáním s `ORIGIN`); samo se nic neaktualizuje.
+
+Knihovna sama se mění jen tehdy, když jde o obecné vylepšení pro všechny projekty a rozhodne o tom ten, kdo
+ithaca-lib spravuje. Agent projektu do ní nezasahuje.
 - Testy a lint nástroje: `python3 orchestrator/orchestrator.py test` (pustí
   `python3 -m unittest discover -s orchestrator/tests` a lint zdrojových souborů nástroje podle
   `orchestrator/layers.json`). Lint hlaviček a vrstev celé knihovny:

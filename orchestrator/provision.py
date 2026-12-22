@@ -746,6 +746,34 @@ def import_junit(project_path, run, section, path, feature_id="", platform="", c
     return worst, len(suites)
 
 
+# --- localize ---------------------------------------------------------------
+
+LOCAL_COPY = "orchestrator"   # slozka mistni kopie nastroje ve slozce portalu projektu
+ORIGIN_FILE = "ORIGIN"        # odkud a z jakeho commitu mistni kopie vznikla
+
+
+def localize(project_path):
+    """Zkopiruje nastroj do slozky portalu projektu jako mistni instanci; vraci jeji slozku.
+
+    Mistni instance patri repozitari projektu: upravuje a commituje se tam, do knihovny se nevraci.
+    Obalovy skript run.sh ji pouzije prednostne. Existujici kopii neprepise.
+    """
+    config = project.load_project(project_path)
+    target = config["path"].parent / LOCAL_COPY
+    if target.exists():
+        raise ProvisionError(f"mistni instance uz existuje: {target}; upravuj ji primo, znovu se nekopiruje")
+    if target.resolve() == HERE or HERE in target.resolve().parents:
+        raise ProvisionError("mistni instanci nelze zalozit uvnitr nastroje samotneho")
+    shutil.copytree(HERE, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))
+    info = checkmeta.git_info(HERE)
+    (target / ORIGIN_FILE).write_text(
+        "Mistni instance orchestratoru pro tento projekt.\n"
+        f"Zkopirovano: {time.strftime('%Y-%m-%d %H:%M:%S')}\n"
+        f"Puvod: ithaca-lib, slozka orchestrator, vetev {info['branch'] or '-'}, commit {info['commit'] or '-'}\n"
+        "Upravy teto kopie patri do repozitare projektu; do ithaca-lib se necommituji.\n", encoding="utf-8")
+    return target
+
+
 # --- backup a doctor --------------------------------------------------------
 
 def backup(project_path, data_dir, destination=None):

@@ -22,7 +22,7 @@ sys.path.insert(0, str(TOOL))
 import orchestrator as entry  # noqa: E402
 
 EXPECTED_COMMANDS = ["serve", "start", "stop", "restart", "status", "open", "client", "init", "check", "import",
-                     "layers", "lint", "junit", "backup", "doctor", "test", "help"]
+                     "layers", "lint", "junit", "backup", "localize", "doctor", "test", "help"]
 
 
 class EntryCase(unittest.TestCase):
@@ -385,6 +385,17 @@ class GuideTest(unittest.TestCase):
         self.assertNotIn("case \"$command\"", text)
         for name in ("ITHACA_LIB", ".ithaca-lib", "deps/ithaca-lib", "../ithaca-lib", "ORCH_DATA_DIR", "ITHACA_ORCH_CONFIG"):
             self.assertIn(name, text)
+        # Mistni instance projektu (prikaz localize) ma prednost pred knihovnou, jen ITHACA_LIB ji prebije.
+        self.assertIn('for candidate in "${ITHACA_LIB:-}" "$HERE" ', text)
+
+    def test_guides_say_how_a_project_adapts_the_tool(self):
+        agents = (TOOL / "AGENTS.md").read_text(encoding="utf-8")
+        readme = (TOOL / "README.md").read_text(encoding="utf-8")
+        guide = (TOOL / "templates" / "portal-agents.md.tmpl").read_text(encoding="utf-8")
+        for text in (agents, readme, guide):
+            self.assertIn("localize", text)
+            self.assertIn("ithaca-lib", text)
+            self.assertRegex(text, r"(?s)[Dd]o ithaca-lib se.{0,40}necommituj")
 
     def test_removed_pieces_are_gone(self):
         library = TOOL.parent

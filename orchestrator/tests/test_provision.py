@@ -770,6 +770,41 @@ class WrapperWorktreeTest(ProvisionCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         return dict(line.split(": ", 1) for line in done.stdout.splitlines() if line.startswith(("knihovna: ", "data: ")))
 
+    def test_localize_makes_a_project_owned_instance_that_the_wrapper_prefers(self):
+        self.init()
+        self.git("init", "-q")
+        self.assertEqual(self.help_lines(self.repo)["knihovna"], str(LIBRARY))
+        env = {key: value for key, value in os.environ.items() if key not in ("ORCH_DATA_DIR", "ITHACA_ORCH_CONFIG", "ITHACA_LIB")}
+        run = str(self.repo / "project-web" / "run.sh")
+        done = subprocess.run(["bash", run, "localize"], capture_output=True, text=True, env=env)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        local = self.repo / "project-web" / "orchestrator"
+        for name in ("orchestrator.py", "server.py", "AGENTS.md", "templates/run.sh.tmpl", "static/app.js", "tests/test_api.py"):
+            self.assertTrue((local / name).is_file(), name)
+        self.assertFalse(list(local.rglob("__pycache__")))
+        origin = (local / "ORIGIN").read_text(encoding="utf-8")
+        self.assertIn("do ithaca-lib se necommituji", origin)
+        self.assertNotIn(str(LIBRARY), origin)  # zadna cesta stroje v souboru, ktery se commituje
+        self.assertIn("necommituji", done.stdout)
+        # Obal od ted pouziva mistni instanci (i bez souboru .ithaca-lib) a prikazy funguji dal.
+        self.assertEqual(self.help_lines(self.repo)["knihovna"], str(self.repo / "project-web"))
+        (self.repo / "project-web" / ".ithaca-lib").unlink()
+        self.assertEqual(self.help_lines(self.repo)["knihovna"], str(self.repo / "project-web"))
+        done = subprocess.run(["bash", run, "check"], capture_output=True, text=True, env=env)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        # Uprava mistni instance se projevi; knihovna zustava beze zmeny.
+        entry_file = local / "orchestrator.py"
+        entry_file.write_text(entry_file.read_text(encoding="utf-8").replace("Orchestrator: pasivni projektovy portal", "Mistni orchestrator projektu"), encoding="utf-8")
+        done = subprocess.run(["bash", run, "help"], capture_output=True, text=True, env=env)
+        self.assertIn("Mistni orchestrator projektu", done.stdout)
+        # Lint projektu mistni instanci nekontroluje (slozka portalu je vynechana) a kopie se neprepise.
+        done = subprocess.run(["bash", run, "lint"], capture_output=True, text=True, env=env)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        done = subprocess.run(["bash", run, "localize"], capture_output=True, text=True, env=env)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("mistni instance uz existuje", done.stdout + done.stderr)
+        self.assertIn("Mistni orchestrator projektu", entry_file.read_text(encoding="utf-8"))
+
     def test_worktrees_share_one_data_folder(self):
         self.init()
         self.git("init", "-q")

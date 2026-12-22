@@ -251,6 +251,15 @@ def command_backup(context, rest):
     return 0
 
 
+def command_localize(context, rest):
+    parser_for("localize", "Zkopiruje nastroj do slozky portalu projektu jako mistni instanci.").parse_args(rest)
+    target = provision.localize(resolve_project(context))
+    say(f"mistni instance: {target}")
+    say("run.sh ji od ted pouziva misto knihovny. Upravuj ji a commituj v repozitari projektu; "
+        "do ithaca-lib se jeji zmeny necommituji. Po zmene kodu portal restartuj (run.sh restart).")
+    return 0
+
+
 def command_doctor(context, rest):
     rows = provision.doctor()
     for tool, found, required, purpose in rows:
@@ -298,6 +307,7 @@ COMMANDS = {
               "generator: vysledky testu z JUnit XML a brana tests; testy nespousti (--command se jen zaznamena), "
               "XML starsi nez posledni commit odmitne"),
     "backup": (command_backup, "[cil]", "konzistentni kopie databaze a nahledu"),
+    "localize": (command_localize, "", "zkopiruje nastroj do slozky portalu jako mistni instanci projektu (pro upravy)"),
     "doctor": (command_doctor, "", "co na stroji chybi (bez projektu)"),
     "test": (command_test, "", "testy a lint samotneho nastroje (bez projektu)"),
     "help": (command_help, "", "tato napoveda (bez projektu)"),
