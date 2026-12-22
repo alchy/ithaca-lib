@@ -171,6 +171,10 @@ class CheckTest(ProvisionCase):
         names = dict(provision.unfilled(self.config))
         self.assertEqual(names["features.md"], 3)  # cile, ne-cile, co by bylo selhani
         self.assertGreaterEqual(names["rules.md"], 4)
+        # I dokumenty, ktere nejsou strankou portalu (predavaci list), a parametry v navodu pro agenty.
+        self.assertGreaterEqual(names["handoff/coordinator.md"], 1)
+        self.assertEqual(names["portal-agents.md"], 4)
+        self.assertEqual(len(names), len(provision.unfilled(self.config)))  # zadny soubor dvakrat
         self.assertEqual(provision.check(self.config), [])
         text = (self.repo / "docs" / "features.md").read_text(encoding="utf-8")
         for label in ("Cíle", "Ne-cíle", "Co by bylo selhání, i kdyby vše běželo"):

@@ -61,6 +61,9 @@ project-web/run.sh check      # konfigurace a dokumenty bez varování; jinak k�
 project-web/run.sh open       # otevře web v prohlížeči (jen macOS; jinde otevři vypsanou adresu)
 ```
 
+`start` si při prvním spuštění vytvoří prostředí `.venv` v kořeni ithaca-lib (není v gitu knihovny). Prostředí
+pro testy a nástroje vlastního projektu si projekt zakládá zvlášť ve svém repu.
+
 Výstup `import` na čerstvé kostře vypadá takto:
 
 ```
@@ -71,7 +74,8 @@ ok         plachty: plachty: 1 obrazku, 0 modulu (zdroj design), …; cykly 0, z
 ok         faze: 5 fazi (novych 5, zmenenych 0)
 ```
 
-`check` na čerstvé kostře vypíše několik řádků `DOPLNIT: <soubor>: <počet> nevyplnenych mist` a nakonec
+`check` na čerstvé kostře vypíše několik řádků `DOPLNIT: <soubor>: <počet> nevyplnenych mist` (prochází
+všechny dokumenty v `docs/` a hledá značku `<doplň>` a nevyplněné cíle v katalogu funkcí) a nakonec
 `kontrola kostry: OK` (kód 0). `DOPLNIT` není varování: připomíná místa, kam má koordinátor něco dopsat.
 Varování začíná slovem `VAROVANI` a znamená kód 1. `lint` na kostře bez zdrojových souborů hlásí „0 chyb“,
 protože nemá co kontrolovat; začne mít smysl s prvním souborem kódu.
@@ -118,7 +122,7 @@ knihovny je varování nástroje ke knihovně samotné, pro projekt neznamená c
 | `check` | kontrola konfigurace a dokumentů; každé varování je chyba. Řádky `DOPLNIT` připomínají nevyplněná místa šablon a kód nemění |
 | `lint` | hlavičky zdrojových souborů (`@component`, `@purpose`, `@depends`) a závislosti podle `docs/layers.json`. Vynechává složky `docs`, `deps`, složku portálu a cizí kód |
 | `junit "<běh>" <úsek> <xml nebo složka>` | generátor: z JUnit XML zapíše výsledky testů a bránu `tests`; nula vykonaných testů je neúspěch (kód 1). Volby `--feature <id> --platform <p>` navážou výsledek na funkci z katalogu, `--command "<příkaz>"` uloží příkaz |
-| `backup [cíl]` | konzistentní kopie databáze a náhledů (výchozí `~/Backups/<projekt>-portal/<čas>`) |
+| `backup [cíl]` | konzistentní kopie databáze a náhledů. Bez cíle do `~/Backups/<projekt>-portal/<čas>`; zadaný cíl se použije přesně tak, jak je (bez podsložky s časem), a existující zálohu v něm nepřepíše |
 | `doctor` | co na stroji chybí |
 
 Každý krok `import` hlásí `ok`, `vynechano` (s důvodem) nebo `CHYBA`. Vynechaný krok není chyba: například
@@ -141,7 +145,8 @@ Před každým zápisem ověří název projektu na serveru a při neshodě nic 
 ## 6. Záhlaví portálu
 
 Záhlaví vždy ukazuje jméno repozitáře (z adresy `origin`, jinak jméno složky), pracovní složku, větev
-s commitem a porty dalších běžících aplikací projektu. Aplikaci přihlásí ten, kdo ji spustil:
+s commitem a porty dalších běžících aplikací projektu. Složka a větev patří checkoutu, ze kterého byl portál
+spuštěn; příkazy z jiného worktree mluví s týmž portálem, a proto vidí tytéž údaje. Aplikaci přihlásí ten, kdo ji spustil:
 
 ```
 project-web/run.sh client state app:<jméno> <port>    # nebo adresa http://127.0.0.1:<port>/…

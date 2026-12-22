@@ -11,7 +11,7 @@ principy v `bootstrap.md`, doporučená sada kontrol v `checks.md`.
 |---|---|
 | Název projektu v portálu (přesně znak po znaku) | `{{TITLE}}` |
 | Adresa portálu | `http://127.0.0.1:{{PORT}}` |
-| Cizí porty, na které se nesahá | `<porty portálů jiných projektů>` |
+| Cizí porty, na které se nesahá | `<doplň>` (porty portálů jiných projektů na tomto stroji) |
 | Konfigurace portálu | `{{WEB_DIR}}/project.json` |
 | Ovládání portálu a generátory | `{{WEB_DIR}}/run.sh help` |
 | Klient pro zápis | `{{WEB_DIR}}/run.sh client <příkaz>` |
@@ -20,8 +20,8 @@ principy v `bootstrap.md`, doporučená sada kontrol v `checks.md`.
 | Soubory v repu, které portál zobrazuje | `docs/rules.md`, `docs/lessons.md`, `docs/glossary.md`, `docs/features.md`, `docs/architecture/design/`, `docs/roadmap.json` a stránky z `project.json` |
 | Kdo slučuje do hlavní větve | koordinátor (`{{COORDINATOR}}`) |
 | Revize a audity | `docs/review-manifest.md`, `docs/audit.md` |
-| Pravidelné kroky koordinátora | `<krátký interval>`, `<delší interval>` |
-| Označení odložené práce | `<konvence, např. předpona verze v titulku úkolu>` |
+| Pravidelné kroky koordinátora | krátký interval `<doplň>`, delší interval `<doplň>` |
+| Označení odložené práce | `<doplň>` (např. předpona verze v titulku úkolu) |
 
 ### Rychlý start
 
@@ -79,6 +79,13 @@ C() { {{WEB_DIR}}/run.sh client "$@"; }
 - Zpětnou vazbu, nález i otázku zapisuješ do **svého** úseku, i když se týkají cizího modulu. Cizí modul
   uvedeš v poli `target` nebo v textu. Do cizího úseku nezapisuješ nic.
 - Pole `author` se samo nevyplní (výchozí je `agent`). Uváděj `author=$A`, u deníku `agent=$A`.
+- Bez nastavené `ITHACA_ORCH_ACTOR` zapisuješ jako `agent`. Koordinátorovy příkazy (zmrazení kontraktu,
+  rozhodnutí o zpětné vazbě) pak skončí chybou „tuto zmenu smi udelat jen koordinator“ a portál nepozná,
+  že píšeš do cizího úseku. Výstup příkazu nefiltruj tak, aby chybu skryl.
+- Zápis do cizího úseku portál neodmítne, jen přidá do deníku varování (`agent=orchestrator`,
+  `task=vlastnik-useku`). Je to porušení pravidel, i když zápis projde.
+- Žádost o změnu kontraktu (`change_requested`) přepíše jeho stav; důvod žádosti proto zapiš i jako
+  zpětnou vazbu (`target_kind=contract`), aby po novém zmrazení nezmizel.
 - `priority` je u úkolů číslo (1 = nejvyšší, výchozí 2), u nálezů slovo (`critical`, `high`, `medium`, `low`).
 - Id v lomených závorkách (`<id>`, `<id modulu>`, `<id fáze>`) vezmi z výpisu příslušného příkazu `list`.
   Když modul v návrhu ještě není, pole `target` nebo `module_id` vynech a modul popiš v textu.
@@ -202,6 +209,7 @@ do zdroje si ho přečti, protože se mezi instalacemi portálu liší.
 - „Pushnuto“ nebo „sloučeno“ zapiš až po kontrole, že to opravdu proběhlo.
 - Záznamy deníku a rozhodnutí se nemění. Oprava je nový záznam s odkazem „nahrazuje #N“.
 - Provozní hlášky (běh serveru, zkušební zápisy, opakované výpisy stavu větví) do deníku nepatří. Přehluší práci.
+  Portál sám zapisuje jen start serveru a varování vlastníka úseku, obojí pod jménem `orchestrator`.
 - Stavy a jména agentů piš přesně podle číselníku projektu, jinak nejde filtrovat.
 - Podle posledního záznamu agenta portál ukazuje, kdo právě běží. Práci proto vždy uzavři záznamem `done`,
   `blocked` nebo `error`.

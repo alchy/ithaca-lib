@@ -45,7 +45,10 @@ Stav zapisuje generátor z výstupu nástroje, s commitem a časem. Kostra dodá
 "<běh>" <úsek> <soubor JUnit XML nebo složka>` zapíše výsledky testů po sadách a jednu bránu `tests` pro daný úsek (nula vykonaných testů
 je neúspěch, přeskočené testy „částečně“). Bránu po jednotlivých modulech zapíše generátor projektu
 s polem `module_id`. Zpět je přečteš `project-web/run.sh client list gates` a
-`project-web/run.sh client list test-results`; v portálu jsou na stránce úseku (Brány, Testy). JUnit XML umí vydat většina testovacích nástrojů. Ostatní brány
+`project-web/run.sh client list test-results`; v portálu jsou na stránce úseku (Brány, Testy). JUnit XML umí vydat většina testovacích nástrojů:
+`python3 -m pytest --junitxml=build/junit.xml` (pytest je třeba nainstalovat; samotný `unittest` z Pythonu
+XML nevydá), `ctest --output-junit build/junit.xml`, Gradle ho zapisuje do `build/test-results/`.
+Nástroje pro testy si projekt instaluje do vlastního prostředí (např. `.venv` v repu, mimo git). Ostatní brány
 z tabulky zapisují generátory, které si projekt doplní stejným způsobem (zápis `gates` s polem `source`).
 
 | Brána | Prošla, když |

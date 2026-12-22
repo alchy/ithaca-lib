@@ -293,14 +293,29 @@ def unfilled(project_path):
     except project.ProjectError:
         return []
     paths = [config[key] for key in ("features", "rules") if config[key]] + [page["path"] for page in config["pages"]]
-    result = []
+    # Vsechny dokumenty v korenech dokumentace (napr. predavaci listy), ne jen stranky portalu.
+    for root in config["document_roots"].values():
+        if root.is_dir():
+            paths += sorted(item for item in root.rglob("*.md") if not any(part.startswith(".") for part in item.parts))
+        elif root.is_file():
+            paths.append(root)
+    base = repository_root(config)
+    result, seen = [], set()
     for path in paths:
+        path = path.resolve()
+        if path in seen:
+            continue
+        seen.add(path)
         try:
             count = len(TODO_MARK.findall(path.read_text(encoding="utf-8")))
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             continue
         if count:
-            result.append((path.name, count))
+            try:
+                name = path.relative_to(base / "docs").as_posix()
+            except ValueError:
+                name = path.name
+            result.append((name, count))
     return result
 
 

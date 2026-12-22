@@ -66,6 +66,10 @@ Principy platí už od rozdělení na vrstvy. Kód je jen jejich provedení.
    Nový kontrakt je návrh (`draft`). Zmrazit ho (`frozen`) smí jen koordinátor; agent smí jen požádat
    o změnu (`change_requested`).
 6. Chyba je hodnota, kterou metoda vrací. Přes hranici modulu neletí výjimky a žádná chyba se nezahazuje.
+   Jak se to zapisuje v jazyce projektu, určí `rules.md` (pravidlo C5) jednou pro celý projekt. V jazyce
+   bez typu výsledku (např. Python) je to buď vlastní malý typ výsledku (hodnota, nebo jméno chyby), nebo
+   výjimky jen uvnitř modulu, zachycené na jeho hranici a převedené na pojmenovanou chybu. V návrhu se
+   do `errors` píšou jména chyb, ne způsob předání.
 7. Návrh uvádí testy modulu a body invariantu (`invariant_checks`), které má revizor ověřit.
 
 ### 2.4 Jak se to zapisuje
@@ -88,7 +92,9 @@ Návrh je v repu po úsecích, v souboru `docs/architecture/design/<úsek>.json`
 ```
 
 Příklad je v C++ a s knihovnou `sqlite` jen pro ukázku; `language`, podpisy metod a názvy chyb piš v jazyce
-svého projektu a knihovnu nejdřív zapiš do `docs/libraries.md`.
+svého projektu a knihovnu nejdřív zapiš do `docs/libraries.md`. Tentýž typ v Pythonu by měl
+`"language": "Python 3"`, `"file": "src/store/store.py"` a metodu
+`{"signature": "open(path: Path) -> Result", "purpose": "Otevře úložiště.", "errors": "not_found, corrupted", "thread": "volající"}`.
 
 | Klíč | Význam |
 |---|---|
@@ -121,6 +127,12 @@ píše pomlčku. Volitelná je `@thread` (kde kód běží).
 V jazycích s jiným komentářem stejně: `// @component store`, nebo značky na samostatných řádcích uvnitř
 blokového komentáře či dokumentačního řetězce. Závislost na jiném modulu: `# @depends store, ithaca:core`.
 
+- Hlavičku potřebuje **každý** zdrojový soubor a skript v repu, tedy i testy a pomocné skripty, které
+  v návrhu modulů nejsou. Dej jim vlastní komponentu (např. `tests`, `scripts`) a tu zapiš do
+  `docs/layers.json` (např. `"tests": ["store", "service"]`, `"scripts": []`).
+- Lint ověřuje i opačný směr: závislost uvedená v `@depends`, kterou soubor nepoužívá (neimportuje ji),
+  je varování. Uváděj jen to, co soubor opravdu používá.
+
 **Mapa pro lint (`docs/layers.json`).** Soubor neobsahuje vrstvy, ale povolené závislosti: ke každé komponentě
 (hodnota `@component` v hlavičce souboru, tedy id modulu) vyjmenuje komponenty, na kterých smí záviset.
 Je to opis `depends_on` z návrhu pro nástroj lintu. Žádný příkaz ho negeneruje: zapisuje ho koordinátor
@@ -147,6 +159,9 @@ ho najde sám.
    - **cyklus** mezi moduly,
    - **zakázaný směr** (závislost na vyšší vrstvě),
    - **rozdíl návrhu a kódu** (hrana je jen v jednom z nich).
+   Seznam porušení je v portálu na stránce Plachty (oddíl Porušení). U rozdílu návrhu a kódu znamená
+   `missing` závislost, která je v kódu a v návrhu chybí, a `extra` závislost, která je v návrhu a kód ji
+   (zatím) nemá. Modul navržený, ale ještě nenapsaný, se proto ukáže jako `extra`.
 5. Rozdíl návrhu a kódu se třídí v `docs/deviations.md`: A ještě neimplementováno, B rozhodne koordinátor,
    C kód porušuje návrh a blokuje sloučení.
 6. Po změně návrhu nebo hlavní větve se plachty přegenerují (`project-web/run.sh import`). Revize nad

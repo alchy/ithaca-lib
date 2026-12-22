@@ -21,7 +21,7 @@ Rozsah, platformy, priority a omezení, o kterých rozhodl uživatel. Každý ř
 | C2 | **Vrstvy.** Závislosti vedou jen dolů podle seznamu vrstev v návrhu. Bez cyklů. | `project-web/run.sh check` (návrh), `project-web/run.sh lint` (kód proti `docs/layers.json`), plachty |
 | C3 | **Jedna pravda.** Každá věc se počítá a definuje na jednom místě. Co už umí ithaca-lib nebo jiný modul, se nepíše znovu. | revize hledá druhý výpočet téhož; mapa knihoven |
 | C4 | **Port a adaptér.** Cizí knihovna je jen v adaptéru za rozhraním. | `project-web/run.sh check` (prefixy v `libraries.md`), revize |
-| C5 | **Chyby se nezahazují.** Chyba se vrátí, nebo zaloguje. Žádné prázdné zachycení ani tichý náhradní postup. | revize, testy chybových cest |
+| C5 | **Chyby se nezahazují.** Chyba se vrátí, nebo zaloguje. Žádné prázdné zachycení ani tichý náhradní postup. Jak se chyba předává v jazyce projektu (typ výsledku, nebo výjimka zachycená na hranici modulu): `<doplň>`. | revize, testy chybových cest |
 | C6 | **Logování.** Pevné názvy událostí a polí. V logu nikdy nejsou tajemství ani osobní údaje. | revize, kontrola na tajemství před commitem |
 | C7 | **Testy ke všemu.** Oprava chyby má test, který bez opravy selže. | výsledky testů zapsané generátorem; revize zkouší test vypnutím opravy |
 | C8 | **Jednoduchost.** Žádný mechanismus navíc nad rámec funkce z katalogu. | revize |
