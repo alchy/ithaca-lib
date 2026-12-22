@@ -345,6 +345,13 @@ class DeviceFlow(unittest.TestCase):
         mac.reset_account()
         self.assertEqual(mac.status().registration, "unregistered")
 
+        # Obnova uctu (registrace teze adresy = reset u relay) vytvori NOVY klic uctu; stary se
+        # nikdy neobnovuje (account_init klic vzdy losuje znovu).
+        old_user_key = pc.self_user_key()
+        register(mac, Watch(mac))
+        self.assertEqual(mac.status().registration, "registered")
+        self.assertNotEqual(mac.self_user_key(), old_user_key)
+
         # Log profilu nenese zadne tajemstvi (kody z telefonu) ani e-mail.
         for name in ("pc", "mac"):
             with open(os.path.join(self.profile(name), "ap.log"), encoding="utf-8", errors="replace") as log:
