@@ -504,8 +504,9 @@ Settings Profile::settings() const {
 
 void Profile::releaseFiles() {
     const std::lock_guard<std::mutex> lock(mutex_);
+    // Zamek zustava drzeny (druhe otevreni profilu dal = Busy); soubor zamku jde smazat i drzeny
+    // (POSIX; Windows: sdileni pro mazani a mazani s POSIX semantikou, io::shredFile).
     files_released_ = true;
-    lock_.reset();   // zavre soubor zamku (na Windows drzeny bez sdileni)
 }
 
 bool Profile::filesReleased() const {

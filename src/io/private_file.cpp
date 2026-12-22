@@ -10,6 +10,7 @@
 #include <ithaca/util/utf8_path.h>
 
 #include <filesystem>
+#include <optional>
 #include <system_error>
 #include <vector>
 
@@ -374,6 +375,47 @@ Result<std::vector<uint8_t>> readUnlogged(const std::string& path, size_t max_si
     return data;
 }
 
+#if defined(_WIN32)
+// Smazani jmena souboru. Na NTFS s POSIX semantikou: jmeno zmizi hned, i kdyz soubor jeste nekdo drzi
+// otevreny se sdilenim pro mazani (zamek profilu) - slozka pak jde smazat. Souborovy system bez
+// podpory (FAT, nektere synchronizovane slozky): klasicke smazani, jmeno zmizi az se zavrenim
+// posledniho handle; selze pak az mazani slozky (definovana chyba, nic neceka). false = chyba v `code`.
+bool deleteName(const std::wstring& wide, DWORD& code) {
+    struct DispositionInfoEx {
+        ULONG Flags;
+    };
+    constexpr ULONG kDispositionDelete = 0x1;            // FILE_DISPOSITION_FLAG_DELETE
+    constexpr ULONG kDispositionPosixSemantics = 0x2;    // FILE_DISPOSITION_FLAG_POSIX_SEMANTICS
+    const auto kDispositionInfoEx = static_cast<FILE_INFO_BY_HANDLE_CLASS>(21);   // FileDispositionInfoEx (Windows 10 1607+)
+    const HANDLE handle = CreateFileW(wide.c_str(), DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                      OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) {
+        code = GetLastError();
+        return false;
+    }
+    DispositionInfoEx posix{kDispositionDelete | kDispositionPosixSemantics};
+    bool deleted = SetFileInformationByHandle(handle, kDispositionInfoEx, &posix, sizeof(posix)) != 0;
+    if (!deleted) {
+        code = GetLastError();
+        if (code == ERROR_INVALID_PARAMETER || code == ERROR_NOT_SUPPORTED || code == ERROR_INVALID_FUNCTION) {
+            FILE_DISPOSITION_INFO legacy{};
+            legacy.DeleteFile = TRUE;
+            deleted = SetFileInformationByHandle(handle, FileDispositionInfo, &legacy, sizeof(legacy)) != 0;
+            if (!deleted) code = GetLastError();
+        }
+    }
+    CloseHandle(handle);
+    return deleted;
+}
+
+// Velikost souboru bez otevreni (FILE_ATTRIBUTE_* a velikost z adresare); nullopt = nejde zjistit.
+std::optional<uint64_t> sizeByPath(const std::wstring& wide) {
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    if (!GetFileAttributesExW(wide.c_str(), GetFileExInfoStandard, &data)) return std::nullopt;
+    return (static_cast<uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+}
+#endif
+
 Status shredUnlogged(const std::string& path) {
     const std::vector<uint8_t> zeros(kShredChunkSize, 0);
     std::string overwrite_error;
@@ -393,7 +435,9 @@ Status shredUnlogged(const std::string& path) {
                 (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
                 return error;
             }
-            overwrite_error = error.message;
+            // Prazdny soubor (napr. drzeny zamek) nema co prepsat: jen se smaze.
+            const std::optional<uint64_t> size = sizeByPath(wide);
+            if (!size.has_value() || *size != 0) overwrite_error = error.message;
         } else {
             const Status regular = checkRegularHandle(file.handle, path);
             if (!regular.ok()) return regular;   // odkaz ani slozka se nemazou
@@ -410,8 +454,9 @@ Status shredUnlogged(const std::string& path) {
             if (!ok) overwrite_error = "cannot overwrite " + path + ": " + systemError(GetLastError());
         }
     }
-    if (!DeleteFileW(wide.c_str())) {
-        const std::string delete_error = "cannot delete " + path + ": " + systemError(GetLastError());
+    DWORD delete_code = 0;
+    if (!deleteName(wide, delete_code)) {
+        const std::string delete_error = "cannot delete " + path + ": " + systemError(delete_code);
         return ioError(overwrite_error.empty() ? delete_error : overwrite_error + "; " + delete_error);
     }
 #else
@@ -503,9 +548,11 @@ Result<std::unique_ptr<FileLock>> FileLock::acquire(const std::string& path) {
     std::unique_ptr<FileLock> lock(new FileLock());
     lock->path_ = path;
 #if defined(_WIN32)
-    // Vyhradni otevreni (zadne sdileni): druhe otevreni skonci chybou sdileni, dokud handle zije.
-    const HANDLE handle = CreateFileW(util::u8path(path).wstring().c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS,
-                                      FILE_ATTRIBUTE_NORMAL, nullptr);
+    // Vyhradni otevreni: sdileni jen pro mazani. Druhe otevreni (cteni / zapis) skonci chybou sdileni,
+    // dokud handle zije; soubor zamku ale jde smazat (shredFile s POSIX semantikou), takze slozku
+    // profilu jde smazat i se drzenym zamkem - stejne jako na POSIX (wipe, kanon S06 bod 7K).
+    const HANDLE handle = CreateFileW(util::u8path(path).wstring().c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_DELETE,
+                                      nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (handle == INVALID_HANDLE_VALUE) {
         const DWORD code = GetLastError();
         if (code == ERROR_SHARING_VIOLATION || code == ERROR_LOCK_VIOLATION) {

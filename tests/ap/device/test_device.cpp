@@ -16,6 +16,8 @@
 #include <ithaca/ap/secure/seal.h>
 #include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/software_device_keys.h>
+#include <ithaca/io/private_file.h>
+#include <ithaca/util/utf8_path.h>
 
 #include <filesystem>
 #include <memory>
@@ -124,10 +126,21 @@ TEST_CASE("device: releaseProfileFiles pusti zamek a soubor logu; zapisy pak def
     CHECK(connected.code == ErrorCode::InvalidArgument);
     CHECK(connected.message.find("released") != std::string::npos);
     CHECK(first->status().settings.name == "PC-pred");
-    // Zamek je pusteny: slozku jde znovu otevrit (a na Windows smazat) jeste za zivota prvniho objektu.
+    // Zamek zustava drzeny: druhe otevreni behem mazani profilu = Busy.
     {
-        const std::unique_ptr<device::Device> second = openDevice(dir.str());
-        CHECK(second->status().settings.name == "PC-pred");
+        device::Device::Options options;
+        options.directory = dir.str();
+        const Result<std::unique_ptr<device::Device>> second = device::Device::open(options);
+        REQUIRE_FALSE(second.ok());
+        CHECK(second.error().code == ErrorCode::Busy);
+    }
+    // Soubor zamku i log jdou smazat s drzenym zamkem (jako krok wipe runtime.profile; na Windows
+    // sdileni pro mazani a POSIX semantika).
+    for (const char* name : {"ap.lock", "ap.log"}) {
+        const std::filesystem::path file = dir.path / name;
+        REQUIRE(std::filesystem::exists(file));
+        CHECK(io::shredFile(util::u8str(file)).ok());
+        CHECK_FALSE(std::filesystem::exists(file));
     }
     first.reset();
 }

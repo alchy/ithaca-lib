@@ -427,8 +427,9 @@ public:
     Status deleteHardwareKeys();
     // Uvolni soubory profilu, aby aplikace mohla slozku profilu smazat i tam, kde otevrene soubory
     // smazat nejde (Windows; wipe). Zavre soubor logu profilu (vlastni logger z Options::log_to_profile
-    // zustava platny, jen uz nepise do souboru; logger predany v Options::logger se nemeni) a pusti
-    // zamek profilu. Potom zapisy do profilu (setSetting a dalsi) a connect() vrati InvalidArgument
+    // zustava platny, jen uz nepise do souboru; logger predany v Options::logger se nemeni). Zamek
+    // profilu zustava drzeny az do zniceni Device (druhe otevreni profilu = Busy); jeho soubor jde smazat
+    // (io::shredFile, na Windows s POSIX semantikou). Potom zapisy do profilu (setSetting a dalsi) a connect() vrati InvalidArgument
     // "the profile files were released"; cteni (settings, state) vraci posledni stav v pameti.
     // Otevrene relace bezi dal, seznam zarizeni, ktery prinesou, se uz neulozi. deleteHardwareKeys
     // funguje dal. Idempotentni. Jen bez spojeni a ne soubezne s connect().

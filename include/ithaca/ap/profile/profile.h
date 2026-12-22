@@ -179,8 +179,9 @@ public:
     Status forgetServicePin();
 
     // ---- Uvolneni souboru (add-only) ----
-    // Pusti zamek profilu, aby slozku profilu slo smazat i tam, kde otevrene soubory smazat nejde
-    // (Windows). Potom kazdy zapis (setSetting, storeAccount, storeDeviceList, setAccountLost,
+    // Profil prestane zapisovat: soubory profilu se budou mazat (wipe). Zamek profilu zustava drzeny
+    // (druhe otevreni = Busy); jeho soubor jde smazat i drzeny (na Windows sdileni pro mazani a
+    // io::shredFile s POSIX semantikou). Potom kazdy zapis (setSetting, storeAccount, storeDeviceList, setAccountLost,
     // clearAccount, pinServiceKey, forgetServicePin) vrati InvalidArgument "the profile files were
     // released" a nic nezapise; cteni vraci posledni stav v pameti. Idempotentni. Vlakno: libovolne.
     void releaseFiles();
