@@ -1,0 +1,41 @@
+# Audit větším modelem
+
+Souhrnná revize hotového celku v projektu {{TITLE}}. Doplňuje revize jednotlivých změn podle
+`review-manifest.md`, nenahrazuje je. Záznamy auditu jsou v deníku portálu pod úlohou `audit-<milník>`
+a zobrazují se na této stránce.
+
+## Kdy
+
+- Na konci každého milníku (bývá na konci fáze), nad sloučeným stavem hlavní větve.
+- Před vydáním.
+
+## Jak
+
+1. Audit je jen pro čtení. Auditor nic neopravuje.
+2. Auditor dostane: commit hlavní větve, katalog funkcí, návrh a plachty, registr odchylek, seznam
+   „Rozhodnuto“ z manifestu revizí a akceptační scénář milníku. Známé odchylky nehlásí znovu.
+3. Auditor prochází oblasti z tabulky níže a u každé napíše, co zkontroloval a co ne.
+4. Nálezy zapisuje jako `findings` s kódem `AUD<číslo auditu>-<pořadí>` (jiná předpona než nálezy úseků, aby
+   bylo vidět, že pocházejí z auditu), do úseku modulu, kterého se týkají, s prioritou, místem, scénářem
+   a navrženým testem. U každého uvede jistotu: potvrzeno, věrohodné, neověřeno.
+5. Verdikt: **GO**, **GO s podmínkami** nebo **NO-GO**. Kritické a vysoké nálezy blokují milník.
+6. Opravy ověřuje jiný agent než ten, kdo opravoval. Stav nálezu `verified` zapisuje jen on.
+
+## Oblasti
+
+| Oblast | Otázky |
+|---|---|
+| Cíle | Dělá celek to, co říká katalog funkcí? Je něco „hotové“ jen ve větvi nebo bez volajícího? |
+| Architektura | Odpovídá kód návrhu a vrstvám? Jsou odchylky v registru? |
+| Nabobtnání | Je v kódu mechanismus navíc, duplicitní výpočet nebo mrtvý kód? |
+| Chyby a logování | Je každá chybová cesta zachycená a zalogovaná bez tajemství? |
+| Bezpečnost a souběh | Hranice důvěry, vstupy zvenčí, sdílený stav, pořadí zámků. |
+| Testy a brány | Běžely testy nad tímto commitem? Kolik jich bylo? Co se přeskočilo? |
+| Dokumentace | Odpovídá kódu? Dá se podle ní pracovat? |
+
+## Akceptační scénář milníku
+
+Pro každý milník tabulka kroků s tím, co musí být vidět. Co dnes spustit nejde, se uvede výslovně.
+
+| Kdo | Krok | Co musí být vidět | Důkaz (log, test, snímek) |
+|---|---|---|---|

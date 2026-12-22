@@ -7,12 +7,16 @@ Pouzivaji ho agenti i koordinator misto curl:
     python3 orchestrator/client.py post api-items section=legacy kind=risk title="..." text=@soubor.md
     python3 orchestrator/client.py patch backlog 3 status=done
     python3 orchestrator/client.py state [key value]
+    python3 orchestrator/client.py meta                          # zdroje, pole, povolene hodnoty, projekt
     python3 orchestrator/client.py wait --since-id 12 --timeout 600   # ceka na zapis uzivatele z webGUI
 
 Hodnota "@cesta" se nacte ze souboru (dlouhe texty). Adresa: promenna ITHACA_ORCH_URL,
 jinak soubor orchestrator_data/port, jinak se zkusi 7277 a 7278.
 Ochrana pred zapisem do ciziho projektu: je-li nastavena ITHACA_ORCH_PROJECT (nazev projektu),
 klient pred kazdym zapisem overi meta.project.title serveru a pri neshode skonci chybou.
+Projekt s konfiguraci nastavi ITHACA_ORCH_CONFIG=<cesta k project.json>: adresa je pak
+http://127.0.0.1:<port z konfigurace> a nazev projektu se bere z konfigurace; zadne porty se nezkousi.
+ITHACA_ORCH_URL a ITHACA_ORCH_PROJECT maji prednost, jsou-li nastavene.
 
 @component orchestrator
 @purpose Klient REST API pro prikazovou radku (agenti a koordinator).
@@ -51,11 +55,34 @@ def http(method, url, payload=None, actor="agent"):
         return 0, {"error": f"server neodpovida: {exc}"}
 
 
+def project_config():
+    """Nazev a port z ITHACA_ORCH_CONFIG (project.json); None bez promenne, chyba pri necitelnem souboru."""
+    path = os.environ.get("ITHACA_ORCH_CONFIG")
+    if not path:
+        return None
+    try:
+        raw = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+        title, port = raw["title"], raw["port"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        sys.exit(f"CHYBA: ITHACA_ORCH_CONFIG={path}: nelze precist 'title' a 'port': {exc}")
+    if not isinstance(title, str) or isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+        sys.exit(f"CHYBA: ITHACA_ORCH_CONFIG={path}: 'title' musi byt text a 'port' cislo 1..65535")
+    return {"title": title.strip(), "port": port}
+
+
 def base_url():
     """Najde bezici orchestrator."""
     env = os.environ.get("ITHACA_ORCH_URL")
     if env:
         return env.rstrip("/")
+    config = project_config()
+    if config:
+        # S konfiguraci projektu se nikdy nezkousi cizi porty: bud bezi portal projektu, nebo nic.
+        url = f"http://127.0.0.1:{config['port']}"
+        status, data = http("GET", url + "/api/state")
+        if status == 200 and "port" in data:
+            return url
+        sys.exit(f"CHYBA: portal projektu '{config['title']}' na {url} nebezi. Spust ho skriptem projektu (run.sh start).")
     candidates = []
     port_file = ROOT / "orchestrator_data" / "port"
     if port_file.exists():
@@ -77,7 +104,11 @@ def parse_pairs(pairs):
             sys.exit(f"CHYBA: ocekavam klic=hodnota, dostal jsem: {pair}")
         key, value = pair.split("=", 1)
         if value.startswith("@"):
-            value = Path(value[1:]).read_text(encoding="utf-8")
+            # Cesta je relativni k aktualni slozce, nebo absolutni; obsah souboru se ulozi do zaznamu.
+            try:
+                value = Path(value[1:]).expanduser().read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                sys.exit(f"CHYBA: {key}=@{value[1:]}: soubor nelze precist ({exc}); nic nezapsano")
         # Cislo jen kdyz hodnota cislem je: findings.priority je text (high), backlog.priority cislo.
         is_number = value.lstrip("-").isdigit()
         result[key] = int(value) if key in INT_FIELDS and is_number else value
@@ -86,7 +117,7 @@ def parse_pairs(pairs):
 
 def verify_project(url):
     """Pred zapisem: server musi patrit projektu z ITHACA_ORCH_PROJECT (bez promenne se nekontroluje)."""
-    expected = os.environ.get("ITHACA_ORCH_PROJECT")
+    expected = os.environ.get("ITHACA_ORCH_PROJECT") or (project_config() or {}).get("title")
     if not expected:
         return
     status, meta = http("GET", url + "/api/meta")
@@ -142,6 +173,8 @@ def main():
 
     if command == "summary":
         finish(*http("GET", url + "/api/summary"))
+    elif command == "meta":
+        finish(*http("GET", url + "/api/meta"))
     elif command == "state":
         if len(rest) == 2:
             verify_project(url)

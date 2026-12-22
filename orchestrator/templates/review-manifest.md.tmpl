@@ -1,0 +1,87 @@
+# Manifest revizí
+
+Jak se v projektu {{TITLE}} kontroluje každá změna. Verze manifestu: 1. Záznamy revizí jsou v deníku portálu
+pod úlohou `review-<datum>-<předmět>` a zobrazují se na této stránce.
+
+## 1. Dva stupně
+
+| Stupeň | Kdo | Co hledá | Kdy |
+|---|---|---|---|
+| Čtení malým modelem | nezávislý čtenář, malý model | co je nesrozumitelné, co chybí, co si odporuje, neošetřené chyby, nelogované stavy | každá změna před sloučením |
+| Cílená revize větším modelem | větší model | souběh, bezpečnost, hranice modulů, co zbylo po kolech malého modelu | po vyčerpání kol; vždy u souběžného a bezpečnostního kódu |
+
+Malý model se ptá „pochopil bych to a dokázal podle toho pracovat?“. Najde levně místa, kterým další
+vývojář neporozumí. Hloubku, kterou nemá, doplní větší model.
+
+## 2. Pravidla jednoho kola
+
+1. **Jeden předmět, jeden čtenář.** Každý čtenář dostane samostatné zadání a neví o ostatních ani o historii práce.
+   Zadání obsahuje: roli, ve které čte; přesné cesty souborů; commit; tento manifest; zákaz číst cokoli jiného;
+   požadovaný tvar výstupu (bod 5).
+2. **Zmrazený commit.** Kolo běží nad jedním commitem, jehož hash je v zadání i v záznamu. Během kola se
+   předmět nemění. Necommitnutá změna se nereviduje: autor ji nejdřív commitne do své větve.
+3. **Jen předepsané vstupy** (tabulka níže) a tento manifest. Čtenář dokumentace nečte kód.
+4. **Čerstvé podklady.** Před kolem se přegenerují stránky modulů a plachty (`project-web/run.sh import`) a mapa kódu. Kolo nad zastaralými
+   nebo neúplnými podklady je neplatné a nepočítá se.
+5. **Výstup čtenáře:** verdikt `bez výhrad`, `s výhradami` nebo `nerozumím`; výhrady se závažností a místem;
+   povinný oddíl **„Co jsem hádal“**. Závažnosti:
+   - **blokující**: podle předmětu nejde pracovat, nebo vede k chybě (u kódu: chyba chování, ztracená chyba,
+     porušení návrhu);
+   - **důležitá**: pracovat jde, ale hrozí omyl;
+   - **drobná**: formulace, překlep, pohodlí.
+
+   Když se z výhrady stane nález (`findings`), blokující odpovídá prioritě `critical` nebo `high`, důležitá
+   `medium`, drobná `low`. Stejně se čte `severity` u zpětné vazby.
+6. **Ověření výhrad.** Každou výhradu ověří řešitel v kódu nebo v dokumentu, než ji opraví. Mylná výhrada
+   se zapíše jako mylná s důvodem.
+7. **Po kole:** oprava, commit, záznam v deníku (`task=review-<datum>-<předmět>`, stav `done`): commit, verze
+   manifestu, co se našlo, co se opravilo, co se vědomě nechalo být a proč.
+   Skutečná chyba v kódu se navíc založí jako nález (`findings`) s kódem úseku.
+8. **Další kolo** dělají noví čtenáři. Dostanou seznam výhrad z minulého kola, kontrolují opravy a hledají,
+   co opravy rozbily.
+
+## 3. Strop kol a zastavení
+
+| Předmět | Nejvýš kol |
+|---|---|
+| Běžný kód a dokumentace | 2 |
+| Kritické části (bezpečnost, souběh, data uživatele) | 4 |
+
+Kola končí dřív, když kolo nepřinese žádnou blokující výhradu. Co zbude po posledním kole, řeší cílená
+revize větším modelem nebo úkol v backlogu s důvodem.
+
+**Co brání sloučení:** každá ověřená blokující výhrada, dokud není opravená. Důležitá výhrada se opraví,
+nebo dostane úkol v backlogu s důvodem, proč se odkládá. Drobné nebrání. Verdikt `nerozumím` znamená, že
+předmět se vrací autorovi celý.
+
+Který model je „malý“ a který „větší“, určuje `rules.md`, kapitola 4.
+
+## 4. Druhy kontrol a jejich vstupy
+
+| Druh | Předmět | Vstupy čtenáře | Otázky |
+|---|---|---|---|
+| R1 dokumentace | návod, pravidla, plán | dokument, slovníček | Dokázal bych podle toho pracovat? Co je nejasné? Co chybí? |
+| R2 návrh | návrh modulu, kontrakt | návrh, slovníček, plachta úseku, mapa vrstev | Vím, co modul dělá a na čem závisí? Odporuje si něco? |
+| R3 kód | změna kódu | rozdíl commitu, stránka modulu, kontrakt, slovníček, popis od autora | Odpovídá kód návrhu? Jsou chyby zachycené a logované? Chybí test? |
+| R4 převzatý kód | soubor převzatý odjinud | soubor, popis autora (co dělá, proč převzat, co změněno) | Souhlasí popis s kódem? Sedí soubor do svého modulu a vrstvy? |
+
+## 5. Co spouští kterou kontrolu
+
+| Událost | Kontrola |
+|---|---|
+| Nový nebo změněný dokument pro agenty | R1 |
+| Nový nebo změněný návrh modulu či kontraktu | R2, po změně znovu jen změněná část |
+| Commit s kódem připravený ke sloučení | R3, u souběžného a bezpečnostního kódu i větší model |
+| Převzatý soubor | R4 |
+
+## 6. Mutační ověření testů
+
+Nový test se ověří tak, že se kontrolovaná část kódu vypne. Test musí selhat. Test, který projde i bez
+opravy, nic nedokazuje.
+
+## Rozhodnuto
+
+Rozhodnutí, která čtenáři nemají hlásit znovu.
+
+| Datum | Rozhodnutí | Kdo rozhodl |
+|---|---|---|

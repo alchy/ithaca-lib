@@ -164,7 +164,7 @@ Pomocné funkce CMake pro aplikace popisuje
 | `cmake/` | volby, cíle cizích knihoven, pomocné funkce |
 | `docs/` | návrh, stránky API, závazné formáty a protokoly, mapa kódu |
 | `tools/` | mapa kódu a lint vrstev (`codemap.py`), referenční generátor formátů ap (`tools/ap/`) |
-| `python/`, `orchestrator/`, `examples/` | moduly Pythonu (`ithaca_artifact` pro artefakty, `ap` nad C API protokolu), orchestrátor agentů (není součástí knihovny), ukázky |
+| `python/`, `orchestrator/`, `examples/` | moduly Pythonu (`ithaca_artifact` pro artefakty, `ap` nad C API protokolu), orchestrátor agentů (není součástí knihovny; zprovoznění v jiném repozitáři: [orchestrator/README.md](orchestrator/README.md)), ukázky |
 
 ## Pro toho, kdo knihovnu mění
 

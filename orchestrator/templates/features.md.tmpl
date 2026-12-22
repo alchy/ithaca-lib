@@ -1,0 +1,28 @@
+# Cíle a funkce
+
+Katalog toho, co má projekt {{TITLE}} umět. Zdroj pravdy je tento soubor, portál ho jen zobrazuje
+(záložka „Cíle a funkce“). Katalog mění koordinátor po rozhodnutí uživatele.
+
+**Cíle.** Doplň 3–7 vět: čeho má projekt dosáhnout a pro koho.
+
+**Ne-cíle.** Doplň, co projekt záměrně neřeší.
+
+**Co by bylo selhání, i kdyby vše běželo.** Doplň 2–3 věty.
+
+**Jak zapsat funkci.** Nadpis `## <ID> · <název>`, kde ID je z velkých písmen a číslic oddělených
+pomlčkou (např. `APP-ONB-01`). Pod ním řádky `Aplikace`, `Oblast`, `Verze`, `Platformy`, `Moduly`, `Stav`
+a `Kritérium`; zbytek je popis. `Stav` smí být jen `planned`, `in_progress`, `blocked` nebo `later`.
+Stavy „hotovo“ a „ověřeno“ se nepíšou: portál je odvodí z výsledků testů a bran s `feature_id`.
+Jiný nadpis první nebo druhé úrovně funkci ukončí, proto je tento úvod psaný bez nadpisů.
+
+## BASE-SETUP-01 · Zázemí projektu
+Aplikace: zazemi
+Oblast: rizeni
+Verze: v1.0
+Platformy: dev
+Moduly:
+Stav: in_progress
+Kritérium: Portál běží, `project-web/run.sh check` skončí bez varování a první brána má výsledek zapsaný generátorem.
+
+Projekt má portál, pravidla, slovníček, mapu vrstev a návrh modulů dřív, než vznikne první kód.
+Tuto funkci po dokončení zázemí ponech jako doklad a další funkce přidávej pod ni.

@@ -20,4 +20,13 @@ assert.strictEqual(logic.dataChanged(null, 0), true);
 assert.strictEqual(logic.detailsKey("Nálezy a opravy (12)"), "Nálezy a opravy");
 assert.strictEqual(logic.detailsKey(" Úkoly "), "Úkoly");
 assert.strictEqual(logic.draftKey(["backlog", "", "card-3", "TEXTAREA", "Odpověď", 0]), "backlog||card-3|TEXTAREA|Odpověď|0");
+
+// Radek zahlavi o pracovisti: repozitar, slozka, vetev @ commit, aplikace s portem a znackou behu.
+assert.strictEqual(logic.workplaceLine(null), "");
+assert.strictEqual(logic.workplaceLine({ repository: null, folder: null, branch: null, commit: null, applications: [] }), "");
+assert.strictEqual(
+  logic.workplaceLine({ repository: "demo", folder: "/work/demo", branch: "main", commit: "abc1234",
+    applications: [{ name: "api", port: 8080, listening: true }, { name: "web", port: 5173, listening: false }] }),
+  "demo · /work/demo · main @ abc1234 · api :8080 ● · web :5173 ○");
+assert.strictEqual(logic.workplaceLine({ repository: "demo", folder: "/work/demo", branch: null, commit: "abc1234" }), "demo · /work/demo · abc1234");
 console.log("refresh.js: OK");

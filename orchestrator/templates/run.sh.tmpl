@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# @component project-web
+# @purpose Ovladani portalu projektu: sluzba, klient, import navrhu a kontrola kostry.
+# @depends -
+#
+# Pouziti: {{WEB_DIR}}/run.sh <prikaz>
+#   start | stop | restart | status | open | run   sluzba portalu
+#   client <prikaz klienta>     zapis a cteni (summary, list, get, post, patch, state, meta, wait)
+#   import                      nahraje navrh architektury a faze z repa, pregeneruje plachty
+#   check                       zkontroluje konfiguraci a dokumenty kostry; chyba = nenulovy kod
+#   lint                        zkontroluje hlavicky zdrojovych souboru a zavislosti podle docs/layers.json
+#   junit "<beh>" <usek> <xml|slozka> [--feature ID --platform P --command "…"]
+#                               generator: zapise vysledky testu z JUnit XML a branu tests
+#   backup [cil]                konzistentni kopie dat portalu
+#   doctor                      vypise, co na stroji chybi
+#   help                        tato napoveda
+#
+# Knihovna ithaca-lib se hleda v tomto poradi: promenna ITHACA_LIB, cesta v souboru {{WEB_DIR}}/.ithaca-lib
+# (v teto pracovni slozce, pak v hlavnim checkoutu; soubor zapise init a neni v gitu), deps/ithaca-lib
+# v teto pracovni slozce, deps/ithaca-lib v hlavnim checkoutu, ../ithaca-lib vedle hlavniho checkoutu.
+# Data portalu jsou v hlavnim checkoutu ({{WEB_DIR}}/.data), spolecna pro vsechny worktree;
+# jinou slozku urci promenna ORCH_DATA_DIR.
+# Skript musi bezet i ve starem bash 3.2 na macOS.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG="$HERE/project.json"
+REPO="$(cd "$HERE/{{WEB_TO_ROOT}}" && pwd)"
+
+fail() { echo "CHYBA: $1" >&2; [ -n "${2:-}" ] && echo "  Reseni: $2" >&2; exit 1; }
+
+# Hlavni checkout: rodic spolecneho adresare gitu. Bez gitu tato pracovni slozka.
+MAIN="$REPO"
+if COMMON="$(git -C "$REPO" rev-parse --git-common-dir 2>/dev/null)"; then
+  case "$COMMON" in /*) ;; *) COMMON="$REPO/$COMMON" ;; esac
+  MAIN="$(cd "$COMMON/.." && pwd)"
+fi
+
+# Cesta ke knihovne zapsana pri zalozeni (jeden radek); soubor je mistni, neni v gitu.
+saved_library() { [ -f "$1" ] && head -n 1 "$1" || true; }
+
+LIB=""
+for candidate in "${ITHACA_LIB:-}" "$(saved_library "$HERE/.ithaca-lib")" "$(saved_library "$MAIN/{{WEB_DIR}}/.ithaca-lib")" \
+                 "$REPO/deps/ithaca-lib" "$MAIN/deps/ithaca-lib" "$MAIN/../ithaca-lib"; do
+  if [ -n "$candidate" ] && [ -f "$candidate/orchestrator/server.py" ]; then
+    LIB="$(cd "$candidate" && pwd)"
+    break
+  fi
+done
+[ -n "$LIB" ] || fail "nenasel jsem ithaca-lib" "zapis cestu ke knihovne do {{WEB_DIR}}/.ithaca-lib, nastav ITHACA_LIB=<cesta>, nebo pridej submodul deps/ithaca-lib"
+
+export ORCH_DATA_DIR="${ORCH_DATA_DIR:-$MAIN/{{WEB_DIR}}/.data}"
+export ITHACA_ORCH_CONFIG="$CONFIG"
+PROVISION="$LIB/orchestrator/provision.py"
+
+command="${1:-help}"
+[ "$#" -gt 0 ] && shift
+case "$command" in
+  start|stop|restart|status|open|run)
+    exec "$LIB/orchestrator-run.sh" --project "$CONFIG" "$command" ;;
+  client)
+    exec python3 "$LIB/orchestrator/client.py" "$@" ;;
+  import)
+    exec python3 "$PROVISION" import --project "$CONFIG" --data-dir "$ORCH_DATA_DIR" --library "$LIB" "$@" ;;
+  check)
+    exec python3 "$PROVISION" check --project "$CONFIG" "$@" ;;
+  lint)
+    # Bez mapy vrstev se kontroluji jen hlavicky; s ni i povolene zavislosti. Slozka portalu, deps,
+    # docs a cizi kod se nekontroluji (jmeno kterekoli casti cesty).
+    EXCLUDE="{{LINT_EXCLUDE}}"
+    if [ "$(tr -d ' \n\t' < "$REPO/docs/layers.json" 2>/dev/null)" = "{}" ] || [ ! -f "$REPO/docs/layers.json" ]; then
+      exec python3 "$LIB/tools/codemap.py" --root "$REPO" --lint --exclude "$EXCLUDE" "$@"
+    fi
+    exec python3 "$LIB/tools/codemap.py" --root "$REPO" --lint --layers "$REPO/docs/layers.json" --exclude "$EXCLUDE" "$@" ;;
+  junit)
+    [ "$#" -ge 3 ] || fail "junit potrebuje: \"<beh>\" <usek> <soubor.xml nebo slozka>" "{{WEB_DIR}}/run.sh help"
+    run_name="$1"; section_name="$2"; shift 2
+    exec python3 "$PROVISION" junit --project "$CONFIG" --run "$run_name" --section "$section_name" "$@" ;;
+  backup)
+    exec python3 "$PROVISION" backup --project "$CONFIG" --data-dir "$ORCH_DATA_DIR" "$@" ;;
+  doctor)
+    exec python3 "$PROVISION" doctor ;;
+  help|-h|--help)
+    sed -n '/^# Pouziti/,/^set -euo/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//'
+    echo "knihovna: $LIB"
+    echo "data: $ORCH_DATA_DIR" ;;
+  *)
+    fail "neznamy prikaz: $command" "{{WEB_DIR}}/run.sh help" ;;
+esac

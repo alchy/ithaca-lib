@@ -1,0 +1,135 @@
+# Doporučená sada kontrol
+
+Sada kontrol pro projekt {{TITLE}}, sestavená z praxe projektů, které portál používají. Koordinátor ji
+přizpůsobí: co projekt nepoužije, škrtne s důvodem; co přidá, zapíše sem. Zásada je jedna: výsledek
+kontroly zapisuje nástroj nebo nezávislý revizor, ne autor práce.
+
+## 1. Přehled: kdy která kontrola běží
+
+| Kdy | Kontrola | Blokuje |
+|---|---|---|
+| Před každým commitem | brána commitu (kap. 2) | commit |
+| Průběžně na nových commitech agentů | hlídání architektury (kap. 3) | sloučení při porušení kategorie C |
+| Před sloučením do hlavní větve | brány modulu (kap. 4), revize (kap. 5), postup sloučení (kap. 6) | sloučení |
+| Na konci etapy nebo vlny | brána vlny (kap. 7) | další vlnu |
+| Na konci milníku | audit a akceptační scénář (kap. 8) | milník |
+| Před vydáním | brány projektu (kap. 9) | vydání |
+
+## 2. Brána commitu
+
+Rychlé kontroly, které musí projít před každým commitem. První dvě dodává kostra; zbylé si projekt doplní
+podle svého jazyka a nástrojů a spojí je s nimi do jednoho skriptu (`<doplň>`), aby šla brána pustit
+jedním příkazem.
+
+| Kontrola | Co ověřuje | Příkaz |
+|---|---|---|
+| Kostra a dokumenty | konfigurace, katalog funkcí, slovníček, návrh, vrstvy, mapa knihoven bez varování | `project-web/run.sh check` |
+| Hlavičky a vrstvy | každý soubor má hlavičku; závislosti odpovídají `docs/layers.json` | `project-web/run.sh lint` |
+| Testy změněného modulu | projdou a jejich počet není nula | `<doplň>` |
+| Tajemství | v rozdílu commitu nejsou hesla, klíče, tokeny ani skutečná jména serverů | `<doplň>` |
+| Cesty | nic neodkazuje mimo repo ani do dočasné složky | `<doplň>` |
+
+## 3. Hlídání architektury
+
+- Návrh proti kódu: architektura z kódu se generuje a porovná s návrhem. Plachty hlásí cykly, zakázané
+  směry a rozdíly. Plachty i seznam porušení vznikají při `project-web/run.sh import` a potřebují graphviz
+  (`dot`); bez něj import krok vynechá a porušení se nehlídají.
+- Rozdíly se třídí v `docs/deviations.md` (A, B, C). Porušení kategorie C blokuje sloučení.
+- Koordinátor to pouští v kratším intervalu ze svých pravidelných kroků (`portal-agents.md`, kapitola 16; délku intervalu určuje kapitola 0)
+  na hlavní větvi a na větvích s novými commity.
+- Než se číslo z nástroje použije jako měřítko, ověř, co přesně měří. Název metriky může slibovat něco jiného.
+
+## 4. Brány modulu
+
+Stav zapisuje generátor z výstupu nástroje, s commitem a časem. Kostra dodává jeden: `project-web/run.sh junit
+"<běh>" <úsek> <soubor JUnit XML nebo složka>` zapíše výsledky testů po sadách a jednu bránu `tests` pro daný úsek (nula vykonaných testů
+je neúspěch, přeskočené testy „částečně“). Bránu po jednotlivých modulech zapíše generátor projektu
+s polem `module_id`. Zpět je přečteš `project-web/run.sh client list gates` a
+`project-web/run.sh client list test-results`; v portálu jsou na stránce úseku (Brány, Testy). JUnit XML umí vydat většina testovacích nástrojů. Ostatní brány
+z tabulky zapisují generátory, které si projekt doplní stejným způsobem (zápis `gates` s polem `source`).
+
+| Brána | Prošla, když |
+|---|---|
+| Sestavení | modul se přeloží z čistého stavu na všech cílových platformách, které jdou ověřit |
+| Testy | proběhly nad tímto commitem, počet je nenulový, nic se nepřeskočilo bez zapsaného důvodu |
+| Lint | hlavičky a vrstvy bez chyb |
+| Shoda s návrhem | modul má v kódu typy a metody podle návrhu; rozdíly jsou v registru odchylek |
+| Chyby a logování | chybové cesty mají test; v logu nejsou tajemství |
+| Shoda GUI (má-li modul obrazovky) | každá obrazovka × platforma má snímek a verdikt shody s mockupem |
+
+Platforma, kterou nejde ověřit, se neoznačí jako prošlá. Zapíše se jako neověřená a má úkol, kdy se ověří.
+
+## 5. Revize změny
+
+Podle `docs/review-manifest.md`: čtení malým modelem v kolech nad zmrazeným commitem, potom cílená revize
+větším modelem. Navíc:
+
+- Souběžný kód běží i pod nástrojem na hledání souběhů, práce s pamětí pod nástrojem na hledání chyb paměti.
+- Test, který se blíží časovému limitu, se zrychlí nebo dostane vlastní limit. Pád na limit vypadá jako
+  náhodná chyba.
+- Nový test se ověří vypnutím kontrolované části kódu (musí selhat).
+- Příklady v dokumentaci se překládají a spouštějí.
+
+## 6. Postup sloučení do hlavní větve
+
+Dělá jen koordinátor, v tomto pořadí:
+
+1. sloučení s aktuální hlavní větví,
+2. sestavení z čistého stavu a všechny testy,
+3. kontrola na tajemství,
+4. push a ověření, že proběhl,
+5. v portálu: nový výsledek testů s commitem, uzavření souvisejících úkolů a nálezů, úprava fáze,
+6. přegenerování plachet a stránek modulů.
+
+Nástroj pro commit smí pushnout jen větev, na které stojí. Do hlavní větve jen z hlavní větve.
+
+## 7. Brána vlny
+
+Dva nezávislí recenzenti na větším modelu (kdo to je, říká `rules.md`, kapitola 4) pracují paralelně a
+neznají výstup toho druhého. Oblast b) zadají čtenáři na malém modelu podle `review-manifest.md`.
+Koordinátor výstupy porovná: shoda obou znamená potvrzeno, jinak rozhodne koordinátor.
+
+| Oblast | Otázka |
+|---|---|
+| a) Nabobtnání | Přibyl mechanismus navíc, duplicita nebo mrtvý kód? |
+| b) Porozumění | Rozumí malý model dokumentaci a kódu bez dalšího kontextu? |
+| c) Principy | Drží vrstvy, jedna pravda, port a adaptér, chyby jako hodnoty? |
+| d) Bezpečnost, stabilita, logování | Hranice důvěry, souběh, chybové cesty, obsah logů. |
+
+Verdikt po částech: GO, GO s podmínkami (každá podmínka je úkol s číslem), NO-GO.
+
+## 8. Audit a akceptace milníku
+
+- Audit větším modelem podle `docs/audit.md`. Kritické a vysoké nálezy blokují milník.
+- Akceptační scénář: kroky s tím, co musí být vidět, a důkaz (log, test, snímek). Co nejde spustit, se
+  přizná a milník je „částečně“.
+- Nic nesmí potichu zmizet: nahrazuje-li projekt starší řešení, ověřuje se seznam jeho schopností
+  (zachováno, změněno rozhodnutím, vypuštěno rozhodnutím).
+
+## 9. Brány projektu před vydáním
+
+Očísluj je (G1, G2, …) a ke každé napiš příkaz. Doporučené minimum:
+
+| Brána | Prošla, když |
+|---|---|
+| Testy knihoven a jádra | všechny, opakovatelně se stejným výsledkem |
+| Testy aplikací | všechny na každé cílové platformě |
+| Izolace | část, která má být oddělená, nemá vazbu na zbytek (ověřeno na sestaveném výstupu) |
+| Sestavení a podpis | výstup pro každou platformu vznikl a je podepsaný |
+| Hygiena repozitáře | ve stromu ani v historii nejsou tajemství, skutečná jména serverů ani osobní údaje |
+| Nasazení | záloha, kontrolní součty výstupů, ověřený návrat zpět, záznam v deníku |
+
+## 10. Projekty s měřeným nebo obrazovým výstupem
+
+- Změna v jádře se commituje jen s čísly před a po na referenční sadě. Brána je porovná s tolerancemi.
+- Čísla se měří na datech, která nesloužila k ladění.
+- Vizuální výsledek nepotvrzují jen čísla ani autor: náhled jde do galerie i ve variantě, na které jsou
+  vady vidět, a posoudí ho uživatel nebo nezávislý revizor.
+- Stav, který byl ověřený jako dobrý, dostane značku v gitu, aby se k němu dalo vrátit.
+- Stroj má rozpočet (vlákna, paměť, disk), který úlohy nesmějí překročit, pokud se dělí s jinými projekty.
+
+## 11. Co kontrola nesmí
+
+- Projít, když nemá s čím porovnat. Chybějící referenci nebo seznam zákazů hlásí jako chybu.
+- Hlásit úspěch při nula testech nebo nad starším sestavením.
+- Být jediným důkazem toho, co neměří.

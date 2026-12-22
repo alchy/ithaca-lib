@@ -1,0 +1,68 @@
+# Pravidla projektu
+
+Jediné místo pro pravidla práce na projektu {{TITLE}}. Platí pro koordinátora i všechny agenty.
+Text popisuje platný stav, ne historii. Pravidlo mění jen koordinátor po rozhodnutí uživatele.
+U každého pravidla je uvedeno, jak se ověřuje; pravidlo bez ověření je jen přání.
+Pojmy vysvětluje `glossary.md`, poznatky z práce jsou v `lessons.md`, práci s portálem popisuje
+`portal-agents.md`.
+
+## 1. Rozhodnutí uživatele (závazná)
+
+Rozsah, platformy, priority a omezení, o kterých rozhodl uživatel. Každý řádek má důvod.
+
+| # | Pravidlo | Důvod |
+|---|---|---|
+
+## 2. Čistota kódu
+
+| # | Pravidlo | Jak se ověří |
+|---|---|---|
+| C1 | **Hlavička souboru.** Každý zdrojový soubor má `@component` (modul), `@purpose` (jedna věta) a `@depends` (závislosti). | `project-web/run.sh lint` |
+| C2 | **Vrstvy.** Závislosti vedou jen dolů podle seznamu vrstev v návrhu. Bez cyklů. | `project-web/run.sh check` (návrh), `project-web/run.sh lint` (kód proti `docs/layers.json`), plachty |
+| C3 | **Jedna pravda.** Každá věc se počítá a definuje na jednom místě. Co už umí ithaca-lib nebo jiný modul, se nepíše znovu. | revize hledá druhý výpočet téhož; mapa knihoven |
+| C4 | **Port a adaptér.** Cizí knihovna je jen v adaptéru za rozhraním. | `project-web/run.sh check` (prefixy v `libraries.md`), revize |
+| C5 | **Chyby se nezahazují.** Chyba se vrátí, nebo zaloguje. Žádné prázdné zachycení ani tichý náhradní postup. | revize, testy chybových cest |
+| C6 | **Logování.** Pevné názvy událostí a polí. V logu nikdy nejsou tajemství ani osobní údaje. | revize, kontrola na tajemství před commitem |
+| C7 | **Testy ke všemu.** Oprava chyby má test, který bez opravy selže. | výsledky testů zapsané generátorem; revize zkouší test vypnutím opravy |
+| C8 | **Jednoduchost.** Žádný mechanismus navíc nad rámec funkce z katalogu. | revize |
+| C9 | **Dokumentace se změnou.** Dokument, příklad a mapa kódu se mění ve stejném commitu jako kód. Příklady v dokumentaci se spouštějí. | revize dokumentace (R1); mapa kódu: nástroj `tools/codemap.py --check` z ithaca-lib, pokud ji projekt vede |
+| C10 | **Jazyk.** Identifikátory anglicky celými slovy. Jazyk komentářů a dokumentace: `<doplň>`. | revize |
+
+## 3. Organizace práce
+
+| # | Pravidlo | Jak se ověří |
+|---|---|---|
+| O1 | **Nejdřív návrh, potom kód.** Modul je v návrhu dřív, než vznikne. | stránka Moduly, plachty |
+| O2 | **Jeden agent, jeden úsek, jedna větev.** Agent mění jen soubory svého úseku. | varování portálu při zápisu do cizího úseku, revize |
+| O3 | **Do hlavní větve slučuje jen koordinátor**, po sestavení, testech a kontrole na tajemství. | historie hlavní větve |
+| O4 | **Hotovo jsou prošlé testy a brány**, ne zpráva agenta. | Cíle a funkce, Brány |
+| O5 | **Revize každé změny** podle `review-manifest.md`, audit podle `audit.md`. | záznamy deníku `review-…` a `audit-…` |
+| O6 | **Průběžný commit a předávací list.** Rozdělaná práce je v gitu, ne jen v pracovní složce. | `docs/handoff/` |
+| O7 | **Žádná tajemství** v repu ani v portálu: hesla, klíče, tokeny, osobní údaje, skutečná jména serverů. | kontrola před commitem |
+
+### Co agent nesmí
+
+1. Měnit zmrazený kontrakt. Smí jen požádat o změnu.
+2. Zapisovat do cizího úseku v portálu ani do souborů cizího modulu.
+3. Ručně zapsat „hotovo“, „ověřeno“ nebo výsledek testu či brány za vlastní práci.
+4. Slučovat do hlavní větve.
+5. Číst nebo zapisovat soubory s tajemstvími.
+6. Spustit dalšího agenta nebo rozšířit rozsah bez souhlasu uživatele.
+
+### Spory
+
+Když se dva agenti nebo agent a návrh neshodnou, rozhoduje koordinátor a rozhodnutí zapíše. Jde-li o rozsah
+nebo o pravidlo z kapitoly 1, rozhoduje uživatel.
+
+## 4. Kdo co dělá
+
+Tabulku vyplní koordinátor s uživatelem před spuštěním prvního agenta. Jména v portálu jsou vlastníci úseků
+z `project-web/project.json`; revizoři dostanou jméno v zadání (např. `review-<úsek>`). Nevyplněná místa
+připomíná `project-web/run.sh check` řádkem `DOPLNIT`.
+
+| Role | Kdo (model, jméno v portálu) | Úsek |
+|---|---|---|
+| Koordinátor | `<doplň>` | `{{DEFAULT_SECTION}}` |
+| Agenti úseků (implementace) | `<doplň>` | podle `project-web/project.json` |
+| Čtenáři (revize malým modelem) | `<doplň>` | – |
+| Recenzenti a auditor (revize a audit větším modelem) | `<doplň>` | – |

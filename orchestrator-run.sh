@@ -20,6 +20,8 @@
 # Port: 7277; kdyz ho drzi cizi proces, pouzije se zalozni 7278 (skutecny port je ve stavu i deniku).
 # S projektem (projektovy web jineho repozitare): port jen z project.json (bez zalozniho), data
 # z project.json "data_dir" (vychozi slozka .orchestrator vedle project.json), logy a pid v datove slozce.
+# Promenna ORCH_DATA_DIR (jen s projektem) urci datovou slozku primo a ma prednost pred "data_dir":
+# tak sdili vsechny worktree jednoho repozitare jednu databazi (nastavuje ji project-web/run.sh).
 # Logy: ./logs/orchestrator-build.log (priprava prostredi), ./logs/orchestrator-run.log (beh serveru).
 # Pozn.: skript musi bezet i ve starem bash 3.2 na macOS (zadna asociativni pole apod.).
 set -euo pipefail
@@ -62,6 +64,10 @@ print(data)
   [ -n "$PORT_MAIN" ] || { echo "CHYBA: project.json nema port" >&2; exit 1; }
   PORT_BACKUP=""
   DATA="$(echo "$PROJECT_INFO" | sed -n 2p)"
+  if [ -n "${ORCH_DATA_DIR:-}" ]; then
+    mkdir -p "$ORCH_DATA_DIR"
+    DATA="$(cd "$ORCH_DATA_DIR" && pwd)"
+  fi
   LOGS="$DATA/logs"
   PID_FILE="$DATA/orchestrator.pid"
   BUILD_LOG="$LOGS/orchestrator-build.log"

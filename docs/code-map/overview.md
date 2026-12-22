@@ -82,10 +82,10 @@ flowchart LR
     n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c75
     n_net["<b>net</b><br/>8 souboru"]:::c76
     n_net_tests["<b>net-tests</b><br/>5 souboru"]:::c77
-    n_orchestrator["<b>orchestrator</b><br/>27 souboru"]:::c78
+    n_orchestrator["<b>orchestrator</b><br/>29 souboru"]:::c78
     n_orchestrator_gui["<b>orchestrator/gui</b><br/>2 souboru"]:::c79
     n_orchestrator_gui3d["<b>orchestrator/gui3d</b><br/>1 souboru"]:::c80
-    n_orchestrator_tests["<b>orchestrator/tests</b><br/>4 souboru"]:::c81
+    n_orchestrator_tests["<b>orchestrator/tests</b><br/>6 souboru"]:::c81
     n_process["<b>process</b><br/>16 souboru"]:::c82
     n_process_tests["<b>process-tests</b><br/>10 souboru"]:::c83
     n_render["<b>render</b><br/>8 souboru"]:::c84
@@ -348,7 +348,7 @@ flowchart LR
     n_net -->|7| n_core
     n_net_tests -->|3| n_core
     n_net_tests -->|5| n_net
-    n_orchestrator_tests -->|19| n_orchestrator
+    n_orchestrator_tests -->|25| n_orchestrator
     n_process -->|5| n_core
     n_process -->|4| n_log
     n_process -->|2| n_tasks
@@ -610,10 +610,10 @@ flowchart LR
 | `midi_port-tests` | 3 | [midi_port-tests.md](midi_port-tests.md) |
 | `net` | 8 | [net.md](net.md) |
 | `net-tests` | 5 | [net-tests.md](net-tests.md) |
-| `orchestrator` | 27 | [orchestrator.md](orchestrator.md) |
+| `orchestrator` | 29 | [orchestrator.md](orchestrator.md) |
 | `orchestrator/gui` | 2 | [orchestrator-gui.md](orchestrator-gui.md) |
 | `orchestrator/gui3d` | 1 | [orchestrator-gui3d.md](orchestrator-gui3d.md) |
-| `orchestrator/tests` | 4 | [orchestrator-tests.md](orchestrator-tests.md) |
+| `orchestrator/tests` | 6 | [orchestrator-tests.md](orchestrator-tests.md) |
 | `process` | 16 | [process.md](process.md) |
 | `process-tests` | 10 | [process-tests.md](process-tests.md) |
 | `render` | 8 | [render.md](render.md) |

@@ -36,6 +36,7 @@ import glossary  # noqa: E402
 import designtokens  # noqa: E402
 import project  # noqa: E402
 import repository  # noqa: E402
+import workplace  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
@@ -185,7 +186,10 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         name = parts[0] if parts else ""
 
         if name == "summary" and method == "GET":
-            self.send_json(200, db.summary(conn))
+            payload = db.summary(conn)
+            # Zahlavi GUI: repozitar, pracovni slozka a porty dalsich aplikaci projektu.
+            payload["workplace"] = self.workplace(payload["state"])
+            self.send_json(200, payload)
         elif name == "state" and method == "GET":
             self.send_json(200, db.get_state(conn))
         elif name == "state" and method == "PUT":
@@ -261,6 +265,14 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.route_resource(method, name, parts[1:], query, conn)
         else:
             self.send_error_json(404, "neznama cesta API")
+
+    def workplace(self, state):
+        """Popis pracoviste: s projektem jeho repozitar, jinak repozitar, ve kterem orchestrator lezi."""
+        if self.project:
+            root = self.project["repository_root"]
+            return workplace.describe(state, root, self.project["path"],
+                                      fallback_folder=root or self.project["path"].parent)
+        return workplace.describe(state, HERE.parent, fallback_folder=HERE.parent)
 
     def route_codemaps(self, rest):
         """Seznam map kodu, nebo jedna mapa: {markdown, mermaid}."""

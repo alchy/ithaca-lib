@@ -1,0 +1,176 @@
+# Jak vzniká kostra projektu
+
+Postup, kterým se projekt {{TITLE}} staví od cílů ke kódu, a architektonické principy, které z něj plynou.
+Každý krok má výstup v repu, stránku v portálu a kontrolu. Další krok začíná, až předchozí kontrolou projde.
+Kroky dělá koordinátor, pokud není uvedeno jinak.
+
+## 1. Pořadí kroků
+
+| # | Krok | Výstup v repu | Kde je vidět v portálu | Kontrola |
+|---|---|---|---|---|
+| 1 | Zázemí | `project-web/project.json`, tato kostra | Přehled | `project-web/run.sh check` končí „kontrola kostry: OK“ (řádky `DOPLNIT` nejsou varování, jen připomínají nevyplněná místa) |
+| 2 | Cíle | `docs/features.md`: cíle, ne-cíle, funkce s měřitelným kritériem | Cíle a funkce | schválení uživatelem, revize R1 |
+| 3 | Pravidla a slovníček | `docs/rules.md` včetně kapitoly 4 (kdo je koordinátor, kdo malý a kdo větší model), `docs/glossary.md` | Pravidla, Slovníček | `check` bez řádku `DOPLNIT` u `rules.md`, revize R1 |
+| 4 | Vrstvy | seznam `layers` v souborech návrhu (kap. 2.4); moduly přibudou v kroku 6 | Moduly, Plachty | `run.sh check` |
+| 5 | Mapa knihoven | `docs/libraries.md` | Knihovny, Knihovna | každý prefix z návrhu je v mapě |
+| 6 | Návrh modulů | `docs/architecture/design/<úsek>.json` | Moduly, Úseky | `run.sh import`, revize R2 |
+| 7 | Mapy závislostí | generují se z návrhu | Plachty | žádný cyklus, žádný zakázaný směr |
+| 8 | Kontrakty | hlavičky rozhraní v repu, záznamy `contracts` v portálu (kap. 2.3) | Kontrakty | zmrazení koordinátorem |
+| 8a | Design GUI (má-li projekt GUI) | dokument designu, mockupy, katalog obrazovek (`portal-agents.md`, kapitola 11) | GUI design, Mockupy, Shoda GUI | závazná varianta schválená uživatelem |
+| 9 | Plán fází a úkoly | `docs/roadmap.json`, plány fází v `docs/plans/`, úkoly v backlogu | Přehled, Roadmapa, Úkoly a otázky | každý úkol má úsek, fázi a řešitele |
+| 10 | Kontroly a revize | `docs/review-manifest.md`, `docs/audit.md`, generátory bran | Revize, Audit, Brány | první brána zapsaná generátorem |
+| 11 | Kód | zdrojové soubory s hlavičkou, `docs/layers.json` | Moduly (návrh proti kódu), Plachty | `run.sh lint`, testy, brány, revize R3 |
+
+Pojmy: **fáze** je položka plánu v `docs/roadmap.json` (v portálu Roadmapa). **Vlna** je skupina úloh uvnitř
+fáze, které běží souběžně. **Milník** je bod, ve kterém se dělá audit a akceptace; bývá na konci fáze.
+Slovo „etapa“ znamená totéž co fáze. V jednu chvíli má být ve stavu `active` jedna fáze; běží-li výjimečně dvě,
+musí mít každý úkol fázi uvedenou.
+
+Co se v kroku rozhodne s uživatelem, zapíše se jako rozhodnutí. Co není jasné, je otázka v backlogu, ne
+domněnka v dokumentu.
+
+## 2. Architektonické principy
+
+Principy platí už od rozdělení na vrstvy. Kód je jen jejich provedení.
+
+### 2.1 Vrstvy
+
+1. Projekt má seřazený seznam vrstev od nejnižší (obecné, bez znalosti aplikace) po nejvyšší (aplikace, GUI).
+2. Závislost vede jen dolů: modul smí použít jen moduly z nižších vrstev. Nikdy nahoru, nikdy do kruhu.
+3. Moduly stejné vrstvy o sobě nevědí, pokud to mapa vrstev výslovně nepovolí.
+4. Logika je oddělená od okrajů: výpočet a rozhodování nezávisí na síti, souborech, čase ani vláknech.
+   Ty jsou jen v modulech na okraji.
+5. Vrstva se nezkracuje kvůli času. Když je hrana potřeba a mapa ji zakazuje, mění se nejdřív mapa
+   (rozhodnutí koordinátora), potom kód.
+
+### 2.2 Modul
+
+1. Modul má jednu odpovědnost, kterou jde říct jednou větou. Když to nejde, jsou to dva moduly.
+2. Modul patří do jednoho úseku a leží v jedné vrstvě. Má jednoho vlastníka.
+3. Závislosti modulu jsou vyjmenované (`depends_on`). Co tam není, modul nepoužívá.
+4. Každá věc má jedno místo: jeden modul ji definuje, ostatní ji od něj berou.
+5. Cizí knihovna je schovaná v adaptéru za rozhraním. Závislost na knihovně se píše s prefixem
+   (`ithaca:core`, `sqlite:core`) a prefix je v `docs/libraries.md`.
+6. Izolovaná část (např. trezor s tajemstvími) má vlastní hranici (`boundary`) a vlastní plachtu.
+
+### 2.3 Třídy a metody
+
+1. Návrh modulu vyjmenuje typy (třídy, struktury, rozhraní): jméno, druh, soubor, odpovědnost, invarianty.
+2. U každé veřejné metody je podpis, účel, chyby, které může vrátit, a vlákno, na kterém běží.
+3. Rozhraní vzniká dřív než implementace. Kdo poskytuje rozhraní jiným, odevzdá ho první; ostatní staví
+   proti němu a žádný si cizí rozhraní nepíše sám.
+4. Šev je rozhraní, přes které se stýkají dva úseky. Švy navrhuje jeden vlastník (koordinátor) dřív, než
+   začne paralelní práce. Jinak si rozhraní navržená souběžně odporují.
+5. Dohodnuté rozhraní je kontrakt. Jeho text je v repu (hlavička nebo dokument), v portálu má záznam:
+   `run.sh client post contracts section=<úsek> module_id=<modul> title="<rozhraní>" text=@kontrakt.md`.
+   Nový kontrakt je návrh (`draft`). Zmrazit ho (`frozen`) smí jen koordinátor; agent smí jen požádat
+   o změnu (`change_requested`).
+6. Chyba je hodnota, kterou metoda vrací. Přes hranici modulu neletí výjimky a žádná chyba se nezahazuje.
+7. Návrh uvádí testy modulu a body invariantu (`invariant_checks`), které má revizor ověřit.
+
+### 2.4 Jak se to zapisuje
+
+Návrh je v repu po úsecích, v souboru `docs/architecture/design/<úsek>.json`:
+
+```json
+{"layers": ["core", "service", "app"],
+ "modules": [{"id": "store", "layer": "core", "language": "C++20", "boundary": "",
+              "responsibility": "Ukládá a čte záznamy; nic o nich neví.",
+              "depends_on": ["ithaca:core", "sqlite:core"],
+              "types": [{"name": "Store", "kind": "class", "file": "src/store/store.h",
+                         "responsibility": "Jedno otevřené úložiště.",
+                         "methods": [{"signature": "Result<void> open(Path)", "purpose": "Otevře úložiště.",
+                                      "errors": "not_found, corrupted", "thread": "worker"}],
+                         "invariants": "Otevřené úložiště má právě jednoho vlastníka."}],
+              "tests": ["store_open_twice"],
+              "invariant_checks": ["Zápis je vidět až po potvrzení transakce."]}],
+ "repo_tree": [{"path": "src/store", "purpose": "Úložiště záznamů", "module_id": "store"}]}
+```
+
+Příklad je v C++ a s knihovnou `sqlite` jen pro ukázku; `language`, podpisy metod a názvy chyb piš v jazyce
+svého projektu a knihovnu nejdřív zapiš do `docs/libraries.md`.
+
+| Klíč | Význam |
+|---|---|
+| `layers` | **Jediný zdroj pořadí vrstev**, od nejnižší. Stejný seznam ve všech souborech návrhu; `run.sh check` hlásí rozdíl i modul s vrstvou mimo seznam. |
+| `id`, `layer`, `responsibility` | jméno modulu, jeho vrstva, odpovědnost jednou větou; `id` a `layer` jsou povinné |
+| `language` | jazyk modulu (volný text) |
+| `depends_on` | id modulů, na kterých modul závisí; knihovna s prefixem (`ithaca:core`), prefix musí být v `docs/libraries.md`. Část za dvojtečkou je část knihovny, u malé knihovny stačí `core`. |
+| `boundary` | jméno hranice, do které modul patří (např. `trezor`); prázdné = žádná. Hranice dostane vlastní plachtu. |
+| `types` | typy modulu: `name` (jméno typu), `kind` (volný text: `class`, `struct`, `interface`, `function`…), `file` (soubor s definicí), `responsibility`, `invariants` (co o typu vždy platí) |
+| `methods` | `signature`, `purpose`, `errors` (názvy chyb oddělené čárkou), `thread` (volný text: kde metoda běží) |
+| `tests`, `invariant_checks` | jména testů; věty, které má revizor ověřit |
+| `repo_tree` | nepovinné: složky repa, jejich účel a modul; portál podle toho ukáže, co v repu chybí nebo přebývá |
+
+- Soubor obsahuje jen moduly svého úseku. Agent mění jen soubor svého úseku: modul přidá do pole `modules`,
+  seznam `layers` nechá stejný jako v ostatních souborech.
+- Do portálu ho nahraje `project-web/run.sh import`.
+- V kódu nese každý soubor hlavičku `@component` (id modulu), `@purpose` a `@depends`. Hlavička spojuje
+  kód s návrhem: z hlaviček se generuje architektura z kódu a portál ji porovná s návrhem.
+
+**Hlavička souboru.** Tři značky v prvních 40 řádcích souboru, každá na začátku řádku (nejvýš za znakem
+komentáře), bez dvojtečky za značkou. `@depends` vyjmenuje komponenty oddělené čárkou; modul bez závislostí
+píše pomlčku. Volitelná je `@thread` (kde kód běží).
+
+```
+# @component store
+# @purpose Ukládá a čte záznamy.
+# @depends -
+```
+
+V jazycích s jiným komentářem stejně: `// @component store`, nebo značky na samostatných řádcích uvnitř
+blokového komentáře či dokumentačního řetězce. Závislost na jiném modulu: `# @depends store, ithaca:core`.
+
+**Mapa pro lint (`docs/layers.json`).** Soubor neobsahuje vrstvy, ale povolené závislosti: ke každé komponentě
+(hodnota `@component` v hlavičce souboru, tedy id modulu) vyjmenuje komponenty, na kterých smí záviset.
+Je to opis `depends_on` z návrhu pro nástroj lintu. Žádný příkaz ho negeneruje: zapisuje ho koordinátor
+ručně podle návrhu a je v gitu.
+
+```json
+{"store": [], "service": ["store"], "app": ["service", "store"]}
+```
+
+Lint nekontroluje složky `docs`, `deps`, složku portálu a cizí kód (`3rd-party`, `vendor`, `node_modules`),
+takže v mapě být nemusí. Vzniká v kroku 11, až má kód hlavičky. Koordinátor soubor přepisuje celý. Dokud je prázdný (`{}`),
+`run.sh lint` kontroluje jen hlavičky a `run.sh import` vynechá architekturu z kódu. Řádek
+`POZOR: hlavicka bez @component: …` ve výstupu `import` u kroku „pouziti knihovny“ se týká souboru knihovny
+ithaca-lib, ne projektu; chybou projektu není. Lint je nástroj `tools/codemap.py` z ithaca-lib; `run.sh lint`
+ho najde sám.
+
+### 2.5 Plachty
+
+1. Plachty (mapy závislostí) se generují z návrhu a z kódu. Ručně se nekreslí.
+2. Je jedna přehledová plachta úseků a jedna na každý úsek a každou hranici. Sousedé mimo segment jsou
+   vidět jen jako porty.
+3. Každý modul, který existuje, je na plachtě. Modul, který na plachtě není, se neprogramuje.
+4. Plachta hlásí porušení:
+   - **cyklus** mezi moduly,
+   - **zakázaný směr** (závislost na vyšší vrstvě),
+   - **rozdíl návrhu a kódu** (hrana je jen v jednom z nich).
+5. Rozdíl návrhu a kódu se třídí v `docs/deviations.md`: A ještě neimplementováno, B rozhodne koordinátor,
+   C kód porušuje návrh a blokuje sloučení.
+6. Po změně návrhu nebo hlavní větve se plachty přegenerují (`project-web/run.sh import`). Revize nad
+   starou plachtou je neplatná.
+7. Ke každému modulu je vidět, na čem závisí a kdo ho používá. Před změnou rozhraní si to přečti.
+
+## 3. Úkoly
+
+- Fáze má plán v `docs/plans/<klíč fáze>-<název>.md`: úlohy, soubory, rozhraní, testy a co plán neřeší.
+  Úlohy jsou úkoly v backlogu úseku s id fáze.
+- Řešitelem úkolu je vlastník úseku, do kterého úkol patří. Má-li ho řešit někdo jiný, stojí to na prvním
+  řádku textu úkolu („Řešitel: <jméno>“).
+- Tvar úkolu: `run.sh client post backlog author=<jméno> section=<úsek> kind=task stream=<id fáze> title="…" text=@ukol.md`.
+- Úkol se vejde do jednoho modulu s danou smlouvou a testy. Úkol, který mění smlouvu nebo zasahuje do více
+  modulů, jde zpět koordinátorovi.
+- Fáze jsou v `docs/roadmap.json`. Po změně je nahraje `project-web/run.sh import`.
+
+## 4. Kontroly
+
+| Kontrola | Kdy | Kdo zapisuje výsledek |
+|---|---|---|
+| `project-web/run.sh check` | před každým commitem dokumentů a návrhu | nikdo, vrací kód chyby |
+| `project-web/run.sh lint` (hlavičky a vrstvy) | před každým commitem kódu | nikdo, vrací kód chyby |
+| Testy | před sloučením | generátor: `project-web/run.sh junit "<běh>" <úsek> <JUnit XML>` |
+| Revize malým modelem | každá změna | koordinátor do deníku (`review-…`) |
+| Revize větším modelem | souběh, bezpečnost, zbytky po kolech | koordinátor do deníku |
+| Audit | konec milníku | auditor jako nálezy (`audit-…`) |

@@ -1,0 +1,152 @@
+# Slovníček
+
+Pojmy projektu {{TITLE}}. Zdroj pravdy je tento soubor, portál ho jen zobrazuje. Každý pojem je nadpis
+druhé úrovně, pod ním definice a volitelně řádky `Viz:` a `Úsek:`. Pojmy přidává koordinátor.
+Revizor malým modelem dostává slovníček vždy jako přílohu, proto sem patří každý pojem, který není
+obecně známý.
+
+## Portál
+Lokální web projektu (orchestrátor z ithaca-lib). Pasivní tabule: přijímá a zobrazuje záznamy, nic nespouští.
+Viz: Úsek, Generátor
+
+## Úsek
+Část projektu s jedním vlastníkem. Každý záznam v portálu patří do jednoho úseku a agent zapisuje jen do svého.
+Viz: Modul
+
+## Modul
+Jednotka kódu s jednou odpovědností. Patří do jednoho úseku a leží v jedné vrstvě.
+Viz: Vrstva, Kontrakt
+
+## Vrstva
+Úroveň v mapě vrstev. Modul smí záviset jen na modulech z nižších vrstev.
+Viz: Plachta
+
+## Kontrakt
+Dohodnuté rozhraní mezi moduly. Před paralelní prací se zmrazí; změnit ho smí jen koordinátor.
+Viz: Modul
+
+## Plachta
+Generovaná mapa závislostí modulů. Hlásí cykly, zakázané směry vrstev a rozdíl mezi návrhem a kódem.
+Viz: Vrstva, Odchylka
+
+## Odchylka
+Známý rozdíl mezi návrhem a kódem, zapsaný v registru odchylek s vlastníkem a stavem.
+Viz: Plachta
+
+## Brána
+Automatická kontrola kvality s výsledkem prošlo nebo neprošlo (sestavení, testy, lint, shoda s architekturou).
+Viz: Generátor
+
+## Generátor
+Nástroj, který přepisuje výstup jiných nástrojů do portálu (výsledky testů, brány, architektura z kódu, plachty).
+Co zapisuje generátor, agent ručně nezapisuje.
+Viz: Brána
+
+## Nález
+Záznam o chybě s trvalým kódem, prioritou, místem v kódu, scénářem a navrženým testem.
+Viz: Revize
+
+## Revize
+Nezávislé čtení změny nad zmrazeným commitem. Čtenář malým modelem hodnotí srozumitelnost a úplnost,
+větší model souběh, bezpečnost a to, co po kolech malého modelu zbylo.
+Viz: Nález
+
+## Koordinátor
+Agent, který plánuje, zadává, rozhoduje technicky v mezích rozhodnutí uživatele a jako jediný slučuje
+do hlavní větve.
+Viz: Úsek
+
+## Předávací list
+Soubor v repu, podle kterého může práci na větvi převzít jiný agent jen z gitu.
+Viz: Koordinátor
+
+## Fáze
+Položka plánu projektu v `docs/roadmap.json`; v portálu řádek Roadmapy (zdroj `streams`) se stavem a procenty.
+Slovo „etapa“ znamená totéž.
+Viz: Milník, Vlna
+
+## Vlna
+Skupina úloh uvnitř fáze, které běží souběžně. Další vlna začíná nad sloučeným a ověřeným stavem předchozí.
+Viz: Fáze
+
+## Milník
+Bod, ve kterém se dělá audit a akceptace; bývá na konci fáze.
+Viz: Audit, Akceptační scénář
+
+## Deník
+Záznamy o průběhu práce v portálu (zdroj `journal`): začátek, průběh, konec, blokace, chyba. Nemění se.
+Viz: Backlog
+
+## Backlog
+Úkoly, otázky na uživatele, nápady a chyby v portálu (zdroj `backlog`); v portálu záložka „Úkoly a otázky“.
+Viz: Deník
+
+## Šev
+Rozhraní, přes které se stýkají dva úseky. Navrhuje ho jeden vlastník dřív, než začne paralelní práce.
+Viz: Kontrakt
+
+## Hranice
+Skupina modulů, která má být oddělená od zbytku (v návrhu klíč `boundary`). Má vlastní plachtu.
+Viz: Plachta
+
+## Port a adaptér
+Port je rozhraní, které modul potřebuje; adaptér je jediné místo, kde se za tím rozhraním používá cizí knihovna.
+V tomto smyslu nejde o síťový port.
+Viz: Modul
+
+## Invariant
+Věta, která o modulu nebo typu musí platit vždy. V návrhu `invariants` a `invariant_checks`; revizor ji ověřuje.
+Viz: Revize
+
+## Katalog funkcí
+Soubor `docs/features.md`: co má projekt umět, s měřitelným kritériem u každé funkce.
+Viz: Brána
+
+## Lint
+Automatická kontrola hlaviček zdrojových souborů a povolených závislostí (`project-web/run.sh lint`).
+Viz: Vrstva
+
+## Čtenář, recenzent, auditor
+Tři role revize. Čtenář je malý model, který čte jeden předmět a říká, čemu nerozumí. Recenzent je větší
+model pro cílenou revizi. Auditor je větší model, který na konci milníku hodnotí celek. Souhrnně „revizor“.
+Viz: Revize, Audit
+
+## Audit
+Souhrnná revize hotového celku větším modelem na konci milníku, jen pro čtení.
+Viz: Milník
+
+## Akceptační scénář
+Kroky, které musí na konci milníku projít, s tím, co má být vidět a čím se to doloží.
+Viz: Milník
+
+## Segment
+Jedna plachta: přehled úseků, jeden úsek nebo jedna hranice.
+Viz: Plachta
+
+## Zdroj
+Druh záznamů v portálu (deník, backlog, rozhodnutí, nálezy…). Seznam zdrojů, jejich polí a povolených hodnot
+vypíše `project-web/run.sh client meta`.
+Viz: Portál
+
+## Zpětná vazba
+Návrh agenta na změnu cizího modulu, kontraktu, plánu nebo pravidla (zdroj `feedback`). Rozhoduje o ní koordinátor.
+Viz: Koordinátor
+
+## Rozhodnutí
+Záznam o tom, co bylo rozhodnuto, kdo rozhodl a proč (zdroj `decisions`). Nemění se; nové rozhodnutí uvede,
+které starší nahrazuje.
+Viz: Koordinátor
+
+## Náhled
+Obrázek z práce agenta uložený v galerii portálu, aby ho uživatel mohl posoudit a odkázat na něj číslem.
+Viz: Portál
+
+## Mockup
+Klikací návrh obrazovek GUI v HTML. Závazná varianta je specifikací GUI; shoda implementace s ní se eviduje
+po obrazovkách.
+Viz: Brána
+
+## Worktree
+Další pracovní složka téhož repozitáře s jinou větví (`git worktree`). Všechny worktree sdílejí jeden portál
+a jedna data.
+Viz: Portál

@@ -138,7 +138,23 @@
     }
   }
 
-  const api = { mayRedraw, dataChanged, detailsKey, draftKey, describe, capture, restore, rememberDrafts, restoreDrafts, drafts };
+  // Radek zahlavi o pracovisti: repozitar, slozka, vetev a commit, porty aplikaci projektu.
+  // Bezici aplikace ma za portem "●", nebezici "○". Bez udaju vraci prazdny text.
+  function workplaceLine(workplace) {
+    if (!workplace) return "";
+    const parts = [];
+    if (workplace.repository) parts.push(workplace.repository);
+    if (workplace.folder) parts.push(workplace.folder);
+    if (workplace.branch || workplace.commit) {
+      parts.push([workplace.branch, workplace.commit].filter(Boolean).join(" @ "));
+    }
+    for (const app of workplace.applications || []) {
+      parts.push(app.name + " :" + app.port + " " + (app.listening ? "●" : "○"));
+    }
+    return parts.join(" · ");
+  }
+
+  const api = { mayRedraw, dataChanged, detailsKey, draftKey, describe, capture, restore, rememberDrafts, restoreDrafts, drafts, workplaceLine };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RefreshLogic = api;
 })(typeof window !== "undefined" ? window : globalThis);

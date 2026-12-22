@@ -1,0 +1,52 @@
+# Předávací listy
+
+Účel: práci může kdykoli převzít jiný agent nebo člověk, bez znalosti pracovní složky a bez konverzace
+předchozího agenta. Stačí mu git, portál a tento adresář.
+
+## Pravidla
+
+1. Každá pracovní větev má vlastní list `docs/handoff/<větev>.md`. Lomítko v názvu větve se nahrazuje pomlčkou.
+2. Agent list aktualizuje při každém commitu, i průběžném. List je ve stejné větvi jako kód.
+3. Všechna rozdělaná práce je commitnutá a pushnutá ve větvi. Nic důležitého není jen v pracovní složce,
+   v dočasných souborech ani v paměti agenta.
+4. Projektovou úroveň drží `docs/handoff/coordinator.md` v hlavní větvi.
+5. Po sloučení větve list zůstává jako záznam s poznámkou „SLOUČENO <commit>“.
+
+## Jak převzít práci
+
+1. Přečti `docs/portal-agents.md` a `docs/rules.md`.
+2. Přečti `docs/handoff/coordinator.md` z hlavní větve: celek, plán, rozhodnutí.
+3. Přepni se na větev a přečti její list: kde agent skončil a co dál.
+4. Spusť příkazy z oddílu „Jak ověřit“. Pokračuj podle „Další kroky“.
+
+## Šablona listu větve
+
+```
+# <větev> – předávací list
+Aktualizováno: <datum a čas>, commit <hash>
+Vlastník: <jméno agenta>   Úsek: <úsek>   Fáze: <id fáze v portálu>
+
+## Cíl a rozsah
+<co má větev dodat; odkaz na návrh, kontrakt a úkol v portálu>
+
+## Stav
+- Hotovo: <…> (ověřeno čím)
+- Rozdělané: <soubor nebo třída a v jakém je stavu>
+- Neověřeno: <…>
+- Poslední krok: <co jsem právě dělal>
+
+## Další kroky (v pořadí)
+1. <…>
+
+## Závislosti a blokery
+- <na čem čekám a od koho; odkaz na otázku v portálu>
+
+## Rozhodnutí a odchylky od návrhu
+- <…>
+
+## Revize
+- <předmět: kolo N ze stropu, výsledek, co zbývá>
+
+## Jak ověřit
+<příkazy sestavení a testů, které musí projít>
+```

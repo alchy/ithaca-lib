@@ -515,6 +515,9 @@ async function refresh() {
     const line = "port " + summary.state.port + " · běží od " + summary.state.started_at;
     if (status.className) status.className = "";
     if (status.textContent !== line) status.textContent = line;
+    // Zahlavi: ke kteremu repozitari a slozce portal patri a jake dalsi aplikace projektu bezi.
+    const place = RefreshLogic.workplaceLine(summary.workplace);
+    if ($("workplace").textContent !== place) $("workplace").textContent = place;
     renderTabs();
     // Siroka stranka pro zalozky s mockupem (desktopovy rezim potrebuje misto).
     document.querySelector("main").classList.toggle("wide-page", WIDE_TABS.includes(state.tab));

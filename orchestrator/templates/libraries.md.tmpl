@@ -1,0 +1,30 @@
+# Mapa knihoven
+
+Které knihovny projekt {{TITLE}} používá, kdo je smí používat a přes jaké rozhraní. Zdroj pravdy je tento
+soubor. Mapu mění koordinátor; agent, který potřebuje novou knihovnu, pošle zpětnou vazbu.
+
+Pravidla:
+
+- Než přidáš knihovnu nebo napíšeš vlastní řešení, ověř, jestli věc neumí ithaca-lib nebo knihovna, která
+  už v mapě je.
+- Cizí knihovna se používá jen v adaptéru za rozhraním (portem). Ostatní moduly o ní nevědí.
+- Každá knihovna má připíchnutou verzi a uvedenou licenci.
+- V návrhu modulu se závislost na knihovně píše do `depends_on` jako `<knihovna>:<část>`, např.
+  `ithaca:core` nebo `sqlite:core`. Prefix musí být v tabulkách níže; hlídá to `project-web/run.sh check`.
+
+## Části ithaca-lib
+
+Skutečné použití generuje `project-web/run.sh import` (záložka „Knihovna“ v portálu). Tabulka říká,
+co je povolené.
+
+Řádek s prefixem `ithaca` povoluje zápis `ithaca:<část>` v návrhu. Pro každou použitou část přidej řádek
+se stejným prefixem a vyplň ostatní sloupce.
+
+| Prefix | Část | K čemu | Které moduly ji smějí použít |
+|---|---|---|---|
+| `ithaca` | (doplň použité části) | | |
+
+## Externí knihovny
+
+| Prefix | Knihovna | Verze | Licence | K čemu | Adaptér (modul) | Které moduly ji smějí použít |
+|---|---|---|---|---|---|---|

@@ -1,0 +1,401 @@
+# Práce s projektovým portálem – návod pro agenty
+
+Návod pro koordinátora i agenty projektu {{TITLE}}. Popisuje, jak se přes portál řídí projekt: cíle,
+architektura, design GUI, rozpracovaná práce, pravidla a kontroly. Hodnoty v `<lomených závorkách>`
+doplní koordinátor. Závazná pravidla projektu jsou v `rules.md`, postup od cílů ke kódu a architektonické
+principy v `bootstrap.md`, doporučená sada kontrol v `checks.md`.
+
+## 0. Parametry projektu
+
+| Parametr | Hodnota |
+|---|---|
+| Název projektu v portálu (přesně znak po znaku) | `{{TITLE}}` |
+| Adresa portálu | `http://127.0.0.1:{{PORT}}` |
+| Cizí porty, na které se nesahá | `<porty portálů jiných projektů>` |
+| Konfigurace portálu | `{{WEB_DIR}}/project.json` |
+| Ovládání portálu a generátory | `{{WEB_DIR}}/run.sh help` |
+| Klient pro zápis | `{{WEB_DIR}}/run.sh client <příkaz>` |
+| Datová složka (mimo git, společná pro všechny worktree) | `{{WEB_DIR}}/.data` v hlavním checkoutu |
+| Úseky a jejich vlastníci | {{OWNERS}} |
+| Soubory v repu, které portál zobrazuje | `docs/rules.md`, `docs/lessons.md`, `docs/glossary.md`, `docs/features.md`, `docs/architecture/design/`, `docs/roadmap.json` a stránky z `project.json` |
+| Kdo slučuje do hlavní větve | koordinátor (`{{COORDINATOR}}`) |
+| Revize a audity | `docs/review-manifest.md`, `docs/audit.md` |
+| Pravidelné kroky koordinátora | `<krátký interval>`, `<delší interval>` |
+| Označení odložené práce | `<konvence, např. předpona verze v titulku úkolu>` |
+
+### Rychlý start
+
+```
+{{WEB_DIR}}/run.sh status                 # běží portál? jinak: run.sh start
+{{WEB_DIR}}/run.sh client summary         # stav, počty záznamů, otevřené otázky
+export ITHACA_ORCH_ACTOR=<tvoje jméno>    # podle tabulky úseků; koordinátor: {{COORDINATOR}}
+{{WEB_DIR}}/run.sh client post journal agent=$ITHACA_ORCH_ACTOR section=<tvůj úsek> task=<úloha> status=started text="…"
+{{WEB_DIR}}/run.sh client list backlog status=open section=<tvůj úsek>
+{{WEB_DIR}}/run.sh client post backlog section=<tvůj úsek> kind=question blocking=1 title="…" text=@otazka.md
+{{WEB_DIR}}/run.sh client wait --timeout 1800   # čeká na zápis uživatele z webu
+```
+
+`run.sh client` si adresu a název projektu bere z `project.json`, takže nemůže zapsat do portálu jiného
+projektu. Zdroje, pole a povolené hodnoty vypíše `{{WEB_DIR}}/run.sh client meta`; úplná příručka je
+v záložce Dokumentace (kořen `orchestrator`).
+
+Když `run.sh` hlásí, že nenašel ithaca-lib: cesta ke knihovně je v místním souboru `{{WEB_DIR}}/.ithaca-lib`
+hlavního checkoutu (zapsal ho ten, kdo portál zakládal), nebo ji nastav proměnnou `ITHACA_LIB`.
+
+### Příkazy podle situace
+
+V příkladech je `C` zkratka za `{{WEB_DIR}}/run.sh client`, `$A` tvoje jméno a `$S` tvůj úsek. Proměnné
+nastav na začátku každého shellu (mezi samostatně spuštěnými příkazy se nepřenášejí):
+
+```
+export ITHACA_ORCH_ACTOR=<tvoje jméno>; A=$ITHACA_ORCH_ACTOR; S=<tvůj úsek>
+C() { {{WEB_DIR}}/run.sh client "$@"; }
+```
+
+| Situace | Příkaz |
+|---|---|
+| Přečíst plán (fáze a jejich id) | `C list streams order=asc` |
+| Přečíst poslední záznamy deníku | `C list journal limit=20` |
+| Přečíst otevřené otázky a úkoly | `C list backlog status=open` |
+| Přečíst poznámky uživatele | `C list posts kind=note` |
+| Ověřit id modulu nebo funkce | `C list modules` (pole `modules[].id`), `C list features` (pole `features[].id`) |
+| Začátek, průběh, konec úlohy | `C post journal agent=$A section=$S task=<úloha> stream=<id fáze> status=started text="…"` (pak `progress`, nakonec `done`, `blocked` nebo `error`) |
+| Úkol | `C post backlog author=$A section=$S kind=task stream=<id fáze> title="…" text="…"` |
+| Otázka na uživatele | `C post backlog author=$A section=$S kind=question blocking=1 title="…" text=@otazka.md` |
+| Přečíst odpověď | `C get backlog <id>` (pole `answer`, stav `answered`) |
+| Návrh změny cizího modulu, plánu nebo pravidla | `C post feedback author=$A section=$S target_kind=module target=<id modulu> severity=medium title="…" text="…"` |
+| Návrh poznatku | totéž s `target_kind=lesson`, text „poznatek → důsledek“ |
+| Nález (chyba) | `C post findings author=$A section=$S code=<ZKRATKA ÚSEKU>-<pořadí> priority=high title="…" location="soubor:řádek" text="…"` |
+| Oprava nálezu | `C patch findings <id> status=fixed evidence="test <jméno>, commit <hash>" remaining=""` |
+| Návrh kontraktu (rozhraní svého modulu) | `C post contracts author=$A section=$S module_id=<id modulu> title="<rozhraní>" text=@kontrakt.md` |
+| Žádost o změnu zmrazeného kontraktu | `C patch contracts <id> status=change_requested` |
+| Jen koordinátor: zmrazit kontrakt | `C patch contracts <id> status=frozen` |
+| Jen koordinátor: rozhodnutí | `C post decisions author=$A section={{DEFAULT_SECTION}} title="…" text=@rozhodnuti.md` |
+| Jen koordinátor: rozhodnout zpětnou vazbu | `C patch feedback <id> decision=accepted reason="…"` (`rejected`, `deferred`) |
+| Jen koordinátor: uzavřít úkol po ověření a sloučení | `C patch backlog <id> status=done` |
+| Jen koordinátor: stav a procenta fáze | upravit `docs/roadmap.json` a `{{WEB_DIR}}/run.sh import` |
+| Generátor: výsledky testů a brána `tests` | `{{WEB_DIR}}/run.sh junit "<běh>" $S <soubor JUnit XML nebo složka>` |
+
+- Zpětnou vazbu, nález i otázku zapisuješ do **svého** úseku, i když se týkají cizího modulu. Cizí modul
+  uvedeš v poli `target` nebo v textu. Do cizího úseku nezapisuješ nic.
+- Pole `author` se samo nevyplní (výchozí je `agent`). Uváděj `author=$A`, u deníku `agent=$A`.
+- `priority` je u úkolů číslo (1 = nejvyšší, výchozí 2), u nálezů slovo (`critical`, `high`, `medium`, `low`).
+- Id v lomených závorkách (`<id>`, `<id modulu>`, `<id fáze>`) vezmi z výpisu příslušného příkazu `list`.
+  Když modul v návrhu ještě není, pole `target` nebo `module_id` vynech a modul popiš v textu.
+- Kód nálezu je trvalý: zkratka úseku velkými písmeny a další volné pořadí (zjistíš `C list findings section=$S`).
+- Hodnota `text=@soubor` načte obsah souboru a uloží ho do portálu. Cesta je relativní k aktuální složce,
+  nebo absolutní; když soubor neexistuje, klient skončí chybou a nic nezapíše. Soubor pak už není potřeba.
+  Jinak je to u dokumentů, které mají žít dál (text kontraktu, plán, návrh): ty patří do repa a záznam
+  na ně odkazuje cestou.
+- Agent svou práci předává záznamem deníku `done`. Úkol v backlogu uzavírá koordinátor, až práci ověří
+  a sloučí; totéž platí pro procenta fáze.
+- `C wait --timeout <sekundy>` čeká na jakýkoli zápis uživatele z webu. Kód 0 = něco přišlo (vypíše události),
+  kód 2 = vypršel čas. Po kódu 0 ověř `C get backlog <id>`, jestli už je to tvoje odpověď.
+- Neznámé pole nebo nepovolená hodnota = chyba a nic se nezapíše. Záznamy deníku a rozhodnutí nejdou měnit.
+
+## 1. Co portál je
+
+- Portál je sdílená komponenta z ithaca-lib: složka `orchestrator/` (server, klient `client.py`, generátory,
+  webové rozhraní), spouštěč `orchestrator-run.sh` a příručka `docs/orchestrator-api.md`. Stejnou příručku
+  vrací každý běžící portál na `/api/docs` a v záložce Dokumentace.
+- Projekt si portál nastaví souborem `{{WEB_DIR}}/project.json`: název, úseky a jejich vlastníci, port, kořeny
+  dokumentace, soubory pravidel, slovníčku, katalogu funkcí a obrazovek, mockupy, vlastní stránky.
+- Záhlaví portálu vždy ukazuje jméno repozitáře, pracovní složku, větev s commitem a porty dalších běžících
+  aplikací projektu. Podle něj poznáš, že jsi ve správném portálu. Aplikaci, kterou spustíš (např. vývojový
+  server), zapiš: `run.sh client state app:<jméno> <port>`. Po ukončení ji odeber: `run.sh client state app:<jméno> ""`.
+- Portál je pasivní tabule. Nic nespouští a nic nepočítá. Agenty řídí koordinátor, portál jen přijímá
+  a zobrazuje záznamy.
+- Portál slouží k tomu, aby bylo v každou chvíli vidět:
+  - čeho má projekt dosáhnout (cíle a funkce),
+  - jak je systém navržený a jestli tomu kód odpovídá (architektura, plachty),
+  - jak má vypadat GUI a jestli tomu implementace odpovídá,
+  - co je rozpracované a kdo na čem pracuje,
+  - jaká pravidla platí a co se projekt naučil,
+  - co prošlo kontrolami a co ne,
+  - co čeká na rozhodnutí uživatele.
+- Běží jen na `127.0.0.1` a nemá přihlašování. Jméno zapisujícího je deklarativní: chrání před omylem,
+  ne před útočníkem. Disciplína je proto povinností agenta.
+
+## 2. Role a kdo co smí zapsat
+
+| Role | Co dělá | Co v portálu zapisuje |
+|---|---|---|
+| Uživatel | Vlastník projektu. Rozhoduje o rozsahu, prioritách a pravidlech. | Odpovědi na otázky, poznámky a odkazy, připomínky k mockupům, značku „viděno“ u náhledů (má-li ji instalace). |
+| Koordinátor | Plánuje, zadává, rozhoduje technicky v mezích rozhodnutí uživatele, slučuje do hlavní větve. | Fáze a jejich procenta, rozhodnutí, otázky na uživatele, zmrazení kontraktů, rozhodnutí o zpětné vazbě, soubory pravidel a katalogů v repu. |
+| Agent úseku | Implementuje jeden úsek nebo modul ve vlastní větvi. | Deník, úkoly, nálezy, zpětnou vazbu a návrh architektury svého úseku. |
+| Revizní agent | Nezávisle kontroluje, sám neopravuje. | Body invariantu (`checks`), verdikty shody GUI (`screen-reviews`), stav nálezu `verified`. |
+| Generátor | Nástroj, který přepisuje výstup jiných nástrojů do portálu. | Výsledky testů, brány, architekturu z kódu, plachty, nálezy lintu. |
+
+- Každý záznam patří do jednoho úseku. Agent zapisuje jen do svého úseku.
+- Uživatelovy odpovědi, poznámky a značky agent nemění.
+- Rozhodnutí o zpětné vazbě a zmrazení kontraktu zapisuje jen koordinátor nebo uživatel.
+- Výsledek „prošlo“, „hotovo“ nebo „ověřeno“ agent nikdy nezapisuje ručně za sebe (kapitola 12).
+
+## 3. Kde je pravda
+
+| Druh obsahu | Kde žije | Jak se mění |
+|---|---|---|
+| Pravidla, poznatky, slovníček, katalog funkcí, katalog obrazovek, návrh architektury, dokumentace, vlastní stránky | soubory v repu | změna souboru a commit, portál je jen zobrazí |
+| Deník, úkoly a otázky, rozhodnutí, zpětná vazba, nálezy, kontrakty, fáze, náhledy | databáze portálu, mimo git | zápis klientem |
+| Výsledky testů, brány, architektura z kódu, plachty, použití knihovny, snímky obrazovek | generuje se z výstupu nástrojů | spuštění generátoru |
+
+- Co lze vygenerovat, se generuje. Ručně se píše jen deník, úkoly, otázky, rozhodnutí a zpětná vazba.
+- Čísla napsaná agentem do textu nejsou zdroj pravdy.
+- Vede-li se stejný obsah v repu i v portálu (např. tabulka rozpracované práce nebo roadmapa), mění se obojí
+  v jednom kroku a zdrojem je soubor v repu.
+- Datová složka portálu je mimo git. Všechny worktree projektu musí používat tutéž (`{{WEB_DIR}}/.data` v hlavním checkoutu), jinak
+  vzniknou dva portály s různým obsahem.
+- Při milnících se stav exportuje do souboru v repu a commituje, aby šel projekt převzít jen z gitu.
+- Dlouhý dokument (plán, návrh, zpráva) patří do souboru v repu. Do portálu jde shrnutí a cesta k souboru.
+- Podklad, na který záznam odkazuje, nesmí ležet v dočasné složce.
+- Do portálu se zapisuje jen klientem nebo nástroji projektu. Do databáze se nikdy nezapisuje přímo.
+
+## 4. Mapa portálu podle oblasti řízení
+
+| Oblast | Stránka portálu | Zdroj | Kdo mění |
+|---|---|---|---|
+| Stav projektu | Přehled, Roadmapa | fáze (`streams`), deník, otevřené otázky | koordinátor |
+| Cíle | Cíle a funkce | katalog funkcí v repu, stav z testů a bran | koordinátor (soubor), generátory (stav) |
+| Architektura | Moduly, Plachty, Struktura repa, Knihovna, Kontrakty | návrh v repu, architektura z kódu, `contracts` | agent svého úseku, generátory, koordinátor (zmrazení) |
+| Design GUI | GUI design, Mockupy, Shoda GUI | dokumenty designu, mockupy, katalog obrazovek, snímky, `screen-reviews` | návrhář, uživatel (připomínky), revizní agent (verdikty) |
+| Rozpracovaná práce | Přehled, Deník, Úkoly a otázky, vlastní stránka „Rozpracováno“ | `journal`, `backlog`, soubor v repu | agenti, koordinátor |
+| Pravidla | Pravidla, Slovníček | soubory v repu | koordinátor |
+| Kontroly | Brány, Testy, Nálezy, Invarianty, stránky revizí a auditů | `gates`, `test-results`, `findings`, `checks`, manifesty v repu | generátory, revizní agenti |
+| Rozhodování | Rozhodnutí, Zpětná vazba, otázky v backlogu | `decisions`, `feedback`, `backlog` | koordinátor, uživatel |
+| Požadavky a rizika | API a rizika | `api-items` | agent, který požadavek vznáší |
+| Obrazové výstupy | Náhledy | `previews` | agent, který výstup vytvořil |
+| Poznámky uživatele | Poznámky, Odkazy | `posts`, `links` | uživatel, agent jen čte |
+
+Přesný seznam zdrojů, polí, povolených hodnot a měnitelných polí vrací `/api/meta`. Před prvním zápisem
+do zdroje si ho přečti, protože se mezi instalacemi portálu liší.
+
+## 5. Než začneš
+
+1. Ověř, že portál běží (`{{WEB_DIR}}/run.sh status`, jinak `start`).
+2. Zapisuj jen přes `{{WEB_DIR}}/run.sh client`. Ten si adresu a název projektu vezme z `project.json`
+   a zápis do portálu jiného projektu odmítne. Nastav své jméno (`ITHACA_ORCH_ACTOR`) a zapisuj do svého úseku.
+3. Ověř spojení: `run.sh client summary` musí vrátit data. V záhlaví webu zkontroluj jméno repozitáře a složku.
+4. Přečti Pravidla a Slovníček projektu.
+5. Přečti Přehled (fáze a jejich stav), posledních asi 20 záznamů deníku, otevřené otázky a poznámky uživatele.
+6. Zjisti, kterou fázi tvoje práce posouvá: je v zadání úkolu (pole `stream`). Bez zadání je to fáze ve stavu
+   `active`; je-li jich víc nebo si nejsi jistý, zeptej se koordinátora. Její id uváděj u svých záznamů (`stream=<id>`).
+
+## 6. Deník a rytmus práce
+
+| Událost | Zápis |
+|---|---|
+| Začátek úkolu | deník `started` |
+| Ověřený mezivýsledek | deník `progress`, u obrazového výstupu i náhled |
+| Konec úkolu | agent: deník `done` (předáno). Koordinátor po ověření a sloučení: stav úkolu v backlogu, procenta fáze |
+| Překážka nebo potřeba rozhodnutí | deník `blocked` a otázka v backlogu |
+| Chyba | deník `error`, případně nález nebo `bug` v backlogu |
+| Odložená práce | úkol v backlogu s označením podle konvence projektu (kapitola 0) |
+
+- Záznam je krátký a věcný: co se změnilo, čísla měření, commit, větev, čas, odkazy na související položky (#id).
+- Pole `task` nese stálé krátké jméno úlohy. Stejná úloha má ve všech záznamech stejné jméno. Vlastní stránky
+  portálu vybírají záznamy podle předpony tohoto jména (např. revize, průběžné commity).
+- Zapisují se i úspěchy, nejen problémy.
+- Piš pravdivě, i když je výsledek špatný.
+- Záznam o dokončení vždy uvádí, co je neověřené a co nehotové, i kdyby to bylo „nic“.
+- Rozlišuj tři stavy práce: předáno ve větvi, ověřeno a sloučeno, ověřeno v produktu. Agent zapisuje první,
+  druhý zapisuje ten, kdo slučuje.
+- „Pushnuto“ nebo „sloučeno“ zapiš až po kontrole, že to opravdu proběhlo.
+- Záznamy deníku a rozhodnutí se nemění. Oprava je nový záznam s odkazem „nahrazuje #N“.
+- Provozní hlášky (běh serveru, zkušební zápisy, opakované výpisy stavu větví) do deníku nepatří. Přehluší práci.
+- Stavy a jména agentů piš přesně podle číselníku projektu, jinak nejde filtrovat.
+- Podle posledního záznamu agenta portál ukazuje, kdo právě běží. Práci proto vždy uzavři záznamem `done`,
+  `blocked` nebo `error`.
+- Nejdřív commit, potom zápis. Záznam nese hash commitu a větev a ten hash musí odpovídat tomu, co záznam
+  popisuje. Pokud výsledek vznikl z jiného commitu než HEAD, napiš to do textu.
+- Záznam, ke kterému není co commitnout (začátek úlohy, otázka, zjištění z čtení), uvede commit, nad kterým
+  pracuješ. Rozdělanou práci nejdřív commitni do své větve; revize a „hotovo“ nad necommitnutými změnami neplatí.
+
+## 7. Otázky, rozhodnutí a spory
+
+- Co má rozhodnout uživatel, zapiš do backlogu jako otázku (`kind=question`). Formuluj ji tak, aby šla
+  zodpovědět bez dalšího kontextu: co se děje, jaké jsou varianty, co doporučuješ a co se stane bez odpovědi.
+- Jedna otázka na jeden záznam. Varianty očísluj a uveď výchozí volbu, podle které budeš pokračovat, když
+  odpověď nepřijde.
+- Otázka nesmí být schovaná v textu úkolu, nálezu ani deníku. Tam zapadne a nikdo ji neuzavře.
+- Pokud na odpovědi stojí práce, označ otázku jako blokující. Mezitím pokračuj v práci, která na odpovědi nezávisí.
+- Uživatel odpoví v portálu nebo v rozhovoru. Odpověď z rozhovoru zapíše koordinátor: otázku uzavře a rozhodnutí
+  zapíše mezi rozhodnutí s tím, kdo ho udělal.
+- Záznam rozhodnutí uvádí: kdo rozhodl (uživatel nebo koordinátor), doslovný výrok uživatele, výklad agenta,
+  důsledky a kde je to zapsané v repu. Kdo záznam napsal, není totéž jako kdo rozhodl.
+- Nové rozhodnutí, které ruší starší, to uvede („nahrazuje #N“) a projdou se dokumenty odvozené ze starého.
+- Návrh agenta a rozhodnutí uživatele se vždy rozlišují. Mlčení uživatele ani obecné „pokračuj“ není souhlas.
+  Pokud agent podle nepotvrzeného předpokladu pokračuje, napíše to do otázky výslovně a nechá ji otevřenou.
+- Po odpovědi uprav i fázi, plán a dokumenty, kterých se týká.
+- Koordinátor rozhoduje technicky v mezích rozhodnutí uživatele. Rozhodnutí zapíše a uživateli ho řekne
+  i s alternativou nebo rizikem.
+- Agent, který chce změnit cizí modul, plán nebo pravidlo, pošle zpětnou vazbu (`feedback`). Sám cizí část
+  nepřepisuje. Rozhoduje koordinátor a rozhodnutí zapíše s důvodem.
+- Co vyžaduje souhlas uživatele (nový agent, rozšíření rozsahu, zásah do produkce), se bez jeho odpovědi neudělá.
+  Práce, kterou nikdo nevlastní, dostane úkol v backlogu a otázku na uživatele.
+- Zdržení se hlásí s příčinou, dopadem a novým odhadem.
+
+## 8. Plán a fáze
+
+- Plán je řada fází (`streams`) v pořadí, každá s procenty, stavem (`planned`, `active`, `waiting`, `done`)
+  a textem ve tvaru „Hotovo / Teď / Dál“. Celkové procento projektu je průměr fází.
+- Po každém milníku nebo uzavřeném úkolu uprav procenta a text fáze.
+- Je-li zdrojem plánu soubor v repu, uprav soubor, commitni ho a nahraj do portálu.
+- Rozsáhlejší fáze má vlastní dokument s úlohami, soubory, rozhraními a testy. Její úlohy jsou úkoly v backlogu
+  příslušného úseku.
+
+## 9. Cíle a funkce
+
+- Cíle projektu jsou v katalogu funkcí v repu. Každá funkce má id, aplikaci, oblast, verzi, platformy, moduly
+  a měřitelné kritérium.
+- Stav funkce se odvozuje z výsledků testů a bran navázaných na id funkce a platformu. Ručně se zapisuje jen
+  `planned`, `in_progress`, `blocked` a `later`.
+- Odložená funkce se neškrtá. Dostane pozdější verzi nebo stav `later` a do procent aktuální verze se nepočítá.
+- Rozsah mění jen uživatel. Změna rozsahu se zapíše jako rozhodnutí a promítne do katalogu.
+
+## 10. Architektura
+
+- Principy (vrstvy, moduly, třídy a metody, plachty) a tvar návrhu jsou v `bootstrap.md`, kapitola 2.
+- Nejdřív návrh, potom kód. Modul se nejdřív zapíše do návrhu (vrstva, odpovědnost, závislosti, typy, testy,
+  invarianty) a nahraje do portálu. Teprve potom se programuje.
+- Návrh je v repu rozdělený po úsecích. Agent mění jen soubor svého úseku.
+- Rozhraní mezi moduly (kontrakty) se zmrazí před paralelní prací. Zmrazený kontrakt agent nemění, jen požádá
+  o změnu (`change_requested`).
+- Architektura z kódu se generuje a portál ji porovnává s návrhem. Plachty (mapy závislostí) se generují z dat,
+  nikdy ručně, a hlásí cykly, zakázané směry vrstev a rozdíl mezi návrhem a kódem.
+- Rozdíl mezi návrhem a kódem se třídí:
+  - modul ještě není implementovaný: očekávané,
+  - návrh je přespecifikovaný nebo kód chybí: rozhodne koordinátor,
+  - kód porušuje návrh: blokuje sloučení.
+- Každá známá odchylka má záznam s vlastníkem a stavem. Počet odchylek má klesat k nule.
+- Po změně návrhu nebo hlavní větve se plachty a stránky modulů přegenerují. Revize nad zastaralými podklady
+  nemá cenu.
+
+## 11. Design GUI
+
+- Design GUI má dokument designu, klikací varianty (mockupy), jednu závaznou variantu a katalog obrazovek.
+- Závazný mockup je specifikace GUI schválená uživatelem. Ostatní varianty jsou archiv.
+- Uživatel píše připomínky přímo v mockupu. Portál je ukládá do zpětné vazby a koordinátor o každé rozhodne.
+- Nová revize mockupu drží odkaz na předchozí, aby zůstaly vidět starší připomínky.
+- Shoda implementace s mockupem se eviduje po obrazovkách a platformách: generátor uloží snímek implementace,
+  revizní agent zapíše verdikt `match` nebo `deviation`. Odchylka založí nález.
+- Funkce je „ověřená“ až tehdy, když prošly testy a navázané obrazovky mají verdikt shody.
+
+## 12. Kontroly: fakta místo prohlášení
+
+- Doporučená sada kontrol s tím, kdy která běží a kdo zapisuje výsledek, je v `checks.md`.
+- „Hotovo“ znamená prošlé testy a brány, ne zprávu agenta.
+- Výsledky testů a brány zapisují generátory z výstupu nástrojů. Agent je ručně nezapisuje.
+- Test s nulovým počtem vykonaných testů, s přeskočenými testy nebo nad starším sestavením není „prošlo“.
+  Výsledek testu uvádí commit, příkaz, platformu a co spuštěno nebylo.
+- Jeden problém je jeden nález. Před založením hledej existující, po souběžné kontrole více agenty nálezy sluč.
+- Nález má trvalý kód, prioritu, místo v kódu, popis scénáře a dopadu a navržený test. Při opravě se doplní
+  důkaz a co zbývá.
+- Jistota nálezu (potvrzeno, věrohodné, neověřeno) je něco jiného než stav opravy. Uváděj obojí.
+- Nález je opravený, až když je oprava napojená na skutečně používanou cestu, sestavená a test proběhl.
+- Vada objevená při ověřování je nový nález s vlastním kódem, ne poznámka v textu jiného.
+- Nález revizora se před opravou ověří v kódu. Část nálezů malého modelu bývá mylná.
+- Stav nálezu `verified` zapisuje jen revizní agent nebo generátor, nikdy ten, kdo opravoval. Stavy `refuted`
+  a `wontfix` jen po rozhodnutí koordinátora.
+- Revize se dělají nezávisle: revizor dostane samostatné zadání bez historie práce, přesné cesty, zmrazený
+  commit a stejný manifest. Kolo nad zastaralými nebo neúplnými podklady je neplatné a nepočítá se.
+- Počet kol má předem daný strop a pravidlo zastavení. Co zbude, řeší cílená revize větším modelem.
+- Každé kolo revize má záznam v deníku: co se našlo, co se opravilo a co se vědomě nechalo být a proč. Po každém
+  kole oprav následuje commit.
+- Brány kvality jsou po modulech (sestavení, testy, lint, shoda kódu s architekturou) a pro celý projekt před vydáním.
+- Sloučení do hlavní větve dělá jen koordinátor po sestavení, testech a kontrole na tajemství. V témže
+  kroku uzavře související úkoly a nálezy, upraví fázi a zapíše nový výsledek testů s commitem.
+- Rozsah revizí a auditů (kdo, kolik kol, kdy) určuje projekt. Obecně platí jen to, že kontroluje někdo jiný než autor.
+
+## 13. Požadavky, rizika a nevratné kroky
+
+- Požadavek uvádí zdroj (cesta, commit), co se nesmí změnit a ověřitelné kritérium.
+- Slova uživatele, výklad agenta a důsledek se píšou odděleně. Požadavek je dohodnutý až po potvrzení výkladu.
+- Riziko uvádí, kde je, důkaz, opatření a vlastníka. Po vyřešení se uzavře.
+- U každého tvrzení uveď, jestli je ověřené během, čtením kódu, nebo jen z dokumentace.
+- Před přijetím zadání ověř jeho předpoklady proti kódu.
+- Mazání a jiné nevratné kroky: změřit, suchý běh, trvale uložený seznam toho, čeho se krok dotkne, souhlas uživatele.
+
+## 14. Náhledy (projekty s obrazovým výstupem)
+
+- Každý obrázek, který má uživatel posoudit, jde do galerie portálu (video jen tam, kde ho instalace umí). Lokální soubor nestačí, protože
+  uživatel dává zpětnou vazbu odkazem na id náhledu.
+- Každý obrázek před zveřejněním sám zobraz a zkontroluj. Nezveřejňuj nic, co jsi neviděl.
+- U vizuálních kontrol přidej variantu, na které jsou chyby vidět (wireframe, překryv s referencí, rozdílový obraz).
+- Text náhledu říká, co obrázek ukazuje, z jaké verze je, co na něm vidíš a co zůstává otevřené. Měřená čísla
+  uváděj ve tvaru před → po. Vady a neověřené části uveď vždy.
+- Commit a větev patří k okamžiku, kdy obrázek vznikl. Má-li projekt nástroj, který náhledy zveřejňuje,
+  zapisuje je on; jinak je uveď v textu sám. Odhad se nepoužívá.
+- Nahrazený náhled označ a propoj s novým („nahrazeno #N“).
+- Má-li instalace portálu u náhledů značku „viděno“, znamená jen, že uživatel náhled viděl. Není to schválení
+  a mění ji jen uživatel.
+- Zpětnou vazbu k náhledu převeď na konkrétní úkol. V dalším náhledu ukaž stav před a po ve stejném záběru.
+
+## 15. Pravidla a poznatky
+
+- Pravidla projektu jsou v jednom souboru v repu. Popisují platný stav, ne historii. U pravidla je důvod
+  a pokud možno i způsob, jak se ověřuje.
+- Pravidlo mění jen koordinátor po rozhodnutí uživatele.
+- Poznatek (co se ukázalo a jaký z toho plyne důsledek) navrhne agent jako zpětnou vazbu. Koordinátor rozhodne
+  a zapíše ho do souboru poznatků, případně upraví pravidlo.
+- Poznatky se číslují a nemažou. Neplatný poznatek dostane stav „nahrazeno“.
+
+## 16. Rozpracovaná práce a předávání
+
+- Všechna rozdělaná práce je commitnutá a pushnutá ve vlastní větvi agenta. Nic důležitého není jen v pracovní
+  složce, v dočasných souborech ani v paměti agenta.
+- Každá pracovní větev má v repu předávací list: cíl, co je hotové, co rozdělané, poslední krok, další kroky,
+  blokery, rozhodnutí, jak ověřit. Aktualizuje se s každým commitem.
+- Projektovou úroveň (kde projekt je, co běží, plán, rozhodnutí) drží předávací list koordinátora v hlavní větvi.
+- Cílem je, aby práci mohl kdykoli převzít jiný agent jen z gitu a portálu, bez konverzace předchozího agenta.
+- Koordinátor má pravidelné kroky. V kratším intervalu (`<krátký interval>`) typicky:
+  - zkontroluje stav všech otevřených větví a do deníku zapíše jen to, co se změnilo,
+  - zapíše vlastní stav,
+  - obnoví plachty, pokud se změnila hlavní větev,
+  - spustí kontroly architektury na nových commitech agentů,
+  - aktualizuje svůj předávací list a pushne ho po kontrole na tajemství,
+  - commitne vlastní rozpracovanou práci,
+  - aktualizuje Přehled (fáze, běžící agenti, otázky).
+- V delším intervalu (`<delší interval>`) srovná kartu rozpracované práce v repu i v portálu.
+
+## 17. Bezpečnost a provoz
+
+- Do portálu ani do repa nepatří hesla, klíče, tokeny, osobní údaje ani skutečná jména serverů. Portál záznamy
+  nemaže, takže co se jednou zapíše, zůstane.
+- Do galerie nepatří materiál, který se nesmí šířit.
+- Portál poslouchá jen na `127.0.0.1`. Neotvírej ho do sítě.
+- Službu ovládej jen přes `{{WEB_DIR}}/run.sh`. Zastavuj jen instanci svého projektu. Cizí procesy, porty a portály
+  jiných projektů nech být.
+- Před úklidem worktree, přesunem dat nebo větší změnou portálu udělej zálohu (`{{WEB_DIR}}/run.sh backup`).
+- Když zápis selže nebo portál neběží, informaci neztrať a nezapisuj ji jinam. Oznam to koordinátorovi nebo
+  uživateli a záznam dopiš po obnovení.
+- Po každém zápisu zkontroluj odpověď. Neznámé pole nebo nepovolená hodnota znamená, že se nezapsalo nic.
+
+## 18. Úpravy samotného portálu
+
+- Základ portálu je sdílený a žije v ithaca-lib. Projekt si ho přizpůsobuje v tomto pořadí:
+  1. nastavením v `project.json` (úseky, vlastníci, kořeny dokumentace, vlastní stránky `pages`),
+  2. vlastními soubory v repu, které portál zobrazí (pravidla, katalogy, stránky),
+  3. vlastními generátory a obalovými skripty v nástrojích projektu,
+  4. úpravou kódu portálu, pokud předchozí kroky nestačí.
+- Agent smí portál svého projektu doplnit, když mu pro řízení něco chybí. Postup: krátká větev, testy portálu,
+  vizuální kontrola stránky na snímku obrazovky, sloučení, restart služby z hlavního checkoutu.
+- Doplněk užitečný i jiným projektům se vrací do ithaca-lib, aby se kopie nerozcházely. V ithaca-lib se rozhraní
+  jen přidává, nemění, a změna jde vždy s testem a dokumentací.
+- Data projektu do ithaca-lib nepatří.
+- Po změně portálu aktualizuj jeho příručku a zapiš změnu do deníku.
+
+## 19. Zavedení portálu na novém projektu
+
+Kostru zakládá `orchestrator/provision.py init` z ithaca-lib (návod v `orchestrator/README.md` knihovny).
+Další postup od cílů ke kódu je v `bootstrap.md`.
+
+## 20. Zvláštnosti konkrétní instalace (ověř a doplň)
+
+Sem patří chování, které není pravidlem, ale agent o něm musí vědět. Příklady z praxe:
+
+- Klient spuštěný přímo, bez `run.sh client` a bez nastavené adresy, zkouší výchozí porty a může zapsat do
+  portálu jiného projektu. Používej `run.sh client`.
+- Zápis s polem, které daný zdroj nemá, se odmítne celý. Kdo nekontroluje odpověď, si toho nevšimne.
+- Kontrola neznámého id modulu nebo funkce závisí na verzi portálu. Id si před zápisem ověř sám.
+- Záznamy deníku, rozhodnutí a revizí GUI nejdou změnit ani smazat.
+- Sada polí se mezi instalacemi liší (např. značka „viděno“ u náhledů, video v galerii, procenta u fází).
