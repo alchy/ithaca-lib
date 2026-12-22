@@ -61,6 +61,17 @@ PSID currentUserSid(std::vector<uint8_t>& storage) {
     return reinterpret_cast<TOKEN_USER*>(storage.data())->User.Sid;
 }
 
+// Smi soubor nebo slozka s vlastnikem `owner` patrit uzivateli procesu `user`? Uzivatel sam, nebo
+// skupina Administrators (spravce se zvysenymi pravy zaklada soubory s ni jako vlastnikem; stejne
+// pravidlo jako ensurePrivateDirectory). Cizi vlastnik muze ACL kdykoli zmenit (WRITE_DAC vlastnika).
+bool ownerIsUser(PSID owner, PSID user) {
+    if (owner == nullptr) return false;
+    if (EqualSid(owner, user)) return true;
+    std::vector<uint8_t> admins(SECURITY_MAX_SID_SIZE);
+    DWORD                admins_size = static_cast<DWORD>(admins.size());
+    return CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr, admins.data(), &admins_size) && EqualSid(owner, admins.data());
+}
+
 #endif
 
 }  // namespace
@@ -139,14 +150,15 @@ Result<bool> isPrivateFile(const std::string& path) {
     if (user == nullptr) return ioError("cannot read the user of the process: " + systemError(GetLastError()));
     PACL                 acl = nullptr;
     PSECURITY_DESCRIPTOR descriptor = nullptr;
+    PSID                 owner = nullptr;
     const std::wstring   wide = util::u8path(path).wstring();
-    const DWORD status = GetNamedSecurityInfoW(wide.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &acl,
-                                               nullptr, &descriptor);
+    const DWORD status = GetNamedSecurityInfoW(wide.c_str(), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+                                               &owner, nullptr, &acl, nullptr, &descriptor);
     if (status != ERROR_SUCCESS) return ioError("cannot read the access list of " + path + ": " + systemError(status));
     SECURITY_DESCRIPTOR_CONTROL control = 0;
     DWORD                       revision = 0;
     bool is_private = acl != nullptr && GetSecurityDescriptorControl(descriptor, &control, &revision) &&
-                      (control & SE_DACL_PROTECTED) != 0;
+                      (control & SE_DACL_PROTECTED) != 0 && ownerIsUser(owner, user);
     for (DWORD index = 0; is_private && index < acl->AceCount; ++index) {
         void* ace = nullptr;
         if (!GetAce(acl, index, &ace)) {
@@ -195,13 +207,14 @@ Result<bool> handleIsPrivate(HANDLE file, const std::string& path) {
     if (user == nullptr) return ioError("cannot read the user of the process: " + systemError(GetLastError()));
     PACL                 acl = nullptr;
     PSECURITY_DESCRIPTOR descriptor = nullptr;
-    const DWORD status = GetSecurityInfo(file, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &acl, nullptr,
-                                         &descriptor);
+    PSID        owner = nullptr;
+    const DWORD status = GetSecurityInfo(file, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner,
+                                         nullptr, &acl, nullptr, &descriptor);
     if (status != ERROR_SUCCESS) return ioError("cannot read the access list of " + path + ": " + systemError(status));
     SECURITY_DESCRIPTOR_CONTROL control = 0;
     DWORD                       revision = 0;
     bool is_private = acl != nullptr && GetSecurityDescriptorControl(descriptor, &control, &revision) &&
-                      (control & SE_DACL_PROTECTED) != 0;
+                      (control & SE_DACL_PROTECTED) != 0 && ownerIsUser(owner, user);
     for (DWORD index = 0; is_private && index < acl->AceCount; ++index) {
         void* ace = nullptr;
         if (!GetAce(acl, index, &ace)) {
@@ -617,15 +630,16 @@ Status buildUserOnlyDirectoryAcl(std::vector<uint8_t>& sid_storage, std::vector<
     return okStatus();
 }
 
-// Stejna kontrola jako v isPrivateFile (tam zustava beze zmeny - doplnek jen pridava).
+// Stejna kontrola jako v isPrivateFile (vlastnik a chraneny ACL jen pro uzivatele procesu).
 Result<bool> hasUserOnlyProtectedAcl(const std::wstring& wide, const std::string& path) {
     std::vector<uint8_t> sid_storage;
     const PSID user = currentUserSid(sid_storage);
     if (user == nullptr) return ioError("cannot read the user of the process: " + systemError(GetLastError()));
     PACL                 acl = nullptr;
     PSECURITY_DESCRIPTOR descriptor = nullptr;
-    const DWORD status = GetNamedSecurityInfoW(wide.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &acl,
-                                               nullptr, &descriptor);
+    PSID        owner = nullptr;
+    const DWORD status = GetNamedSecurityInfoW(wide.c_str(), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+                                               &owner, nullptr, &acl, nullptr, &descriptor);
     if (status != ERROR_SUCCESS) return ioError("cannot read the access list of " + path + ": " + systemError(status));
     SECURITY_DESCRIPTOR_CONTROL control = 0;
     DWORD                       revision = 0;
@@ -635,7 +649,7 @@ Result<bool> hasUserOnlyProtectedAcl(const std::wstring& wide, const std::string
         LocalFree(descriptor);
         return ioError("cannot read the access list of " + path + ": " + systemError(code));
     }
-    bool is_private = acl != nullptr && (control & SE_DACL_PROTECTED) != 0;
+    bool is_private = acl != nullptr && (control & SE_DACL_PROTECTED) != 0 && ownerIsUser(owner, user);
     for (DWORD index = 0; is_private && index < acl->AceCount; ++index) {
         void* ace = nullptr;
         if (!GetAce(acl, index, &ace)) {
@@ -721,17 +735,28 @@ Status ensurePrivateDirectory(const std::string& path) {
         result = ioError("cannot read the owner of " + path + ": " + systemError(read));
     } else {
         // Vlastnik musi byt uzivatel procesu; u spravce se zvysenymi pravy zaklada Windows slozky se
-        // skupinou Administrators jako vlastnikem - i ta se prijme (clen skupiny je tentyz uzivatel).
-        std::vector<uint8_t> admins(SECURITY_MAX_SID_SIZE);
-        DWORD                admins_size = static_cast<DWORD>(admins.size());
-        const bool is_admins = CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr, admins.data(), &admins_size) &&
-                               EqualSid(owner, admins.data());
-        if (!EqualSid(owner, reinterpret_cast<TOKEN_USER*>(sid_storage.data())->User.Sid) && !is_admins) {
+        // skupinou Administrators jako vlastnikem - i ta se prijme (ownerIsUser).
+        const PSID user = reinterpret_cast<TOKEN_USER*>(sid_storage.data())->User.Sid;
+        const Result<bool> already = ownerIsUser(owner, user) ? hasUserOnlyProtectedAcl(wide, path) : Result<bool>(false);
+        if (!ownerIsUser(owner, user)) {
             result = ioError("directory belongs to another user: " + path);
+        } else if (!already.ok()) {
+            result = already.error();
+        } else if (already.value()) {
+            // Uz soukroma: ACL se neprepisuje (idempotentni, zadny zapis pri kazdem otevreni).
         } else if (const DWORD set = SetSecurityInfo(handle, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
                                                      nullptr, nullptr, acl, nullptr);
                    set != ERROR_SUCCESS) {
             result = ioError("cannot set the access list of " + path + ": " + systemError(set));
+        } else {
+            // Slozka existovala s volnejsimi pravy: vnorene soubory a slozky mohou mit vlastni (explicitni
+            // nebo chranene) ACL, ktere nove zdedene pravo neprepise. Obnovi se na zdedene (KeepExplicit
+            // FALSE). Meni jen objekty, u kterych ma uzivatel WRITE_DAC.
+            std::wstring tree = wide;
+            const DWORD reset = TreeResetNamedSecurityInfoW(tree.data(), SE_FILE_OBJECT,
+                                                            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr,
+                                                            nullptr, acl, nullptr, FALSE, nullptr, ProgressInvokeNever, nullptr);
+            if (reset != ERROR_SUCCESS) result = ioError("cannot reset the access lists under " + path + ": " + systemError(reset));
         }
     }
     if (owner_descriptor != nullptr) LocalFree(owner_descriptor);

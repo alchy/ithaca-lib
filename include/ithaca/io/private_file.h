@@ -31,7 +31,8 @@ namespace ithaca::io {
 Status writePrivateFile(const std::string& path, std::span<const uint8_t> data);
 
 // Je soubor pristupny jen uzivateli procesu? POSIX: zadna prava pro skupinu a ostatni a vlastnik
-// je uzivatel procesu; Windows: chraneny ACL, jehoz povolujici zaznamy patri jen uzivateli procesu.
+// je uzivatel procesu; Windows: vlastnik je uzivatel procesu (nebo skupina Administrators u spravce
+// se zvysenymi pravy) a chraneny ACL, jehoz povolujici zaznamy patri jen uzivateli procesu.
 // Vlakno: libovolne mimo audio a GUI. Chyba: NotFound (soubor neni), Io (prava nejdou precist).
 Result<bool> isPrivateFile(const std::string& path);
 
@@ -103,15 +104,16 @@ private:
 //   POSIX    prava presne 0700 (nastavena pres otevreny popisovac, koncovy symlink se nenasleduje);
 //            slozka musi patrit uzivateli procesu.
 //   Windows  chraneny ACL (dedeni z nadrazene slozky vypnute) s jedinym zaznamem: plny pristup pro
-//            uzivatele procesu, dedeny do vnorenych souboru a slozek.
-// Idempotentni: opakovane volani na soukromou slozku nic nemeni.
+//            uzivatele procesu, dedeny do vnorenych souboru a slozek. Existujici slozka s volnejsimi
+//            pravy: vnorene soubory a slozky dostanou zpet zdedena prava (vlastni ACL se zrusi).
+// Idempotentni: opakovane volani na soukromou slozku nic nemeni (ACL se neprepisuje).
 // Vlakno: libovolne mimo audio a GUI. Chyba: InvalidArgument (prazdna cesta), Io (cesta je soubor
 // nebo symlink, slozka patri jinemu uzivateli, zalozeni nebo nastaveni prav selhalo).
 Status ensurePrivateDirectory(const std::string& path);
 
 // Je slozka pristupna jen uzivateli procesu? POSIX: slozka (ne symlink), zadna prava pro skupinu a
-// ostatni a vlastnik je uzivatel procesu; Windows: chraneny ACL, jehoz povolujici zaznamy patri jen
-// uzivateli procesu. Symlink na slozku vraci false.
+// ostatni a vlastnik je uzivatel procesu; Windows: vlastnik jako u isPrivateFile a chraneny ACL,
+// jehoz povolujici zaznamy patri jen uzivateli procesu. Symlink na slozku vraci false.
 // Vlakno: libovolne mimo audio a GUI. Chyba: NotFound (slozka neni), Io (prava nejdou precist).
 Result<bool> isPrivateDirectory(const std::string& path);
 

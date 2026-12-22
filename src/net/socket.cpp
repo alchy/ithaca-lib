@@ -55,7 +55,14 @@ bool interrupted(int code) noexcept { return code == WSAEINTR; }
 void closeNative(NativeSocket socket) noexcept { closesocket(socket); }
 bool setNonBlocking(NativeSocket socket) noexcept {
     u_long enabled = 1;
-    return ioctlsocket(socket, FIONBIO, &enabled) == 0;
+    if (ioctlsocket(socket, FIONBIO, &enabled) != 0) return false;
+    // Soket se nededi do podprocesu (i prijaty soket z accept; nove sokety uz vznikaji nededicne, openSocket).
+    (void)SetHandleInformation(reinterpret_cast<HANDLE>(socket), HANDLE_FLAG_INHERIT, 0);
+    return true;
+}
+// Novy soket, ktery se nededi do podprocesu (stejne jako FD_CLOEXEC na POSIX).
+NativeSocket openSocket(int family, int type, int protocol) noexcept {
+    return WSASocketW(family, type, protocol, nullptr, 0, WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
 }
 constexpr int kSendFlags = 0;
 #else
@@ -68,6 +75,8 @@ int  lastError() noexcept { return errno; }
 bool wouldBlock(int code) noexcept { return code == EAGAIN || code == EWOULDBLOCK || code == EINPROGRESS; }
 bool interrupted(int code) noexcept { return code == EINTR; }
 void closeNative(NativeSocket socket) noexcept { ::close(socket); }
+// Novy soket; FD_CLOEXEC nastavi setNonBlocking (kazdy soket jim projde pred pouzitim).
+NativeSocket openSocket(int family, int type, int protocol) noexcept { return ::socket(family, type, protocol); }
 bool setNonBlocking(NativeSocket socket) noexcept {
     const int flags = fcntl(socket, F_GETFL, 0);
     if (flags < 0 || fcntl(socket, F_SETFL, flags | O_NONBLOCK) != 0) return false;
@@ -219,7 +228,7 @@ struct Attempt {
 
 Attempt connectOne(const addrinfo& address, int timeout_ms, Waker* cancel) noexcept {
     Attempt attempt;
-    const NativeSocket socket = ::socket(address.ai_family, address.ai_socktype, address.ai_protocol);
+    const NativeSocket socket = openSocket(address.ai_family, address.ai_socktype, address.ai_protocol);
     if (socket == kInvalid) {
         attempt.error = lastError();
         return attempt;
@@ -274,7 +283,7 @@ Result<std::unique_ptr<Waker>> Waker::create() {
     std::unique_ptr<Waker> waker(new Waker());
 #if defined(_WIN32)
     // Soket UDP na 127.0.0.1 spojeny sam se sebou: zapis jednoho bajtu ho ucini citelnym.
-    const NativeSocket socket = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    const NativeSocket socket = openSocket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (socket == kInvalid) return makeError(ErrorCode::Io, errorNumberText("socket", lastError()));
     sockaddr_in address{};
     address.sin_family = AF_INET;
@@ -448,7 +457,7 @@ Result<std::pair<TcpSocket, TcpSocket>> TcpSocket::pair() {
     NativeSocket ends[2] = {kInvalid, kInvalid};
 #if defined(_WIN32)
     // Naslouchani na 127.0.0.1 s portem od systemu, jedno spojeni, hned zavrit.
-    const NativeSocket listener = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    const NativeSocket listener = openSocket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (listener == kInvalid) return makeError(ErrorCode::Io, errorNumberText("socket", lastError()));
     setOption(listener, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
     sockaddr_in address{};
@@ -458,7 +467,7 @@ Result<std::pair<TcpSocket, TcpSocket>> TcpSocket::pair() {
     bool ok = bind(listener, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0 &&
               getsockname(listener, reinterpret_cast<sockaddr*>(&address), &length) == 0 && ::listen(listener, 1) == 0;
     if (ok) {
-        ends[0] = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        ends[0] = openSocket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
         ok = ends[0] != kInvalid && ::connect(ends[0], reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0;
     }
     if (ok) {
@@ -541,7 +550,7 @@ Result<TcpListener> TcpListener::listen(const std::string& address, uint16_t por
         return makeError(ErrorCode::InvalidArgument, "listen address must be a numeric address");
     }
     const addrinfo& entry = *addresses.head;
-    const NativeSocket socket = ::socket(entry.ai_family, entry.ai_socktype, entry.ai_protocol);
+    const NativeSocket socket = openSocket(entry.ai_family, entry.ai_socktype, entry.ai_protocol);
     if (socket == kInvalid) return makeError(ErrorCode::Io, errorNumberText("socket", lastError()));
 #if !defined(_WIN32)
     setOption(socket, SOL_SOCKET, SO_REUSEADDR, 1);   // na Windows by volba dovolila port prevzit

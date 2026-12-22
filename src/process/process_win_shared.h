@@ -36,6 +36,44 @@ inline std::string narrow(const std::wstring& wide) {
     return utf8;
 }
 
+// Seznam handlu, ktere smi dite zdedit (PROC_THREAD_ATTRIBUTE_HANDLE_LIST). Pouziti: prepare(), pak
+// STARTUPINFOEXW::lpAttributeList = list() a CreateProcessW s EXTENDED_STARTUPINFO_PRESENT; objekt
+// musi zit do navratu CreateProcessW. Handly musi byt dedicne, bez duplicit a jine nez nullptr.
+class InheritedHandleList {
+public:
+    InheritedHandleList() = default;
+    InheritedHandleList(const InheritedHandleList&) = delete;
+    InheritedHandleList& operator=(const InheritedHandleList&) = delete;
+    ~InheritedHandleList() {
+        if (ready_) DeleteProcThreadAttributeList(list());
+    }
+
+    // false = chyba (text v error). handles se kopiruji (atribut odkazuje na vlastni kopii).
+    bool prepare(const HANDLE* handles, DWORD count, std::string& error) {
+        handles_.assign(handles, handles + count);
+        SIZE_T size = 0;
+        InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+        memory_.resize(size);
+        if (!InitializeProcThreadAttributeList(list(), 1, 0, &size)) {
+            error = "Windows error " + std::to_string(GetLastError());
+            return false;
+        }
+        ready_ = true;
+        if (!UpdateProcThreadAttribute(list(), 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles_.data(),
+                                       handles_.size() * sizeof(HANDLE), nullptr, nullptr)) {
+            error = "Windows error " + std::to_string(GetLastError());
+            return false;
+        }
+        return true;
+    }
+    LPPROC_THREAD_ATTRIBUTE_LIST list() { return reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(memory_.data()); }
+
+private:
+    std::vector<unsigned char> memory_;
+    std::vector<HANDLE>        handles_;
+    bool                       ready_ = false;
+};
+
 // Uvozeni jednoho argumentu podle pravidel CommandLineToArgvW (zpetna lomitka pred uvozovkou se zdvoji).
 inline void appendQuoted(std::wstring& command_line, const std::wstring& argument) {
     if (!argument.empty() && argument.find_first_of(L" \t\n\v\"") == std::wstring::npos) {

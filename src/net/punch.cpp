@@ -248,7 +248,12 @@ void UdpProbe::close() noexcept {
 Status UdpProbe::open() {
     if (socket_ != -1) return makeError(ErrorCode::InvalidArgument, "already open");
     if (!startNetwork()) return makeError(ErrorCode::Io, "network is not available");
+#if defined(_WIN32)
+    // Soket se nededi do podprocesu (jako FD_CLOEXEC na POSIX).
+    const Socket created = WSASocketW(AF_INET, SOCK_DGRAM, IPPROTO_UDP, nullptr, 0, WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
+#else
     const Socket created = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+#endif
     if (static_cast<intptr_t>(created) == -1) return makeError(ErrorCode::Io, "cannot create a UDP socket");
     sockaddr_in address{};
     address.sin_family = AF_INET;
@@ -270,6 +275,8 @@ Status UdpProbe::open() {
         closeSocket(static_cast<intptr_t>(created));
         return makeError(ErrorCode::Io, "cannot set a UDP socket non-blocking");
     }
+    const int descriptor_flags = fcntl(created, F_GETFD, 0);
+    if (descriptor_flags >= 0) (void)fcntl(created, F_SETFD, descriptor_flags | FD_CLOEXEC);   // nededi se do podprocesu
 #endif
     socket_ = static_cast<intptr_t>(created);
     port_ = ntohs(address.sin_port);

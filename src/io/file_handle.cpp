@@ -144,7 +144,9 @@ bool replaceFile(const std::string& from, const std::string& to, std::string* er
     for (int attempt = 0; attempt < kAttempts; ++attempt) {
         if (attempt > 0) Sleep(10);
         // 1) POSIX semantika: nahradi i otevreny cil (ma-li FILE_SHARE_DELETE). Windows 10 1607+, NTFS.
-        HANDLE handle = CreateFileW(wide_from.c_str(), DELETE | SYNCHRONIZE,
+        //    GENERIC_WRITE kvuli FlushFileBuffers po prejmenovani (zapis prejmenovani na disk, jako
+        //    MOVEFILE_WRITE_THROUGH ve vetvi 2).
+        HANDLE handle = CreateFileW(wide_from.c_str(), DELETE | SYNCHRONIZE | GENERIC_WRITE,
                                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                                     OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (handle != INVALID_HANDLE_VALUE) {
@@ -157,8 +159,16 @@ bool replaceFile(const std::string& from, const std::string& to, std::string* er
             std::memcpy(info->FileName, wide_to.data(), wide_to.size() * sizeof(wchar_t));
             constexpr auto kFileRenameInfoEx = static_cast<FILE_INFO_BY_HANDLE_CLASS>(22);
             const BOOL ok = SetFileInformationByHandle(handle, kFileRenameInfoEx, info, static_cast<DWORD>(bytes));
+            // Prejmenovani musi byt na disku drive, nez volajici ohlasi uspech (po vypadku proudu jinak
+            // muze zustat stary obsah). Selhani zapisu = chyba: cil uz ma novy obsah, ale bez zaruky.
+            const BOOL flushed = ok && FlushFileBuffers(handle);
+            const DWORD flush_error = ok && !flushed ? GetLastError() : ERROR_SUCCESS;
             CloseHandle(handle);
-            if (ok) return true;
+            if (flushed) return true;
+            if (ok) {
+                setError(err, "replaced, but cannot flush the rename to disk (" + lastErrorText(flush_error) + ")");
+                return false;
+            }
         }
         // 2) Klasicke nahrazeni (starsi Windows, FAT) - selze, kdyz je cil otevreny.
         if (MoveFileExW(wide_from.c_str(), wide_to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;

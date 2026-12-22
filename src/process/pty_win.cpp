@@ -155,7 +155,9 @@ Status PtyProcess::start(const PtySpec& spec) {
     if (impl.job == nullptr) return fail("cannot create a job object", ErrorCode::Io);
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-    (void)SetInformationJobObject(impl.job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+    if (!SetInformationJobObject(impl.job, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) {
+        return fail("cannot configure the job object", ErrorCode::Io);
+    }
 
     std::wstring command_line;
     for (const std::string& argument : spec.args) {
@@ -172,7 +174,17 @@ Status PtyProcess::start(const PtySpec& spec) {
         const bool  missing = error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND || error == ERROR_DIRECTORY;
         return fail("cannot start '" + spec.args[0] + "'", missing ? ErrorCode::NotFound : ErrorCode::Io);
     }
-    AssignProcessToJobObject(impl.job, info.hProcess);
+    // Proces mimo Job Object by prezil ukonceni stromu: radsi ho (jeste uspany) ukoncit a vratit chybu.
+    if (!AssignProcessToJobObject(impl.job, info.hProcess)) {
+        const Status failed = makeError(ErrorCode::Io, "cannot assign '" + spec.args[0] + "' to the job object: " + win::lastErrorText());
+        TerminateProcess(info.hProcess, 1);
+        WaitForSingleObject(info.hProcess, INFINITE);
+        CloseHandle(info.hThread);
+        CloseHandle(info.hProcess);
+        cleanup();
+        impl.finish();
+        return failed;
+    }
     ResumeThread(info.hThread);
     CloseHandle(info.hThread);
     impl.process = info.hProcess;

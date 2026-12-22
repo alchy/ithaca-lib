@@ -33,6 +33,7 @@ namespace {
 using win::appendQuoted;
 using win::buildEnvironmentBlock;
 using win::closeHandle;
+using win::InheritedHandleList;
 using win::lastErrorText;
 using win::nowMs;
 using win::widen;
@@ -196,17 +197,30 @@ Status Process::start(const ProcessSpec& spec) {
     std::wstring environment = buildEnvironmentBlock(impl.spec.env);
     const std::wstring working_dir = widen(spec.working_dir);
 
-    STARTUPINFOW startup{};
-    startup.cb = sizeof startup;
-    startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = in_read;
-    startup.hStdOutput = out_write;
-    startup.hStdError = spec.merge_stderr ? out_write : err_write;
+    STARTUPINFOEXW startup{};
+    startup.StartupInfo.cb = sizeof startup;
+    startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    startup.StartupInfo.hStdInput = in_read;
+    startup.StartupInfo.hStdOutput = out_write;
+    startup.StartupInfo.hStdError = spec.merge_stderr ? out_write : err_write;
+    // Dite zdedi JEN sve tri konce rour (seznam dedenych handlu). Bez seznamu by s dedenim TRUE
+    // zdedilo kazdy dedicny handle procesu - i roury soubezne spousteneho jineho podprocesu.
+    HANDLE inherited[3] = {in_read, out_write, nullptr};
+    DWORD  inherited_count = 2;
+    if (!spec.merge_stderr && err_write != nullptr) inherited[inherited_count++] = err_write;
+    InheritedHandleList handle_list;
+    std::string         list_error;
+    if (!handle_list.prepare(inherited, inherited_count, list_error)) {
+        closeHandle(out_write); closeHandle(err_write); closeHandle(in_read);
+        impl.finish(nullptr);
+        return makeError(ErrorCode::Io, "cannot prepare the inherited handle list: " + list_error);
+    }
+    startup.lpAttributeList = handle_list.list();
     PROCESS_INFORMATION info{};
     // CREATE_SUSPENDED: proces se zaradi do Job Objectu drive, nez stihne spustit potomky.
-    const DWORD flags = CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW | CREATE_SUSPENDED;
+    const DWORD flags = CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT;
     const BOOL created = CreateProcessW(nullptr, command_line.data(), nullptr, nullptr, TRUE, flags, environment.data(),
-                                        working_dir.empty() ? nullptr : working_dir.c_str(), &startup, &info);
+                                        working_dir.empty() ? nullptr : working_dir.c_str(), &startup.StartupInfo, &info);
     const std::string create_error = created ? std::string() : lastErrorText();
     const DWORD create_code = created ? 0 : GetLastError();
     closeHandle(out_write); closeHandle(err_write); closeHandle(in_read);
@@ -216,7 +230,16 @@ Status Process::start(const ProcessSpec& spec) {
                              create_code == ERROR_DIRECTORY;
         return makeError(missing ? ErrorCode::NotFound : ErrorCode::Io, "cannot start '" + spec.args[0] + "': " + create_error);
     }
-    AssignProcessToJobObject(impl.job, info.hProcess);
+    // Proces mimo Job Object by prezil ukonceni stromu: radsi ho (jeste uspany) ukoncit a vratit chybu.
+    if (!AssignProcessToJobObject(impl.job, info.hProcess)) {
+        const std::string reason = lastErrorText();
+        TerminateProcess(info.hProcess, 1);
+        WaitForSingleObject(info.hProcess, INFINITE);
+        CloseHandle(info.hThread);
+        CloseHandle(info.hProcess);
+        impl.finish(nullptr);
+        return makeError(ErrorCode::Io, "cannot assign '" + spec.args[0] + "' to the job object: " + reason);
+    }
     ResumeThread(info.hThread);
     CloseHandle(info.hThread);
 

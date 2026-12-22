@@ -36,8 +36,10 @@ std::shared_ptr<IFileHandle> openFileHandle(const std::string& path, std::string
 
 // Atomicky nahradi soubor `to` souborem `from` (`from` zmizi). Funguje i kdyz ma `to` nekdo
 // otevreny pres openFileHandle: stary handle dal cte puvodni data, nove otevreni vidi novy
-// soubor. POSIX: rename(); Windows: FileRenameInfoEx s POSIX semantikou, zalozne MoveFileEx.
-// Vlakno: libovolne mimo audio a GUI. Chyba: false a text v *err (`from` zustane na miste).
+// soubor. POSIX: rename(); Windows: FileRenameInfoEx s POSIX semantikou a FlushFileBuffers,
+// zalozne MoveFileEx s MOVEFILE_WRITE_THROUGH (na Windows je prejmenovani pri uspechu zapsane na disku).
+// Vlakno: libovolne mimo audio a GUI. Chyba: false a text v *err (`from` zustane na miste; jedina
+// vyjimka na Windows: "replaced, but cannot flush" - cil uz ma novy obsah, zapis na disk nepotvrzen).
 bool replaceFile(const std::string& from, const std::string& to, std::string* err = nullptr);
 
 // Postupne cteni dlouheho souboru po castech nad IFileHandle (vlastni kurzor, jeden ctenar).
