@@ -160,9 +160,16 @@ a volající počká na soketu.
   přečíst (např. klíč P-521), se tiše přeskočí. Načtené CA se pamatují do konce procesu
   (aktualizace modulu Conscrypt procesy restartuje).
 
+  CA, kterou uživatel v Nastavení **vypnul**, se vynechá stejně jako v Conscrypt: certifikát ze
+  složky systému se nepřidá, když ve složce `/data/misc/user/<uživatel>/cacerts-removed`
+  (uživatel Androidu = uid / 100000) leží soubor `<hash>.<i>` se stejným certifikátem (porovnávají
+  se bajty, samotná shoda jména nestačí). Aplikace tu složku smí číst (ověřeno na Androidu 15:
+  skupina `everybody`, SELinux `untrusted_app`). Nečitelná nebo chybějící složka znamená, že
+  vypnuté nic není. Protože se CA pamatují do konce procesu, vypnutí CA za běhu aplikace platí až
+  po jejím restartu (Java to pozná hned).
+
   Známé odchylky od Javy (`javax.net.ssl` na Androidu):
-  - CA, kterou uživatel v Nastavení **vypnul**, knihovna dál přijímá (seznam vypnutých CA se
-    nečte – zatím neimplementováno).
+  - Vypnutí CA v Nastavení se projeví až po restartu aplikace (viz výše).
   - CA, které uživatel nebo správa zařízení **přidali**, knihovna nepřijímá. To odpovídá výchozímu
     chování aplikací od Androidu 7; aplikace, která je v Javě povolí, je tu povolit nemůže.
   - Pravidla `network_security_config` aplikace (vlastní piny, výjimky pro ladění) ani kontrola
@@ -827,7 +834,8 @@ přidružená data – určuje vrstva L2 a `docs/protocols/`.)
 | `test_crypto_blake2b` | RFC 7693 příloha A („abc“), autotest přílohy E (délky výstupu 20/32/48/64 B, vstupy 0–1024 B, bez klíče i s klíčem, souhrnný hash), meze |
 | `test_crypto_argon2` | RFC 9106 kap. 5.3 (Argon2id se secret a AAD), `argon2id` = `argon2idWithSecret` s prázdnými vstupy, meze parametrů, `validateArgon2Params` (podvržený záznam) |
 | `test_crypto_example` | příklad z této stránky |
-| `test_crypto_system_trust` | úložiště důvěry systému ze souborů: soubor CA ve tvaru Androidu (PEM s textovým výpisem před i za blokem) se načte, samotný text ne; na Linuxu a Androidu složka z `SSL_CERT_DIR` (s certifikátem se načte, prázdná složka dá `NotFound`); jen na Androidu: bez `SSL_CERT_*` se klient TLS s `TlsTrust::system()` vytvoří (najde se složka CA systému) |
+| `test_crypto_ca_directory` | vnitřní funkce `addCaDirectory` (jen mimo Windows): složka ve tvaru Androidu (PEM s textem, nečitelný soubor se přeskočí), CA vypnutá uživatelem se vynechá při shodě obsahu pod stejným jménem i pod dalším indexem (`<hash>.1`), stejné jméno s jiným certifikátem se nevynechá, chybějící složky |
+| `test_crypto_system_trust` | úložiště důvěry systému ze souborů: soubor CA ve tvaru Androidu (PEM s textovým výpisem před i za blokem) se načte, samotný text ne; na Linuxu a Androidu složka z `SSL_CERT_DIR` (s certifikátem se načte, prázdná složka dá `NotFound`); jen na Androidu: bez `SSL_CERT_*` se klient TLS s `TlsTrust::system()` vytvoří (najde se složka CA systému); jen na Linuxu: totéž s výchozími cestami distribucí, když je svazek CA nainstalovaný (jinak se případ přeskočí) |
 
 Klient TLS se zkouší se skutečným serverem na `127.0.0.1` v testech transportu
 (`test_ap_network_websocket_link`, [ap_transport](ap_transport.md#testy)): TLS 1.3 i 1.2,
@@ -835,7 +843,7 @@ jiné jméno, prošlý certifikát, cizí autorita, kořen v PEM i DER, vadný k
 systému testovací autoritu nezná. **Kladné ověření úložištěm systému** (skutečný veřejný
 certifikát) v testech být nemůže – nesmějí na internet; ověřuje ho zkouška živého relay
 `ap-probe` ([ap_connection](ap_connection.md#zkouška-živého-relay-ap-probe)).
-Větve pro macOS a Linux jsou zatím ověřené jen čtením kódu. Na Androidu se
+Větev pro macOS je zatím ověřená jen čtením kódu. Na Androidu se
 `test_crypto_system_trust` pouští ručně na emulátoru nebo telefonu (Android 14+ pro složku APEX,
 Android 13 pro starou složku); kladné ověření skutečného řetězu i tam zůstává na zkoušce živého
 relay:

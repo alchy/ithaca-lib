@@ -24,6 +24,11 @@ if(ITHACA_LIB_WITH_AP)
     else()
         target_sources(ithaca_crypto PRIVATE system_trust_files.cpp)
     endif()
+    # Slozka CA ve tvaru Androidu (vyuziva system_trust_files.cpp na Androidu); preklada se na vsech
+    # systemech s POSIX, aby ji test test_crypto_ca_directory overil i na macOS a Linuxu.
+    if(NOT WIN32)
+        target_sources(ithaca_crypto PRIVATE ca_directory.cpp)
+    endif()
     add_library(ithaca::crypto ALIAS ithaca_crypto)
 
     ithaca_target_defaults(ithaca_crypto)

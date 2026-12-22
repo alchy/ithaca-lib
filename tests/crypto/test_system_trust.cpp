@@ -146,6 +146,28 @@ TEST_CASE("system trust: Android najde slozku CA systemu") {
 }
 #endif
 
+#if defined(__linux__) && !defined(__ANDROID__)
+// Linux: vychozi cesty distribuci. Bez balicku ca-certificates (napr. holy kontejner) se pripad
+// jen ohlasi a preskoci - to neni chyba knihovny.
+TEST_CASE("system trust: Linux najde svazek CA distribuce (kdyz je nainstalovany)") {
+    const char* const bundles[] = {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
+                                   "/etc/ssl/cert.pem", "/etc/ssl/certs"};
+    bool installed = false;
+    for (const char* path : bundles) {
+        std::error_code ignored;
+        if (std::filesystem::exists(path, ignored)) installed = true;
+    }
+    if (!installed) {
+        MESSAGE("no CA bundle installed on this machine - case skipped");
+        return;
+    }
+    ScopedEnvironment no_file("SSL_CERT_FILE", nullptr);
+    ScopedEnvironment no_directory("SSL_CERT_DIR", nullptr);
+    const Status created = createWithSystemTrust();
+    CHECK_MESSAGE(created.ok(), errorText(created));
+}
+#endif
+
 TEST_CASE("system trust: slozka CA ve tvaru Androidu z SSL_CERT_DIR") {
     const TempDirectory with_ca;
     const TempDirectory empty;

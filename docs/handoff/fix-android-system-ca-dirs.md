@@ -10,28 +10,30 @@ na Androidu selhaly (bezpecne, ale nefunkcne).
 
 ## Hotovo
 - `src/crypto/system_trust_files.cpp`: vetev `__ANDROID__` - slozka `/apex/com.android.conscrypt/cacerts`,
-  jinak `/system/etc/security/cacerts`; prvni slozka, ze ktere prijde aspon jeden certifikat, druha se necte
-  (jako Conscrypt TrustedCertificateStore - zdroj overen v google/conscrypt). SSL_CERT_FILE/SSL_CERT_DIR maji
-  prednost dal. Linux beze zmeny chovani (krome textu chyby).
-- Test `tests/crypto/test_system_trust.cpp` (ctest `test_crypto_system_trust`): tvar souboru CA Androidu,
-  slozka z SSL_CERT_DIR (Linux/Android), na Androidu nalezeni slozky systemu bez SSL_CERT_*.
-- Dokumentace: docs/api/crypto.md (tabulka, odstavec Android, zname odchylky od Javy, rucni beh na zarizeni),
-  tls.h, tls_internal.h, CHANGELOG, code-map crypto.
-- Overeni: zmeneny kod (system_trust_files.cpp i pripady testu se slozkami) se na macOS NEPREKLADA (macOS ma
-  system_trust_macos.cpp) a zatim NEBEZEL nikde. macOS ctest 193/193 jen dokazuje, ze nic jineho nespadlo
-  (z noveho testu tam bezi jen pripad tvaru souboru pres testRoot). Krizovy preklad NDK r27 arm64
-  (android-33) test_crypto_system_trust OK; .cpp i test prelozeny s -Wall -Wextra pro Android i s -U__ANDROID__
-  (vetev Linux) bez varovani. codemap lint 0.
-- Pred sloucenim chybi dva behy: (a) Linux `ctest -R system_trust` (smycka slozek je spolecna s Linuxem
-  a relay), (b) Android 14+ beh testu + mutace (vratit .cpp na origin/main -> pripad "Android najde slozku
-  CA systemu" musi spadnout na NotFound).
-- Review: Opus (merge-ready po opravach -> opraveno v b72f951), Haiku H1 (s vyhradami -> doplneno).
+  jinak `/system/etc/security/cacerts`; prvni slozka, ze ktere jde rozebrat aspon jeden certifikat, druha se
+  necte (jako Conscrypt TrustedCertificateStore). SSL_CERT_FILE/SSL_CERT_DIR maji prednost dal. Linux beze
+  zmeny chovani (krome textu chyby).
+- CA vypnute uzivatelem (Q2 koordinatora, v1.0): `src/crypto/ca_directory.cpp` `addCaDirectory` vynecha
+  certifikat, kdyz v `/data/misc/user/<uid/100000>/cacerts-removed` lezi `<hash>.<i>` se shodnymi bajty
+  (pravidlo Conscrypt). Plati po restartu aplikace (cache procesu).
+- Testy: `test_crypto_system_trust` (tvar souboru, SSL_CERT_DIR, Android: slozka systemu, Linux: svazek
+  distribuce), `test_crypto_ca_directory` (vnitrni, mimo Windows; vypnute CA podle obsahu, <hash>.1, jine
+  bajty pod stejnym jmenem).
+- Dokumentace: docs/api/crypto.md, tls.h, tls_internal.h, CHANGELOG, code-map crypto.
+
+## Overeni (2026-12-22)
+- macOS: ctest cely (viz commit), test_crypto_ca_directory 57/57 asercí.
+- Linux (podman, Debian 13 trixie, GCC 14, s ca-certificates): test_crypto_system_trust + ca_directory Passed.
+- Android 15 (emulator AVD, arm64, NDK r27): oba testy Passed (uzivatel shell).
+- Mutace: (1) Android - test_crypto_system_trust sestaveny s system_trust_files.cpp z origin/main spadne
+  na NotFound (pripad "Android najde slozku CA systemu"); (2) macOS - vypnuti kontroly isRemoved shodi
+  test_crypto_ca_directory, porovnani jen podle jmena (bez bajtu) shodi pripad "stejne jmeno, jiny certifikat".
+- Na zarizeni: CA ACCVRAIZ1 vypnuta v Nastaveni -> cacerts-removed/3c9a4d3b.0. Ad-hoc sonda (necommitnuta)
+  addCaDirectory nad skutecnymi slozkami: shell uid 2000 parsed 145/added 145 (slozku cist nesmi);
+  uid aplikace 10207 + skupina everybody 9997: 145/144; v kontextu SELinux untrusted_app (permissive
+  kvuli auditu) 145/144 a zadne AVC pro misc_user_data_file -> politika cteni povoluje. Vsech 145 CA
+  mbedTLS precte. Pak CA znovu zapnuta, emulator zastaven.
 
 ## Otevrene
-1. Beh testu na Android 14+ (a idealne 13) - jediny dukaz vetve __ANDROID__ i mutacni overeni (bez opravy
-   pripad "Android najde slozku CA systemu" musi spadnout na NotFound). Postup v docs/api/crypto.md.
-   Ceka na AVD (backlog #203 nove repo) - rozhodne koordinator.
-2. CA vypnute uzivatelem v Nastaveni se nectou (zdokumentovano). Mozne doplnit (preskocit soubor se stejnym
-   jmenem v /data/misc/user/<uid/100000>/cacerts-removed), az se na zarizeni overi, ze ho aplikace smi cist.
-3. Alternativa B (overeni retezu pres JNI X509TrustManagerExtensions, obdoba macOS/Windows) - otazka pro
-   koordinatora/uzivatele, navrh v1.1.
+1. Opus re-check zmeny Q2, pak ithaca main fast-forward (koordinator) a vetev bumpu v novem repu.
+2. Varianta B (JNI X509TrustManagerExtensions) = backlog v1.1 (#253).

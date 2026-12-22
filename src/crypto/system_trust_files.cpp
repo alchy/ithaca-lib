@@ -14,9 +14,9 @@
 //      aktualizace odebrala. Soubor v nich je PEM s textovym vypisem certifikatu; mbedTLS text mimo
 //      blok PEM preskoci.
 //      Na rozdil od Conscrypt se nekontroluje uroven API (APEX plati, kdykoli z ni jde cist).
-//      Uzivatelske zmeny (pridane a vypnute CA v /data/misc/...) nejsou implementovane: pridanym CA
-//      aplikace od Androidu 7 ve vychozim stavu neveri ani v Jave; CA vypnuta uzivatelem v Nastaveni
-//      ale zustava duveryhodna (znama odchylka, docs/api/crypto.md).
+//      CA, ktere uzivatel v Nastaveni vypnul (/data/misc/user/<n>/cacerts-removed), se vynechaji
+//      (ca_directory.cpp, pravidlo Conscrypt). CA pridane uzivatelem se nectou: aplikace jim od
+//      Androidu 7 ve vychozim stavu neveri ani v Jave.
 // Certifikaty, ktere mbedTLS neumi precist (jiny algoritmus), se preskoci. Vysledek se pamatuje
 // po dobu procesu pro kazdou dvojici hodnot promennych zvlast.
 #include "psa_support.h"
@@ -29,6 +29,7 @@
 #include <utility>
 
 #include <sys/stat.h>
+#include <unistd.h>
 
 namespace ithaca::crypto::detail {
 
@@ -41,6 +42,12 @@ const char* const kBundleDirectories[] = {
     "/system/etc/security/cacerts",          // Android 13 a starsi
 };
 const char* const kMissingHint = "; set SSL_CERT_FILE or SSL_CERT_DIR";
+
+// Slozka CA, ktere uzivatel v Nastaveni vypnul (Conscrypt: /data/misc/user/<uzivatel>/cacerts-removed;
+// uzivatel Androidu = uid / 100000). Aplikace ji smi cist (skupina everybody, overeno na Androidu 15).
+std::string removedDirectory() {
+    return "/data/misc/user/" + std::to_string(getuid() / 100000) + "/cacerts-removed";
+}
 #else
 const char* const kBundleFiles[] = {
     "/etc/ssl/certs/ca-certificates.crt",                  // Debian, Ubuntu, Arch, Alpine
@@ -107,23 +114,32 @@ Result<std::shared_ptr<const TlsTrust::Root>> systemRoots() {
                 start = end + 1;
             }
         } else {
-#if !defined(__ANDROID__)
+#if defined(__ANDROID__)
+            // Plati prvni slozka, ze ktere jde rozebrat aspon jeden certifikat (i kdyz je uzivatel
+            // vsechny vypnul) - dalsi se uz necte, aby se nesmichaly APEX a stara slozka systemu.
+            // Prazdna nebo necitelna slozka APEX predava slovo dalsi slozce, jako v Conscrypt.
+            const std::string removed = removedDirectory();
+            for (const char* candidate : kBundleDirectories) {
+                if (addCaDirectory(root->chain, candidate, removed).parsed != 0) {
+                    source = candidate;
+                    break;
+                }
+            }
+#else
             for (const char* candidate : kBundleFiles) {
                 if (addFile(root->chain, candidate)) {
                     source = candidate;
                     break;
                 }
             }
-#endif
             // Slozka plati, kdyz z ni prisel aspon jeden certifikat - i kdyz cteni slozky skoncilo
-            // chybou v pulce (napr. EACCES u jednoho souboru). Jinak by se pridala dalsi slozka a na
-            // Androidu se tak smichaly APEX a stara slozka systemu. Prazdna nebo necitelna slozka
-            // APEX predava slovo dalsi slozce, jako v Conscrypt.
+            // chybou v pulce (napr. EACCES u jednoho souboru).
             for (const char* candidate : kBundleDirectories) {
                 if (!source.empty()) break;
                 (void)addDirectory(root->chain, candidate);
                 if (root->chain.version != 0) source = candidate;
             }
+#endif
         }
         // Prazdny seznam mbedTLS ma verzi 0 (zadny rozebrany certifikat).
         usable = root->chain.version != 0;

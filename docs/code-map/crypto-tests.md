@@ -8,6 +8,7 @@ flowchart LR
     subgraph n_sg_crypto_tests["crypto-tests"]
         n_tests_crypto_crypto_test_util_h["<b>crypto_test_util.h</b><br/>fromHex()<br/>toHex()<br/>bytesOf()"]:::c53
         n_tests_crypto_example_crypto_cpp["<b>example_crypto.cpp</b><br/>bytesOf()<br/>crypto::ByteView()<br/>Wrapped<br/>wrapFor()<br/>unwrap()"]:::c53
+        n_tests_crypto_internal_ca_directory_cpp["<b>internal_ca_directory.cpp</b><br/>Fixture<br/>write()<br/>Loaded<br/>chainHas()<br/>load()"]:::c53
         n_tests_crypto_test_aead_cpp["<b>test_aead.cpp</b>"]:::c53
         n_tests_crypto_test_argon2_cpp["<b>test_argon2.cpp</b><br/>filled()<br/>crypto::SecretBytes()<br/>salt()<br/>associated_data()"]:::c53
         n_tests_crypto_test_blake2b_cpp["<b>test_blake2b.cpp</b><br/>selftestSequence()<br/>out()<br/>long_key()<br/>max_key()"]:::c53
@@ -35,6 +36,8 @@ flowchart LR
         n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c52
         n_include_ithaca_crypto_tls_h["tls.h"]:::c52
         n_include_ithaca_crypto_x25519_h["x25519.h"]:::c52
+        n_src_crypto_psa_support_h["psa_support.h"]:::c52
+        n_src_crypto_tls_internal_h["tls_internal.h"]:::c52
     end
     n_tests_crypto_crypto_test_util_h --> n_include_ithaca_crypto_secret_bytes_h
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_core_result_h
@@ -44,6 +47,8 @@ flowchart LR
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_crypto_random_h
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_crypto_software_device_keys_h
+    n_tests_crypto_internal_ca_directory_cpp --> n_src_crypto_psa_support_h
+    n_tests_crypto_internal_ca_directory_cpp --> n_src_crypto_tls_internal_h
     n_tests_crypto_test_aead_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_aead_cpp --> n_include_ithaca_crypto_aead_h
     n_tests_crypto_test_aead_cpp --> n_tests_crypto_crypto_test_util_h
@@ -192,6 +197,7 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/crypto/crypto_test_util.h` | Pomocnici testu crypto: prevod hex <-> bajty a text -> bajty pro zname vektory. | crypto | – | `fromHex()`, `toHex()`, `bytesOf()` |
 | `tests/crypto/example_crypto.cpp` | Prekladany priklad ze stranky docs/api/crypto.md: obaleni tajemstvi pro zarizeni a podpis. | crypto, core | – | `bytesOf()`, `crypto::ByteView()`, `Wrapped`, `wrapFor()`, `unwrap()` |
+| `tests/crypto/internal_ca_directory.cpp` | Test vnitrni funkce addCaDirectory: slozka CA ve tvaru Androidu a vynechani CA vypnutych uzivatelem (cacerts-removed). | crypto, core | – | `Fixture`, `write()`, `Loaded`, `chainHas()`, `load()` |
 | `tests/crypto/test_aead.cpp` | Test AEAD: ChaCha20-Poly1305 (RFC 8439), AES-256-GCM (vektory NIST / McGrew-Viega), pozmenena data. | crypto, core | – | – |
 | `tests/crypto/test_argon2.cpp` | Test Argon2id: oficialni vektor RFC 9106, kap. 5.3 (tajemstvi, pridruzena data, 4 drahy), shoda argon2id a argon2idWithSecret, meze parametru. | crypto, core | – | `filled()`, `crypto::SecretBytes()`, `salt()`, `associated_data()` |
 | `tests/crypto/test_blake2b.cpp` | Test BLAKE2b: vektor RFC 7693 (priloha A) a samotest RFC 7693 (priloha E: bez klice i s klicem, delky 20-64 B), negativni pripady. | crypto, core | – | `selftestSequence()`, `out()`, `long_key()`, `max_key()` |

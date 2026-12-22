@@ -20,6 +20,7 @@ flowchart LR
         n_src_crypto_aead_cpp["<b>aead.cpp</b><br/>AeadParameters<br/>parametersOf()<br/>checkSizes()<br/>okStatus()<br/>output()"]:::c52
         n_src_crypto_argon2_cpp["<b>argon2.cpp</b><br/>writablePointer()<br/>okStatus()<br/>output()<br/>validateArgon2Params()<br/>validate()<br/>derive()"]:::c52
         n_src_crypto_blake2b_cpp["<b>blake2b.cpp</b><br/>blake2b()<br/>blake2bKeyed()<br/>output()"]:::c52
+        n_src_crypto_ca_directory_cpp["<b>ca_directory.cpp</b><br/>isRegularFile()<br/>stat()<br/>ParsedFile<br/>ParsedFile()<br/>sameDer()<br/>isRemoved()<br/>addCaDirectory()"]:::c52
         n_src_crypto_hash_cpp["<b>hash.cpp</b><br/>output()<br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>deriveBytes()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()<br/>hmacSha1()<br/>… +7"]:::c52
         n_src_crypto_mbedtls_ithaca_mbedtls_config_h["<b>ithaca_mbedtls_config.h</b>"]:::c52
         n_src_crypto_mbedtls_ithaca_mbedtls_threading_c["<b>ithaca_mbedtls_threading.c</b><br/>ithaca_mutex_init()<br/>ithaca_mutex_free()<br/>ithaca_mutex_lock()<br/>ithaca_mutex_unlock()<br/>ithaca_threading_once()<br/>ithaca_mbedtls_threading_setup()"]:::c52
@@ -31,11 +32,11 @@ flowchart LR
         n_src_crypto_random_cpp["<b>random.cpp</b><br/>randomBytes()<br/>okStatus()<br/>randomSecret()<br/>secret()"]:::c52
         n_src_crypto_secret_bytes_cpp["<b>secret_bytes.cpp</b><br/>secureZero()<br/>constantTimeEqual()<br/>data_()<br/>SecretBytes::wipe()"]:::c52
         n_src_crypto_software_device_keys_cpp["<b>software_device_keys.cpp</b><br/>deriveKeyPair()<br/>info()<br/>makeError()<br/>SoftwareDeviceKeys::generate()<br/>SoftwareDeviceKeys::fromSeed()<br/>SoftwareDeviceKeys::fromSerialized()<br/>SoftwareDeviceKeys::serializeForTests()<br/>serialized()<br/>… +4"]:::c52
-        n_src_crypto_system_trust_files_cpp["<b>system_trust_files.cpp</b><br/>isFile()<br/>stat()<br/>isDirectory()<br/>environment()<br/>addFile()<br/>addDirectory()<br/>systemRoots()<br/>cache_lock()"]:::c52
+        n_src_crypto_system_trust_files_cpp["<b>system_trust_files.cpp</b><br/>removedDirectory()<br/>isFile()<br/>stat()<br/>isDirectory()<br/>environment()<br/>addFile()<br/>addDirectory()<br/>systemRoots()<br/>… +1"]:::c52
         n_src_crypto_system_trust_macos_cpp["<b>system_trust_macos.cpp</b><br/>Owned<br/>textOf()<br/>verifyChainWithSystem()<br/>certificates()<br/>policy()<br/>makeError()"]:::c52
         n_src_crypto_system_trust_windows_cpp["<b>system_trust_windows.cpp</b><br/>wideOf()<br/>wide()<br/>policyErrorText()<br/>StoreCloser<br/>CertificateCloser<br/>ChainCloser<br/>verifyChainWithSystem()<br/>okStatus()"]:::c52
         n_src_crypto_tls_client_cpp["<b>tls_client.cpp</b><br/>hexCode()<br/>verifyFlagsText()<br/>randomCallback()<br/>noRootsCallback()<br/>TlsTrust::testRoot()<br/>TlsClient<br/>sendCallback()<br/>receiveCallback()<br/>… +10"]:::c52
-        n_src_crypto_tls_internal_h["<b>tls_internal.h</b><br/>TlsTrust<br/>verifyChainWithSystem()<br/>systemRoots()"]:::c52
+        n_src_crypto_tls_internal_h["<b>tls_internal.h</b><br/>TlsTrust<br/>verifyChainWithSystem()<br/>systemRoots()<br/>CaDirectoryCount<br/>addCaDirectory()"]:::c52
         n_src_crypto_x25519_cpp["<b>x25519.cpp</b><br/>exportPublicKey()<br/>x25519GenerateKeyPair()<br/>x25519KeyPairFromPrivateKey()<br/>x25519SharedSecret()<br/>secret()"]:::c52
     end
     subgraph n_sg_ap_tests["ap-tests"]
@@ -149,6 +150,7 @@ flowchart LR
     subgraph n_sg_crypto_tests["crypto-tests"]
         n_tests_crypto_crypto_test_util_h["crypto_test_util.h"]:::c53
         n_tests_crypto_example_crypto_cpp["example_crypto.cpp"]:::c53
+        n_tests_crypto_internal_ca_directory_cpp["internal_ca_directory.cpp"]:::c53
         n_tests_crypto_test_aead_cpp["test_aead.cpp"]:::c53
         n_tests_crypto_test_argon2_cpp["test_argon2.cpp"]:::c53
         n_tests_crypto_test_blake2b_cpp["test_blake2b.cpp"]:::c53
@@ -291,6 +293,7 @@ flowchart LR
     n_src_crypto_aead_cpp --> n_src_crypto_psa_support_h
     n_src_crypto_argon2_cpp --> n_include_ithaca_crypto_argon2_h
     n_src_crypto_blake2b_cpp --> n_include_ithaca_crypto_blake2b_h
+    n_src_crypto_ca_directory_cpp --> n_src_crypto_tls_internal_h
     n_src_crypto_hash_cpp --> n_include_ithaca_crypto_hash_h
     n_src_crypto_hash_cpp --> n_src_crypto_psa_support_h
     n_src_crypto_mbedtls_ithaca_mbedtls_threading_c --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
@@ -364,6 +367,8 @@ flowchart LR
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_crypto_random_h
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_crypto_software_device_keys_h
+    n_tests_crypto_internal_ca_directory_cpp --> n_src_crypto_psa_support_h
+    n_tests_crypto_internal_ca_directory_cpp --> n_src_crypto_tls_internal_h
     n_tests_crypto_test_aead_cpp --> n_include_ithaca_crypto_aead_h
     n_tests_crypto_test_argon2_cpp --> n_include_ithaca_crypto_argon2_h
     n_tests_crypto_test_blake2b_cpp --> n_include_ithaca_crypto_blake2b_h
@@ -504,6 +509,7 @@ flowchart LR
 | `src/crypto/aead.cpp` | AEAD ChaCha20-Poly1305 a AES-256-GCM nad PSA Crypto (seal / open). | – | any | `AeadParameters`, `parametersOf()`, `checkSizes()`, `okStatus()`, `output()` |
 | `src/crypto/argon2.cpp` | Argon2id (RFC 9106) nad referencni implementaci Argon2 prelozenou bez vlaken. | – | worker | `writablePointer()`, `okStatus()`, `output()`, `validateArgon2Params()`, `validate()`, `derive()` |
 | `src/crypto/blake2b.cpp` | BLAKE2b (RFC 7693) nad referencni implementaci z kodu Argon2. | – | any | `blake2b()`, `blake2bKeyed()`, `output()` |
+| `src/crypto/ca_directory.cpp` | Nacteni slozky CA ve tvaru Androidu (<hash>.<n>, jeden certifikat na soubor) s vynechanim CA, ktere uzivatel vypnul (slozka cacerts-removed). | – | any (volajici drzi zamek komponenty - PsaSession) | `isRegularFile()`, `stat()`, `ParsedFile`, `ParsedFile()`, `sameDer()`, `isRemoved()`, `addCaDirectory()` |
 | `src/crypto/hash.cpp` | SHA-256 (i po castech), HMAC-SHA1/256/512 a HKDF-SHA256 nad PSA Crypto. | – | any | `output()`, `sha256()`, `hmacSha256()`, `hkdfSha256()`, `deriveBytes()`, `hkdfSha256Extract()`, `hkdfSha256Expand()`, `hmacSha1()`, `hmacSha512()`, `Sha256Stream`, `abortLocked()`, `Sha256Stream::update()`, `okStatus()`, `Sha256Stream::finish()`, `Sha256Stream::reset()` |
 | `src/crypto/mbedtls/ithaca_mbedtls_config.h` | Konfigurace mbedTLS 3.6 pro ithaca-lib: jen moduly, ktere potrebuje komponenta crypto (PSA Crypto a klient TLS). | – | – | – |
 | `src/crypto/mbedtls/ithaca_mbedtls_threading.c` | Zamky vlaken pro mbedTLS na Windows (SRWLOCK) a jejich jednorazove zapnuti; jen s doplnkem konfigurace od aplikace. | – | any | `ithaca_mutex_init()`, `ithaca_mutex_free()`, `ithaca_mutex_lock()`, `ithaca_mutex_unlock()`, `ithaca_threading_once()`, `ithaca_mbedtls_threading_setup()` |
@@ -515,9 +521,9 @@ flowchart LR
 | `src/crypto/random.cpp` | Bezpecna nahoda z generatoru PSA Crypto (CTR-DRBG nad entropii systemu). | – | any | `randomBytes()`, `okStatus()`, `randomSecret()`, `secret()` |
 | `src/crypto/secret_bytes.cpp` | SecretBytes, bezpecne nulovani a porovnani v konstantnim case (nad mbedTLS). | – | any | `secureZero()`, `constantTimeEqual()`, `data_()`, `SecretBytes::wipe()` |
 | `src/crypto/software_device_keys.cpp` | SoftwareDeviceKeys: klice zarizeni v pameti - nahodne, ze semena nebo ze serializace (testy, M1a). | – | any | `deriveKeyPair()`, `info()`, `makeError()`, `SoftwareDeviceKeys::generate()`, `SoftwareDeviceKeys::fromSeed()`, `SoftwareDeviceKeys::fromSerialized()`, `SoftwareDeviceKeys::serializeForTests()`, `serialized()`, `SoftwareDeviceKeys::sign()`, `p256Sign()`, `SoftwareDeviceKeys::agree()`, `p256SharedSecret()` |
-| `src/crypto/system_trust_files.cpp` | Linux, Android a ostatni Unixy: nacteni svazku CA systemu ze souboru (SSL_CERT_FILE, SSL_CERT_DIR, bezne cesty systemu). | – | any | `isFile()`, `stat()`, `isDirectory()`, `environment()`, `addFile()`, `addDirectory()`, `systemRoots()`, `cache_lock()` |
+| `src/crypto/system_trust_files.cpp` | Linux, Android a ostatni Unixy: nacteni svazku CA systemu ze souboru (SSL_CERT_FILE, SSL_CERT_DIR, bezne cesty systemu). | – | any | `removedDirectory()`, `isFile()`, `stat()`, `isDirectory()`, `environment()`, `addFile()`, `addDirectory()`, `systemRoots()`, `cache_lock()` |
 | `src/crypto/system_trust_macos.cpp` | macOS: overeni retezu certifikatu serveru ulozistem duvery systemu (Security.framework, politika SSL). | – | any | `Owned`, `textOf()`, `verifyChainWithSystem()`, `certificates()`, `policy()`, `makeError()` |
 | `src/crypto/system_trust_windows.cpp` | Windows: overeni retezu certifikatu serveru ulozistem duvery systemu (CryptoAPI, politika SSL). | – | any | `wideOf()`, `wide()`, `policyErrorText()`, `StoreCloser`, `CertificateCloser`, `ChainCloser`, `verifyChainWithSystem()`, `okStatus()` |
 | `src/crypto/tls_client.cpp` | Klient TLS nad mbedTLS: neblokujici handshake, cteni a zapis pres port ByteStream, overeni certifikatu serveru. | – | any | `hexCode()`, `verifyFlagsText()`, `randomCallback()`, `noRootsCallback()`, `TlsTrust::testRoot()`, `TlsClient`, `sendCallback()`, `receiveCallback()`, `verifyCallback()`, `fail()`, `TlsClient::create()`, `TlsClient::handshake()`, `TlsClient::read()`, `TlsClient::write()`, `TlsClient::closeNotify()`, `TlsClient::hasBufferedData()`, `TlsClient::protocolVersion()`, `TlsClient::cipherSuite()` |
-| `src/crypto/tls_internal.h` | Vnitrni typy klienta TLS: rozebrane koreny duvery (mbedTLS) a overeni retezu ulozistem systemu. | core | any | `TlsTrust`, `verifyChainWithSystem()`, `systemRoots()` |
+| `src/crypto/tls_internal.h` | Vnitrni typy klienta TLS: rozebrane koreny duvery (mbedTLS) a overeni retezu ulozistem systemu. | core | any | `TlsTrust`, `verifyChainWithSystem()`, `systemRoots()`, `CaDirectoryCount`, `addCaDirectory()` |
 | `src/crypto/x25519.cpp` | X25519 nad PSA Crypto: par klicu a sdilene tajemstvi s odmitnutim nuloveho vysledku. | – | any | `exportPublicKey()`, `x25519GenerateKeyPair()`, `x25519KeyPairFromPrivateKey()`, `x25519SharedSecret()`, `secret()` |

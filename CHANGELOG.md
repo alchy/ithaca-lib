@@ -10,9 +10,10 @@ Behaviour changes of the public API that callers should know about. Newest first
   `/apex/com.android.conscrypt/cacerts` (Android 14+) and, when no
   certificate can be read from it, `/system/etc/security/cacerts`. The two
   directories are not merged (same rule as Android's own TLS library,
-  Conscrypt). `SSL_CERT_FILE` and `SSL_CERT_DIR` still take precedence. User
-  changes made in Android settings are not read: a CA the user disabled is
-  still trusted, a CA the user added is not. See docs/api/crypto.md. Before this change `TlsClient::create`
+  Conscrypt). `SSL_CERT_FILE` and `SSL_CERT_DIR` still take precedence.
+  CAs the user disabled in Android settings are skipped (same rule as
+  Conscrypt; takes effect after an app restart). CAs the user added are not
+  trusted. See docs/api/crypto.md. Before this change `TlsClient::create`
   with system trust returned `NotFound` on Android.
 
 ### ap/device

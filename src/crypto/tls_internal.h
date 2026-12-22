@@ -8,6 +8,7 @@
 //   macOS    system_trust_macos.cpp    verifyChainWithSystem (Security.framework)
 //   jinde    system_trust_files.cpp    systemRoots (CA ze souboru nebo slozky - Linux, Android;
 //                                      retez overi mbedTLS)
+//   mimo Windows  ca_directory.cpp     addCaDirectory (slozka CA Androidu bez CA vypnutych uzivatelem)
 #pragma once
 
 #include <ithaca/core/result.h>
@@ -46,6 +47,20 @@ Status verifyChainWithSystem(const std::vector<ByteView>& chain, const std::stri
 // pamatuje po dobu procesu (zvlast pro kazdou dvojici hodnot promennych). Vola se BEZ zamku.
 // Chyba: NotFound (zadny svazek nenalezen nebo v nem neni zadny citelny certifikat).
 Result<std::shared_ptr<const TlsTrust::Root>> systemRoots();
+#endif
+
+#if !defined(_WIN32)
+// Kolik certifikatu slozka dala: `parsed` = rozebranych (vcetne vypnutych), `added` = pridanych.
+struct CaDirectoryCount {
+    size_t parsed = 0;
+    size_t added = 0;
+};
+
+// Prida do `chain` certifikaty ze slozky ve tvaru Androidu (soubory <hash>.<n>, PEM nebo DER) a vynecha
+// certifikaty, ktere lezi i ve slozce `removed` (CA vypnute uzivatelem; pravidlo Conscrypt, viz
+// ca_directory.cpp). Prazdne `removed` = nic se nevynechava. Necitelne soubory a slozky se preskoci.
+// Vola se POD zamkem komponenty (PsaSession). Pouziva system_trust_files.cpp na Androidu.
+CaDirectoryCount addCaDirectory(mbedtls_x509_crt& chain, const std::string& directory, const std::string& removed);
 #endif
 
 }  // namespace detail
