@@ -26,6 +26,13 @@ target_link_libraries(ithaca_io
     PUBLIC  ithaca::core ithaca::json
     PRIVATE ithaca::3p_stb)
 
+# Windows: ACL a tokeny (private_file.cpp) z advapi32; API od Windows 10 (FileIdExtdDirectoryInfo,
+# POSIX semantika mazani) - stejna minimalni verze jako manifest UTF-8.
+if(WIN32)
+    target_link_libraries(ithaca_io PRIVATE advapi32)
+    target_compile_definitions(ithaca_io PRIVATE _WIN32_WINNT=0x0A00)
+endif()
+
 # Banka je jeden soubor o nekolika GB: 64bitove pozice v souboru i na 32bitovem Unixu.
 if(UNIX)
     target_compile_definitions(ithaca_io PRIVATE _FILE_OFFSET_BITS=64)

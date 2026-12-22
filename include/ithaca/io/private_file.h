@@ -32,7 +32,8 @@ Status writePrivateFile(const std::string& path, std::span<const uint8_t> data);
 
 // Je soubor pristupny jen uzivateli procesu? POSIX: zadna prava pro skupinu a ostatni a vlastnik
 // je uzivatel procesu; Windows: vlastnik je uzivatel procesu nebo skupina Administrators (tak zaklada
-// soubory spravce se zvysenymi pravy; spravce ACL obejde tak jako tak) a chraneny ACL, jehoz povolujici zaznamy patri jen uzivateli procesu.
+// soubory spravce se zvysenymi pravy; spravce ACL obejde tak jako tak) a chraneny ACL, jehoz
+// povolujici zaznamy patri jen uzivateli procesu a aspon jeden tam je (prazdny ACL = false).
 // Vlakno: libovolne mimo audio a GUI. Chyba: NotFound (soubor neni), Io (prava nejdou precist).
 Result<bool> isPrivateFile(const std::string& path);
 

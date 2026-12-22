@@ -690,7 +690,8 @@ std::string childPathOf(const std::string& path, const std::wstring& name) noexc
 // bez sireni podle jmen (setProtectedDacl).
 // FAIL-CLOSED: odkaz nebo jiny reparse point, soubor s vice jmeny (hardlink) nebo cizi vlastnik = Io
 // (volajici slozku samotnou zprisni az po uspechu - opakovani potomky projde znovu). Potomek, ktery
-// mezi vypisem a otevrenim zmizel, se preskoci.
+// mezi vypisem a otevrenim zmizel (64bitove id, ERROR_FILE_NOT_FOUND), se preskoci. Soubor zalozeny
+// behem pruchodu, kdy slozka jeste ma stary ACL, zdedi stara prava a pozdejsi volani ho neprojdou.
 Status tightenChildren(HANDLE dir, const std::string& path, PSID user, PACL dir_acl, PACL file_acl, int depth) {
     if (depth > 64) return ioError("directory tree is too deep: " + path);
     std::vector<uint8_t> buffer(64 * 1024);
@@ -711,18 +712,36 @@ Status tightenChildren(HANDLE dir, const std::string& path, PSID user, PACL dir_
             if (name != L"." && name != L"..") {
                 const std::string child_path = childPathOf(path, name);
                 const bool        listed_dir = (entry->FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+                // Id, ktere se vejde do 64 bitu (NTFS), se otevira jako FileIdType: ExtendedFileIdType by
+                // NTFS mohl cist jako object id. Sirsi id (ReFS) jako ExtendedFileIdType.
+                uint64_t low = 0;
+                bool     narrow = true;
+                for (size_t index = 0; index < sizeof(entry->FileId.Identifier); ++index) {
+                    if (index < 8) {
+                        low |= static_cast<uint64_t>(entry->FileId.Identifier[index]) << (8 * index);
+                    } else if (entry->FileId.Identifier[index] != 0) {
+                        narrow = false;
+                    }
+                }
                 FILE_ID_DESCRIPTOR id{};
                 id.dwSize = sizeof(id);
-                id.Type = ExtendedFileIdType;
-                id.ExtendedFileId = entry->FileId;
+                if (narrow) {
+                    id.Type = FileIdType;
+                    id.FileId.QuadPart = static_cast<LONGLONG>(low);
+                } else {
+                    id.Type = ExtendedFileIdType;
+                    id.ExtendedFileId = entry->FileId;
+                }
                 const DWORD  access = READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES | (listed_dir ? FILE_LIST_DIRECTORY : 0);
                 ScopedHandle opened;
                 opened.handle = OpenFileById(dir, &id, access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                                              FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
                 if (opened.handle == INVALID_HANDLE_VALUE) {
                     const DWORD code = GetLastError();
-                    // Zmizel mezi vypisem a otevrenim (napr. .tmp soubezneho zapisu): neni co zprisnit.
-                    if (code == ERROR_FILE_NOT_FOUND || code == ERROR_INVALID_PARAMETER) {
+                    // Zmizel mezi vypisem a otevrenim (napr. .tmp soubezneho zapisu): neni co zprisnit. Jen
+                    // u 64bitoveho id a jen "nenalezeno" - jine chyby (i "tento druh id nejde") = Io, at
+                    // se potomci tise nepreskoci.
+                    if (narrow && code == ERROR_FILE_NOT_FOUND) {
                         if (entry->NextEntryOffset == 0) break;
                         offset += entry->NextEntryOffset;
                         continue;
@@ -851,7 +870,7 @@ Status ensurePrivateDirectory(const std::string& path) {
         }
     }
     if (owner_descriptor != nullptr) LocalFree(owner_descriptor);
-    // Vysledek zavreni se nehlasi: handle jen cetl a menil ACL, zmena uz je zapsana (SetSecurityInfo).
+    // Vysledek zavreni se nehlasi: handle jen cetl a menil ACL, zmena uz je zapsana (setProtectedDacl).
     CloseHandle(handle);
     return result;
 #else
