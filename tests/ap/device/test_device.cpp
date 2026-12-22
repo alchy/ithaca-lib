@@ -104,7 +104,7 @@ TEST_CASE("device: profil smi mit otevreny jediny objekt; create = false profil 
     CHECK(missing.error().code == ErrorCode::NotFound);
 }
 
-TEST_CASE("device: releaseProfileFiles pusti zamek a soubor logu; zapisy pak definovane selzou") {
+TEST_CASE("device: releaseProfileFiles zavre soubor logu, zamek drzi (druhe otevreni pred smazanim ap.lock = Busy); zapisy pak definovane selzou") {
     test_support::TempDir dir("ap-device-release");
     std::unique_ptr<device::Device> first = openDevice(dir.str(), true);
     REQUIRE(first->logger() != nullptr);
@@ -126,7 +126,8 @@ TEST_CASE("device: releaseProfileFiles pusti zamek a soubor logu; zapisy pak def
     CHECK(connected.code == ErrorCode::InvalidArgument);
     CHECK(connected.message.find("released") != std::string::npos);
     CHECK(first->status().settings.name == "PC-pred");
-    // Zamek zustava drzeny: druhe otevreni behem mazani profilu = Busy.
+    // Zamek zustava drzeny: druhe otevreni pred smazanim ap.lock = Busy (po smazani jmena by FileLock
+    // zalozil novy zamek - prijate omezeni, kanon S06 bod 7K).
     {
         device::Device::Options options;
         options.directory = dir.str();
