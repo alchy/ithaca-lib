@@ -957,6 +957,9 @@ int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size
     return onDevice(device, [&](device::Device& target) -> Status {
         const auto h = fixedArray<8>(handle, handle_size, "handle");
         if (!h.ok()) return h.error();
+        if (box == nullptr || box_size == 0 || box_size > control::kInviteResultBoxMaxBytes) {
+            return makeError(ErrorCode::InvalidArgument, "box must be 1..256 bytes");
+        }
         const Result<crypto::ByteView> b = c_api::viewOf(box, box_size);
         if (!b.ok()) return b.error();
         return target.completeInvite(h.value(), b.value());

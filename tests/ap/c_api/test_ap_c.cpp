@@ -586,7 +586,7 @@ TEST_CASE("ap_c: c_buffer.h a ap_c.h v jednom prekladu v obou poradich; ap_devic
 }
 
 TEST_CASE("ap_c: ap_device_self_user_key a ap_device_profile_created (od 10300)") {
-    CHECK(ap_api_version() >= 10400u);
+    CHECK(ap_api_version() >= 10500u);
     ap_buffer key{};
     int32_t   created = 7;
     CHECK(ap_device_self_user_key(nullptr, &key) == AP_INVALID_ARGUMENT);
@@ -621,6 +621,15 @@ TEST_CASE("ap_c: ap_device_self_user_key a ap_device_profile_created (od 10300)"
         const std::string status_json = take(status);
         CHECK(status_json.find("\"pairing_id\":null") != std::string::npos);
         CHECK(status_json.find("\"connection.user_disconnected\":false") != std::string::npos);
+        // Od 10500: box vysledku pozvanky 1..256 B (kontrola pred spojenim), NULL = chyba.
+        const uint8_t handle[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+        const std::vector<uint8_t> big(257, 1);
+        CHECK(ap_device_invite_done_box(device, handle, sizeof handle, nullptr, 4) == AP_INVALID_ARGUMENT);
+        CHECK(ap_device_invite_done_box(device, handle, sizeof handle, big.data(), 0) == AP_INVALID_ARGUMENT);
+        CHECK(ap_device_invite_done_box(device, handle, sizeof handle, big.data(), big.size()) == AP_INVALID_ARGUMENT);
+        CHECK(ap_device_invite_done_box(device, handle, 7, big.data(), 16) == AP_INVALID_ARGUMENT);
+        CHECK(ap_device_invite_done_box(nullptr, handle, sizeof handle, big.data(), 16) == AP_INVALID_ARGUMENT);
+        CHECK(ap_device_invite_done_box(device, handle, sizeof handle, big.data(), 16) != AP_OK);   // bez spojeni
         ap_device_free(device);
     }
     std::filesystem::remove_all(tmp, ec);

@@ -99,7 +99,7 @@ session.value()->close();
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
 | schválení jiného zařízení | `pendingRequests()`, `approveDeviceAdd(pairing_id)`, `rejectDeviceAdd(pairing_id)` |
 | zařízení účtu | `devices()`, `rename(device_id, name)`, `revoke(device_id)`, `resetAccount()`, `forgetServiceKey()` |
-| pozvánky, kontakty a skupiny | `createInvite(handle, box)`, `cancelInvite(handle)`, `fetchInvite(handle)`, `acceptInvite(handle, box)`, `completeInvite(handle)`, `rejectInvite(handle)`, `queryInviteStatus(handle)`, `removeContact(peer_user_id)`, `syncGroupEdges(group_id, member_user_ids, remove)` (box max. 16 KiB) |
+| pozvánky, kontakty a skupiny | `createInvite(handle, box)`, `cancelInvite(handle)`, `fetchInvite(handle)`, `acceptInvite(handle, box)`, `completeInvite(handle)`, verze 3: `completeInvite(handle, result_box)` (box výsledku 1–256 B, [invite-notices](../ap/invite-notices.md)), `rejectInvite(handle)`, `queryInviteStatus(handle)`, `removeContact(peer_user_id)`, `syncGroupEdges(group_id, member_user_ids, remove)` (box max. 16 KiB); vše vrací `Status` |
 | relace | `connectTo(device_id, application, timeout_ms)` a `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` (verze 2: typovaný důvod, viz níže), `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací), `directPath(device_id)` / `directPaths()` (poslední známý stav přímé cesty P2P vs. relay k zařízením) |
 
 Návratové typy: operace bez hodnoty vracejí `Status` (= `ithaca::Error` z `<ithaca/core/result.h>`:
@@ -525,6 +525,8 @@ začít znovu.
 | `mailbox_fetched` | `MailboxFetched` | verze 2: položky schránky | `items` [`item_id`, `from_device_id`, `box`, `stored_at`, `expires_at`], `more` |
 | `mailbox_acked` | `MailboxAcked` | verze 2: položky smazány | `item_ids` |
 | `mailbox_available` | `MailboxAvailable` | verze 2: ve schránce čekají položky – `fetchMailbox()` | `pending_items` |
+| `invite_result_received` | `InviteResultReceived` | příjemce pozvánky: tvůrce ji dokončil nebo odmítl, nebo vypršela | `handle` (8 B), `outcome` (`done` · `rejected` · `expired`), `box` (verze 3: `std::optional<std::vector<uint8_t>>`, 1–256 B, jen u `done` a jen když ho tvůrce poslal) |
+| `invite_status_received` | `InviteStatusReceived` | odpověď na `queryInviteStatus` (záloha, když `invite_result_received` nedošla) | `handle`, `outcome` (`pending` · `done` · `rejected` · `expired`), `expires_in` (s, jen u `pending`), `box` (verze 3, jako výše) |
 | `contact_account_reset` | `ContactAccountResetReceived` | verze 3 (od 10500): účet kontaktu si obnovil identitu – neověřené tvrzení relay, kontakt jen označit; může přijít opakovaně ([invite-notices](../ap/invite-notices.md)) | `user_id` |
 | `operation_failed` | `OperationFailed` | relay operaci odmítl | `operation`, `error`, `retry_after`, `request_ref` (C++ `id`, od 10400: id odmítnutého požadavku, viz výše); u `connect` i `target_device_id` (komu bylo spojení určeno) a `application` (kdo vytáčel) |
 | `storage_failed` | `StorageFailed` | zápis do profilu selhal (disk) – stav v paměti platí dál | `what`, `detail` |

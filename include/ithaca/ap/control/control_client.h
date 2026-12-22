@@ -484,7 +484,8 @@ public:
     Status completeInvite(const InviteHandle& handle, uint64_t now_ms);
     // Verze 3: dokonceni s neprusvitnym boxem vysledku (1..kInviteResultBoxMaxBytes = 256 B), ktery
     // relay preda prijemci pozvanky v invite_result / invite_status. Bez vyjednane verze 3 =
-    // Unsupported (version_incompatible); spatna velikost = WrongState jako u ostatnich boxu.
+    // Unsupported (version_incompatible); spatna velikost = InvalidArgument. Data verze 3 (box,
+    // contact_account_reset), ktera relay posle spojeni nizsi verze, klient ignoruje.
     Status completeInvite(const InviteHandle& handle, ByteView result_box, uint64_t now_ms);
     Status rejectInvite(const InviteHandle& handle, uint64_t now_ms);
     Status queryInviteStatus(const InviteHandle& handle, uint64_t now_ms);
@@ -596,6 +597,7 @@ private:
     void   handleChallenged(const DeviceAddChallenged& challenged, uint64_t now_ms);
     void   handleRevealed(const DeviceAddRevealed& revealed, uint64_t now_ms);
     Status requireVersion2(bool registered) const;
+    bool   version3() const noexcept { return protocol_version_ >= kControlProtocolVersionInviteNotices; }
     Status fillRandom(std::span<uint8_t> output);
     void   discardResult(const char* reason);
     void   endDeviceAdd(DeviceAddEnd end, const char* reason);

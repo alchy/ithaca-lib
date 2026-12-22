@@ -1092,6 +1092,18 @@ TEST_CASE("ap_control server: version 3 - invite result box and contact_account_
         CHECK_FALSE(device.server->complete(command.id, status, device.now).ok());
         CHECK_FALSE(device.server->notify(InviteResult{handle, InviteOutcome::Expired, result_box}).ok());
     }
+
+    SUBCASE("a too large invite_status box is an error on a version 2 connection too") {
+        RawDevice device("pc", {}, true, {1, 2, 3});
+        device.offered = {1, 2};
+        device.helloRegistered("signed_list_1");
+        (void)device.send(InviteStatus{handle});
+        const ServerCommand command = device.command();
+        CommandResult status;
+        status.invite_outcome = InviteOutcome::Done;
+        status.invite_box = std::vector<uint8_t>(kInviteResultBoxMaxBytes + 1, 1);
+        CHECK_FALSE(device.server->complete(command.id, status, device.now).ok());
+    }
 }
 
 TEST_CASE("ap_control server: atomic device migration A -> B in completeLookup") {

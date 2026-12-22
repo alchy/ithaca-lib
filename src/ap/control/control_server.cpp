@@ -1187,6 +1187,7 @@ Status ControlServer::completeCommand(const CommandResult& result) {
             // Box vysledku (verze 3) jen u Done; spojeni verze 2 ho nedostane (nezna ho).
             if (!result.invite_box.empty()) {
                 if (result.invite_outcome != InviteOutcome::Done) return badCall("invite_status box belongs to outcome done only");
+                if (result.invite_box.size() > kInviteResultBoxMaxBytes) return badCall("invite_status box is larger than 256 bytes");
                 if (protocol_version_ >= kControlProtocolVersionInviteNotices) reply.box = result.invite_box;
             }
             if (!encodeResult(0, reply).ok()) return badCall("invite_status result is outside the schema");

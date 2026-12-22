@@ -477,7 +477,9 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             break;
         case MessageType::InviteStatus: {
             const InviteStatusResult& status = std::get<InviteStatusResult>(result);
-            emit(InviteStatusReceived{handleFromBytes(request.id), status.outcome, status.expires_in, status.box});
+            // Box je pole verze 3: na spojeni nizsi verze ho relay posilat nesmi - ignoruje se.
+            emit(InviteStatusReceived{handleFromBytes(request.id), status.outcome, status.expires_in,
+                                      version3() ? status.box : std::nullopt});
             break;
         }
         case MessageType::ContactRemove:
@@ -787,7 +789,7 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         emit(InviteRequestReceived{invite_req->handle, invite_req->box, invite_req->expires_in});
     } else if (const auto* invite_res = std::get_if<InviteResult>(&notification)) {
         if (!registered_) return;
-        emit(InviteResultReceived{invite_res->handle, invite_res->outcome, invite_res->box});
+        emit(InviteResultReceived{invite_res->handle, invite_res->outcome, version3() ? invite_res->box : std::nullopt});
     } else if (const auto* invite_cancel = std::get_if<InviteCancelled>(&notification)) {
         if (!registered_) return;
         emit(InviteCancelledReceived{invite_cancel->handle});
@@ -811,7 +813,7 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         log(EventId::MailboxAvailableReceived, {Field::integer(available->pending_items)});
         emit(MailboxAvailableReceived{available->pending_items});
     } else if (const auto* reset = std::get_if<ContactAccountReset>(&notification)) {
-        if (!registered_) return;
+        if (!registered_ || !version3()) return;   // oznameni verze 3 na spojeni nizsi verze se ignoruje
         log(EventId::ContactAccountResetReceived, {Field::text(reset->user_id)});
         emit(ContactAccountResetReceived{reset->user_id});
     }

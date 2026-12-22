@@ -25,9 +25,9 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 Volba `default_realm` v `ap_device_open` určuje realm nového profilu (volí aplikace; bez ní vychozí realm knihovny `ap`). Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
 zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné jméno aplikace nezná).
 
-**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10200`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
+**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10500`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
 důvod spojení – [Obsah verze 10100](#obsah-verze-10100); 10200: potvrzení krátkého kódu a
-`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200)). Funkci označenou „od N“
+`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500)). Funkci označenou „od N“
 volejte jen po kontrole `ap_api_version() >= N`.
 Funkce konkrétních koncových aplikací (vzdálená správa, chat aj.) v této hlavičce nejsou;
 aplikace je může přidat do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
@@ -144,7 +144,7 @@ v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10300`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200) a [Obsah verze 10300](#obsah-verze-10300));
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10500`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu, `10400` seznam zařízení účtu, `10500` řídicí zprávy verze 3 – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200), [Obsah verze 10300](#obsah-verze-10300) a [Obsah verze 10500](#obsah-verze-10500));
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí. **Pozor:** štítky „1.1.0“ – „1.3.0“ u skupin funkcí
@@ -181,10 +181,17 @@ Kontrola u volajícího: `ap_api_version() >= 10300`. Jen přidává.
 
 | Oblast | Co přibylo |
 |---|---|
-| verze 3 řídicích zpráv (od 10500) | `int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);` – dokončení pozvánky s neprůhledným boxem výsledku pro příjemce (1–256 B). Bez vyjednané verze 3 (volba `"protocol_versions": [1, 2, 3]`) `AP_UNSUPPORTED`; prázdný nebo delší box `AP_INVALID_ARGUMENT`. Události `invite_result(_received)` a `invite_status(_received)` nesou `"box"` (hex; jen u `outcome` `done`, když ho tvůrce poslal). Nová událost `contact_account_reset` (`ap_device`) / `contact_account_reset_received` (automat) s `"user_id"` – neověřené tvrzení relay, může přijít opakovaně. Relay (`ap_server_*`): příkaz `invite_done` nese `"box"` (hex), oznámení `contact_account_reset` (`user_id`) a `invite_result` s `"box"` přes `ap_server_notify`. Podrobně viz [`../ap/invite-notices.md`](../ap/invite-notices.md). |
 | seznam zařízení účtu (od 10400) | `int32_t ap_device_signed_device_list(const ap_device* device, ap_buffer* out_list);` – bajty drženého podepsaného seznamu zařízení (rozbor `ap_device_list_*` / Python `ithaca.ap.core`). `AP_NOT_FOUND` = profil účet nemá (`out_list` zůstane `{NULL, 0}`), `AP_INVALID_ARGUMENT` = NULL. Dále od 10400: událost `operation_failed` nese `"request_ref"` (hex id odmítnutého požadavku, `""` = bez id), `ap_device_status` nese `"pairing_id"` (hex nebo `null`) a nastavení `"connection.user_disconnected"` (bool; `ap_device_set_setting` přijme `"true"` / `"false"` i za spojení). Podrobně viz `ap_device.md`. |
 | identita vlastního účtu | `int32_t ap_device_self_user_key(const ap_device* device, ap_buffer* out_key);` – veřejný klíč uživatele (účtu) z profilu, 65 B P-256 nekomprimovaný (`0x04 ‖ X ‖ Y`); `"safety_code"` z `ap_device_status` je jeho otisk. Klíč není tajemství, spojení nepotřebuje. `AP_NOT_FOUND` = profil účet nemá (registrace ani přidání zařízení ještě neskončilo, nebo `ap_device_reset_account`); `out_key` pak zůstane `{NULL, 0}`. Ve stavu `"lost"` klíč vrací. `AP_INVALID_ARGUMENT` = `device` nebo `out_key` je NULL. Buffer uvolní `ap_buffer_free`. |
 | první spuštění | `int32_t ap_device_profile_created(const ap_device* device, int32_t* out_created);` – `*out_created` = 1, když profil založilo toto `ap_device_open` / `ap_device_open_with_keys`, jinak 0. `AP_INVALID_ARGUMENT` = `device` nebo `out_created` je NULL. |
+
+### Obsah verze 10500
+
+Kontrola u volajícího: `ap_api_version() >= 10500`. Jen přidává (kromě přísnější kontroly `"box"` ve výsledku `invite_status` u relay, viz níže). Řídicí zprávy verze 3 se zapnou volbou `"protocol_versions": [1, 2, 3]` (`ap_device_open`, `ap_client_create`, `ap_connection_open`, `ap_server_create`).
+
+| Oblast | Co přibylo |
+|---|---|
+| verze 3 řídicích zpráv | `int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);` – dokončení pozvánky s neprůhledným boxem výsledku pro příjemce (1–256 B). Bez vyjednané verze 3 (volba `"protocol_versions": [1, 2, 3]`) `AP_UNSUPPORTED`; prázdný nebo delší box `AP_INVALID_ARGUMENT`. Události `invite_result_received` a `invite_status_received` (stejná jména pro `ap_device` i automat) nesou `"box"` (hex; jen u `outcome` `done`, když ho tvůrce poslal). Nová událost `contact_account_reset` (`ap_device`) / `contact_account_reset_received` (automat) s `"user_id"` – neověřené tvrzení relay, může přijít opakovaně. Relay (`ap_server_*`): příkaz `invite_done` nese `"box"` (hex), oznámení `contact_account_reset` (`user_id`) a `invite_result` s `"box"` přes `ap_server_notify`. Změna chování relay C API: pole `"box"` ve výsledku příkazu `invite_status` se dřív ignorovalo; od 10500 se kontroluje (jen `outcome` `done`, 1–256 B, jinak chyba) a spojení verze 3 se předá. Podrobně viz [`../ap/invite-notices.md`](../ap/invite-notices.md). |
 
 Souvisí: otisk klíče (kód bezpečnosti účtu) spočítá
 `int32_t ap_fingerprint(const char* role, const uint8_t* key, size_t key_size, ap_buffer* out_fingerprint);`

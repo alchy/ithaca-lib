@@ -10,6 +10,16 @@
 
 using namespace control_test;
 
+namespace ithaca::ap::control {
+// Pristup testu (friend ControlClient): oznameni primo do klienta, jako by ho poslal relay, ktery
+// gating verze nedodrzi (ControlServer by ho spojeni verze 2 neposlal).
+struct ControlClientTestAccess {
+    static void notification(ControlClient& client, const Notification& notification, uint64_t now_ms) {
+        client.handleNotification(notification, now_ms);
+    }
+};
+}  // namespace ithaca::ap::control
+
 namespace {
 
 const InviteHandle kHandle = {9, 8, 7, 6, 5, 4, 3, 2};
@@ -120,6 +130,18 @@ TEST_CASE("ap_control v3: protejsek verze 2 - box ani contact_account_reset se n
         REQUIRE(offered.ok());
         CHECK_FALSE(offered.value());
         s.relay.pump();
+        CHECK(pc.last<ContactAccountResetReceived>() == nullptr);
+    }
+    SUBCASE("relay, ktery gating nedodrzi: klient verze 2 data verze 3 ignoruje") {
+        Scenario s(kV2, kV3);
+        Connection& pc = s.pc();
+        REQUIRE(pc.client->protocolVersion() == kControlProtocolVersionPairingMailbox);
+        const std::vector<uint8_t> box(16, 0x33);
+        ControlClientTestAccess::notification(*pc.client, InviteResult{kHandle, InviteOutcome::Done, box}, s.relay.now_ms);
+        ControlClientTestAccess::notification(*pc.client, ContactAccountReset{kResetUser}, s.relay.now_ms);
+        s.relay.pump();
+        REQUIRE(pc.last<InviteResultReceived>() != nullptr);
+        CHECK_FALSE(pc.last<InviteResultReceived>()->box.has_value());
         CHECK(pc.last<ContactAccountResetReceived>() == nullptr);
     }
     SUBCASE("klient verze 3, relay verze 2") {
