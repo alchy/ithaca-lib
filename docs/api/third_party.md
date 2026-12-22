@@ -44,7 +44,7 @@ hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 
   (vlastní CMake knihovny se nepoužívá). Soubory vypnutých modulů se přeloží jako prázdné.
 - **Konfigurace** je v `src/crypto/mbedtls/ithaca_mbedtls_config.h` a knihovně se předává definicí
   `MBEDTLS_CONFIG_FILE`. Zapnuto jen to, co potřebuje komponenta [`crypto`](crypto.md): PSA Crypto
-  (PSA Crypto = rozhraní kryptografie mbedTLS, přes které se klíče importují a používají; bez trvalého
+  (rozhraní kryptografie mbedTLS, přes které se klíče importují a používají; bez trvalého
   úložiště klíčů, klíče jen v paměti procesu), SHA-256, SHA-512, SHA-1 (jen pro HMAC-SHA1, viz níže), HMAC, HKDF, ChaCha20-Poly1305, AES-256-GCM (s AES-NI / ARMv8 CE),
   křivky secp256r1 a Curve25519, ECDSA včetně deterministického (RFC 6979), ECDH, CTR-DRBG nad
   entropií systému.
@@ -60,11 +60,12 @@ hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 
 - **Úložiště klíčů PSA v paměti roste podle potřeby** (`MBEDTLS_PSA_KEY_STORE_DYNAMIC`, výchozí stav
   mbedTLS 3.6). Týká se jen klíčů v paměti; trvalé úložiště (`MBEDTLS_PSA_CRYPTO_STORAGE_C`) zůstává
   vypnuté. Bez této volby má celý proces pevnou tabulku 32 klíčů (`MBEDTLS_PSA_KEY_SLOT_COUNT`). Každé
-  otevřené spojení TLS 1.3 v ní drží klíče záznamové vrstvy (klíče šifrování přenášených dat), a při
-  navazování spojení dočasně další, takže několik desítek souběžných spojení TLS tabulku vyčerpá a
-  navázání dalšího selže s `MBEDTLS_ERR_SSL_ALLOC_FAILED` (-0x7F00). S touto volbou počet klíčů v paměti
-  omezuje jen paměť procesu; klíče spojení se uvolní, když spojení TLS zanikne. Ověřuje to test
-  `test_third_party_mbedtls_key_store`.
+  otevřené spojení TLS 1.3 v ní drží dva klíče záznamové vrstvy (klíče šifrování přenášených dat) a při
+  navazování spojení dočasně další, takže zhruba 15 souběžných spojení TLS tabulku vyčerpá a navázání
+  dalšího selže s `MBEDTLS_ERR_SSL_ALLOC_FAILED` (-0x7F00). S touto volbou počet klíčů v paměti omezuje
+  jen paměť procesu; klíče spojení se uvolní, když spojení TLS zanikne. Paměť samotné tabulky roste po
+  blocích a vrací se až při ukončení PSA (`mbedtls_psa_crypto_free`), tedy zůstává na maximu dosaženém
+  za běhu. Ověřuje to test `test_third_party_mbedtls_key_store`.
 - mbedTLS se překládá **bez vlastních zámků** (`MBEDTLS_THREADING_C` je vypnuté); souběh řeší
   komponenta `crypto` jedním zámkem. Kdo by mbedTLS volal mimo `crypto`, musí to respektovat.
 - Na Windows se linkují systémové knihovny `bcrypt` (zdroj entropie) a `crypt32` (úložiště

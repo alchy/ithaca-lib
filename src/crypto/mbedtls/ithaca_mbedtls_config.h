@@ -109,8 +109,8 @@
 // Bez MBEDTLS_PSA_CRYPTO_STORAGE_C: klice jsou jen v pameti procesu.
 #define MBEDTLS_PSA_CRYPTO_C
 // Pocet klicu v pameti neni pevny: bez teto volby ma cely proces tabulku MBEDTLS_PSA_KEY_SLOT_COUNT = 32
-// klicu. Kazde otevrene spojeni TLS 1.3 (crypto::TlsClient) v ni drzi klice zaznamove vrstvy (sifrovani
-// prenasenych dat) a pri navazovani spojeni (handshake) docasne dalsi. Nekolik desitek soubeznych spojeni
+// klicu. Kazde otevrene spojeni TLS 1.3 (crypto::TlsClient) v ni drzi dva klice zaznamove vrstvy (sifrovani
+// prenasenych dat) a pri navazovani spojeni (handshake) docasne dalsi. Zhruba 15 soubeznych spojeni
 // TLS tabulku vycerpa a navazani dalsiho skonci MBEDTLS_ERR_SSL_ALLOC_FAILED (-0x7F00). Klice spojeni se
 // uvolni, kdyz spojeni TLS zanikne. Vychozi mbedtls_config.h verze 3.6 volbu zapina; tento soubor ho
 // nahrazuje, proto ji uvadi vyslovne.
