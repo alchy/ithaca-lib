@@ -4,8 +4,8 @@
 // @thread    any
 #include <ithaca/ap/device/route_share.h>
 
-#include "frame.h"
 #include "connect_retry.h"
+#include "frame.h"
 
 #include <ithaca/ap/codec/cbor.h>
 #include <ithaca/ap/transport/relay_address.h>
@@ -197,9 +197,10 @@ struct RouteShare::Impl {
         return true;
     }
 
-    // true = obe zpravy vymeneny.
-    bool exchange(const control::DeviceId& peer) {
-        Result<std::unique_ptr<Session>> opened = device.connectTo(peer, kRouteApplication, kOpenMs);
+    // true = obe zpravy vymeneny; `failure` = proc se nepodarilo otevrit spojeni (None, kdyz selhalo az pozdeji).
+    bool exchange(const control::DeviceId& peer, ConnectFailure& failure) {
+        failure = ConnectFailure::None;
+        Result<std::unique_ptr<Session>> opened = device.connectTo(peer, kRouteApplication, kOpenMs, failure);
         if (!opened.ok()) return false;
         const std::unique_ptr<Session> session = opened.take();
         bool ok = session->waitOpen(kOpenMs).ok() && sendReport(*session, current()).ok();
@@ -257,6 +258,7 @@ struct RouteShare::Impl {
         Clock::time_point                              next_measure{};
         std::map<control::DeviceId, Clock::time_point> next_exchange;
         std::map<control::DeviceId, int>               exchange_failures;   // nezdary za sebou
+        std::map<control::DeviceId, bool>              was_online;          // stav z minuleho kola
         std::map<control::DeviceId, Clock::time_point> next_direct;
         std::map<control::DeviceId, std::string>       last_direct_host;
         while (!stopping.load()) {
@@ -270,13 +272,26 @@ struct RouteShare::Impl {
             }
             for (const DeviceRecord& record : device.devices()) {
                 if (stopping.load()) break;
+                // Protejsek, ktery se znovu pripojil (offline -> online), zacina jako novy: hned a s
+                // kratkym odkladem po nezdaru.
+                const bool online = record.online;
+                bool&      previous = was_online[record.device_id];
+                if (online && !previous) {
+                    next_exchange.erase(record.device_id);
+                    exchange_failures.erase(record.device_id);
+                }
+                previous = online;
                 if (record.this_device || !record.online || record.device_class != control::DeviceClass::Computer) continue;
                 if (Clock::now() < next_exchange[record.device_id]) continue;
                 // Po nezdaru brzy znovu (connect_retry.h): cerstve pripojeny protejsek jinak ceka cely interval.
-                int delay_ms = options.interval_ms;
-                if (exchange(record.device_id)) {
+                // Odmitnuti relay (nedovoleno, neplatny cil, omezovani, nedostupnost) az za cely interval:
+                // casty pokus by jen spotreboval limity relay.
+                int            delay_ms = options.interval_ms;
+                ConnectFailure failure = ConnectFailure::None;
+                if (exchange(record.device_id, failure)) {
                     exchange_failures.erase(record.device_id);
-                } else {
+                } else if (failure != ConnectFailure::NotAllowed && failure != ConnectFailure::Invalid &&
+                           failure != ConnectFailure::Throttled && failure != ConnectFailure::Unavailable) {
                     delay_ms = exchangeRetryDelayMs(++exchange_failures[record.device_id], options.interval_ms);
                 }
                 next_exchange[record.device_id] = Clock::now() + std::chrono::milliseconds(delay_ms);

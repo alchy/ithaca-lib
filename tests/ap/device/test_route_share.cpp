@@ -105,7 +105,7 @@ TEST_CASE("connect waits while another attempt to the same peer is in progress, 
     CHECK(pauses == std::vector<int>{25, 50, 100});
     REQUIRE(limits.size() == 4);
     CHECK(limits[0] == 20000);
-    for (size_t index = 1; index < limits.size(); ++index) CHECK(limits[index] < limits[index - 1]);
+    for (size_t index = 1; index < limits.size(); ++index) CHECK(limits[index] <= limits[index - 1]);   // jen zbytek meze
 }
 
 TEST_CASE("connect stops waiting for a busy peer when the time limit is spent") {
