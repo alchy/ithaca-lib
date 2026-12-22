@@ -175,7 +175,7 @@ constexpr FieldRow kEventFields_102[] = {{"realm", FieldType::Text, -1}, {"node"
 constexpr FieldRow kEventFields_103[] = {{"pairing_id", FieldType::Id16, -1}, {"new_device_id", FieldType::Id32, -1}, {"reason", FieldType::Enum, 31}};
 constexpr FieldRow kEventFields_104[] = {{"pairing_id", FieldType::Id16, -1}};
 constexpr FieldRow kEventFields_105[] = {{"pairing_id", FieldType::Id16, -1}, {"claimed_by_device_id", FieldType::Id32, -1}};
-constexpr FieldRow kEventFields_106[] = {{"user_id", FieldType::Text, -1}};
+constexpr const FieldRow* kEventFields_106 = nullptr;
 
 constexpr EventRow kEventRows[] = {
     {"control_connecting", log::Severity::Info, "ap.transport", kEventFields_0, 2},
@@ -284,5 +284,5 @@ constexpr EventRow kEventRows[] = {
     {"device_add_pending_ignored", log::Severity::Warning, "ap.service", kEventFields_103, 3},
     {"pairing_sas_confirmed", log::Severity::Info, "ap.service", kEventFields_104, 1},
     {"device_add_claimed_ignored", log::Severity::Warning, "ap.service", kEventFields_105, 2},
-    {"contact_account_reset_received", log::Severity::Info, "ap.service", kEventFields_106, 1},
+    {"contact_account_reset_received", log::Severity::Info, "ap.service", kEventFields_106, 0},
 };

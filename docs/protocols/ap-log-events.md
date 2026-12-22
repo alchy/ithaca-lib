@@ -293,11 +293,11 @@ Klient, schvalující zařízení A. Relay není důvěryhodný: zprávy, které
 
 ### Pozvánky a kontakty (verze 3)
 
-Klient. Box výsledku pozvánky se nikdy neloguje; `user_id` v `contact_account_reset` je neověřené tvrzení relay.
+Klient. Box výsledku pozvánky ani `user_id` kontaktu z `contact_account_reset` (neověřené tvrzení relay) se nelogují – log profilu nesmí nést seznam kontaktů.
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `contact_account_reset_received` | INFO | `ap.service` | `user_id` text | přišlo `contact_account_reset` (účet kontaktu byl obnoven; jen tvrzení relay) |
+| `contact_account_reset_received` | INFO | `ap.service` | – | přišlo `contact_account_reset` (účet kontaktu byl obnoven; jen tvrzení relay) |
 
 ### Výčty
 

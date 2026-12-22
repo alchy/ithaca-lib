@@ -110,7 +110,7 @@ contact_account_reset = {"type": "contact_account_reset", "user_id": user_id}
 - Klient zprávu přijme jen na registrovaném zařízení a jen na spojení verze 3. Když relay pravidla
   nedodrží a pošle data verze 3 spojení nižší verze, klient je ignoruje (box zahodí, oznámení
   nevydá). Zaloguje ji jako
-  `contact_account_reset_received` (pole `user_id`) a vydá událost:
+  `contact_account_reset_received` (bez `user_id` – log profilu nenese seznam kontaktů) a vydá událost:
   - `ContactAccountResetReceived{user_id}`; v C API se jmenuje `contact_account_reset_received`
     pro automat a `contact_account_reset` pro `ap_device`;
   - v Pythonu `event.user_id`.

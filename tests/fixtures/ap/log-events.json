@@ -2593,12 +2593,7 @@
       "event": "contact_account_reset_received",
       "level": "INFO",
       "channel": "ap.service",
-      "fields": [
-        {
-          "name": "user_id",
-          "type": "text"
-        }
-      ]
+      "fields": []
     }
   ],
   "maximum_message_bytes": 2551,
@@ -3212,7 +3207,7 @@
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"contact_account_reset_received\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\"}"
+      "message": "{\"event\":\"contact_account_reset_received\"}"
     }
   ],
   "encoding_examples": [

@@ -814,7 +814,7 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         emit(MailboxAvailableReceived{available->pending_items});
     } else if (const auto* reset = std::get_if<ContactAccountReset>(&notification)) {
         if (!registered_ || !version3()) return;   // oznameni verze 3 na spojeni nizsi verze se ignoruje
-        log(EventId::ContactAccountResetReceived, {Field::text(reset->user_id)});
+        log(EventId::ContactAccountResetReceived, {});   // user_id kontaktu se neloguje
         emit(ContactAccountResetReceived{reset->user_id});
     }
 }

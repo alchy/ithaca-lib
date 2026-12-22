@@ -87,10 +87,11 @@ TEST_CASE("ap_control v3: contact_account_reset prijde jako udalost a zaloguje s
     REQUIRE(reset != nullptr);
     CHECK(reset->user_id == kResetUser);
     CHECK(std::string(clientEventName(ClientEvent{*reset})) == "contact_account_reset_received");
+    // Udalost se zaloguje, user_id kontaktu ale ne (log profilu nenese seznam kontaktu).
     bool logged = false;
     for (const ap_test::LoggedEvent& event : pc.peer->log.events) {
-        logged = logged || (event.message.find("contact_account_reset_received") != std::string::npos &&
-                            event.message.find(kResetUser) != std::string::npos);
+        logged = logged || event.message.find("contact_account_reset_received") != std::string::npos;
+        CHECK(event.message.find(kResetUser) == std::string::npos);
     }
     CHECK(logged);
 }

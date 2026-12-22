@@ -364,8 +364,8 @@ SECTIONS += [
 ]
 # Verze 3 ridicich zprav (doplneno na konec, poradi zustava).
 SECTIONS += [
-    ("Pozvánky a kontakty (verze 3)", "Klient. Box výsledku pozvánky se nikdy neloguje; `user_id` v `contact_account_reset` je neověřené tvrzení relay.", [
-        ("contact_account_reset_received", "INFO", "ap.service", [("user_id", "text")],
+    ("Pozvánky a kontakty (verze 3)", "Klient. Box výsledku pozvánky ani `user_id` kontaktu z `contact_account_reset` (neověřené tvrzení relay) se nelogují – log profilu nesmí nést seznam kontaktů.", [
+        ("contact_account_reset_received", "INFO", "ap.service", [],
          "přišlo `contact_account_reset` (účet kontaktu byl obnoven; jen tvrzení relay)"),
     ]),
 ]
