@@ -158,6 +158,7 @@ flowchart LR
         n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c53
         n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c53
         n_tests_crypto_test_sha256_stream_cpp["test_sha256_stream.cpp"]:::c53
+        n_tests_crypto_test_system_trust_cpp["test_system_trust.cpp"]:::c53
         n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c53
     end
     subgraph n_sg_crypto_platform["crypto_platform"]
@@ -376,6 +377,7 @@ flowchart LR
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_random_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_tests_crypto_test_sha256_stream_cpp --> n_include_ithaca_crypto_hash_h
+    n_tests_crypto_test_system_trust_cpp --> n_include_ithaca_crypto_tls_h
     n_tests_crypto_test_x25519_cpp --> n_include_ithaca_crypto_x25519_h
     n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_crypto_hash_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -513,7 +515,7 @@ flowchart LR
 | `src/crypto/random.cpp` | Bezpecna nahoda z generatoru PSA Crypto (CTR-DRBG nad entropii systemu). | – | any | `randomBytes()`, `okStatus()`, `randomSecret()`, `secret()` |
 | `src/crypto/secret_bytes.cpp` | SecretBytes, bezpecne nulovani a porovnani v konstantnim case (nad mbedTLS). | – | any | `secureZero()`, `constantTimeEqual()`, `data_()`, `SecretBytes::wipe()` |
 | `src/crypto/software_device_keys.cpp` | SoftwareDeviceKeys: klice zarizeni v pameti - nahodne, ze semena nebo ze serializace (testy, M1a). | – | any | `deriveKeyPair()`, `info()`, `makeError()`, `SoftwareDeviceKeys::generate()`, `SoftwareDeviceKeys::fromSeed()`, `SoftwareDeviceKeys::fromSerialized()`, `SoftwareDeviceKeys::serializeForTests()`, `serialized()`, `SoftwareDeviceKeys::sign()`, `p256Sign()`, `SoftwareDeviceKeys::agree()`, `p256SharedSecret()` |
-| `src/crypto/system_trust_files.cpp` | Linux a ostatni Unixy: nacteni svazku CA systemu ze souboru (SSL_CERT_FILE, SSL_CERT_DIR, bezne cesty distribuci). | – | any | `isFile()`, `stat()`, `isDirectory()`, `environment()`, `addFile()`, `addDirectory()`, `systemRoots()`, `cache_lock()` |
+| `src/crypto/system_trust_files.cpp` | Linux, Android a ostatni Unixy: nacteni svazku CA systemu ze souboru (SSL_CERT_FILE, SSL_CERT_DIR, bezne cesty systemu). | – | any | `isFile()`, `stat()`, `isDirectory()`, `environment()`, `addFile()`, `addDirectory()`, `systemRoots()`, `cache_lock()` |
 | `src/crypto/system_trust_macos.cpp` | macOS: overeni retezu certifikatu serveru ulozistem duvery systemu (Security.framework, politika SSL). | – | any | `Owned`, `textOf()`, `verifyChainWithSystem()`, `certificates()`, `policy()`, `makeError()` |
 | `src/crypto/system_trust_windows.cpp` | Windows: overeni retezu certifikatu serveru ulozistem duvery systemu (CryptoAPI, politika SSL). | – | any | `wideOf()`, `wide()`, `policyErrorText()`, `StoreCloser`, `CertificateCloser`, `ChainCloser`, `verifyChainWithSystem()`, `okStatus()` |
 | `src/crypto/tls_client.cpp` | Klient TLS nad mbedTLS: neblokujici handshake, cteni a zapis pres port ByteStream, overeni certifikatu serveru. | – | any | `hexCode()`, `verifyFlagsText()`, `randomCallback()`, `noRootsCallback()`, `TlsTrust::testRoot()`, `TlsClient`, `sendCallback()`, `receiveCallback()`, `verifyCallback()`, `fail()`, `TlsClient::create()`, `TlsClient::handshake()`, `TlsClient::read()`, `TlsClient::write()`, `TlsClient::closeNotify()`, `TlsClient::hasBufferedData()`, `TlsClient::protocolVersion()`, `TlsClient::cipherSuite()` |

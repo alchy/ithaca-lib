@@ -16,6 +16,9 @@
 //            politika SSL) - plati tedy i firemni CA pro inspekci TLS z uloziste systemu;
 //   macOS    Security.framework (SecTrustEvaluateWithError s politikou SSL);
 //   Linux    svazek CA systemu (SSL_CERT_FILE / SSL_CERT_DIR, jinak bezne cesty distribuci),
+//            retez overi mbedTLS;
+//   Android  CA systemu ze slozky (SSL_CERT_FILE / SSL_CERT_DIR, jinak
+//            /apex/com.android.conscrypt/cacerts, jinak /system/etc/security/cacerts),
 //            retez overi mbedTLS.
 // Overeni nejde vypnout. Pro testy existuje jedina vyslovna volba TlsTrust::testRoot(): duverovat
 // prave jednomu zadanemu koreni (a nicemu jinemu, ani ulozisti systemu).
@@ -59,7 +62,7 @@ public:
 // Komu klient veri. Hodnota (levna kopie).
 class TlsTrust {
 public:
-    // Uloziste duvery systemu (provoz). Na Linuxu se svazek CA nacte pri prvnim spojeni.
+    // Uloziste duvery systemu (provoz). Na Linuxu a Androidu se CA nactou pri prvnim spojeni.
     static TlsTrust system();
     // JEN PRO TESTY: duverovat prave tomuto koreni (certifikat X.509 ve tvaru PEM nebo DER) a
     // nicemu jinemu. Jmeno a platnost certifikatu serveru se overuji dal.
@@ -103,7 +106,7 @@ public:
         ByteStream* stream = nullptr;   // proud pod TLS; musi prezit klienta
     };
 
-    // Chyba: InvalidArgument (chybi jmeno nebo proud), NotFound (Linux: zadny svazek CA systemu),
+    // Chyba: InvalidArgument (chybi jmeno nebo proud), NotFound (Linux, Android: zadna CA systemu),
     // Internal.
     static Result<std::unique_ptr<TlsClient>> create(const Config& config);
     ~TlsClient();

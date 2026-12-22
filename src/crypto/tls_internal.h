@@ -6,7 +6,8 @@
 // Vnitrni hlavicka (neni v include/). Kazdy system ma jednu jednotku:
 //   Windows  system_trust_windows.cpp  verifyChainWithSystem (CryptoAPI)
 //   macOS    system_trust_macos.cpp    verifyChainWithSystem (Security.framework)
-//   jinde    system_trust_files.cpp    systemRoots (svazek CA ze souboru, retez overi mbedTLS)
+//   jinde    system_trust_files.cpp    systemRoots (CA ze souboru nebo slozky - Linux, Android;
+//                                      retez overi mbedTLS)
 #pragma once
 
 #include <ithaca/core/result.h>
@@ -40,7 +41,8 @@ namespace detail {
 // Chyba: VerificationFailed (retez nebo jmeno neprosly; text rika proc), Internal.
 Status verifyChainWithSystem(const std::vector<ByteView>& chain, const std::string& server_name);
 #else
-// Svazek CA systemu: SSL_CERT_FILE / SSL_CERT_DIR, jinak bezne cesty distribuci. Vysledek se
+// Svazek CA systemu: SSL_CERT_FILE / SSL_CERT_DIR, jinak bezne cesty distribuci (Android: slozka
+// CA modulu Conscrypt, jinak /system/etc/security/cacerts). Vysledek se
 // pamatuje po dobu procesu (zvlast pro kazdou dvojici hodnot promennych). Vola se BEZ zamku.
 // Chyba: NotFound (zadny svazek nenalezen nebo v nem neni zadny citelny certifikat).
 Result<std::shared_ptr<const TlsTrust::Root>> systemRoots();

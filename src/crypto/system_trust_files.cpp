@@ -1,13 +1,20 @@
 // @component crypto
-// @purpose   Linux a ostatni Unixy: nacteni svazku CA systemu ze souboru (SSL_CERT_FILE, SSL_CERT_DIR, bezne cesty distribuci).
+// @purpose   Linux, Android a ostatni Unixy: nacteni svazku CA systemu ze souboru (SSL_CERT_FILE, SSL_CERT_DIR, bezne cesty systemu).
 // @depends   -
 // @thread    any
 //
 // Kde se hleda (jako OpenSSL a nastroje nad nim):
 //   1. SSL_CERT_FILE (soubor PEM) a SSL_CERT_DIR (slozky oddelene dvojteckou) - kdyz je aspon jedna
 //      promenna nastavena, vychozi cesty se nectou;
-//   2. jinak prvni existujici soubor z beznych cest distribuci;
-//   3. jinak slozka /etc/ssl/certs.
+//   2. Linux: prvni existujici soubor z beznych cest distribuci, jinak slozka /etc/ssl/certs;
+//   3. Android: prvni slozka, ze ktere se nacte aspon jeden certifikat:
+//      /apex/com.android.conscrypt/cacerts (Android 14+, CA aktualizovane modulem Conscrypt),
+//      jinak /system/etc/security/cacerts (Android 13 a starsi). Slozky se NESLUCUJI: na Androidu 14+
+//      plati jen APEX, stejne jako v Conscrypt (TrustedCertificateStore), aby se nevratily CA, ktere
+//      aktualizace odebrala. Soubor v nich je PEM s textovym vypisem certifikatu; mbedTLS text mimo
+//      blok PEM preskoci.
+//      Uzivatelske zmeny (pridane a vypnute CA v /data/misc/...) se nectou: pridane CA aplikace
+//      od Androidu 7 ve vychozim stavu stejne neveri a slozku vypnutych CA aplikace precist nesmi.
 // Certifikaty, ktere mbedTLS neumi precist (jiny algoritmus), se preskoci. Vysledek se pamatuje
 // po dobu procesu pro kazdou dvojici hodnot promennych zvlast.
 #include "psa_support.h"
@@ -25,6 +32,15 @@ namespace ithaca::crypto::detail {
 
 namespace {
 
+#if defined(__ANDROID__)
+// Android nema svazek v jednom souboru, jen slozky s jednim certifikatem na soubor (<hash>.0).
+const char* const kBundleFiles[] = {nullptr};
+const char* const kBundleDirectories[] = {
+    "/apex/com.android.conscrypt/cacerts",   // Android 14+ (modul Conscrypt, aktualizuje se mimo system)
+    "/system/etc/security/cacerts",          // Android 13 a starsi
+};
+const char* const kMissingHint = "; set SSL_CERT_FILE or SSL_CERT_DIR";
+#else
 const char* const kBundleFiles[] = {
     "/etc/ssl/certs/ca-certificates.crt",                  // Debian, Ubuntu, Arch, Alpine
     "/etc/pki/tls/certs/ca-bundle.crt",                    // Fedora, RHEL, CentOS
@@ -34,7 +50,9 @@ const char* const kBundleFiles[] = {
     "/etc/ssl/cert.pem",                                   // Alpine, BSD
     "/usr/local/share/certs/ca-root-nss.crt",              // FreeBSD
 };
-const char* const kBundleDirectory = "/etc/ssl/certs";
+const char* const kBundleDirectories[] = {"/etc/ssl/certs"};
+const char* const kMissingHint = "; set SSL_CERT_FILE or install the ca-certificates package";
+#endif
 
 bool isFile(const std::string& path) {
     struct stat info {};
@@ -89,12 +107,17 @@ Result<std::shared_ptr<const TlsTrust::Root>> systemRoots() {
             }
         } else {
             for (const char* candidate : kBundleFiles) {
-                if (addFile(root->chain, candidate)) {
+                if (candidate != nullptr && addFile(root->chain, candidate)) {
                     source = candidate;
                     break;
                 }
             }
-            if (source.empty() && addDirectory(root->chain, kBundleDirectory)) source = kBundleDirectory;
+            // Slozka plati, jen kdyz z ni prisel aspon jeden certifikat (prazdna nebo necitelna
+            // slozka APEX na Androidu predava slovo dalsi slozce, jako v Conscrypt).
+            for (const char* candidate : kBundleDirectories) {
+                if (!source.empty()) break;
+                if (addDirectory(root->chain, candidate) && root->chain.version != 0) source = candidate;
+            }
         }
         // Prazdny seznam mbedTLS ma verzi 0 (zadny rozebrany certifikat).
         usable = root->chain.version != 0;
@@ -102,8 +125,7 @@ Result<std::shared_ptr<const TlsTrust::Root>> systemRoots() {
     if (!usable) {
         return makeError(ErrorCode::NotFound,
                          "no system CA bundle with a readable certificate was found" +
-                             (source.empty() ? std::string() : " (" + source + ")") +
-                             "; set SSL_CERT_FILE or install the ca-certificates package");
+                             (source.empty() ? std::string() : " (" + source + ")") + kMissingHint);
     }
     std::shared_ptr<const TlsTrust::Root> shared = std::move(root);
     cache.emplace(key, shared);

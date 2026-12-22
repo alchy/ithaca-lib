@@ -4,6 +4,16 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ## Unreleased
 
+### crypto
+
+- `TlsTrust::system()` on Android now loads the system CA directory:
+  `/apex/com.android.conscrypt/cacerts` (Android 14+) and, when no
+  certificate can be read from it, `/system/etc/security/cacerts`. The two
+  directories are not merged (same rule as Conscrypt). `SSL_CERT_FILE` and
+  `SSL_CERT_DIR` still take precedence. User changes made in Android settings
+  (added or disabled CAs) are not read. Before this change `TlsClient::create`
+  with system trust returned `NotFound` on Android.
+
 ### ap/device
 
 - `Device::setContactPeers` now closes open contact sessions whose device is no

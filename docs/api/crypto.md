@@ -147,6 +147,16 @@ a volající počká na soketu.
   | Windows | `CertGetCertificateChain` + `CertVerifyCertificateChainPolicy` (politika SSL, jméno serveru). Odvolání jen z mezipaměti systému (žádný dotaz na síť při každém spojení); neznámý stav odvolání není chyba, známé odvolání ano |
   | macOS | `SecTrustEvaluateWithError` s politikou `SecPolicyCreateSSL` pro jméno serveru |
   | Linux a ostatní | svazek CA systému: `SSL_CERT_FILE` / `SSL_CERT_DIR`, jinak první existující z běžných cest distribucí (`/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt` …), jinak složka `/etc/ssl/certs`; řetěz ověří mbedTLS |
+  | Android | CA systému ze složky: `SSL_CERT_FILE` / `SSL_CERT_DIR`, jinak `/apex/com.android.conscrypt/cacerts` (Android 14+), a když z ní nejde načíst žádný certifikát, `/system/etc/security/cacerts`; řetěz ověří mbedTLS. Podrobnosti pod tabulkou |
+
+  **Android:** složky se neslučují. Na Androidu 14+ platí jen složka modulu Conscrypt (aktualizuje
+  se mimo systém), stejně jako ve třídě `TrustedCertificateStore` v Conscrypt. Kdyby se přidala
+  i stará složka systému, vrátily by se do důvěry CA, které aktualizace odebrala. Soubor ve složce
+  (`<hash>.0`) je PEM s textovým výpisem certifikátu; mbedTLS text mimo blok PEM přeskočí.
+  Uživatelské změny v Nastavení se **nečtou**: přidaným CA aplikace od Androidu 7 ve výchozím
+  stavu nevěří ani v Javě a seznam vypnutých CA aplikace číst nesmí. CA, kterou uživatel
+  v Nastavení vypnul, tedy knihovna dál přijímá. Pravidla `network_security_config` aplikace
+  (např. vlastní piny) se na nativní TLS knihovny nevztahují.
 
   Na Windows a macOS mbedTLS žádné kořeny nemá: jméno a platnost zkontroluje sám a řetěz, který
   server poslal, předá systému. Volání systému běží mimo zámek komponenty (smí sahat na síť –
@@ -807,6 +817,7 @@ přidružená data – určuje vrstva L2 a `docs/protocols/`.)
 | `test_crypto_blake2b` | RFC 7693 příloha A („abc“), autotest přílohy E (délky výstupu 20/32/48/64 B, vstupy 0–1024 B, bez klíče i s klíčem, souhrnný hash), meze |
 | `test_crypto_argon2` | RFC 9106 kap. 5.3 (Argon2id se secret a AAD), `argon2id` = `argon2idWithSecret` s prázdnými vstupy, meze parametrů, `validateArgon2Params` (podvržený záznam) |
 | `test_crypto_example` | příklad z této stránky |
+| `test_crypto_system_trust` | úložiště důvěry systému: na macOS, Windows a Androidu se klient TLS s `TlsTrust::system()` vytvoří (Linux vynechán, závisí na balíčku `ca-certificates`); soubor CA ve tvaru Androidu (PEM s textovým výpisem před i za blokem) se načte, samotný text ne; na Linuxu a Androidu složka z `SSL_CERT_DIR` (s certifikátem se načte, prázdná dá `NotFound`) |
 
 Klient TLS se zkouší se skutečným serverem na `127.0.0.1` v testech transportu
 (`test_ap_network_websocket_link`, [ap_transport](ap_transport.md#testy)): TLS 1.3 i 1.2,
@@ -814,7 +825,11 @@ jiné jméno, prošlý certifikát, cizí autorita, kořen v PEM i DER, vadný k
 systému testovací autoritu nezná. **Kladné ověření úložištěm systému** (skutečný veřejný
 certifikát) v testech být nemůže – nesmějí na internet; ověřuje ho zkouška živého relay
 `ap-probe` ([ap_connection](ap_connection.md#zkouška-živého-relay-ap-probe)).
-Větve pro macOS a Linux jsou zatím ověřené jen čtením kódu.
+Větve pro macOS a Linux jsou zatím ověřené jen čtením kódu. `test_crypto_system_trust` ověří,
+že úložiště systému existuje a že se načtou soubory ve tvaru Androidu (PEM s textovým výpisem
+před blokem i za ním); na Linuxu a Androidu navíc čtení složky z `SSL_CERT_DIR`. Na Androidu se
+pouští ručně na emulátoru (sestavení přes NDK, `adb push`), kladné ověření skutečného řetězu tam
+zůstává na zkoušce živého relay.
 
 ## Hooky
 
