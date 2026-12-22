@@ -283,17 +283,17 @@ struct RouteShare::Impl {
                 previous = online;
                 if (record.this_device || !record.online || record.device_class != control::DeviceClass::Computer) continue;
                 if (Clock::now() < next_exchange[record.device_id]) continue;
-                // Po nezdaru brzy znovu (connect_retry.h): cerstve pripojeny protejsek jinak ceka cely interval.
-                // Odmitnuti relay (nedovoleno, neplatny cil, omezovani, nedostupnost) az za cely interval:
-                // casty pokus by jen spotreboval limity relay.
-                int            delay_ms = options.interval_ms;
+                // Po nezdaru brzy znovu (connect_retry.h): cerstve pripojeny protejsek jinak ceka cely interval;
+                // odmitnuti relay az za cely interval (nextExchangeDelayMs).
                 ConnectFailure failure = ConnectFailure::None;
-                if (exchange(record.device_id, failure)) {
+                const bool     exchanged = exchange(record.device_id, failure);
+                int            failures = 0;
+                if (exchanged) {
                     exchange_failures.erase(record.device_id);
-                } else if (failure != ConnectFailure::NotAllowed && failure != ConnectFailure::Invalid &&
-                           failure != ConnectFailure::Throttled && failure != ConnectFailure::Unavailable) {
-                    delay_ms = exchangeRetryDelayMs(++exchange_failures[record.device_id], options.interval_ms);
+                } else if (!isRelayRefusal(failure)) {
+                    failures = ++exchange_failures[record.device_id];
                 }
+                const int delay_ms = nextExchangeDelayMs(exchanged, failure, failures, options.interval_ms);
                 next_exchange[record.device_id] = Clock::now() + std::chrono::milliseconds(delay_ms);
             }
             for (const DirectPathInfo& info : device.directPaths()) {

@@ -19,13 +19,28 @@ inline constexpr int kInProgressMaxMs = 400;          // strop pauzy pri InProgr
 
 // Odklad dalsi vymeny `route` po `failures` (>= 1; mene = jako 1) nezdarech za sebou v ms: 1 s, 2 s,
 // 4 s ... nejvys max(1 s, cap_ms) - cap_ms je bezny interval vymeny, takze trvale odmitajici protejsek
-// se nezkousi casteji nez drive. Nezdar hned po pripojeni protejsku je bezny (relay ho jeste nema jako registrovane
-// zarizeni, nebo k nemu prave bezi jiny pokus o spojeni, napr. zkouska `punch`).
+// se nezkousi casteji nez drive. Nezdar hned po pripojeni protejsku je bezny (PeerOffline, Timeout,
+// nebo k nemu prave bezi jiny pokus o spojeni, napr. zkouska `punch`).
 inline int exchangeRetryDelayMs(int failures, int cap_ms) {
     const int cap = std::max(kExchangeRetryFirstMs, cap_ms);
     int       delay = kExchangeRetryFirstMs;
     for (int index = 1; index < failures && delay < cap; ++index) delay = delay > cap / 2 ? cap : delay * 2;
     return std::min(delay, cap);
+}
+
+// Odmitnuti relay nebo neplatny cil (NotAllowed, Invalid, Throttled, Unavailable): kratky odklad by jen
+// spotreboval limity relay, dalsi vymena az za cely interval.
+inline bool isRelayRefusal(ConnectFailure failure) {
+    return failure == ConnectFailure::NotAllowed || failure == ConnectFailure::Invalid ||
+           failure == ConnectFailure::Throttled || failure == ConnectFailure::Unavailable;
+}
+
+// Odklad dalsi vymeny `route` v ms po vysledku pokusu: uspech = interval_ms; odmitnuti relay
+// (isRelayRefusal) = interval_ms; jiny nezdar = exchangeRetryDelayMs(failures, interval_ms), kde
+// `failures` uz zahrnuje tento nezdar.
+inline int nextExchangeDelayMs(bool exchanged, ConnectFailure failure, int failures, int interval_ms) {
+    if (exchanged || isRelayRefusal(failure)) return interval_ms;
+    return exchangeRetryDelayMs(failures, interval_ms);
 }
 
 // Zavola `attempt(timeout_ms, failure)` (jako Device::connectTo s ConnectFailure) a dokud vraci
