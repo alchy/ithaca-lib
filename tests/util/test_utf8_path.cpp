@@ -50,3 +50,11 @@ TEST_CASE("cesta se znaky mimo ASCII: slozka, zapis a cteni souboru") {
     CHECK(content == "obsah");
     CHECK(file_utf8.find(kUnicodeName) != std::string::npos);
 }
+
+TEST_CASE("requireProcessUtf8 a ConsoleUtf8: testovaci program je v UTF-8, konzole se vrati") {
+    CHECK(util::requireProcessUtf8("test_utf8_path", false));
+    {
+        const util::ConsoleUtf8 console;   // bez konzole (ctest) nic nedela; s konzoli ji prepne a vrati
+    }
+    CHECK(util::processIsUtf8());
+}

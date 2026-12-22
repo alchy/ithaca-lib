@@ -31,4 +31,27 @@ inline std::string u8str(const std::filesystem::path& path) {
 // jinde vzdy true. Vlakno: libovolne. Chybu nehlasi.
 bool processIsUtf8() noexcept;
 
+// Kontrola na zacatku programu (prvni krok kompozicniho korene, pred logem i zpracovanim argumentu):
+// true = proces je v UTF-8. Jinak vypise na stderr anglickou hlasku s nazvem programu (chybi manifest
+// programu, nebo Windows starsi nez 10 verze 1903) a s gui=true ji na Windows ukaze i v okne
+// (MessageBoxW: program spusteny z Pruzkumniku stderr nema). Volajici pak skonci kodem 2.
+// Vlakno: hlavni, na zacatku programu. Jinde nez na Windows vzdy true a nic nevypisuje.
+bool requireProcessUtf8(std::string_view program, bool gui) noexcept;
+
+// Konzole procesu v UTF-8 po dobu zivota objektu (Windows: SetConsoleCP a SetConsoleOutputCP na
+// CP_UTF8, destruktor vrati puvodni stranky). Manifest kodovou stranku konzole nemeni: bez toho by
+// text psany do konzole (napr. heslo s diakritikou) mel jine bajty nez v GUI. Bez konzole a jinde
+// nez na Windows nic nedela. Vlakno: hlavni; jeden objekt na program (v main).
+class ConsoleUtf8 {
+public:
+    ConsoleUtf8() noexcept;
+    ~ConsoleUtf8();
+    ConsoleUtf8(const ConsoleUtf8&) = delete;
+    ConsoleUtf8& operator=(const ConsoleUtf8&) = delete;
+
+private:
+    unsigned int input_ = 0;    // puvodni stranka vstupu (0 = nemenilo se)
+    unsigned int output_ = 0;   // puvodni stranka vystupu (0 = nemenilo se)
+};
+
 }  // namespace ithaca::util
