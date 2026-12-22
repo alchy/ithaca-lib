@@ -127,6 +127,41 @@ class CodemapTest(unittest.TestCase):
         errors, _warnings = codemap.lint(self.root, 2, EXCLUDE, {})
         self.assertEqual(errors, ["src/app/main.py: pouziva komponentu 'store', ale nema ji v @depends"])
 
+    def test_relative_import_resolves_from_the_source_folder(self):
+        """'from . import x' vede na sourozence (x.py i balicek x/__init__.py), ne na x.py jinde v repu."""
+        header = '"""{0}.\n\n@component {1}\n@purpose {0}.\n@depends {2}\n"""\n'
+        # Stejna jmena v jine komponente: drive vyhral prvni soubor v repu, jehoz cesta konci na /x.py.
+        write(self.root, "contract/gen/account.py", header.format("Kontrakt", "contract", "-"))
+        write(self.root, "contract/gen/totp.py", header.format("Kontrakt", "contract", "-"))
+        write(self.root, "relay/app/account/__init__.py", header.format("Ucet", "relay", "-") + "VALUE = 1\n")
+        write(self.root, "relay/app/infra/totp.py", header.format("Totp", "relay", "-"))
+        write(self.root, "relay/app/infra/keys.py", header.format("Klice", "relay", "-"))
+        write(self.root, "relay/app/main.py", header.format("Aplikace", "relay", "-") + "from . import account\n")
+        write(self.root, "relay/app/infra/limits.py", header.format("Limity", "relay", "-") + "from . import keys, totp\n")
+        write(self.root, "relay/app/infra/deep.py", header.format("Hloubka", "relay", "-") + "from .. import account\nfrom ..infra import totp\n")
+        errors, _warnings = codemap.lint(self.root, 2, EXCLUDE, {"relay": [], "contract": [], "core": [], "gui": ["core"]})
+        self.assertEqual(errors, [])
+        edges = {(a.as_posix(), b.as_posix()) for a, b in codemap.analyze(self.root, 2, EXCLUDE)[2]}
+        self.assertIn(("relay/app/main.py", "relay/app/account/__init__.py"), edges)
+        self.assertIn(("relay/app/infra/limits.py", "relay/app/infra/totp.py"), edges)
+        self.assertIn(("relay/app/infra/limits.py", "relay/app/infra/keys.py"), edges)
+        self.assertIn(("relay/app/infra/deep.py", "relay/app/account/__init__.py"), edges)
+        self.assertIn(("relay/app/infra/deep.py", "relay/app/infra/totp.py"), edges)
+        self.assertFalse(any(b.startswith("contract/") for _a, b in edges))
+        # Relativni import, ktery u zdroje nic nema, jinam nevede.
+        write(self.root, "relay/app/infra/lonely.py", header.format("Sam", "relay", "-") + "from . import account\n")
+        edges = {(a.as_posix(), b.as_posix()) for a, b in codemap.analyze(self.root, 2, EXCLUDE)[2]}
+        self.assertFalse(any(a == "relay/app/infra/lonely.py" for a, _b in edges))
+
+    def test_absolute_import_with_several_matches_takes_the_shortest_path(self):
+        """Vic souboru konci na a/b.py: vyhraje nejkratsi cesta (pak abecedne), nezavisle na poradi souboru."""
+        header = '"""{0}.\n\n@component {1}\n@purpose {0}.\n@depends {2}\n"""\n'
+        write(self.root, "zz/pkg/mod.py", header.format("Kratka", "zz", "-"))
+        write(self.root, "aa/deep/pkg/mod.py", header.format("Dlouha", "aa", "-"))
+        write(self.root, "app/run.py", header.format("Beh", "app", "zz") + "from pkg import mod\n")
+        errors, _warnings = codemap.lint(self.root, 2, EXCLUDE, {})
+        self.assertEqual(errors, [])
+
     def test_lint_layer_rules(self):
         errors, _ = codemap.lint(self.root, 2, EXCLUDE, {"gui": [], "core": []})
         self.assertTrue(any("pravidla vrstev" in e for e in errors))

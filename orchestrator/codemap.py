@@ -198,13 +198,15 @@ def parse_file(root, relative):
                 references.append("py:" + (match.group(1) or match.group(2)))
             # "from balicek import modul": vazba vede na balicek/modul.py i tehdy, kdyz je __init__.py
             # balicku prazdny (prazdne soubory se do rozboru neberou).
+            # Relativni import si tecky na zacatku nechava ("from . import a" -> "py:.a"); resi je resolver.
             match = RE_PY_FROM_NAMES.match(line)
             if match:
-                package = match.group(1).strip(".")
+                package = match.group(1)
                 for name in match.group(2).split(","):
                     name = name.split()[0] if name.split() else ""
                     if name.isidentifier():
-                        references.append("py:" + (package + "." if package else "") + name)
+                        joint = "" if not package or package.endswith(".") else "."
+                        references.append("py:" + package + joint + name)
         elif suffix == ".js":
             match = RE_JS_FUNCTION.match(line)
             if match:
@@ -222,6 +224,35 @@ def parse_file(root, relative):
     return header.get("purpose") or first_comment(lines), unique, references, header
 
 
+def resolve_python(source, name, by_posix):
+    """Soubor importovaneho modulu Pythonu, nebo None.
+
+    Relativni import (".a", "..b.c"): jen od slozky zdroje - kazda tecka navic = o slozku vys;
+    cil je <slozka>/a.py nebo <slozka>/a/__init__.py, jinde v repozitari se nehleda.
+    Absolutni import ("a.b"): sourozenec a.py vedle zdroje ma prednost; jinak soubory, jejichz cesta
+    je nebo konci na a/b.py ci a/b/__init__.py. Vic shod = nejkratsi cesta, pri shode delky abecedne
+    (stejne pravidlo jako u #include) - vysledek nezavisi na poradi souboru.
+    """
+    if name.startswith("."):
+        level = len(name) - len(name.lstrip("."))
+        base = source.parent
+        for _ in range(level - 1):
+            base = base.parent
+        rest = name[level:]
+        module = (base / rest.replace(".", "/")).as_posix() if rest else None
+        candidates = [module + ".py", module + "/__init__.py"] if module else [(base / "__init__.py").as_posix()]
+        return next((by_posix[c] for c in candidates if c in by_posix), None)
+    local = (source.parent / (name.split(".")[0] + ".py")).as_posix()
+    if local in by_posix:
+        return by_posix[local]
+    module = name.replace(".", "/")
+    candidates = [module + ".py", module + "/__init__.py"]
+    matches = [f for posix, f in by_posix.items() if any(posix == c or posix.endswith("/" + c) for c in candidates)]
+    if not matches:
+        return None
+    return sorted(matches, key=lambda f: (len(f.parts), f.as_posix()))[0]
+
+
 def resolve_references(files, parsed):
     """Prevede textove odkazy (include, import, zminka ve skriptu) na dvojice soubor -> soubor."""
     by_posix = {f.as_posix(): f for f in files}
@@ -230,13 +261,7 @@ def resolve_references(files, parsed):
         for reference in parsed[source][2]:
             target = None
             if reference.startswith("py:"):
-                module = reference[3:].replace(".", "/")
-                candidates = [module + ".py", module + "/__init__.py"]
-                local = (source.parent / (reference[3:].split(".")[0] + ".py")).as_posix()
-                for posix, f in by_posix.items():
-                    if posix == local or any(posix == c or posix.endswith("/" + c) for c in candidates):
-                        target = f
-                        break
+                target = resolve_python(source, reference[3:], by_posix)
             elif reference.startswith("sh:"):
                 # Cela cesta ma prednost pred pouhym jmenem souboru: "orchestrator/server.py" neni
                 # odkaz na jiny soubor server.py jinde v repozitari.
