@@ -12,6 +12,11 @@ Katalog toho, co má projekt {{TITLE}} umět. Zdroj pravdy je tento soubor, port
 **Jak zapsat funkci.** Nadpis `## <ID> · <název>`, kde ID je z velkých písmen a číslic oddělených
 pomlčkou (např. `APP-ONB-01`). Pod ním řádky `Aplikace`, `Oblast`, `Verze`, `Platformy`, `Moduly`, `Stav`
 a `Kritérium`; zbytek je popis. `Stav` smí být jen `planned`, `in_progress`, `blocked` nebo `later`.
+`Aplikace` je volný text: jméno aplikace nebo jiného dodávaného celku, ke kterému funkce patří (např.
+`mobilni-klient`, `server`, `zazemi`). `Oblast` je také volný text: funkční oblast uvnitř aplikace (např.
+`prihlaseni`, `synchronizace`, `rizeni`). Číselník nemá ani jedno: podle aplikace portál funkce filtruje
+a počítá souhrn (procenta po aplikacích a verzích), oblast jen zobrazuje. Piš je u všech funkcí stejně, jinak
+se souhrn rozpadne na víc skupin.
 Stavy „hotovo“ a „ověřeno“ se nepíšou: portál je odvodí z výsledků testů a bran s `feature_id`.
 Jiný nadpis první nebo druhé úrovně funkci ukončí, proto je tento úvod psaný bez nadpisů.
 

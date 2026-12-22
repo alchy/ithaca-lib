@@ -188,7 +188,10 @@ function projectCardDetails(resource, row, card, head) {
     if (row.remaining) card.append(labeledBlock("Zbývá", row.remaining));
     if (row.source) card.append(el("div", "source", "Zdroj: " + row.source));
     // Duplicitni nalez jde jen znovu otevrit; dalsi prace patri k nalezu, ktery ho nahradil.
-    return FINDING_ACTIONS.filter(([status]) => status !== row.status && (row.status !== "duplicate" || status === "open"))
+    // "Overeno" jen u nalezu, ktery uz ma dukaz: server stav verified bez pole evidence odmitne
+    // a web pole pro dukaz nema (dukaz zapisuje revizor klientem).
+    return FINDING_ACTIONS.filter(([status]) => status !== row.status && (row.status !== "duplicate" || status === "open")
+      && (status !== "verified" || String(row.evidence || "").trim()))
       .map(([status, label]) => [label, { status }]);
   }
   if (resource === "test-results") {

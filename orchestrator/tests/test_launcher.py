@@ -8,10 +8,12 @@
 import json
 import os
 import re
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -63,6 +65,14 @@ class LauncherCase(unittest.TestCase):
         match = re.search(r"\(pid (\d+)\): http://127\.0\.0\.1:%d$" % self.port, result.stdout.strip())
         self.assertIsNotNone(match, result.stdout)
         return int(match.group(1))
+
+    @staticmethod
+    def resume_quietly(pid):
+        """Probudi pozastaveny proces (nic nezabiji; cislo procesu uz muze patrit nekomu jinemu)."""
+        try:
+            os.kill(pid, signal.SIGCONT)
+        except OSError:
+            pass
 
     def sleeper(self):
         """Cizi proces, ktery s portalem nema nic spolecneho."""
@@ -185,6 +195,63 @@ class BackgroundServiceTest(LauncherCase):
         self.assertEqual(launcher.reported_pid(new_port), launcher.read_pid(self.target()))
         self.assertIn("zastaven", self.cli("stop").stdout)
 
+    def test_own_server_that_does_not_answer_is_reported_and_never_killed(self):
+        """Vlastni server zije, ale neodpovida (pozastaveny proces): stop, start, restart i status to reknou
+        s cislem procesu a s tim, co udelat; nic se nezabije a pid soubor zustane."""
+        pid = self.started_pid(self.cli("start"))
+        pid_file = self.data / "orchestrator.pid"
+        os.kill(pid, signal.SIGSTOP)
+        self.addCleanup(self.resume_quietly, pid)  # pojistka: po testu nesmi zustat pozastaveny proces
+        try:
+            self.assertEqual(launcher.port_reply(self.port, timeout=0.5), ("silent", None))
+            self.assertEqual(launcher.probe(self.target()), ("unresponsive", pid, self.port))
+            status = self.cli("status")
+            self.assertEqual(status.returncode, 1)
+            self.assertIn(f"nebezi (neodpovida): proces {pid} z pid souboru zije", status.stdout)
+            for command in ("stop", "start", "restart", "serve"):
+                result = self.cli(command)
+                self.assertEqual(result.returncode, 1, command)
+                for fragment in (f"CHYBA: proces {pid} z pid souboru zije", f"http://127.0.0.1:{self.port}",
+                                 "neodpovedel na GET /api/state", "Reseni:", f"kill {pid}", f"ps -p {pid}",
+                                 "orchestrator-run.log"):
+                    self.assertIn(fragment, result.stderr, command)
+                self.assertNotIn("drzi jiny proces", result.stderr, command)
+                self.assertTrue(launcher.process_alive(pid), command)
+                self.assertEqual(launcher.read_pid(self.target()), pid, command)
+            self.assertEqual(launcher.stop(self.target()), ("unresponsive", pid))
+            self.assertTrue(pid_file.exists())
+        finally:
+            os.kill(pid, signal.SIGCONT)
+        # Jakmile server zase odpovida, je to znovu vlastni instance a jde zastavit.
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and launcher.reported_pid(self.port) != pid:
+            time.sleep(0.1)
+        self.assertEqual(self.cli("status").returncode, 0)
+        self.assertIn(f"zastaven (pid {pid})", self.cli("stop").stdout)
+        self.assertFalse(launcher.port_in_use(self.port))
+
+    def test_port_reply_tells_who_is_on_the_port(self):
+        self.assertEqual(launcher.port_reply(self.port, timeout=0.5), ("closed", None))
+        # Cizi sluzba, ktera spojeni prijme a hned zavre, neni mlcici portal: pid soubor s cizim procesem je "foreign".
+        other = self.sleeper()
+        self.data.mkdir()
+        (self.data / "orchestrator.pid").write_text(f"{other.pid}\n", encoding="utf-8")
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            listener.bind(("127.0.0.1", self.port))
+            listener.listen(1)
+            closer = threading.Thread(target=lambda: listener.accept()[0].close(), daemon=True)
+            closer.start()
+            self.assertEqual(launcher.port_reply(self.port, timeout=2.0), ("other", None))
+            closer.join(timeout=5)
+            # Nikdo uz spojeni neprijima a neodpovida: proces z pid souboru zije, port mlci -> nelze nic dokazat.
+            self.assertEqual(launcher.probe(self.target())[:2], ("unresponsive", other.pid))
+            with self.assertRaises(launcher.LauncherError) as raised:
+                launcher.start(self.target())
+            self.assertIn(f"proces {other.pid} z pid souboru zije", str(raised.exception))
+            self.assertIn(f"kill {other.pid}", raised.exception.hint)
+        self.assertIsNone(other.poll())
+
     def test_start_fails_cleanly_when_the_server_dies(self):
         broken = self.root / "broken.py"
         broken.write_text("import sys\nprint('nejde to')\nsys.exit(3)\n", encoding="utf-8")
@@ -243,7 +310,8 @@ class TargetTest(LauncherCase):
 
     def test_status_reads_project_from_argument_or_environment(self):
         result = self.cli("status")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.returncode, 1, result.stderr)  # portal nebezi: kod 1, vypis i tak uplny
+        self.assertEqual(result.stderr, "")
         self.assertIn(f"data: {self.data}", result.stdout)
         self.assertIn(str(self.data / "logs" / "orchestrator-run.log"), result.stdout)
         result = self.cli("status", project=False, env=dict(self.env, ORCH_PROJECT=str(self.config)))

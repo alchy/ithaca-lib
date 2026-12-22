@@ -104,6 +104,8 @@ def command_stop(context, rest):
     state, pid = launcher.stop(target)
     if state == "stopped":
         say(f"orchestrator zastaven (pid {pid})")
+    elif state == "unresponsive":
+        raise launcher.unresponsive_error(target, pid)
     elif state == "foreign":
         say(f"orchestrator nebezi; proces {pid} ze stareho pid souboru neni portal tohoto projektu, nechavam ho byt")
     else:
@@ -118,9 +120,12 @@ def command_restart(context, rest):
 
 
 def command_status(context, rest):
-    info = launcher.status(instance(context, rest, "Vypise, zda portal bezi, adresu a cesty."))
+    info = launcher.status(instance(context, rest, "Vypise, zda portal bezi, adresu a cesty; kod 0 = bezi, 1 = nebezi."))
     if info["pid"] is not None:
         say(f"bezi: pid {info['pid']}, {info['url']}")
+    elif info.get("unresponsive") is not None:
+        say(f"nebezi (neodpovida): {launcher.unresponsive_text(info['unresponsive'], info['url'])}")
+        say(f"  co s tim: {launcher.unresponsive_hint(info['unresponsive'], info['log'])}")
     elif info["port_busy"]:
         say(f"nebezi (port z project.json je obsazeny jinym procesem: {info['url']})")
     else:
@@ -128,7 +133,8 @@ def command_status(context, rest):
     say(f"projekt: {info['project']}")
     say(f"data: {info['data']}")
     say(f"log: {info['log']}")
-    return 0
+    # Kod 0 jen kdyz portal bezi a odpovida: "status || start" spusti portal, ktery nebezi.
+    return 0 if info["pid"] is not None else 1
 
 
 def command_open(context, rest):
@@ -218,16 +224,20 @@ def command_lint(context, rest):
 
 
 def command_junit(context, rest):
-    parser = parser_for("junit", "Generator: zapise vysledky testu z JUnit XML a branu tests (pod jmenem generator).")
+    parser = parser_for("junit", "Generator: zapise vysledky testu z JUnit XML a branu tests (pod jmenem generator). "
+                                 "Testy nespousti: nejdriv je spust sam, XML musi byt novejsi nez posledni commit.")
     parser.add_argument("run", help="jmeno behu, napr. 'pred slouceni 2026-01-05'")
     parser.add_argument("section", help="usek, ke kteremu testy patri")
     parser.add_argument("path", help="soubor JUnit XML nebo slozka se soubory *.xml")
     parser.add_argument("--feature", default="", help="id funkce z katalogu, ke ktere se vysledek vaze")
     parser.add_argument("--platform", default="", help="platforma (jen s --feature)")
-    parser.add_argument("--command", dest="command_line", default="", help="prikaz, kterym testy bezely")
+    parser.add_argument("--command", dest="command_line", default="",
+                        help="prikaz, kterym testy bezely; jen se zaznamena k vysledku, NESPOUSTI se")
+    parser.add_argument("--allow-stale", action="store_true",
+                        help="zapsat i XML starsi nez posledni commit: oznaci se v textu a brana je nejvys partial")
     args = parser.parse_args(rest)
     state, count = provision.import_junit(resolve_project(context, args), args.run, args.section, args.path,
-                                          args.feature, args.platform, args.command_line)
+                                          args.feature, args.platform, args.command_line, args.allow_stale)
     say(f"vysledky testu: {count} sad zapsano, brana tests: {state}")
     return 0 if state != "fail" else 1
 
@@ -275,7 +285,7 @@ COMMANDS = {
     "start": (command_start, "", "spusti portal na pozadi a vypise adresu"),
     "stop": (command_stop, "", "zastavi portal spusteny timto nastrojem"),
     "restart": (command_restart, "", "stop a start"),
-    "status": (command_status, "", "bezi portal? adresa, projekt, datova slozka, log"),
+    "status": (command_status, "", "bezi portal? adresa, projekt, datova slozka, log; kod 0 = bezi, 1 = nebezi"),
     "open": (command_open, "", "spusti portal, pokud nebezi, a otevre ho v prohlizeci"),
     "client": (command_client, "<prikaz klienta>", "cteni a zapis: summary, meta, list, get, history, post, patch, state, wait"),
     "init": (command_init, "--target <repo> --title \"<nazev>\" --port <port> [--sections a,b] [--layers x,y] [--web-dir d]",
@@ -284,8 +294,9 @@ COMMANDS = {
     "import": (command_import, "[--library <koren knihovny>]", "navrh architektury a faze z repa do portalu, plachty"),
     "layers": (command_layers, "", "vygeneruje docs/layers.json (mapa pro lint) z navrhu architektury"),
     "lint": (command_lint, "", "hlavicky zdrojovych souboru a zavislosti podle docs/layers.json"),
-    "junit": (command_junit, "\"<beh>\" <usek> <xml|slozka> [--feature ID --platform P --command \"…\"]",
-              "generator: vysledky testu z JUnit XML a brana tests"),
+    "junit": (command_junit, "\"<beh>\" <usek> <xml|slozka> [--feature ID --platform P --command \"…\" --allow-stale]",
+              "generator: vysledky testu z JUnit XML a brana tests; testy nespousti (--command se jen zaznamena), "
+              "XML starsi nez posledni commit odmitne"),
     "backup": (command_backup, "[cil]", "konzistentni kopie databaze a nahledu"),
     "doctor": (command_doctor, "", "co na stroji chybi (bez projektu)"),
     "test": (command_test, "", "testy a lint samotneho nastroje (bez projektu)"),

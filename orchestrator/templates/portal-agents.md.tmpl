@@ -1,8 +1,10 @@
 # Práce s projektovým portálem – návod pro agenty
 
 Návod pro koordinátora i agenty projektu {{TITLE}}. Popisuje, jak se přes portál řídí projekt: cíle,
-architektura, design GUI, rozpracovaná práce, pravidla a kontroly. Hodnoty v `<lomených závorkách>`
-doplní koordinátor. Závazná pravidla projektu jsou v `rules.md`, postup od cílů ke kódu a architektonické
+architektura, design GUI, rozpracovaná práce, pravidla a kontroly. Místa v kapitole 0, kde je
+v lomených závorkách slovo „doplň“, vyplní koordinátor, a to až po dotazu na uživatele (cizí porty, intervaly,
+konvence); nic z toho si nevymýšlí.
+Závazná pravidla projektu jsou v `rules.md`, postup od cílů ke kódu a architektonické
 principy v `bootstrap.md`, doporučená sada kontrol v `checks.md`.
 
 ## 0. Parametry projektu
@@ -11,7 +13,8 @@ principy v `bootstrap.md`, doporučená sada kontrol v `checks.md`.
 |---|---|
 | Název projektu v portálu (přesně znak po znaku) | `{{TITLE}}` |
 | Adresa portálu | `http://127.0.0.1:{{PORT}}` |
-| Cizí porty, na které se nesahá | `<doplň>` (porty portálů jiných projektů na tomto stroji) |
+| Kde je port zapsaný | klíč `port` v `{{WEB_DIR}}/project.json` (jediné místo, ze kterého ho portál i klient čtou). Port přidělil uživatel a uvádí ho i v popisu repozitáře (README). Změna portu: uživatel určí nový, koordinátor upraví `project.json` a tento řádek a portál restartuje |
+| Cizí porty, na které se nesahá | `<doplň>` (porty portálů jiných projektů na tomto stroji; koordinátor se na ně zeptá uživatele) |
 | Konfigurace portálu | `{{WEB_DIR}}/project.json` |
 | Ovládání portálu a generátory | `{{WEB_DIR}}/run.sh help` |
 | Klient pro zápis | `{{WEB_DIR}}/run.sh client <příkaz>` |
@@ -27,10 +30,11 @@ principy v `bootstrap.md`, doporučená sada kontrol v `checks.md`.
 ### Rychlý start
 
 ```
-{{WEB_DIR}}/run.sh status                 # běží portál? jinak: run.sh start
+{{WEB_DIR}}/run.sh status || {{WEB_DIR}}/run.sh start   # status končí kódem 0, když portál běží, jinak 1
 {{WEB_DIR}}/run.sh client summary         # stav, počty záznamů, otevřené otázky
 export ITHACA_ORCH_ACTOR=<tvoje jméno>    # podle tabulky úseků; koordinátor: {{COORDINATOR}}. Bez jména portál zápis odmítne
-{{WEB_DIR}}/run.sh client post journal section=<tvůj úsek> task=<úloha> status=started text="…"
+{{WEB_DIR}}/run.sh client list streams order=asc   # fáze; do stream=<id fáze> patří jejich pole "id"
+{{WEB_DIR}}/run.sh client post journal section=<tvůj úsek> task=<úloha> stream=<id fáze> status=started text="…"
 {{WEB_DIR}}/run.sh client list backlog status=open section=<tvůj úsek>
 {{WEB_DIR}}/run.sh client post backlog section=<tvůj úsek> kind=question blocking=1 title="…" text=@otazka.md
 {{WEB_DIR}}/run.sh client wait --timeout 1800   # čeká na zápis uživatele z webu
@@ -55,7 +59,7 @@ C() { {{WEB_DIR}}/run.sh client "$@"; }
 
 | Situace | Příkaz |
 |---|---|
-| Přečíst plán (fáze a jejich id) | `C list streams order=asc` |
+| Přečíst plán (fáze a jejich id) | `C list streams order=asc`; **id fáze** pro `stream=<id fáze>` je pole `id` z tohoto výpisu, ne `key` z `docs/roadmap.json` (klíč je jen začátek názvu fáze před ` · `) |
 | Přečíst poslední záznamy deníku | `C list journal limit=20` |
 | Přečíst otevřené otázky a úkoly | `C list backlog status=open` (rozpracované `status=in_progress`, předané `status=handed_over`) |
 | Přečíst poznámky uživatele | `C list posts kind=note` |
@@ -63,7 +67,7 @@ C() { {{WEB_DIR}}/run.sh client "$@"; }
 | Začátek, průběh, konec úlohy | `C post journal section=$S task=<úloha> stream=<id fáze> status=started commit=<hash> branch=<větev> text="…"` (pak `progress`, nakonec `done`, `blocked` nebo `error`) |
 | Úkol | `C post backlog section=$S kind=task stream=<id fáze> title="…" text="…"` |
 | Vzít úkol do práce | `C patch backlog <id> status=in_progress` |
-| Předat hotový úkol koordinátorovi | `C patch backlog <id> status=handed_over commit=<hash>` |
+| Předat hotový úkol koordinátorovi | `C patch backlog <id> status=handed_over commit=<hash>` (bez `commit` portál předání odmítne; práce bez commitu: `commit="bez commitu: <důvod>"`) |
 | Otázka na uživatele | `C post backlog section=$S kind=question blocking=1 title="…" text=@otazka.md` |
 | Přečíst odpověď | `C get backlog <id>` (pole `answer`, stav `answered`) |
 | Návrh změny cizího modulu, plánu nebo pravidla | `C post feedback section=$S target_kind=module target=<id modulu> severity=medium title="…" text="…"` |
@@ -79,16 +83,18 @@ C() { {{WEB_DIR}}/run.sh client "$@"; }
 | Jen koordinátor: rozhodnout zpětnou vazbu | `C patch feedback <id> decision=accepted reason="…"` (`rejected`, `deferred`) |
 | Jen koordinátor: přijmout předaný úkol po ověření a sloučení | `C patch backlog <id> status=accepted commit=<hash>` (práce bez commitu: `commit="bez commitu: <důvod>"`) |
 | Jen koordinátor: stav a procenta fáze | upravit `docs/roadmap.json` a `{{WEB_DIR}}/run.sh import` |
-| Jen revizor: ověřit opravu nálezu | `C patch findings <id> status=verified evidence="…"` |
+| Jen revizor: ověřit opravu nálezu | `C patch findings <id> status=verified evidence="<příkaz nebo test, jeho výsledek, commit>"` (bez neprázdného `evidence` portál stav `verified` odmítne) |
 | Jen revizor: odškrtnout bod invariantu | `C patch checks <id> status=ok text="…"` (`fail`) |
-| Generátor: výsledky testů a brána `tests` | `{{WEB_DIR}}/run.sh junit "<běh>" $S <soubor JUnit XML nebo složka>` |
+| Generátor: výsledky testů a brána `tests` | nejdřív pusť testy nad aktuálním commitem, potom `{{WEB_DIR}}/run.sh junit "<běh>" $S <soubor JUnit XML nebo složka> --command "<příkaz, kterým testy běžely>"`. Příkaz `junit` testy nespouští a `--command` jen zaznamená text; XML starší než poslední commit odmítne (kapitola 12) |
 
 - Zpětnou vazbu, nález i otázku zapisuješ do **svého** úseku, i když se týkají cizího modulu. Cizí modul
   uvedeš v poli `target` nebo v textu. Do cizího úseku nezapisuješ nic.
 - Zápis do cizího úseku portál odmítne (chyba 403) a napíše, komu úsek patří a co udělat místo toho.
   Bez pole `section` platí výchozí úsek `{{DEFAULT_SECTION}}`, který patří koordinátorovi; uváděj proto `section=$S`.
-- Bez nastavené `ITHACA_ORCH_ACTOR` portál každý zápis odmítne (403) a v chybě vypíše jména, která zná.
-  Čtení funguje i bez jména. Výstup příkazu nefiltruj tak, aby chybu skryl.
+- Bez nastavené `ITHACA_ORCH_ACTOR` portál každý zápis odmítne (403): klient nejdřív sám napíše, že proměnná
+  není nastavená, a portál odpoví „zapis bez jmena odmitnut“ se jmény, která zná. Jméno, které projekt nezná,
+  dostane jinou zprávu („zapisujici '<jméno>' nema v projektu zadnou roli“). Čtení funguje i bez jména.
+  Výstup příkazu nefiltruj tak, aby chybu skryl.
 - Pole `author` (u deníku `agent`, u bodů invariantu a revizí GUI `reviewer`) doplní portál sám jménem
   zapisujícího. Neuváděj je. Cizí jméno v nich smí uvést jen koordinátor a uživatel, když zapisují za někoho.
 - Co kdo smí, hlídá portál podle role (kapitola 2). Odmítnutý zápis vrátí 403 s větou, co udělat místo toho.
@@ -105,12 +111,14 @@ C() { {{WEB_DIR}}/run.sh client "$@"; }
   nebo absolutní; když soubor neexistuje, klient skončí chybou a nic nezapíše. Soubor pak už není potřeba.
   Jinak je to u dokumentů, které mají žít dál (text kontraktu, plán, návrh): ty patří do repa a záznam
   na ně odkazuje cestou.
-- Agent svou práci předává záznamem deníku `done` s commitem a úkolem ve stavu `handed_over`. Přijmout úkol
+- Agent svou práci předává záznamem deníku `done` s commitem a úkolem ve stavu `handed_over`; předání bez
+  pole `commit` (hash, nebo výslovně `bez commitu: <důvod>`) portál odmítne. Přijmout úkol
   (`accepted`) smí jen koordinátor nebo uživatel, až práci ověří a sloučí, a jen s commitem; totéž platí
   pro procenta fáze. Stav `done` úkol nemá.
 - `C wait --timeout <sekundy>` čeká na jakýkoli zápis uživatele z webu. Kód 0 = něco přišlo (vypíše události),
   kód 2 = vypršel čas. Po kódu 0 ověř `C get backlog <id>`, jestli už je to tvoje odpověď.
-- Neznámé pole nebo nepovolená hodnota = chyba a nic se nezapíše. Záznamy deníku a rozhodnutí nejdou měnit.
+- Neznámé pole nebo nepovolená hodnota = chyba a nic se nezapíše. Záznamy deníku a rozhodnutí nejdou měnit;
+  rozhodnutí se mění novým rozhodnutím s polem `supersedes=<id původního>` (chybová zpráva to připomene).
 
 ## 1. Co portál je
 
@@ -204,14 +212,17 @@ do zdroje si ho přečti, protože se mezi instalacemi portálu liší.
 
 ## 5. Než začneš
 
-1. Ověř, že portál běží (`{{WEB_DIR}}/run.sh status`, jinak `start`).
+1. Ověř, že portál běží: `{{WEB_DIR}}/run.sh status || {{WEB_DIR}}/run.sh start` (`status` končí kódem 0,
+   když portál běží a odpovídá, jinak kódem 1). Když `status` nebo `start` hlásí, že proces z pid souboru
+   žije, ale neodpovídá, řiď se radou ve zprávě; nástroj takový proces sám nezabije.
 2. Zapisuj jen přes `{{WEB_DIR}}/run.sh client`. Ten si adresu a název projektu vezme z `project.json`
    a zápis do portálu jiného projektu odmítne. Nastav své jméno (`ITHACA_ORCH_ACTOR`) a zapisuj do svého úseku.
 3. Ověř spojení: `run.sh client summary` musí vrátit data. V záhlaví webu zkontroluj jméno repozitáře a složku.
 4. Přečti Pravidla a Slovníček projektu.
 5. Přečti Přehled (fáze a jejich stav), posledních asi 20 záznamů deníku, otevřené otázky a poznámky uživatele.
 6. Zjisti, kterou fázi tvoje práce posouvá: je v zadání úkolu (pole `stream`). Bez zadání je to fáze ve stavu
-   `active`; je-li jich víc nebo si nejsi jistý, zeptej se koordinátora. Její id uváděj u svých záznamů (`stream=<id>`).
+   `active`; je-li jich víc nebo si nejsi jistý, zeptej se koordinátora. Její id uváděj u svých záznamů
+   (`stream=<id>`). Id je pole `id` z výpisu `C list streams order=asc`, ne `key` z `docs/roadmap.json`.
 
 ## 6. Deník a rytmus práce
 
@@ -219,7 +230,7 @@ do zdroje si ho přečti, protože se mezi instalacemi portálu liší.
 |---|---|
 | Začátek úkolu | deník `started` |
 | Ověřený mezivýsledek | deník `progress`, u obrazového výstupu i náhled |
-| Konec úkolu | agent: deník `done` s commitem a úkol ve stavu `handed_over` (předáno). Koordinátor po ověření a sloučení: úkol `accepted` s commitem, procenta fáze |
+| Konec úkolu | agent: deník `done` s commitem a úkol ve stavu `handed_over` s commitem (předáno). Koordinátor po ověření a sloučení: úkol `accepted` s commitem, procenta fáze |
 | Překážka nebo potřeba rozhodnutí | deník `blocked` a otázka v backlogu |
 | Chyba | deník `error`, případně nález nebo `bug` v backlogu |
 | Odložená práce | úkol v backlogu s označením podle konvence projektu (kapitola 0) |
@@ -277,13 +288,15 @@ do zdroje si ho přečti, protože se mezi instalacemi portálu liší.
   a textem ve tvaru „Hotovo / Teď / Dál“. Celkové procento projektu je průměr fází.
 - Po každém milníku nebo uzavřeném úkolu uprav procenta a text fáze.
 - Je-li zdrojem plánu soubor v repu, uprav soubor, commitni ho a nahraj do portálu.
-- Rozsáhlejší fáze má vlastní dokument s úlohami, soubory, rozhraními a testy. Její úlohy jsou úkoly v backlogu
-  příslušného úseku.
+- Fáze má vlastní dokument `docs/plans/<klíč fáze>-<název>.md` s úlohami, soubory, rozhraními, testy a tím,
+  co plán neřeší (popis a kostra v `docs/plans/README.md`). Její úlohy jsou úkoly v backlogu příslušného
+  úseku s polem `stream=<id fáze>`.
 
 ## 9. Cíle a funkce
 
 - Cíle projektu jsou v katalogu funkcí v repu. Každá funkce má id, aplikaci, oblast, verzi, platformy, moduly
-  a měřitelné kritérium.
+  a měřitelné kritérium. `Aplikace` a `Oblast` jsou volný text: jméno aplikace nebo dodávaného celku
+  a funkční oblast (příklady v úvodu `features.md`).
 - Stav funkce se odvozuje z výsledků testů a bran navázaných na id funkce a platformu. Ručně se zapisuje jen
   `planned`, `in_progress`, `blocked` a `later`.
 - Odložená funkce se neškrtá. Dostane pozdější verzi nebo stav `later` a do procent aktuální verze se nepočítá.
@@ -327,16 +340,25 @@ do zdroje si ho přečti, protože se mezi instalacemi portálu liší.
   jménem `generator` (nebo pod jménem s rolí `generator` v klíči `actors`).
 - Test s nulovým počtem vykonaných testů, s přeskočenými testy nebo nad starším sestavením není „prošlo“.
   Výsledek testu uvádí commit, příkaz, platformu a co spuštěno nebylo.
+- Příkaz `run.sh junit` testy nespouští, jen přepíše hotový soubor JUnit XML do portálu; volba `--command`
+  uloží text příkazu k výsledku a nic nepustí. Soubor XML starší než poslední commit repozitáře příkaz
+  odmítne a nic nezapíše: pusť testy znovu nad tímto commitem. Volba `--allow-stale` starý soubor zapíše,
+  ale označí ho v textu a brána `tests` je pak nejvýš `partial`.
+- Složky s výstupy testů a sestavení (např. `build/`, `build/test-results/`) nepatří do gitu ani do portálu:
+  JUnit XML a logy nástrojů obsahují jméno stroje, cesty a někdy jméno uživatele. Dej je do `.gitignore`
+  a nezveřejňuj je.
 - Jeden problém je jeden nález. Před založením hledej existující; po souběžné kontrole více agenty nálezy sluč:
   nadbytečný dostane stav `duplicate` a v poli `replaced_by` id toho, který zůstává.
 - Nález má trvalý kód, prioritu, místo v kódu, popis scénáře a dopadu a navržený test. Při opravě se doplní
-  důkaz a co zbývá.
+  důkaz a co zbývá. Důkaz (`evidence`) je konkrétní: příkaz nebo test, který běžel, jeho výsledek a commit,
+  nad kterým běžel. „Zkontrolováno“ důkaz není.
 - Jistota nálezu (potvrzeno, věrohodné, neověřeno) je něco jiného než stav opravy. Uváděj obojí.
 - Nález je opravený, až když je oprava napojená na skutečně používanou cestu, sestavená a test proběhl.
 - Vada objevená při ověřování je nový nález s vlastním kódem, ne poznámka v textu jiného.
 - Nález revizora se před opravou ověří v kódu. Část nálezů malého modelu bývá mylná.
 - Stav nálezu `verified` zapisuje jen revizní agent nebo generátor (případně uživatel), nikdy ten, kdo
-  opravoval, ani koordinátor. Stavy `refuted` a `wontfix` zapisuje koordinátor. Portál obojí vynucuje.
+  opravoval, ani koordinátor, a jen s neprázdným polem `evidence` (v témže zápisu, nebo už uloženým).
+  Stavy `refuted` a `wontfix` zapisuje koordinátor. Portál to vynucuje.
 - Revize se dělají nezávisle: revizor dostane samostatné zadání bez historie práce, přesné cesty, zmrazený
   commit a stejný manifest. Kolo nad zastaralými nebo neúplnými podklady je neplatné a nepočítá se.
 - Počet kol má předem daný strop a pravidlo zastavení. Co zbude, řeší cílená revize větším modelem.
@@ -410,6 +432,8 @@ do zdroje si ho přečti, protože se mezi instalacemi portálu liší.
 - Před úklidem worktree, přesunem dat nebo větší změnou portálu udělej zálohu (`{{WEB_DIR}}/run.sh backup`).
 - Když zápis selže nebo portál neběží, informaci neztrať a nezapisuj ji jinam. Oznam to koordinátorovi nebo
   uživateli a záznam dopiš po obnovení.
+- Výstupy testů a sestavení (`build/` a podobné složky) obsahují jméno stroje a místní cesty. Necommituj je,
+  nenahrávej je do portálu a neposílej je dál; do portálu jde jen shrnutí, které zapíše generátor.
 - Po každém zápisu zkontroluj odpověď. Neznámé pole nebo nepovolená hodnota znamená, že se nezapsalo nic.
 
 ## 18. Úpravy samotného portálu
@@ -439,5 +463,6 @@ Sem patří chování, které není pravidlem, ale agent o něm musí vědět. P
   chybou; žádné porty nezkouší. Používej `run.sh client`.
 - Zápis s polem, které daný zdroj nemá, se odmítne celý. Kdo nekontroluje odpověď, si toho nevšimne.
 - Kontrola neznámého id modulu nebo funkce závisí na verzi portálu. Id si před zápisem ověř sám.
-- Záznamy deníku, rozhodnutí a revizí GUI nejdou změnit ani smazat.
+- Záznamy deníku, rozhodnutí a revizí GUI nejdou změnit ani smazat. Rozhodnutí se mění novým záznamem
+  s polem `supersedes=<id původního>`.
 - Sada polí se mezi instalacemi liší (např. značka „viděno“ u náhledů, video v galerii). Platnou vypíše `C meta`.

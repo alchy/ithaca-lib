@@ -21,6 +21,9 @@ flowchart LR
     end
     subgraph n_sg_artifact_python["artifact-python"]
         n_python_ithaca_artifact___init___py["__init__.py"]:::c27
+        n_python_ithaca_artifact_store_py["store.py"]:::c27
+        n_python_ithaca_artifact_throttled_writer_py["throttled_writer.py"]:::c27
+        n_python_ithaca_artifact_watcher_py["watcher.py"]:::c27
     end
     n_python_tests_cross_peer_py --> n_python_ithaca_artifact___init___py
     n_python_tests_fixture_set_py --> n_python_ithaca_artifact___init___py
@@ -32,7 +35,10 @@ flowchart LR
     n_python_tests_test_fixtures_py --> n_python_tests_fixture_set_py
     n_python_tests_test_header_py --> n_python_ithaca_artifact___init___py
     n_python_tests_test_store_py --> n_python_ithaca_artifact___init___py
+    n_python_tests_test_store_py --> n_python_ithaca_artifact_store_py
     n_python_tests_test_throttled_watcher_py --> n_python_ithaca_artifact___init___py
+    n_python_tests_test_throttled_watcher_py --> n_python_ithaca_artifact_throttled_writer_py
+    n_python_tests_test_throttled_watcher_py --> n_python_ithaca_artifact_watcher_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;

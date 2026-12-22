@@ -12,11 +12,11 @@ soubory v repu; portál je zobrazuje. Ovládá se skriptem `project-web/run.sh` 
 ## Než začneš
 
 ```
-project-web/run.sh status                  # běží portál? jinak: project-web/run.sh start
+project-web/run.sh status || project-web/run.sh start   # status končí kódem 0, když portál běží, jinak 1
 export ITHACA_ORCH_ACTOR=<tvoje jméno>     # bez jména portál každý zápis odmítne
 S=<tvůj úsek>; C() { project-web/run.sh client "$@"; }
 C summary                                  # stav, otevřené otázky; v záhlaví webu ověř repozitář a složku
-C list streams order=asc                   # plán: fáze a jejich id
+C list streams order=asc                   # plán: fáze; pole "id" je <id fáze> pro stream=…
 C list journal limit=20                    # co se dělo naposledy
 C list backlog status=open                 # otevřené úkoly a otázky
 ```
@@ -24,24 +24,32 @@ C list backlog status=open                 # otevřené úkoly a otázky
 Jméno a úsek máš v zadání nebo v `docs/portal-agents.md`, kapitola 0. Proměnné nastav v každém novém shellu.
 
 **Port portálu si nevymýšlej.** Každý repozitář má vlastní port a na stroji běží portály více projektů.
-Když port neznáš (zakládáš portál, nebo v `project-web/project.json` chybí), zeptej se uživatele. Port
-přiděluje uživatel a doplní ho do informací o repozitáři; teprve pak s ním pracuj. Nezkoušej volné porty
-a nikdy nepiš do portálu, u kterého sis v záhlaví neověřil jméno repozitáře a složku.
+Port je zapsaný na jednom místě: klíč `port` v `project-web/project.json` (zapíše ho `init --port`); odtud ho
+čte portál i klient. Když port neznáš (zakládáš portál, nebo v `project.json` chybí), zeptej se uživatele.
+Port přiděluje uživatel a sám ho doplní do popisu repozitáře (README); teprve pak s ním pracuj. Koordinátor
+po dotazu na uživatele vyplní i ostatní místa `<doplň>` v `docs/portal-agents.md`, kapitola 0 (cizí porty,
+na které se nesahá, intervaly, konvence). Nezkoušej volné porty a nikdy nepiš do portálu, u kterého sis
+v záhlaví neověřil jméno repozitáře a složku.
+
+**Id fáze** (`stream=<id fáze>`) je číslo `id` z výpisu `C list streams order=asc`, ne `key`
+z `docs/roadmap.json` (klíč je jen začátek názvu fáze před ` · `).
 
 ## Pět pravidel
 
 1. **Zapisuj jen do svého úseku** (`section=$S`) a jen pod svým jménem. Zápis do cizího úseku portál odmítne.
    Co chceš změnit jinde, pošli jako zpětnou vazbu do svého úseku.
 2. **Nejdřív commit, potom zápis.** Záznam o práci nese commit a větev, které odpovídají tomu, co popisuje.
-3. **„Hotovo“ nepíšeš ty.** Práci předáš (`handed_over`), přijme ji koordinátor po ověření a sloučení.
-   Výsledky testů a brány zapisuje jen generátor z výstupu nástrojů.
+3. **„Hotovo“ nepíšeš ty.** Práci předáš (`handed_over`, vždy s polem `commit`), přijme ji koordinátor po
+   ověření a sloučení. Výsledky testů a brány zapisuje jen generátor z výstupu nástrojů (`run.sh junit`;
+   testy nespouští, pusť je před ním nad aktuálním commitem).
 4. **Když ti chybí informace od uživatele, doptej se. Nehádej.** Platí to pro všechno, co nemáš v zadání
    ani v repu: port, jméno a úsek, rozsah, priority, cíl úkolu, přístupy. Je-li uživatel v rozhovoru, zeptej
    se ho přímo; jinak založ otázku v portálu. Jedna otázka na záznam, s variantami a výchozí volbou, podle
    které budeš pokračovat. Mezitím dělej práci, která na odpovědi nezávisí. Mlčení není souhlas a domněnku
    nikdy nezapisuj jako rozhodnutí uživatele.
 5. **Žádná tajemství**: hesla, klíče, tokeny, osobní údaje ani skutečná jména serverů do portálu ani do repa.
-   Záznamy se nemažou.
+   Záznamy se nemažou. Složky s výstupy testů a sestavení (např. `build/`) obsahují jméno stroje a místní
+   cesty: necommituj je a nezveřejňuj.
 
 ## Běžný den
 
@@ -53,19 +61,24 @@ a nikdy nepiš do portálu, u kterého sis v záhlaví neověřil jméno repozit
 | Potřebuji rozhodnutí | `C post backlog section=$S kind=question blocking=1 title="…" text=@otazka.md`, pak deník `status=blocked` |
 | Našel jsem chybu | `C post findings section=$S code=<ZKRATKA ÚSEKU>-<pořadí> priority=high title="…" location="soubor:řádek" text="…"` |
 | Chci změnu cizího modulu | `C post feedback section=$S target_kind=module target=<id modulu> title="…" text="…"` |
-| Předávám práci | `C patch backlog <id> status=handed_over commit=<hash>` a deník `status=done` s tím, co je neověřené a nehotové |
+| Předávám práci | `C patch backlog <id> status=handed_over commit=<hash>` (bez `commit` portál předání odmítne; práce bez commitu: `commit="bez commitu: <důvod>"`) a deník `status=done` s tím, co je neověřené a nehotové |
+| Zapisuji výsledky testů | pusť testy nad aktuálním commitem, potom `project-web/run.sh junit "<běh>" $S <JUnit XML> --command "<příkaz>"`; `--command` se jen zaznamená, XML starší než poslední commit příkaz odmítne |
+| Revizor: ověřuji opravu nálezu | `C patch findings <id> status=verified evidence="<příkaz nebo test, výsledek, commit>"`; bez `evidence` portál zápis odmítne |
 | Spustil jsem aplikaci | `C state app:<jméno> <port>`; po ukončení `C state app:<jméno> ""` |
 
 Před commitem: `project-web/run.sh check` (dokumenty a návrh) a `project-web/run.sh lint` (hlavičky
-souborů a závislosti). Každý zdrojový soubor má hlavičku `@component`, `@purpose`, `@depends`.
+souborů a závislosti). Každý zdrojový soubor s kódem má hlavičku `@component`, `@purpose`, `@depends`;
+prázdný soubor (např. prázdný `__init__.py`) hlavičku nemá a lint ho přeskočí.
 
 ## Když portál odmítne zápis
 
-- **403** říká, proč a co udělat místo toho: chybí nebo je neznámé jméno, cizí úsek, nebo krok, který patří
-  jiné roli (přijetí úkolu a rozhodnutí koordinátorovi, stav nálezu `verified` revizorovi, výsledky testů
-  generátoru).
-- **400** je neznámé pole, nepovolená hodnota nebo chybějící údaj (např. přijetí bez commitu, duplicita bez
-  odkazu na původní záznam, kód nálezu, který už existuje). Nic se nezapsalo.
+- **403** říká, proč a co udělat místo toho: chybí jméno („zapis bez jmena odmitnut“ – nastav
+  `ITHACA_ORCH_ACTOR`; klient to napíše i sám), jméno projekt nezná („zapisujici '<jméno>' nema v projektu
+  zadnou roli“), cizí úsek, nebo krok, který patří jiné roli (přijetí úkolu a rozhodnutí koordinátorovi, stav
+  nálezu `verified` revizorovi, výsledky testů generátoru).
+- **400** je neznámé pole, nepovolená hodnota nebo chybějící údaj (např. předání nebo přijetí bez commitu,
+  `verified` bez důkazu v `evidence`, duplicita bez odkazu na původní záznam, kód nálezu, který už existuje,
+  změna rozhodnutí – to se mění novým rozhodnutím se `supersedes=<id>`). Nic se nezapsalo.
 - Výstup příkazu nefiltruj tak, aby chybu skryl. Když portál neběží nebo zápis selže, informaci neztrať
   a nezapisuj ji jinam: oznam to koordinátorovi a záznam dopiš po obnovení.
 

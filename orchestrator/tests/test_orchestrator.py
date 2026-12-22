@@ -64,7 +64,7 @@ class DispatchTest(EntryCase):
         for command, (function, result) in calls.items():
             with mock.patch.object(entry.launcher, function, return_value=result) as called:
                 code, out, err = self.project(command)
-            self.assertEqual(code, 0, (command, err))
+            self.assertEqual(code, 1 if command == "status" else 0, (command, err))  # status: portal nebezi = kod 1
             called.assert_called_once()
             target = called.call_args.args[0]
             self.assertEqual((target.project, target.port, target.data), (self.config, 18123, self.data), command)
@@ -83,6 +83,25 @@ class DispatchTest(EntryCase):
             self.assertEqual(self.project("stop")[1].strip(), "orchestrator nebezi")
         with mock.patch.object(entry.launcher, "stop", return_value=("foreign", 77)):
             self.assertIn("proces 77", self.project("stop")[1])
+        # Zivy proces, ktery neodpovida: stop skonci kodem 1, rekne pid a co ma uzivatel udelat.
+        with mock.patch.object(entry.launcher, "stop", return_value=("unresponsive", 78)):
+            code, _out, err = self.project("stop")
+        self.assertEqual(code, 1)
+        for fragment in ("proces 78 z pid souboru zije", "neodpovedel", "Reseni:", "kill 78", "ps -p 78"):
+            self.assertIn(fragment, err)
+        # Status: kod 0 jen kdyz portal bezi; jinak 1 (i kdyz neodpovida), vypis zustava na standardnim vystupu.
+        info = {"pid": 11, "unresponsive": None, "port_busy": False, "url": "http://127.0.0.1:18123", "project": "p", "data": "d", "log": "l"}
+        with mock.patch.object(entry.launcher, "status", return_value=info):
+            code, out, _err = self.project("status")
+        self.assertEqual((code, out.splitlines()[0]), (0, "bezi: pid 11, http://127.0.0.1:18123"))
+        with mock.patch.object(entry.launcher, "status", return_value=dict(info, pid=None)):
+            code, out, _err = self.project("status")
+        self.assertEqual((code, out.splitlines()[0]), (1, "nebezi"))
+        with mock.patch.object(entry.launcher, "status", return_value=dict(info, pid=None, unresponsive=78, port_busy=True)):
+            code, out, _err = self.project("status")
+        self.assertEqual(code, 1)
+        self.assertIn("nebezi (neodpovida): proces 78 z pid souboru zije", out)
+        self.assertIn("kill 78", out)
         with mock.patch.object(entry.launcher, "start", side_effect=entry.launcher.LauncherError("port drzi jiny proces", "uvolni port")):
             code, _out, err = self.project("start")
         self.assertEqual(code, 1)
@@ -211,11 +230,26 @@ class DispatchTest(EntryCase):
             code, out, _err = self.project("junit", "beh 1", "main", "vysledky.xml", "--feature", "APP-01",
                                            "--platform", "ios", "--command", "ctest --output-junit vysledky.xml")
         called.assert_called_once_with(self.config, "beh 1", "main", "vysledky.xml", "APP-01", "ios",
-                                       "ctest --output-junit vysledky.xml")
+                                       "ctest --output-junit vysledky.xml", False)
         self.assertEqual((code, out.strip()), (0, "vysledky testu: 2 sad zapsano, brana tests: pass"))
         with mock.patch.object(entry.provision, "import_junit", return_value=("fail", 1)) as called:
             self.assertEqual(self.project("junit", "beh", "main", "x.xml")[0], 1)
-        called.assert_called_once_with(self.config, "beh", "main", "x.xml", "", "", "")
+        called.assert_called_once_with(self.config, "beh", "main", "x.xml", "", "", "", False)
+        with mock.patch.object(entry.provision, "import_junit", return_value=("partial", 1)) as called:
+            self.assertEqual(self.project("junit", "beh", "main", "x.xml", "--allow-stale")[0], 0)
+        called.assert_called_once_with(self.config, "beh", "main", "x.xml", "", "", "", True)
+        # Odmitnuty stary soubor: kod 1 a zprava, co udelat.
+        refusal = entry.provision.ProvisionError("soubor s vysledky je starsi nez posledni commit; spust testy znovu")
+        with mock.patch.object(entry.provision, "import_junit", side_effect=refusal):
+            code, _out, err = self.project("junit", "beh", "main", "x.xml")
+        self.assertEqual(code, 1)
+        self.assertIn("CHYBA: soubor s vysledky je starsi", err)
+        # Napoveda rika, ze --command testy nespousti.
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            entry.main(["junit", "--help"])
+        self.assertIn("NESPOUSTI", out.getvalue())
+        self.assertIn("--allow-stale", out.getvalue())
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             entry.main(["--project", str(self.config), "junit", "beh", "main"])
 
@@ -300,6 +334,50 @@ class GuideTest(unittest.TestCase):
         self.assertIn("Python 3.9", text)
         self.assertIn("standardní knihovn", text)
         self.assertIn("(AGENTS.md)", text)
+
+    def test_guides_state_the_rules_a_tester_missed(self):
+        """Vety, ktere tester v navodech nenasel: kazda ma byt tam, kde ji agent hleda."""
+        read = lambda name: (TOOL / name).read_text(encoding="utf-8")  # noqa: E731
+        agents, readme, api = read("AGENTS.md"), read("README.md"), read("docs/api.md")
+        guide, bootstrap = read("templates/portal-agents.md.tmpl"), read("templates/bootstrap.md.tmpl")
+        features, checks = read("templates/features.md.tmpl"), read("templates/checks.md.tmpl")
+        # Id faze je id z vypisu streamu, ne klic z roadmap.json; a jak ho zjistit.
+        for text in (agents, guide, bootstrap, api, read("templates/plans-README.md.tmpl")):
+            self.assertRegex(text, r"ne `key`\s+z(e souboru| `docs/roadmap.json`)")
+            self.assertIn("list streams order=asc", text)
+        # Kde je zapsany port a kdo doplnuje mista v kapitole 0.
+        for text in (agents, readme, guide):
+            self.assertRegex(text, r"klíč(e)? `port`\s+v\s+`[\w{}-]+/project.json`")
+            self.assertRegex(text, r"popisu\s+repozitáře \(README\)")
+            self.assertRegex(text, r"po\s+dotazu\s+na\s+uživatele")
+        # Navratovy kod prikazu status a spojeni se start.
+        for text in (agents, readme, api, guide):
+            self.assertRegex(text, r"status \\?\|\\?\| \S*run\.sh start")
+        # junit testy nespousti, --command se jen zaznamena, stary soubor se odmitne.
+        for text in (readme, api, guide, checks):
+            self.assertRegex(text, r"(?i)testy\*{0,2} \*{0,2}nespouští")
+            self.assertIn("--allow-stale", text)
+            self.assertRegex(text, r"starší než (čas )?posledn\w+ commit")
+        # Predani jen s commitem, overeni jen s dukazem, zmena rozhodnuti novym rozhodnutim.
+        for text in (agents, api, guide):
+            self.assertRegex(text, r"(?s)handed_over.{0,160}commit")
+            self.assertRegex(text, r"(?s)verified.{0,200}evidence")
+            self.assertIn("supersedes=<id", text)
+        # Co znamenaji radky Aplikace a Oblast, s prikladem.
+        self.assertRegex(features, r"(?s)`Aplikace` je volný text.*\(např\..*`Oblast` je také volný text.*\(např\.")
+        # Prazdny soubor hlavicku nema; soubor s kodem v balicku nese komponentu modulu.
+        self.assertIn("Prázdný soubor hlavičku nemá", bootstrap)
+        self.assertIn("nese komponentu modulu", bootstrap)
+        # Vystupy testu obsahuji jmeno stroje a nepatri do gitu.
+        for text in (agents, guide, checks):
+            self.assertRegex(text, r"(?s)build/.{0,200}jméno stroje")
+        # lint_extra a repo_tree: kam patri a jak vypadaji.
+        self.assertIn('{"path": "<složka od kořene repa>", "purpose": "<k čemu je>", "module_id": "<id modulu>"}', bootstrap)
+        self.assertIn("do souboru výchozího úseku", bootstrap)
+        # Nazev zpravy pro zapis bez jmena.
+        for text in (agents, readme, api, guide):
+            self.assertIn("zapis bez jmena odmitnut", text)
+        self.assertNotIn("posílá klient `agent`", api)
 
     def test_wrapper_template_passes_every_command_to_the_entry_point(self):
         text = (TOOL / "templates" / "run.sh.tmpl").read_text(encoding="utf-8")

@@ -5,6 +5,8 @@
 @depends orchestrator
 """
 
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -87,12 +89,17 @@ class InitTest(ProvisionCase):
                          "docs/features.md", "docs/rules.md", "docs/lessons.md", "docs/glossary.md",
                          "docs/libraries.md", "docs/bootstrap.md", "docs/portal-agents.md", "docs/checks.md",
                          "docs/review-manifest.md", "docs/audit.md", "docs/wip.md", "docs/deviations.md",
-                         "docs/handoff/README.md", "docs/handoff/coordinator.md", "docs/roadmap.json",
+                         "docs/handoff/README.md", "docs/handoff/coordinator.md", "docs/plans/README.md", "docs/roadmap.json",
                          "docs/layers.json", "docs/architecture/design/main.json",
                          "docs/architecture/design/core.json", "docs/architecture/design/app.json"):
             self.assertIn(expected, created)
             self.assertTrue((self.repo / expected).is_file(), expected)
         self.assertTrue(os.access(self.repo / "project-web" / "run.sh", os.X_OK))
+        # Popis planu faze: co plan obsahuje a jak se soubor jmenuje.
+        plans = (self.repo / "docs" / "plans" / "README.md").read_text(encoding="utf-8")
+        for fragment in ("docs/plans/<klíč fáze>-<název>.md", "| Úlohy |", "| Soubory |", "| Rozhraní |", "| Testy |",
+                         "| Co plán neřeší |", "list streams order=asc", "Ukázka – projekt"):
+            self.assertIn(fragment, plans)
         # Zadny nedosazeny klic sablony a zadna absolutni cesta stroje v zalozenych souborech.
         for path in created:
             text = (self.repo / path).read_text(encoding="utf-8")
@@ -184,6 +191,39 @@ class CheckTest(ProvisionCase):
         documented = text.split("```json\n", 2)[2].split("```", 1)[0]
         self.assertEqual(documented, (self.repo / "docs" / "layers.json").read_text(encoding="utf-8"))
 
+    def test_documented_python_example_passes_check(self):
+        """Treti priklad v docs/bootstrap.md (uplny navrh modulu v Pythonu) projde kontrolou bez dalsich uprav
+        a kod napsany podle tabulky pod nim projde lintem (vcetne prazdneho __init__.py)."""
+        self.init()
+        text = (self.repo / "docs" / "bootstrap.md").read_text(encoding="utf-8")
+        blocks = text.split("```json\n")
+        self.assertEqual(len(blocks), 4)  # navrh v C++, mapa pro lint, navrh v Pythonu
+        example = json.loads(blocks[3].split("```", 1)[0])
+        module = example["modules"][0]
+        self.assertEqual((module["id"], module["language"], example["lint_extra"]), ("notes", "Python 3", {"tests": ["notes"]}))
+        self.assertTrue(all(method["errors"] for method in module["types"][0]["methods"]))
+        self.assertTrue(module["tests"])
+        # Priklad patri do souboru vychoziho useku (tam dokument doporucuje i lint_extra).
+        (self.repo / "docs" / "architecture" / "design" / "main.json").write_text(json.dumps(example), encoding="utf-8")
+        self.assertEqual(entry.main(["layers", "--project", str(self.config)]), 0)
+        self.assertEqual(provision.check(self.config), [])
+        self.assertEqual(json.loads((self.repo / "docs" / "layers.json").read_text(encoding="utf-8")),
+                         {"notes": [], "tests": ["notes"]})
+        self.assertEqual(provision.import_all(self.config, self.data)[0][1], "ok")
+        header = '"""{0}\n\n@component {1}\n@purpose {0}\n@depends {2}\n"""\n'
+        files = {"src/notes/__init__.py": "",
+                 "src/notes/result.py": header.format("Hodnota nebo jmeno chyby.", "notes", "-") + "class Result:\n    pass\n",
+                 "src/notes/notebook.py": header.format("Sada poznamek.", "notes", "-") + "from notes.result import Result\n",
+                 "tests/test_notebook.py": header.format("Testy modulu notes.", "tests", "notes") + "from notes.notebook import NoteBook\n"}
+        for name, body in files.items():
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body, encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = entry.main(["lint", "--project", str(self.config)])
+        self.assertEqual((code, out.getvalue().strip()), (0, "Lint hlavicek a zavislosti: 0 chyb, 0 varovani."))
+
     def test_unfilled_places_are_listed_but_are_not_problems(self):
         self.init()
         names = dict(provision.unfilled(self.config))
@@ -192,6 +232,15 @@ class CheckTest(ProvisionCase):
         # I dokumenty, ktere nejsou strankou portalu (predavaci list), a parametry v navodu pro agenty.
         self.assertGreaterEqual(names["handoff/coordinator.md"], 1)
         self.assertEqual(names["portal-agents.md"], 4)
+        # Popis planu faze obsahuje kostru se znackami <dopln>, ale je to navod: do pripominek se nepocita.
+        guide = (self.repo / "docs" / "plans" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("<doplň>", guide)
+        self.assertNotIn("plans/README.md", names)
+        self.assertFalse(any("README" in name and "plans" in name for name in names))
+        # Plan, ktery z kostry vznikne, se pocita, dokud v nem znacky zustavaji.
+        (self.repo / "docs" / "plans" / "1-zazemi.md").write_text("# Fáze 1\n\n## Cíl\n<doplň>\n", encoding="utf-8")
+        self.assertEqual(dict(provision.unfilled(self.config))["plans/1-zazemi.md"], 1)
+        (self.repo / "docs" / "plans" / "1-zazemi.md").unlink()
         self.assertEqual(len(names), len(provision.unfilled(self.config)))  # zadny soubor dvakrat
         self.assertEqual(provision.check(self.config), [])
         text = (self.repo / "docs" / "features.md").read_text(encoding="utf-8")
@@ -326,7 +375,7 @@ class ImportTest(ProvisionCase):
         self.assertEqual((errors, [m["id"] for m in merged["modules"]]), ([], ["store"]))
         # Bez mapy vrstev a bez knihovny se kroky vynechaji s duvodem, ne potichu.
         self.assertEqual(steps["architektura z kodu"][0], "vynechano")
-        self.assertEqual(steps["pouziti knihovny"][0], "vynechano")
+        self.assertEqual(steps["pouziti knihovny"], ("vynechano", "neni zadana knihovna s hlavickami (--library)"))
         self.assertIn(steps["plachty"][0], ("ok", "vynechano"))
         if steps["plachty"][0] == "vynechano":
             self.assertIn("graphviz", steps["plachty"][1])
@@ -336,6 +385,29 @@ class ImportTest(ProvisionCase):
         state, _detail = provision.import_all(self.config, self.data)[0][1:]
         self.assertEqual(state, "CHYBA")
         self.assertIn("ithaca:core", (target / "core.json").read_text(encoding="utf-8"))
+
+    def test_library_step_runs_only_when_the_design_depends_on_the_library(self):
+        """Projekt, ktery knihovnu nepouziva, krok 'pouziti knihovny' nespusti (zadne POZOR k hlavickam knihovny)."""
+        self.init()
+        self.assertFalse(provision.uses_library(project.load_project(self.config), self.repo))
+        steps = {name: (state, detail) for name, state, detail in provision.import_all(self.config, self.data, library=LIBRARY)}
+        self.assertEqual(steps["pouziti knihovny"][0], "vynechano")
+        for fragment in ("zadny modul navrhu nezavisi", "ithaca:<cast>"):
+            self.assertIn(fragment, steps["pouziti knihovny"][1])
+        self.assertNotIn("POZOR", steps["pouziti knihovny"][1])
+        self.assertFalse((self.data / "library").exists() and any((self.data / "library").iterdir()))
+        # Jina knihovna s prefixem krok take nespusti; cast ithaca-lib ano.
+        self.write_design("core", [{"id": "store", "layer": "core", "depends_on": ["sqlite:core"]}])
+        self.assertFalse(provision.uses_library(project.load_project(self.config), self.repo))
+        self.write_design("core", [{"id": "store", "layer": "core", "depends_on": ["ithaca:core"]}])
+        self.assertTrue(provision.uses_library(project.load_project(self.config), self.repo))
+        with mock.patch.object(provision, "run_tool", return_value=(True, "pouziti knihovny: 0 modulu")) as tool:
+            state, detail = provision.import_library(project.load_project(self.config), self.repo, self.data, LIBRARY)
+        self.assertEqual((state, detail), ("ok", "pouziti knihovny: 0 modulu"))
+        self.assertEqual(Path(tool.call_args.args[0][0]).name, "library_usage.py")
+        # Necitelny navrh krok nespusti a nespadne (chybu hlasi krok navrhu).
+        (self.repo / "docs" / "architecture" / "design" / "core.json").write_text("{", encoding="utf-8")
+        self.assertFalse(provision.uses_library(project.load_project(self.config), self.repo))
 
     def test_roadmap_is_upserted_by_key(self):
         self.init()
@@ -445,6 +517,89 @@ class JunitTest(ProvisionCase):
         gate = self.get("/api/gates")[0]
         self.assertEqual((gate["gate"], gate["status"], gate["section"]), ("tests", "partial", "core"))
 
+    def git(self, *arguments, date=None):
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
+                   GIT_COMMITTER_EMAIL="t@example.invalid")
+        if date is not None:
+            env.update(GIT_AUTHOR_DATE=f"@{date} +0000", GIT_COMMITTER_DATE=f"@{date} +0000")
+        subprocess.run(["git", "-C", str(self.repo), *arguments], check=True, capture_output=True, env=env)
+
+    def test_file_older_than_head_commit_is_refused_and_allow_stale_marks_it(self):
+        self.init()
+        self.start()
+        commit_time = 1_700_000_000
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "kostra", date=commit_time)
+        self.assertEqual(provision.head_commit_time(self.repo), commit_time)
+        report = self.xml("vysledky.xml", '<testsuite name="core" tests="4" failures="0" errors="0" skipped="0"/>')
+        os.utime(report, (commit_time - 60, commit_time - 60))
+        # Stary soubor: chyba s navodem, nic se nezapise (ani pres prikazovou radku).
+        with self.assertRaises(provision.ProvisionError) as caught:
+            provision.import_junit(self.config, "beh", "core", report)
+        for fragment in ("vysledky.xml", "starsi nez posledni commit", "nic nezapsano", "Spust testy znovu na tomto commitu",
+                         "--allow-stale"):
+            self.assertIn(fragment, str(caught.exception))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(entry.main(["junit", "--project", str(self.config), "beh", "core", str(report)]), 1)
+        self.assertIn("CHYBA: soubor s vysledky je starsi", err.getvalue())
+        self.assertEqual(self.get("/api/test-results"), [])
+        self.assertEqual(self.get("/api/gates"), [])
+        # Slozka: staci jeden stary soubor a nezapise se nic, ani z cerstveho.
+        folder = Path(self.tmp.name) / "xml"
+        folder.mkdir()
+        (folder / "a.xml").write_text('<testsuite name="novy" tests="1"/>', encoding="utf-8")
+        (folder / "b.xml").write_text('<testsuite name="stary" tests="1"/>', encoding="utf-8")
+        os.utime(folder / "a.xml", (commit_time + 60, commit_time + 60))
+        os.utime(folder / "b.xml", (commit_time - 1, commit_time - 1))
+        with self.assertRaises(provision.ProvisionError) as caught:
+            provision.import_junit(self.config, "beh", "core", folder)
+        self.assertIn("b.xml", str(caught.exception))
+        self.assertNotIn("a.xml", str(caught.exception))
+        self.assertEqual(self.get("/api/test-results"), [])
+        # Vyslovna volba: zapise, oznaci v textu a vysledek stare sady i brana jsou nejvys partial.
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = entry.main(["junit", "--project", str(self.config), "beh stary", "core", str(folder), "--allow-stale"])
+        self.assertEqual((code, out.getvalue().strip()), (0, "vysledky testu: 2 sad zapsano, brana tests: partial"))
+        rows = {row["target"]: row for row in self.get("/api/test-results")}
+        self.assertEqual((rows["novy"]["status"], rows["stary"]["status"]), ("pass", "partial"))
+        self.assertIn("VYSLEDEK ZE SOUBORU STARSIHO NEZ COMMIT (--allow-stale)", rows["stary"]["text"])
+        self.assertNotIn("STARSIHO", rows["novy"]["text"])
+        gate = self.get("/api/gates")[0]
+        self.assertEqual(gate["status"], "partial")
+        self.assertIn("VYSLEDEK ZE SOUBORU STARSIHO NEZ COMMIT (--allow-stale): b.xml", gate["text"])
+        # Stary soubor se selhanim zustava fail i s volbou.
+        failed = self.xml("spatne.xml", '<testsuite name="rozbite" tests="2" failures="1"/>')
+        os.utime(failed, (commit_time - 60, commit_time - 60))
+        self.assertEqual(provision.import_junit(self.config, "beh", "core", failed, allow_stale=True), ("fail", 1))
+        # Cerstvy soubor (zmeneny po commitu, i ve stejne sekunde) projde beze zmeny a bez poznamky.
+        os.utime(report, (commit_time, commit_time))
+        self.assertEqual(provision.import_junit(self.config, "beh novy", "core", report), ("pass", 1))
+        row = self.get("/api/test-results")[0]
+        self.assertEqual((row["run"], row["status"]), ("beh novy", "pass"))
+        self.assertNotIn("STARSIHO", row["text"])
+        self.assertNotIn("NEOVERENO", row["text"])
+        self.assertEqual(self.get("/api/gates")[0]["status"], "pass")
+
+    def test_repository_without_a_commit_does_not_block_but_says_so(self):
+        """Bez gitu nebo bez commitu se stari overit neda: zapis probehne a text to rekne."""
+        self.init()
+        self.start()
+        report = self.xml("vysledky.xml", '<testsuite name="core" tests="4"/>')
+        os.utime(report, (1_000_000_000, 1_000_000_000))
+        self.assertIsNone(provision.head_commit_time(self.repo))  # slozka neni repozitar
+        self.assertEqual(provision.import_junit(self.config, "bez gitu", "core", report), ("pass", 1))
+        self.assertIn("STARI SOUBORU NEOVERENO", self.get("/api/test-results")[0]["text"])
+        self.assertIn("STARI SOUBORU NEOVERENO", self.get("/api/gates")[0]["text"])
+        self.git("init", "-q")  # repozitar bez commitu
+        self.assertIsNone(provision.head_commit_time(self.repo))
+        self.assertEqual(provision.import_junit(self.config, "bez commitu", "core", report), ("pass", 1))
+        self.assertIn("STARI SOUBORU NEOVERENO", self.get("/api/test-results")[0]["text"])
+        with mock.patch.object(provision.subprocess, "run", side_effect=OSError("git neni")):
+            self.assertIsNone(provision.head_commit_time(self.repo))
+
     def test_zero_tests_is_fail_and_command_line_returns_one(self):
         self.init()
         self.start()
@@ -536,9 +691,25 @@ class ClientConfigTest(ProvisionCase):
         done = self.run_client("post", "journal", "section=main", "text=Kdo jsem?", extra={"ITHACA_ORCH_ACTOR": ""})
         self.assertEqual(done.returncode, 1)
         answer = json.loads(done.stdout)["error"]
-        for fragment in ("ITHACA_ORCH_ACTOR", "koordinator (koordinator)", "agent-core (usek core)", "review-<jmeno>", "generator"):
+        for fragment in ("zapis bez jmena odmitnut", "ITHACA_ORCH_ACTOR", "koordinator (koordinator)", "agent-core (usek core)",
+                         "review-<jmeno>", "generator"):
             self.assertIn(fragment, answer)
+        self.assertNotIn("zapisujici 'agent'", answer)
+        # Klient rekne sam, ze promenna neni nastavena, driv nez vypise odpoved serveru; stejne bez promenne uplne.
+        self.assertIn("promenna ITHACA_ORCH_ACTOR neni nastavena", done.stderr.splitlines()[0])
+        self.assertIn("export ITHACA_ORCH_ACTOR=<jmeno>", done.stderr)
         self.assertIn("CHYBA 403", done.stderr)
+        env = {key: value for key, value in os.environ.items() if not key.startswith("ITHACA_ORCH_")}
+        unset = subprocess.run([sys.executable, str(CLIENT), "patch", "backlog", "1", "status=in_progress"],
+                               capture_output=True, text=True, env=dict(env, ITHACA_ORCH_CONFIG=str(self.config)))
+        self.assertEqual(unset.returncode, 1)
+        self.assertIn("promenna ITHACA_ORCH_ACTOR neni nastavena", unset.stderr)
+        # Cteni jmeno nepotrebuje a nic nehlasi; nezname jmeno ma dal puvodni zpravu.
+        reading = self.run_client("summary", extra={"ITHACA_ORCH_ACTOR": ""})
+        self.assertEqual((reading.returncode, reading.stderr), (0, ""))
+        unknown = self.run_client("post", "journal", "section=main", "text=x", extra={"ITHACA_ORCH_ACTOR": "nekdo"})
+        self.assertIn("zapisujici 'nekdo' nema v projektu zadnou roli", json.loads(unknown.stdout)["error"])
+        self.assertNotIn("neni nastavena", unknown.stderr)
         self.assertEqual(self.get("/api/journal"), [])
 
     def test_refuses_write_when_title_differs(self):
@@ -625,7 +796,8 @@ class WrapperWorktreeTest(ProvisionCase):
                 self.assertRegex(done.stdout, r"(?m)^  %s +\S" % command)
         for checkout in (self.repo, linked):
             done = subprocess.run(["bash", str(checkout / "project-web" / "run.sh"), "status"], capture_output=True, text=True, env=env)
-            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual((done.returncode, done.stderr), (1, ""))  # portal nebezi: kod 1 bez chybove zpravy
+            self.assertIn("nebezi", done.stdout)
             self.assertIn("data: " + main["data"], done.stdout)
             self.assertIn(f"projekt: {checkout / 'project-web' / 'project.json'}", done.stdout)
 

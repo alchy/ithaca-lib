@@ -17,7 +17,7 @@ Kroky dělá koordinátor, pokud není uvedeno jinak.
 | 7 | Mapy závislostí | generují se z návrhu | Plachty | žádný cyklus, žádný zakázaný směr |
 | 8 | Kontrakty | hlavičky rozhraní v repu, záznamy `contracts` v portálu (kap. 2.3) | Kontrakty | zmrazení koordinátorem |
 | 8a | Design GUI (má-li projekt GUI) | dokument designu, mockupy, katalog obrazovek (`portal-agents.md`, kapitola 11) | GUI design, Mockupy, Shoda GUI | závazná varianta schválená uživatelem |
-| 9 | Plán fází a úkoly | `docs/roadmap.json`, plány fází v `docs/plans/`, úkoly v backlogu | Přehled, Roadmapa, Úkoly a otázky | každý úkol má úsek, fázi a řešitele |
+| 9 | Plán fází a úkoly | `docs/roadmap.json`, plány fází v `docs/plans/` (co plán obsahuje a jak se soubor jmenuje: `docs/plans/README.md`), úkoly v backlogu | Přehled, Roadmapa, Úkoly a otázky | každý úkol má úsek, fázi a řešitele |
 | 10 | Kontroly a revize | `docs/review-manifest.md`, `docs/audit.md`, generátory bran | Revize, Audit, Brány | první brána zapsaná generátorem |
 | 11 | Kód | zdrojové soubory s hlavičkou | Moduly (návrh proti kódu), Plachty | `run.sh lint`, testy, brány, revize R3 |
 
@@ -93,9 +93,8 @@ Návrh je v repu po úsecích, v souboru `docs/architecture/design/<úsek>.json`
 ```
 
 Příklad je v C++ a s knihovnou `sqlite` jen pro ukázku; `language`, podpisy metod a názvy chyb piš v jazyce
-svého projektu a knihovnu nejdřív zapiš do `docs/libraries.md`. Tentýž typ v Pythonu by měl
-`"language": "Python 3"`, `"file": "src/store/store.py"` a metodu
-`{"signature": "open(path: Path) -> Result", "purpose": "Otevře úložiště.", "errors": "not_found, corrupted", "thread": "volající"}`.
+svého projektu a knihovnu nejdřív zapiš do `docs/libraries.md`. Úplný příklad pro projekt v Pythonu bez cizí
+knihovny je na konci této kapitoly („Úplný příklad v Pythonu“).
 
 | Klíč | Význam |
 |---|---|
@@ -107,8 +106,8 @@ svého projektu a knihovnu nejdřív zapiš do `docs/libraries.md`. Tentýž typ
 | `types` | typy modulu: `name` (jméno typu), `kind` (volný text: `class`, `struct`, `interface`, `function`…), `file` (soubor s definicí), `responsibility`, `invariants` (co o typu vždy platí) |
 | `methods` | `signature`, `purpose`, `errors` (názvy chyb oddělené čárkou), `thread` (volný text: kde metoda běží) |
 | `tests`, `invariant_checks` | jména testů; věty, které má revizor ověřit |
-| `lint_extra` | nepovinné: komponenty kódu, které nejsou moduly návrhu (testy, skripty), a na čem smějí záviset; přenese se do mapy pro lint |
-| `repo_tree` | nepovinné: složky repa, jejich účel a modul; portál podle toho ukáže, co v repu chybí nebo přebývá |
+| `lint_extra` | nepovinné: komponenty kódu, které nejsou moduly návrhu (testy, skripty), a na čem smějí záviset; přenese se do mapy pro lint. Je to objekt na nejvyšší úrovni souboru (vedle `layers` a `modules`): `{"<komponenta>": ["<id modulu>", …]}`. Smí být v kterémkoli souboru návrhu, každá komponenta ale jen v jednom; komponenty společné celému projektu (`tests`, `scripts`) dej do souboru výchozího úseku (`docs/architecture/design/{{DEFAULT_SECTION}}.json`) |
+| `repo_tree` | nepovinné: seznam složek repa na nejvyšší úrovni souboru. Každá položka je objekt `{"path": "<složka od kořene repa>", "purpose": "<k čemu je>", "module_id": "<id modulu>"}`; `module_id` je nepovinné (složka bez modulu, např. `tests`). Portál podle toho ukáže, co v repu chybí nebo přebývá |
 
 - Soubor obsahuje jen moduly svého úseku. Agent mění jen soubor svého úseku: modul přidá do pole `modules`,
   seznam `layers` nechá stejný jako v ostatních souborech.
@@ -130,10 +129,20 @@ píše pomlčku. Volitelná je `@thread` (kde kód běží).
 V jazycích s jiným komentářem stejně: `// @component store`, nebo značky na samostatných řádcích uvnitř
 blokového komentáře či dokumentačního řetězce. Závislost na jiném modulu: `# @depends store, ithaca:core`.
 
-- Hlavičku potřebuje **každý** zdrojový soubor a skript v repu, tedy i testy a pomocné skripty, které
-  v návrhu modulů nejsou. Dej jim vlastní komponentu (např. `tests`, `scripts`) a tu zapiš do klíče
-  `lint_extra` v souboru návrhu svého úseku (např. `"lint_extra": {"tests": ["store", "service"], "scripts": []}`).
-  Jedna komponenta smí být jen v jednom souboru návrhu.
+- **Prázdný soubor hlavičku nemá.** Soubor bez obsahu nebo jen s bílými znaky (typicky prázdný
+  `__init__.py` balíčku v Pythonu) nenese žádný kód, takže nepatří do žádné komponenty: lint ho přeskočí
+  a v mapě kódu ani v architektuře z kódu není. Nepiš do něj hlavičku jen kvůli lintu.
+- **Soubor s kódem uvnitř balíčku** (i `__init__.py`, který něco importuje nebo definuje) hlavičku
+  potřebuje a nese komponentu modulu, ke kterému balíček patří (`src/store/__init__.py` → `@component store`).
+
+- Hlavičku potřebuje **každý** zdrojový soubor a skript s kódem v repu (jediná výjimka je prázdný soubor,
+  viz níže), tedy i testy a pomocné skripty, které v návrhu modulů nejsou. Dej jim vlastní komponentu (např.
+  `tests`, `scripts`) a tu zapiš do klíče `lint_extra`
+  (např. `"lint_extra": {"tests": ["store", "service"], "scripts": []}`). Jedna komponenta smí být jen
+  v jednom souboru návrhu: komponenty společné celému projektu (`tests`, `scripts`) patří do souboru výchozího
+  úseku (`docs/architecture/design/{{DEFAULT_SECTION}}.json`), který mění koordinátor – agent ho o doplnění
+  požádá (zpětná vazba `target_kind=plan`) a sám ho nepřepisuje. Komponentu, kterou používá jen jeden úsek,
+  smí mít agent v `lint_extra` souboru svého úseku.
 - Lint ověřuje i opačný směr: závislost uvedená v `@depends`, kterou soubor nepoužívá (neimportuje ji),
   je varování. Uváděj jen to, co soubor opravdu používá.
 
@@ -151,13 +160,70 @@ Z příkladu návrhu výše vznikne:
 }
 ```
 
-Lint nekontroluje složky `docs`, `deps`, složku portálu a cizí kód (`3rd-party`, `vendor`, `node_modules`),
-takže v mapě být nemusí. Naplní se s prvními moduly v návrhu (krok 6). Příkaz soubor přepisuje celý. Dokud je prázdný (`{}`),
+Lint nekontroluje složky `docs`, `deps`, složku portálu, cizí kód (`3rd-party`, `vendor`, `node_modules`)
+ani složky, jejichž jméno začíná `build` (výstupy sestavení a testů), takže v mapě být nemusí. Naplní se
+s prvními moduly v návrhu (krok 6). Příkaz soubor přepisuje celý. Dokud je prázdný (`{}`),
 `run.sh lint` kontroluje jen hlavičky a `run.sh import` vynechá architekturu z kódu (vynechá ji i tehdy,
-když v repu ještě není žádný zdrojový soubor s hlavičkou). Řádek
-`POZOR: hlavicka bez @component: …` ve výstupu `import` u kroku „pouziti knihovny“ se týká souboru knihovny
-ithaca-lib, ne projektu; chybou projektu není. Lint je nástroj `orchestrator/codemap.py` z ithaca-lib; `run.sh lint`
-ho najde sám.
+když v repu ještě není žádný zdrojový soubor s hlavičkou). Krok „pouziti knihovny“ běží jen tehdy, když
+aspoň jeden modul návrhu závisí na části knihovny ithaca-lib (`ithaca:<část>` v `depends_on`); jinak ho
+`import` vynechá a napíše proč. Když běží, týká se případný řádek `POZOR: hlavicka bez @component: …`
+souboru knihovny ithaca-lib, ne projektu; chybou projektu není. Lint je nástroj `orchestrator/codemap.py`
+z ithaca-lib; `run.sh lint` ho najde sám.
+
+**Úplný příklad v Pythonu.** Projekt bez cizí knihovny, jeden modul `notes` ve vrstvě `core`, testy jako
+komponenta `tests` v `lint_extra`. Soubor `docs/architecture/design/{{DEFAULT_SECTION}}.json`:
+
+```json
+{"layers": ["core", "service", "app"],
+ "modules": [{"id": "notes", "layer": "core", "language": "Python 3", "boundary": "",
+              "responsibility": "Drží poznámky v paměti a hledá v nich.",
+              "depends_on": [],
+              "types": [{"name": "NoteBook", "kind": "class", "file": "src/notes/notebook.py",
+                         "responsibility": "Jedna sada poznámek.",
+                         "methods": [{"signature": "add(self, title: str, text: str) -> Result",
+                                      "purpose": "Přidá poznámku a vrátí její id.",
+                                      "errors": "empty_title, duplicate_title", "thread": "volající"},
+                                     {"signature": "find(self, word: str) -> Result",
+                                      "purpose": "Vrátí poznámky, které slovo obsahují.",
+                                      "errors": "empty_word", "thread": "volající"}],
+                         "invariants": "Dvě poznámky nemají stejný titulek."},
+                        {"name": "Result", "kind": "class", "file": "src/notes/result.py",
+                         "responsibility": "Hodnota, nebo jméno chyby; přes hranici modulu neletí výjimky.",
+                         "methods": [], "invariants": "Právě jedno z polí value a error je vyplněné."}],
+              "tests": ["test_add_rejects_empty_title", "test_add_rejects_duplicate_title", "test_find_returns_matching_notes"],
+              "invariant_checks": ["Chyba se vrací jako hodnota Result, nikdy jako výjimka."]}],
+ "lint_extra": {"tests": ["notes"]},
+ "repo_tree": [{"path": "src/notes", "purpose": "Poznámky", "module_id": "notes"},
+               {"path": "tests", "purpose": "Testy modulů"}]}
+```
+
+`project-web/run.sh layers` z něj vygeneruje `docs/layers.json` s řádky `"notes": []` a `"tests": ["notes"]`.
+Soubory v repu pak vypadají takto:
+
+| Soubor | Hlavička |
+|---|---|
+| `src/notes/__init__.py` | prázdný soubor: žádná hlavička, lint ho přeskočí |
+| `src/notes/result.py` | `@component notes`, `@purpose Hodnota nebo jméno chyby.`, `@depends -` |
+| `src/notes/notebook.py` | `@component notes`, `@purpose Sada poznámek a hledání v nich.`, `@depends -` |
+| `tests/test_notebook.py` | `@component tests`, `@purpose Testy modulu notes.`, `@depends notes` |
+
+V Pythonu se hlavička píše do dokumentačního řetězce na začátku souboru:
+
+```
+"""Sada poznámek a hledání v nich.
+
+@component notes
+@purpose Sada poznámek a hledání v nich.
+@depends -
+"""
+```
+
+Závislost v `@depends` musí odpovídat tomu, co soubor opravdu importuje. Lint pozná import souboru jiné
+komponenty (`from notes.notebook import NoteBook`, `import notes.notebook` i `from notes import notebook`);
+test, který modul neimportuje, ale `@depends notes` uvádí, dostane varování. Totéž varování (ne chybu)
+dostane soubor, který balíček s prázdným `__init__.py` importuje jen jménem balíčku (`import notes`) nebo
+víceřádkovým `from notes import (` se jmény až na dalších řádcích: takový import lint nepozná. Piš proto
+import modulu na jeden řádek.
 
 ### 2.5 Plachty
 
@@ -181,13 +247,18 @@ ho najde sám.
 ## 3. Úkoly
 
 - Fáze má plán v `docs/plans/<klíč fáze>-<název>.md`: úlohy, soubory, rozhraní, testy a co plán neřeší.
-  Úlohy jsou úkoly v backlogu úseku s id fáze.
+  Co do kterého oddílu patří a kostru plánu má `docs/plans/README.md`. Úlohy jsou úkoly v backlogu úseku
+  s id fáze.
+- **Id fáze** (`stream=<id fáze>`) je číslo `id` z výpisu `project-web/run.sh client list streams order=asc`,
+  ne `key` z `docs/roadmap.json`. Klíč je jen začátek názvu fáze (`<key> · <title>`); id přidělí portál při
+  prvním `run.sh import` a pak se nemění.
 - Řešitelem úkolu je vlastník úseku, do kterého úkol patří. Má-li ho řešit někdo jiný, stojí to na prvním
   řádku textu úkolu („Řešitel: <jméno>“).
 - Tvar úkolu: `run.sh client post backlog section=<úsek> kind=task stream=<id fáze> title="…" text=@ukol.md`.
   Pole `author` doplní portál jménem zapisujícího (`ITHACA_ORCH_ACTOR`).
-- Úkol prochází stavy `open` → `in_progress` → `handed_over` (agent předal, uvede `commit`) → `accepted`
-  (koordinátor ověřil a sloučil; jen s polem `commit`). Stav `done` úkol nemá.
+- Úkol prochází stavy `open` → `in_progress` → `handed_over` (agent předal; jen s polem `commit`) → `accepted`
+  (koordinátor ověřil a sloučil; jen s polem `commit`). Bez commitu portál předání i přijetí odmítne; práce,
+  která commit nemá, uvede výslovně `commit="bez commitu: <důvod>"`. Stav `done` úkol nemá.
 - Úkol se vejde do jednoho modulu s danou smlouvou a testy. Úkol, který mění smlouvu nebo zasahuje do více
   modulů, jde zpět koordinátorovi.
 - Fáze jsou v `docs/roadmap.json`. Po změně je nahraje `project-web/run.sh import`.
@@ -198,7 +269,7 @@ ho najde sám.
 |---|---|---|
 | `project-web/run.sh check` | před každým commitem dokumentů a návrhu (po změně návrhu nejdřív `run.sh layers`) | nikdo, vrací kód chyby |
 | `project-web/run.sh lint` (hlavičky a vrstvy) | před každým commitem kódu | nikdo, vrací kód chyby |
-| Testy | před sloučením | generátor: `project-web/run.sh junit "<běh>" <úsek> <JUnit XML>` |
+| Testy | před sloučením | generátor: `project-web/run.sh junit "<běh>" <úsek> <JUnit XML>`. Testy nespouští: nejdřív je pusť sám nad aktuálním commitem; XML starší než poslední commit odmítne (`checks.md`, kapitola 4) |
 | Revize malým modelem | každá změna | koordinátor do deníku (`review-…`) |
 | Revize větším modelem | souběh, bezpečnost, zbytky po kolech | koordinátor do deníku |
 | Audit | konec milníku | auditor jako nálezy (`audit-…`) |

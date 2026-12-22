@@ -19,8 +19,9 @@ projektu z konfigurace), nebo ITHACA_ORCH_URL. Bez jedne z nich klient skonci ch
 Ochrana pred zapisem do ciziho projektu: pred kazdym zapisem klient overi meta.project.title serveru proti
 nazvu z konfigurace nebo z ITHACA_ORCH_PROJECT a pri neshode skonci chybou.
 ITHACA_ORCH_URL a ITHACA_ORCH_PROJECT maji prednost pred konfiguraci, jsou-li nastavene.
-Jmeno zapisujiciho: ITHACA_ORCH_ACTOR (hlavicka X-Actor). Bez nej server zapis odmitne (403); pole author,
-agent a reviewer doplni server sam podle tohoto jmena.
+Jmeno zapisujiciho: ITHACA_ORCH_ACTOR (hlavicka X-Actor). Kdyz promenna neni nastavena, klient to pred zapisem
+rekne sam (radek na chybovy vystup) a hlavicku neposle; server takovy zapis odmitne (403) a vyjmenuje jmena,
+ktera projekt zna. Cteni jmeno nepotrebuje. Pole author, agent a reviewer doplni server sam podle jmena.
 
 @component orchestrator
 @purpose Klient REST API pro prikazovou radku (agenti a koordinator).
@@ -40,12 +41,22 @@ INT_FIELDS = {"blocking", "priority", "source_post_id", "stream", "position", "p
               "supersedes", "finding_id"}
 
 
-def http(method, url, payload=None, actor="agent"):
-    """Jeden pozadavek; vraci (status, data). Chybu spojeni hlasi jako status 0."""
+ACTOR_ENV = "ITHACA_ORCH_ACTOR"
+NO_ACTOR_MESSAGE = (f"CHYBA: promenna {ACTOR_ENV} neni nastavena, zapis nenese zadne jmeno a portal ho odmitne. "
+                    f"Nastav sve jmeno a prikaz zopakuj: export {ACTOR_ENV}=<jmeno> (jmena, ktera projekt zna, "
+                    "jsou v odpovedi portalu nize a v docs/portal-agents.md, kapitola 0).")
+
+
+def http(method, url, payload=None, actor=""):
+    """Jeden pozadavek; vraci (status, data). Chybu spojeni hlasi jako status 0.
+
+    Bez jmena (actor prazdny) se hlavicka X-Actor neposila: cteni ji nepotrebuje, zapis server odmitne.
+    """
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     request = urllib.request.Request(url, data=data, method=method)
     request.add_header("Content-Type", "application/json")
-    request.add_header("X-Actor", actor)
+    if actor:
+        request.add_header("X-Actor", actor)
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
@@ -110,6 +121,17 @@ def parse_pairs(pairs):
     return result
 
 
+def writer_name():
+    """Jmeno zapisujiciho z ITHACA_ORCH_ACTOR; prazdna nebo chybejici promenna = zadne jmeno ("")."""
+    return os.environ.get(ACTOR_ENV, "").strip()
+
+
+def warn_without_actor(actor):
+    """Pred zapisem bez jmena rekne klient sam, co chybi; odpoved serveru (403 se znamymi jmeny) nasleduje."""
+    if not actor:
+        print(NO_ACTOR_MESSAGE, file=sys.stderr, flush=True)
+
+
 def verify_project(url):
     """Pred zapisem: server musi patrit projektu z ITHACA_ORCH_PROJECT (bez promenne se nekontroluje)."""
     expected = os.environ.get("ITHACA_ORCH_PROJECT") or (project_config() or {}).get("title")
@@ -167,7 +189,7 @@ def main(argv=None):
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         sys.exit(0)
-    actor = os.environ.get("ITHACA_ORCH_ACTOR", "agent")
+    actor = writer_name()
     url = base_url()
     command, rest = args[0], args[1:]
 
@@ -177,6 +199,7 @@ def main(argv=None):
         finish(*http("GET", url + "/api/meta"))
     elif command == "state":
         if len(rest) == 2:
+            warn_without_actor(actor)
             verify_project(url)
             finish(*http("PUT", url + "/api/state", {"key": rest[0], "value": rest[1]}, actor))
         finish(*http("GET", url + "/api/state"))
@@ -188,9 +211,11 @@ def main(argv=None):
     elif command == "history" and len(rest) == 2:
         finish(*http("GET", f"{url}/api/{rest[0]}/{rest[1]}/history"))
     elif command == "post" and rest:
+        warn_without_actor(actor)
         verify_project(url)
         finish(*http("POST", f"{url}/api/{rest[0]}", parse_pairs(rest[1:]), actor))
     elif command == "patch" and len(rest) >= 3:
+        warn_without_actor(actor)
         verify_project(url)
         finish(*http("PATCH", f"{url}/api/{rest[0]}/{rest[1]}", parse_pairs(rest[2:]), actor))
     elif command == "wait":

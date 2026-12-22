@@ -51,6 +51,11 @@ nepíše (fokus v poli, otevřený formulář nebo neodeslaný text = jen značk
 zůstane scroll okna i vnitřních kontejnerů, rozbalené položky a fokus. Rozepsaný text se při přechodu mezi
 záložkami drží v paměti podle klíče pole. Plátna, dokumenty, mockupy a pravidla se neobnovují.
 
+Tlačítka na kartách posílají `PATCH` se stavem a server na ně uplatní stejná pravidla jako na klienta; odmítnutí
+se ukáže na kartě. Tlačítko **Ověřeno** se proto u nálezu nabízí jen tehdy, když nález už má vyplněné pole `evidence`
+(důkaz zapisuje ten, kdo ověřoval, klientem: `patch findings <id> status=verified evidence="…"`); web pole pro
+důkaz nemá. Přijetí úkolu z webu posílá uložený `commit`, nebo výslovně `bez commitu: …`.
+
 ## Poznámky
 
 **Poznámky** (záložka hned za Pravidly): rychlý formulář nahoře (text, volitelně URL a název, úsek – výchozí

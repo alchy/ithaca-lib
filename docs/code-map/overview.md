@@ -109,7 +109,7 @@ flowchart LR
     n_workflow["<b>workflow</b><br/>10 souboru"]:::c102
     n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c103
     n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c104
-    n_ap_python_tests -->|27| n_ap_python
+    n_ap_python_tests -->|35| n_ap_python
     n_ap_python_tests -->|2| n_ap_transport_tests
     n_ap_tests -->|1| n_ap_codec
     n_ap_tests -->|2| n_crypto
@@ -242,7 +242,7 @@ flowchart LR
     n_artifact -->|7| n_io
     n_artifact -->|1| n_log
     n_artifact -->|2| n_util
-    n_artifact_python_tests -->|9| n_artifact_python
+    n_artifact_python_tests -->|12| n_artifact_python
     n_artifact_tests -->|18| n_artifact
     n_artifact_tests -->|2| n_core
     n_artifact_tests -->|27| n_io
@@ -311,7 +311,7 @@ flowchart LR
     n_gui -->|4| n_render_api
     n_gui -->|7| n_util
     n_gui -->|19| n_view
-    n_gui_python_tests -->|1| n_gui_python
+    n_gui_python_tests -->|2| n_gui_python
     n_gui_tests -->|20| n_gui
     n_gui_tests -->|2| n_hooks
     n_gui_tests -->|4| n_io

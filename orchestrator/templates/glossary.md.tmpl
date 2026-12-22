@@ -46,7 +46,8 @@ Viz: Brána, Role
 
 ## Nález
 Záznam o chybě s trvalým jedinečným kódem, prioritou, místem v kódu, scénářem a navrženým testem. Opravu
-ověřuje (`verified`) revizor, ne ten, kdo opravoval; nadbytečný nález dostane stav `duplicate`.
+ověřuje (`verified`) revizor, ne ten, kdo opravoval, a vždy s důkazem v poli `evidence` (příkaz nebo test,
+jeho výsledek, commit); nadbytečný nález dostane stav `duplicate`.
 Viz: Revize
 
 ## Revize
@@ -65,6 +66,7 @@ Viz: Koordinátor
 
 ## Fáze
 Položka plánu projektu v `docs/roadmap.json`; v portálu řádek Roadmapy (zdroj `streams`) se stavem a procenty.
+Id fáze, které se píše do pole `stream`, je `id` z výpisu `run.sh client list streams`, ne `key` ze souboru.
 Slovo „etapa“ znamená totéž.
 Viz: Milník, Vlna
 
@@ -82,7 +84,8 @@ Viz: Backlog
 
 ## Backlog
 Úkoly, otázky na uživatele, nápady a chyby v portálu (zdroj `backlog`); v portálu záložka „Úkoly a otázky“.
-Agent úkol předává stavem `handed_over`, koordinátor ho po ověření a sloučení přijme stavem `accepted` s commitem.
+Agent úkol předává stavem `handed_over` s commitem, koordinátor ho po ověření a sloučení přijme stavem `accepted`
+s commitem; bez pole `commit` portál předání ani přijetí nezapíše.
 Viz: Deník
 
 ## Šev

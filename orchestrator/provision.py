@@ -11,9 +11,12 @@ layers vygeneruje docs/layers.json (mapa povolenych zavislosti pro lint kodu) z 
 lint   sestavi argumenty pro codemap.py: hlavicky zdrojovych souboru a zavislosti podle docs/layers.json.
 import nahraje navrh architektury z repa do datove slozky, vygeneruje architekturu z kodu, pouziti
        knihovny a plachty a zapise faze z docs/roadmap.json. Kazdy krok hlasi ok / vynechano / CHYBA.
+       Pouziti knihovny se vynecha, kdyz zadny modul navrhu nezavisi na casti knihovny (ithaca:<cast>).
 backup konzistentni kopie databaze (sqlite backup + integrity_check) a nahledu.
 junit  generator vysledku testu: z JUnit XML zapise do portalu test-results a branu "tests". Nula
-       vykonanych testu neni uspech (fail), preskocene testy davaji partial.
+       vykonanych testu neni uspech (fail), preskocene testy davaji partial. Testy sam nespousti; XML
+       starsi nez posledni commit repozitare odmitne (nic nezapise), s volbou --allow-stale ho zapise
+       s poznamkou v textu a nejvys jako partial.
        Generatory (import fazi, junit) zapisuji vzdy pod jmenem "generator", at je ITHACA_ORCH_ACTOR jakkoli.
 doctor vypise, ktere nastroje na stroji chybi.
 
@@ -53,6 +56,12 @@ ROADMAP_FILE = Path("docs") / "roadmap.json"
 STREAM_STATUSES = ("planned", "active", "waiting", "done")
 # Generatory zapisuji pod vestavenym jmenem s roli generator; jmeno z prostredi (agenta, ktery je spustil) se nepouziva.
 GENERATOR_ACTOR = project.GENERATOR_ACTOR
+# Prefix zavislosti na casti knihovny, ve ktere nastroj lezi ("ithaca:core"); bez nej se krok
+# "pouziti knihovny" vynecha.
+LIBRARY_PREFIX = "ithaca:"
+# Dokumenty kostry, ktere jen popisuji, jak se neco pise (obsahuji vzor se znackou <dopln>): do pripominek
+# nevyplnenych mist se nepocitaji. Cesty relativne ke koreni repozitare.
+GUIDE_DOCUMENTS = ("docs/plans/README.md",)
 # Klic souboru navrhu s komponentami mimo moduly (testy, skripty): komponenta -> povolene zavislosti.
 LINT_EXTRA_KEY = "lint_extra"
 # Slozky, ktere se pri lintu a cteni architektury z kodu preskakuji (jmeno kterekoli casti cesty):
@@ -81,6 +90,7 @@ DOCUMENTS = [
     ("deviations.md.tmpl", "docs/deviations.md"),
     ("handoff-README.md.tmpl", "docs/handoff/README.md"),
     ("handoff-coordinator.md.tmpl", "docs/handoff/coordinator.md"),
+    ("plans-README.md.tmpl", "docs/plans/README.md"),
     ("roadmap.json.tmpl", "docs/roadmap.json"),
     ("run.sh.tmpl", "WEB/run.sh"),
     ("gitignore.tmpl", "WEB/.gitignore"),
@@ -386,10 +396,11 @@ def unfilled(project_path):
         elif root.is_file():
             paths.append(root)
     base = repository_root(config)
+    guides = {(base / name).resolve() for name in GUIDE_DOCUMENTS}
     result, seen = [], set()
     for path in paths:
         path = path.resolve()
-        if path in seen:
+        if path in seen or path in guides:
             continue
         seen.add(path)
         try:
@@ -521,7 +532,24 @@ def import_code(root, data_dir, web_name="project-web"):
     return "ok", line
 
 
-def import_library(root, data_dir, library):
+def uses_library(config, root):
+    """Zavisi aspon jeden modul navrhu na casti knihovny ('ithaca:<cast>')? Necitelny navrh = ne."""
+    folder = root / DESIGN_DIR
+    files = sorted(folder.glob("*.json")) if folder.is_dir() else []
+    if not files:
+        return False
+    merged, _errors = architecture.merge_files(files, config["sections"])
+    if merged is None:
+        return False
+    return any(isinstance(dependency, str) and dependency.startswith(LIBRARY_PREFIX)
+               for module in merged["modules"] for dependency in module.get("depends_on", []))
+
+
+def import_library(config, root, data_dir, library):
+    if not uses_library(config, root):
+        # Projekt, ktery knihovnu nepouziva, by z kroku dostal jen varovani k hlavickam knihovny samotne.
+        return "vynechano", (f"zadny modul navrhu nezavisi na casti knihovny ithaca-lib "
+                             f"(zavislost '{LIBRARY_PREFIX}<cast>' v depends_on)")
     if not library or not (Path(library) / "include").is_dir():
         return "vynechano", "neni zadana knihovna s hlavickami (--library)"
     ok, line = run_tool([HERE / "library_usage.py", "--library", library, "--project", root,
@@ -591,7 +619,7 @@ def import_all(project_path, data_dir, library=None):
     return [
         ("navrh architektury", *import_design(config, root, data_dir)),
         ("architektura z kodu", *import_code(root, data_dir, config["path"].parent.name)),
-        ("pouziti knihovny", *import_library(root, data_dir, library)),
+        ("pouziti knihovny", *import_library(config, root, data_dir, library)),
         ("plachty", *import_sails(config, data_dir)),
         ("faze", *import_roadmap(config, root)),
     ]
@@ -633,10 +661,33 @@ def suite_status(suite):
     return "partial" if suite["skipped"] else "pass"
 
 
-def import_junit(project_path, run, section, path, feature_id="", platform="", command=""):
+def head_commit_time(root):
+    """Cas posledniho commitu repozitare (sekundy od epochy); None bez commitu nebo kdyz git selze."""
+    try:
+        done = subprocess.run(["git", "log", "-1", "--format=%ct"], cwd=str(root), capture_output=True, text=True,
+                              timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    try:
+        return int(done.stdout.strip()) if done.returncode == 0 else None
+    except ValueError:
+        return None
+
+
+def stale_files(suites, commit_time):
+    """Soubory XML zmenene pred poslednim commitem (jejich testy nad timto commitem nebezely), serazene."""
+    if commit_time is None:
+        return []
+    return sorted({suite["file"] for suite in suites if suite["file"].stat().st_mtime < commit_time})
+
+
+def import_junit(project_path, run, section, path, feature_id="", platform="", command="", allow_stale=False):
     """Zapise vysledky testu a branu 'tests' do portalu projektu; vraci (stav brany, pocet sad).
 
     Zapisuje generator (vestavene jmeno), ne ten, kdo prikaz spustil: vysledky testu rucne zapsat nejde.
+    Testy nespousti; command je jen zaznam prikazu, kterym bezely. XML starsi nez posledni commit repozitare
+    se odmitne driv, nez se cokoli zapise; s allow_stale se zapise s poznamkou a nejvys jako partial.
+    Bez commitu nebo bez gitu se stari overit neda: zapis probehne a text to rekne.
     """
     actor = GENERATOR_ACTOR
     config = project.load_project(project_path)
@@ -649,15 +700,31 @@ def import_junit(project_path, run, section, path, feature_id="", platform="", c
     status, meta = client.http("GET", url + "/api/meta")
     if status != 200 or (meta.get("project") or {}).get("title") != config["title"]:
         raise ProvisionError(f"na {url} nebezi portal projektu '{config['title']}'; nic nezapsano")
-    info = checkmeta.git_info(repository_root(config))
+    root = repository_root(config)
+    commit_time = head_commit_time(root)
+    stale = stale_files(suites, commit_time)
+    if stale and not allow_stale:
+        when = datetime.datetime.fromtimestamp(commit_time).strftime("%Y-%m-%d %H:%M:%S")
+        raise ProvisionError(
+            f"soubor s vysledky je starsi nez posledni commit repozitare ({when}): "
+            f"{', '.join(item.name for item in stale)}; testy nad timto commitem nebezely, nic nezapsano. "
+            "Spust testy znovu na tomto commitu a prikaz zopakuj; stare vysledky zapises jen vyslovne volbou "
+            "--allow-stale (oznaci se v textu a brana bude nejvys partial)")
+    info = checkmeta.git_info(root)
     commit = f"{info['branch'] or '-'} @ {info['commit'] or '-'}"
+    unverified = ("STARI SOUBORU NEOVERENO (repozitar nema commit nebo git selhal); "
+                  if commit_time is None else "")
     worst, order = "pass", {"pass": 0, "partial": 1, "fail": 2}
     for suite in suites:
         state = suite_status(suite)
+        old = suite["file"] in stale
+        if old and state == "pass":
+            state = "partial"  # vysledek ze souboru starsiho nez commit neni "proslo"
         worst = state if order[state] > order[worst] else worst
         changed = datetime.datetime.fromtimestamp(suite["file"].stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
         executed = suite["tests"] - suite["skipped"]
         note = "ZADNY VYKONANY TEST; " if executed <= 0 else ""
+        note += "VYSLEDEK ZE SOUBORU STARSIHO NEZ COMMIT (--allow-stale); " if old else unverified
         row = {"run": run, "section": section, "target": suite["name"], "command": command, "status": state,
                "metrics": f"testu {suite['tests']}, vykonano {max(executed, 0)}, selhalo {suite['failures']}, "
                           f"chyb {suite['errors']}, preskoceno {suite['skipped']}",
@@ -667,8 +734,10 @@ def import_junit(project_path, run, section, path, feature_id="", platform="", c
         status, answer = client.http("POST", url + "/api/test-results", row, actor)
         if status != 201:
             raise ProvisionError(f"sada '{suite['name']}': {answer}")
+    gate_note = (f"VYSLEDEK ZE SOUBORU STARSIHO NEZ COMMIT (--allow-stale): {', '.join(item.name for item in stale)}; "
+                 if stale else unverified)
     gate = {"section": section, "scope": "project", "gate": "tests", "status": worst, "author": actor,
-            "text": f"{run}: {len(suites)} sad, commit {commit}", "source": f"{Path(path).name} (junit)"}
+            "text": f"{gate_note}{run}: {len(suites)} sad, commit {commit}", "source": f"{Path(path).name} (junit)"}
     if feature_id:
         gate.update(feature_id=feature_id, platform=platform)
     status, answer = client.http("POST", url + "/api/gates", gate, actor)

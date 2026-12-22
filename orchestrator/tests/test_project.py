@@ -437,8 +437,10 @@ class ProjectTest(ServerCase):
         nameless = subprocess.run([sys.executable, client, "post", "posts", "text=z"], capture_output=True, text=True,
                                   env={k: v for k, v in base.items() if k != "ITHACA_ORCH_ACTOR"}, timeout=20)
         self.assertEqual(nameless.returncode, 1)
-        self.assertIn("nema v projektu zadnou roli", json.loads(nameless.stdout)["error"])
-        self.assertIn("ITHACA_ORCH_ACTOR", nameless.stderr)
+        self.assertIn("zapis bez jmena odmitnut", json.loads(nameless.stdout)["error"])
+        # Klient to rekne sam jeste pred odpovedi serveru: promenna neni nastavena.
+        self.assertIn("promenna ITHACA_ORCH_ACTOR neni nastavena", nameless.stderr.splitlines()[0])
+        self.assertIn("CHYBA 403", nameless.stderr)
         self.assertEqual(len(self.call("GET", "/api/posts")[1]), 2)
         # Klient bez adresy i konfigurace nezkousi zadne porty a rekne, co nastavit.
         lost = subprocess.run([sys.executable, client, "summary"], capture_output=True, text=True, timeout=20,

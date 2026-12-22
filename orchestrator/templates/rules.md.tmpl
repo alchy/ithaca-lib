@@ -17,7 +17,7 @@ Rozsah, platformy, priority a omezení, o kterých rozhodl uživatel. Každý ř
 
 | # | Pravidlo | Jak se ověří |
 |---|---|---|
-| C1 | **Hlavička souboru.** Každý zdrojový soubor má `@component` (modul), `@purpose` (jedna věta) a `@depends` (závislosti). | `project-web/run.sh lint` |
+| C1 | **Hlavička souboru.** Každý zdrojový soubor s kódem má `@component` (modul), `@purpose` (jedna věta) a `@depends` (závislosti). Prázdný soubor (např. prázdný `__init__.py`) hlavičku nemá. | `project-web/run.sh lint` |
 | C2 | **Vrstvy.** Závislosti vedou jen dolů podle seznamu vrstev v návrhu. Bez cyklů. | `project-web/run.sh check` (návrh), `project-web/run.sh lint` (kód proti `docs/layers.json`), plachty |
 | C3 | **Jedna pravda.** Každá věc se počítá a definuje na jednom místě. Co už umí ithaca-lib nebo jiný modul, se nepíše znovu. | revize hledá druhý výpočet téhož; mapa knihoven |
 | C4 | **Port a adaptér.** Cizí knihovna je jen v adaptéru za rozhraním. | `project-web/run.sh check` (prefixy v `libraries.md`), revize |

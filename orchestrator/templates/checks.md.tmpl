@@ -24,7 +24,7 @@ jedním příkazem.
 | Kontrola | Co ověřuje | Příkaz |
 |---|---|---|
 | Kostra a dokumenty | konfigurace, katalog funkcí, slovníček, návrh, vrstvy, mapa knihoven bez varování | `project-web/run.sh check` |
-| Hlavičky a vrstvy | každý soubor má hlavičku; závislosti odpovídají `docs/layers.json` (generuje `project-web/run.sh layers` z návrhu) | `project-web/run.sh lint` |
+| Hlavičky a vrstvy | každý soubor s kódem má hlavičku (prázdné soubory lint přeskočí); závislosti odpovídají `docs/layers.json` (generuje `project-web/run.sh layers` z návrhu) | `project-web/run.sh lint` |
 | Testy změněného modulu | projdou a jejich počet není nula | `<doplň>` |
 | Tajemství | v rozdílu commitu nejsou hesla, klíče, tokeny ani skutečná jména serverů | `<doplň>` |
 | Cesty | nic neodkazuje mimo repo ani do dočasné složky | `<doplň>` |
@@ -43,11 +43,20 @@ jedním příkazem.
 
 Stav zapisuje generátor z výstupu nástroje, s commitem a časem. Kostra dodává jeden: `project-web/run.sh junit
 "<běh>" <úsek> <soubor JUnit XML nebo složka>` zapíše výsledky testů po sadách a jednu bránu `tests` pro daný úsek (nula vykonaných testů
-je neúspěch, přeskočené testy „částečně“). Bránu po jednotlivých modulech zapíše generátor projektu
+je neúspěch, přeskočené testy „částečně“). Příkaz testy **nespouští**: nejdřív je pusť sám nad aktuálním
+commitem, potom nech zapsat výsledek. Volba `--command "<příkaz>"` jen uloží text příkazu k výsledku, nic
+nepustí. Soubor XML, který je starší než poslední commit repozitáře (čas změny souboru proti času commitu
+`HEAD`), příkaz odmítne a nic nezapíše, protože takové testy nad tímto commitem neběžely; pusť je znovu.
+Výslovná volba `--allow-stale` starý soubor zapíše, ale v poli `text` ho označí a výsledek sady i brána
+jsou nejvýš „částečně“ (`partial`). Nemá-li repozitář ještě žádný commit nebo `git` selže, stáří se ověřit
+nedá: zápis proběhne a pole `text` to řekne. Bránu po jednotlivých modulech zapíše generátor projektu
 s polem `module_id`. Zpět je přečteš `project-web/run.sh client list gates` a
 `project-web/run.sh client list test-results`; v portálu jsou na stránce úseku (Brány, Testy). JUnit XML umí vydat většina testovacích nástrojů:
 `python3 -m pytest --junitxml=build/junit.xml` (pytest je třeba nainstalovat; samotný `unittest` z Pythonu
 XML nevydá), `ctest --output-junit build/junit.xml`, Gradle ho zapisuje do `build/test-results/`.
+Složky s výstupy testů a sestavení (`build/` a podobné) dej do `.gitignore` v kořeni repa: JUnit XML a logy
+nástrojů obsahují jméno stroje (atribut `hostname`), místní cesty a někdy jméno uživatele. Necommitují se
+a nezveřejňují; do portálu z nich jde jen to, co zapíše generátor (počty, stav, jméno souboru a čas).
 Nástroje pro testy si projekt instaluje do vlastního prostředí (např. `.venv` v repu, mimo git). Ostatní brány
 z tabulky zapisují generátory, které si projekt doplní stejným způsobem (zápis `gates` s polem `source`).
 Generátor zapisuje pod jménem `generator` (`ITHACA_ORCH_ACTOR=generator`, nebo jméno s rolí `generator` v klíči

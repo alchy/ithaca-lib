@@ -501,6 +501,16 @@ def _check_rules(conn, resource, row_id, row):
         raise ValidationError(
             "stav 'accepted' potrebuje pole 'commit': hash commitu, kterym byla prace sloucena, "
             f"nebo text '{NO_COMMIT_PREFIX} <duvod>' u prace bez commitu")
+    if resource == "backlog" and row["status"] == "handed_over" and not row["commit"].strip():
+        raise ValidationError(
+            "stav 'handed_over' potrebuje pole 'commit': nejdriv praci commitni a hash commitu, ktery predavas, "
+            f"posli v temze zapisu (status=handed_over commit=<hash>), nebo uved text '{NO_COMMIT_PREFIX} <duvod>' "
+            "u prace bez commitu")
+    if resource == "findings" and row["status"] == "verified" and not row["evidence"].strip():
+        raise ValidationError(
+            "stav 'verified' potrebuje neprazdne pole 'evidence' (v temze zapisu, nebo uz ulozene): cim jsi opravu "
+            "overil - spusteny prikaz nebo test a jeho vysledek a commit, nad kterym bezel "
+            "(napr. evidence=\"test store_open_twice prosel, commit 0123abc\")")
     if resource in ("backlog", "findings"):
         target = row["replaced_by"]
         if row["status"] == "duplicate" and target <= 0:
@@ -580,6 +590,10 @@ def update_row(conn, resource, row_id, data, actor):
         fixed = [k for k in not_allowed if k in spec.get("fixed", [])]
         hint = (f" (pole {', '.join(fixed)} se nastavuji jen pri zalozeni; opravu zapis jako novy zaznam)"
                 if fixed else "")
+        if resource == "decisions":
+            # Rozhodnuti se nemeni; zmena je nove rozhodnuti, ktere to stare nahrazuje.
+            hint += (f"; rozhodnuti se nemeni - zmenu zapis jako nove rozhodnuti, ktere toto nahrazuje: "
+                     f"POST /api/decisions s polem supersedes={row_id} (klient: post decisions ... supersedes={row_id})")
         raise ValidationError(f"tato pole nelze menit: {', '.join(not_allowed)}{hint}")
     conn.execute("BEGIN IMMEDIATE")  # cteni puvodniho stavu a zapis historie v jedne transakci
     try:
@@ -595,7 +609,7 @@ def update_row(conn, resource, row_id, data, actor):
         # Odpoved na otazku bez vyslovneho stavu znamena "zodpovezeno".
         if resource == "backlog" and values.get("answer") and "status" not in values:
             values["status"] = "answered"
-        if {"status", "commit", "replaced_by", "supersedes"} & set(values):
+        if {"status", "commit", "replaced_by", "supersedes", "evidence"} & set(values):
             _check_rules(conn, resource, row_id, dict(current, **values))
         stamp = now_iso()
         assignments = ", ".join(f"{_quoted(name)} = ?" for name in values)

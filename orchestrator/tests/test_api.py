@@ -217,8 +217,24 @@ class DataRulesTest(PortalCase):
         status, answer = self.call("PATCH", f"/api/backlog/{task['id']}", {"status": "done"})
         self.assertEqual(status, 400)
         self.assertIn("handed_over", answer["error"])
-        status, row = self.call("PATCH", f"/api/backlog/{task['id']}", {"status": "handed_over"}, actor="agent-core")
+        # Predani bez commitu neprojde (stejne pravidlo jako u prijeti); nic se nezmeni.
+        status, answer = self.call("PATCH", f"/api/backlog/{task['id']}", {"status": "handed_over"}, actor="agent-core")
+        self.assertEqual(status, 400)
+        for fragment in ("'handed_over'", "'commit'", "bez commitu: <duvod>", "commitni"):
+            self.assertIn(fragment, answer["error"])
+        self.assertEqual(self.call("GET", f"/api/backlog/{task['id']}")[1]["status"], "open")
+        self.assertEqual(self.call("POST", "/api/backlog", {"title": "x", "status": "handed_over"})[0], 400)
+        status, row = self.call("PATCH", f"/api/backlog/{task['id']}",
+                                {"status": "handed_over", "commit": "bez commitu: jen pruzkum, zadna zmena v repu"}, actor="agent-core")
         self.assertEqual((status, row["status"]), (200, "handed_over"))
+        # Commit predane polozky nejde smazat; novy hash ano.
+        self.assertEqual(self.call("PATCH", f"/api/backlog/{task['id']}", {"commit": ""}, actor="agent-core")[0], 400)
+        self.assertEqual(self.call("PATCH", f"/api/backlog/{task['id']}", {"commit": "0aa11bb"}, actor="agent-core")[0], 200)
+        # Commit ulozeny predem: predani ho v temze zapisu nepotrebuje.
+        _status, early = self.call("POST", "/api/backlog", {"title": "Driv commit", "section": "core"}, actor="agent-core")
+        self.assertEqual(self.call("PATCH", f"/api/backlog/{early['id']}", {"commit": "1234567"}, actor="agent-core")[0], 200)
+        self.assertEqual(self.call("PATCH", f"/api/backlog/{early['id']}", {"status": "handed_over"}, actor="agent-core")[0], 200)
+        self.call("PATCH", f"/api/backlog/{task['id']}", {"status": "open", "commit": ""})
         status, answer = self.call("PATCH", f"/api/backlog/{task['id']}", {"status": "accepted"})
         self.assertEqual(status, 400)
         self.assertIn("'commit'", answer["error"])
@@ -302,7 +318,14 @@ class DataRulesTest(PortalCase):
         self.assertEqual(listed, {first["id"]: second["id"], second["id"]: 0})
         # Rozhodnuti se nemeni, ani nova pole.
         for body in ({"decided_by": "agent"}, {"supersedes": 0}, {"title": "jinak"}):
-            self.assertEqual(self.call("PATCH", f"/api/decisions/{first['id']}", body)[0], 400)
+            status, answer = self.call("PATCH", f"/api/decisions/{first['id']}", body)
+            self.assertEqual(status, 400)
+            # Zprava rika, jak se rozhodnuti meni: novym rozhodnutim, ktere toto nahrazuje.
+            for fragment in ("tato pole nelze menit", "nove rozhodnuti", f"supersedes={first['id']}"):
+                self.assertIn(fragment, answer["error"])
+        # U jinych zdroju se o rozhodnutich nemluvi.
+        _status, entry = self.call("POST", "/api/journal", {"text": "x"})
+        self.assertNotIn("supersedes", self.call("PATCH", f"/api/journal/{entry['id']}", {"text": "y"})[1]["error"])
 
     def test_journal_commit_and_branch_are_create_only(self):
         status, row = self.call("POST", "/api/journal", {"text": "hotovo", "status": "done", "commit": "0123abc", "branch": "prace"})
@@ -343,7 +366,7 @@ class DataRulesTest(PortalCase):
 
     def test_summary_counts_open_tasks(self):
         for body in ({"title": "a"}, {"title": "b", "kind": "bug", "status": "in_progress"},
-                     {"title": "c", "kind": "idea", "status": "handed_over"}, {"title": "d", "status": "rejected"},
+                     {"title": "c", "kind": "idea", "status": "handed_over", "commit": "abc"}, {"title": "d", "status": "rejected"},
                      {"title": "e", "status": "accepted", "commit": "abc"}, {"title": "f", "kind": "question"}):
             self.assertEqual(self.call("POST", "/api/backlog", body)[0], 201, body)
         summary = self.call("GET", "/api/summary")[1]

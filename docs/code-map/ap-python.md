@@ -30,33 +30,54 @@ flowchart LR
     end
     n_python_ithaca_ap___init___py --> n_python_ithaca___init___py
     n_python_ithaca_ap___init___py --> n_python_ithaca_ap_core_py
+    n_python_ithaca_ap___init___py --> n_python_ithaca_ap_device_py
+    n_python_ithaca_ap___init___py --> n_python_ithaca_ap_errors_py
+    n_python_ithaca_ap__native_py --> n_python_ithaca_ap_errors_py
+    n_python_ithaca_ap_core_py --> n_python_ithaca_ap__native_py
     n_python_ithaca_ap_device_py --> n_python_ithaca___init___py
+    n_python_ithaca_ap_device_py --> n_python_ithaca_ap___init___py
+    n_python_ithaca_ap_device_py --> n_python_ithaca_ap__native_py
+    n_python_ithaca_ap_device_py --> n_python_ithaca_ap_core_py
+    n_python_ithaca_ap_device_py --> n_python_ithaca_ap_errors_py
+    n_python_ithaca_ap_platform_py --> n_python_ithaca_ap__native_py
+    n_python_ithaca_ap_platform_py --> n_python_ithaca_ap_core_py
+    n_python_ithaca_ap_primitives_py --> n_python_ithaca_ap__native_py
+    n_python_ithaca_ap_server_py --> n_python_ithaca_ap__native_py
+    n_python_ithaca_ap_server_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_device_relay_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_device_relay_py --> n_python_ithaca_ap_server_py
     n_python_tests_ap_api_flow_relay_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_flow_relay_py --> n_python_ithaca_ap_server_py
     n_python_tests_ap_api_test_api_py --> n_python_ithaca___init___py
     n_python_tests_ap_api_test_api_py --> n_python_ithaca_ap___init___py
+    n_python_tests_ap_api_test_api_py --> n_python_ithaca_ap__native_py
     n_python_tests_ap_api_test_api_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_test_api_py --> n_python_ithaca_ap_server_py
     n_python_tests_ap_api_test_device_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_device_py --> n_python_ithaca_ap___init___py
     n_python_tests_ap_api_test_device_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_test_flows_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_flows_py --> n_python_ithaca_ap___init___py
     n_python_tests_ap_api_test_flows_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_test_flows_py --> n_python_ithaca_ap_server_py
     n_python_tests_ap_api_test_network_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_network_py --> n_python_ithaca_ap___init___py
     n_python_tests_ap_api_test_network_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_test_network_py --> n_python_ithaca_ap_server_py
     n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap___init___py
     n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap_errors_py
+    n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap_primitives_py
     n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap_server_py
     n_python_tests_ap_api_test_platform_py --> n_python_ithaca___init___py
     n_python_tests_ap_api_test_platform_py --> n_python_ithaca_ap___init___py
+    n_python_tests_ap_api_test_platform_py --> n_python_ithaca_ap_platform_py
     n_python_tests_ap_api_test_primitives_py --> n_python_ithaca___init___py
     n_python_tests_ap_api_test_primitives_py --> n_python_ithaca_ap___init___py
     n_python_tests_ap_api_test_primitives_py --> n_python_ithaca_ap_core_py
+    n_python_tests_ap_api_test_primitives_py --> n_python_ithaca_ap_primitives_py
     n_python_tests_ap_api_test_session_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_session_py --> n_python_ithaca_ap___init___py
     n_python_tests_ap_api_test_session_py --> n_python_ithaca_ap_core_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;

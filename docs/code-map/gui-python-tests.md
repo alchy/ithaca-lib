@@ -10,8 +10,10 @@ flowchart LR
     end
     subgraph n_sg_gui_python["gui-python"]
         n_python_ithaca_gui___init___py["__init__.py"]:::c58
+        n_python_ithaca_gui__native_py["_native.py"]:::c58
     end
     n_python_tests_test_gui_py --> n_python_ithaca_gui___init___py
+    n_python_tests_test_gui_py --> n_python_ithaca_gui__native_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;

@@ -142,8 +142,13 @@ def authorize(config, actor, method, resource, body, stored_row=None):
     (None u POST a kdyz zaznam neexistuje). Cteni (GET) se nekontroluje.
     """
     original, body = body, (body if isinstance(body, dict) else {})
-    role = project.actor_role(config, actor)
+    role = project.actor_role(config, actor) if actor else None
     coordinator = project.coordinator_name(config)
+    if not actor:
+        raise PermissionError(
+            "zapis bez jmena odmitnut: pozadavek nenese zadne jmeno zapisujiciho (chybi hlavicka X-Actor; klient ji "
+            "posila z promenne ITHACA_ORCH_ACTOR, ktera nejspis neni nastavena). Nastav sve jmeno a zapis zopakuj: "
+            f"export ITHACA_ORCH_ACTOR=<jmeno>; jmena, ktera projekt zna: {project.known_actors(config)}")
     if role is None:
         raise PermissionError(
             f"zapisujici '{actor}' nema v projektu zadnou roli, zapis odmitnut; nastav promennou ITHACA_ORCH_ACTOR "
@@ -314,8 +319,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         return True
 
     def actor(self):
-        """Kdo zapisuje: GUI posila 'user', agenti sve jmeno; bez hlavicky 'agent' (ten v projektu roli nema)."""
-        return (self.headers.get("X-Actor") or "agent")[:64]
+        """Kdo zapisuje: GUI posila 'user', agenti sve jmeno; bez hlavicky prazdny text (zapis bez jmena se odmitne)."""
+        return (self.headers.get("X-Actor") or "").strip()[:64]
 
     def authorize(self, method, resource, body, stored_row=None):
         """Kontrola prava zapisu pro tento pozadavek; vraci telo k zapisu (viz authorize() na urovni modulu)."""

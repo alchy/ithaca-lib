@@ -14,6 +14,13 @@ na portu projektu (nebo na portu, ktery si pri startu zapsal do datove slozky) h
 (GET /api/state) stejny pid. Stop tedy nikdy nezabije proces, ktery
 jen nahodou dostal cislo ze stareho pid souboru; stary soubor jen smaze.
 
+Neodpovidajici instance: proces z pid souboru zije a na portu nekdo prijima spojeni, ale na GET /api/state
+neprijde vcas zadna odpoved (zaseknuty nebo pretizeny server). Ze je to vlastni portal, se bez odpovedi
+dokazat neda, proto ho stop nezabije a pid soubor necha na miste; stop, start, restart, serve i status
+ten stav ohlasi s cislem procesu a s tim, co ma uzivatel udelat (unresponsive_error).
+
+Navratovy kod prikazu status: 0 = portal bezi a odpovida, 1 = nebezi (i kdyz neodpovida).
+
 @component orchestrator
 @purpose Beh portalu na pozadi: start, stop, restart, status, pid soubor a log v datove slozce, kontrola portu.
 @depends -
@@ -21,6 +28,7 @@ jen nahodou dostal cislo ze stareho pid souboru; stary soubor jen smaze.
 
 import collections
 import errno
+import http.client
 import json
 import os
 import signal
@@ -45,6 +53,7 @@ LOG_FILE = Path("logs") / "orchestrator-run.log"
 HOST = "127.0.0.1"
 START_WAIT = 15.0  # nejdele cekani, nez server zacne odpovidat (s)
 STOP_WAIT = 5.0    # nejdele cekani na ukonceni po SIGTERM, potom SIGKILL (s)
+REPLY_WAIT = 2.0   # nejdele cekani na odpoved GET /api/state pri overovani vlastni instance (s)
 POLL = 0.1
 
 # Jedna instance portalu: konfigurace projektu, port a soubory v datove slozce.
@@ -134,13 +143,34 @@ def process_alive(pid):
     return True
 
 
-def reported_pid(port, timeout=2.0):
-    """Pid, ktery hlasi portal na portu (GET /api/state); None, kdyz tam portal neodpovida."""
+def port_reply(port, timeout=REPLY_WAIT):
+    """Co odpovi port na GET /api/state: (druh, pid).
+
+    ("pid", cislo)  portal odpovedel a hlasi tento pid
+    ("silent", None) nekdo na portu je, ale odpoved neprisla vcas (zaseknuty nebo pretizeny server)
+    ("closed", None) na portu nikdo nenasloucha
+    ("other", None)  odpovedel nekdo, kdo neni portal (jina sluzba, chyba HTTP, necitelna odpoved)
+    """
     try:
         with urllib.request.urlopen(f"http://{HOST}:{port}/api/state", timeout=timeout) as response:
-            return int(json.loads(response.read().decode("utf-8")).get("pid"))
-    except (urllib.error.URLError, OSError, ValueError, TypeError, AttributeError):
-        return None
+            return "pid", int(json.loads(response.read().decode("utf-8")).get("pid"))
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        return "other", None
+    except (urllib.error.URLError, OSError) as exc:
+        reason = getattr(exc, "reason", exc)
+        if isinstance(reason, (socket.timeout, TimeoutError)) or isinstance(exc, (socket.timeout, TimeoutError)):
+            return "silent", None
+        if isinstance(reason, ConnectionRefusedError):
+            return "closed", None
+        return "other", None
+    except (http.client.HTTPException, ValueError, TypeError, AttributeError):
+        return "other", None
+
+
+def reported_pid(port, timeout=REPLY_WAIT):
+    """Pid, ktery hlasi portal na portu (GET /api/state); None, kdyz tam portal neodpovida."""
+    return port_reply(port, timeout)[1]
 
 
 def candidate_ports(instance):
@@ -154,21 +184,53 @@ def candidate_ports(instance):
     return ports if written == instance.port or not 0 < written < 65536 else ports + [written]
 
 
-def confirmed_port(instance, pid):
-    """Port, na kterem portal hlasi prave tento pid; None = proces neni (odpovidajici) portal tohoto projektu."""
+def probe(instance):
+    """Stav instance podle pid souboru a odpovedi portu: (stav, pid, port).
+
+    running       proces zije a portal na portu hlasi tentyz pid (port = kde bezi)
+    not_running   pid soubor chybi, je necitelny, nebo proces nezije (pid a port None)
+    unresponsive  proces zije, zadny port jeho pid nepotvrdil a aspon jeden neodpovedel vcas (port = ktery)
+    foreign       proces zije, ale portal tohoto projektu to neni (port volny nebo odpovida nekdo jiny)
+    """
+    pid = read_pid(instance)
+    if pid is None or not process_alive(pid):
+        return "not_running", None, None
+    silent = None
     for port in candidate_ports(instance):
-        if reported_pid(port) == pid:
-            return port
-    return None
+        kind, reported = port_reply(port)
+        if kind == "pid" and reported == pid:
+            return "running", pid, port
+        if kind == "silent" and silent is None:
+            silent = port
+    if silent is not None:
+        return "unresponsive", pid, silent
+    return "foreign", pid, None
 
 
 def running(instance):
     """(pid, port) vlastni bezici instance: pid soubor, zivy proces a portal hlasi tentyz pid. Jinak (None, None)."""
-    pid = read_pid(instance)
-    if pid is None or not process_alive(pid):
-        return None, None
-    port = confirmed_port(instance, pid)
-    return (pid, port) if port is not None else (None, None)
+    state, pid, port = probe(instance)
+    return (pid, port) if state == "running" else (None, None)
+
+
+def unresponsive_text(pid, url):
+    """Veta o instanci, ktera zije, ale neodpovida (pro stop, start, restart, serve i status)."""
+    return (f"proces {pid} z pid souboru zije, ale portal na {url} neodpovedel na GET /api/state do "
+            f"{REPLY_WAIT:g} s (zaseknuty nebo pretizeny server)")
+
+
+def unresponsive_hint(pid, log):
+    """Co ma uzivatel udelat s neodpovidajici instanci; nastroj sam proces nezabije."""
+    return (f"zkus prikaz za chvili znovu. Kdyz portal neodpovida dal, over, ze proces {pid} je server portalu "
+            f"tohoto projektu (ps -p {pid} -o command= ma ukazat orchestrator/server.py a tento project.json), "
+            f"ukonci ho sam (kill {pid}) a spust portal prikazem start. Nastroj ho nezabije: bez odpovedi nejde "
+            f"dokazat, ze je to jeho vlastni proces. Log: {log}")
+
+
+def unresponsive_error(instance, pid, port=None):
+    """LauncherError pro instanci, ktera zije, ale neodpovida."""
+    url = f"http://{HOST}:{port}" if port else instance.url
+    return LauncherError(unresponsive_text(pid, url), unresponsive_hint(pid, instance.log_file))
 
 
 def running_pid(instance):
@@ -190,9 +252,12 @@ def check_port_free(instance):
 
 def start(instance, wait=START_WAIT):
     """Spusti server na pozadi a pocka, az odpovida. Vraci (pid, True = prave spusten / False = uz bezel)."""
-    pid = running_pid(instance)
-    if pid is not None:
+    state, pid, port = probe(instance)
+    if state == "running":
         return pid, False
+    if state == "unresponsive":
+        # Port drzi nejspis vlastni zaseknuty server: obecna hlaska "port drzi jiny proces" by neporadila.
+        raise unresponsive_error(instance, pid, port)
     check_port_free(instance)
     instance.data.mkdir(parents=True, exist_ok=True)
     log_line(instance, f"start, port {instance.port}")
@@ -216,15 +281,19 @@ def start(instance, wait=START_WAIT):
 
 
 def stop(instance, wait=STOP_WAIT):
-    """Zastavi jen vlastni instanci. Vraci (stav, pid): stopped, not_running, nebo foreign.
+    """Zastavi jen vlastni instanci. Vraci (stav, pid): stopped, not_running, foreign, nebo unresponsive.
 
     foreign = pid ze souboru zije, ale neni to portal tohoto projektu (stary pid soubor); nic se nezabiji.
+    unresponsive = proces zije, ale portal neodpovida, takze nejde dokazat, ze je vlastni: nic se nezabiji
+    a pid soubor zustava (je to jedina stopa k procesu); co dal, rika unresponsive_error().
     """
-    pid = read_pid(instance)
-    if pid is None or not process_alive(pid):
+    state, pid, _port = probe(instance)
+    if state == "not_running":
         remove_pid_file(instance)
         return "not_running", None
-    if confirmed_port(instance, pid) is None:
+    if state == "unresponsive":
+        return "unresponsive", pid
+    if state == "foreign":
         remove_pid_file(instance)
         return "foreign", pid
     try:
@@ -247,27 +316,35 @@ def stop(instance, wait=STOP_WAIT):
 
 
 def restart(instance):
-    """Stop a start; vraci pid nove instance."""
-    stop(instance)
+    """Stop a start; vraci pid nove instance. Neodpovidajici instance = chyba s navodem (nic se nespusti)."""
+    state, pid = stop(instance)
+    if state == "unresponsive":
+        raise unresponsive_error(instance, pid)
     return start(instance)[0]
 
 
 def status(instance):
-    """Stav instance: {pid (None = nebezi), port_busy, url, project, data, log}.
+    """Stav instance: {pid (None = nebezi), unresponsive, port_busy, url, project, data, log}.
 
     url je adresa, na ktere instance opravdu bezi (po zmene portu v project.json za behu jeste stara).
+    unresponsive je pid procesu z pid souboru, ktery zije, ale portal neodpovida (jinak None); url je pak
+    adresa, ktera neodpovedela.
     """
-    pid, port = running(instance)
-    return {"pid": pid, "port_busy": pid is None and port_in_use(instance.port),
-            "url": instance.url if pid is None else f"http://{HOST}:{port}",
+    state, found, port = probe(instance)
+    pid = found if state == "running" else None
+    return {"pid": pid, "unresponsive": found if state == "unresponsive" else None,
+            "port_busy": pid is None and port_in_use(instance.port),
+            "url": instance.url if port is None else f"http://{HOST}:{port}",
             "project": str(instance.project), "data": str(instance.data), "log": str(instance.log_file)}
 
 
 def serve(instance):
     """Server v popredi (Ctrl+C ukonci). Pid soubor zapise take, aby status a stop videly i tuto instanci."""
-    pid = running_pid(instance)
-    if pid is not None:
+    state, pid, port = probe(instance)
+    if state == "running":
         raise LauncherError(f"portal uz bezi na pozadi (pid {pid})", "nejdriv ho zastav prikazem stop")
+    if state == "unresponsive":
+        raise unresponsive_error(instance, pid, port)
     check_port_free(instance)
     instance.data.mkdir(parents=True, exist_ok=True)
     log_line(instance, f"serve (popredi), port {instance.port}")

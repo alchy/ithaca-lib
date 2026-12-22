@@ -28,6 +28,8 @@ Standardizovana hlavicka souboru (v uvodnim komentari, v libovolnem jazyce):
 Lint hlasi chybu, kdyz hlavicka chybi, kdyz soubor pouziva komponentu, kterou nema v @depends,
 a kdyz komponenta porusuje pravidla vrstev (--layers soubor.json: komponenta -> povolene zavislosti).
 Deklarovana, ale nepouzita zavislost je jen varovani.
+Prazdny soubor (zadny obsah nebo jen bile znaky, typicky __init__.py balicku) nenese zadny kod: lint po nem
+hlavicku nechce a do mapy kodu ani do architektury z kodu se nedostane. Soubor s kodem hlavicku potrebuje vzdy.
 
 Jen standardni knihovna. Rozbor je zamerne jednoduchy (regularni vyrazy, ne prekladac):
 funkce a vztahy jsou "nejlepsi odhad" - staci pro orientaci, ne pro presnou analyzu.
@@ -63,6 +65,8 @@ RE_C_FUNCTION = re.compile(
 RE_C_TYPE = re.compile(r"^\s{0,4}(?:class|struct|enum(?:\s+class)?)\s+(\w+)\s*(?:final\s*)?(?::[^;]*)?\{?\s*$")
 RE_PY_DEF = re.compile(r"^(\s{0,4})(def|class)\s+(\w+)")
 RE_PY_IMPORT = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))")
+# Jmena za "from balicek import a, b as c" na temze radku: mohou to byt moduly balicku (balicek/a.py).
+RE_PY_FROM_NAMES = re.compile(r"^\s*from\s+([\w.]+)\s+import\s+\(?([\w\s,]+)")
 RE_JS_FUNCTION = re.compile(r"^(?:async\s+)?function\s+(\w+)|^const\s+(\w+)\s*=\s*(?:async\s*)?\(")
 RE_SH_FUNCTION = re.compile(r"^(\w+)\s*\(\)\s*\{")
 # Znacka musi byt na zacatku radku, nejvys za znakem komentare (odsazene ukazky v textu se nepocitaji).
@@ -105,7 +109,22 @@ def git_visible_files(root):
     return [root / line for line in result.stdout.splitlines() if line]
 
 
+def is_blank(path):
+    """Soubor bez obsahu nebo jen s bilymi znaky (napr. prazdny __init__.py); necitelny soubor prazdny neni."""
+    try:
+        with open(path, "rb") as handle:
+            while True:
+                chunk = handle.read(65536)
+                if not chunk:
+                    return True
+                if chunk.strip():
+                    return False
+    except OSError:
+        return False
+
+
 def scan_files(root, exclude, suffixes=CODE_SUFFIXES):
+    """Zdrojove soubory pod root (relativni cesty); prazdne soubory se vynechaji, nenesou zadny kod."""
     files = []
     candidates = git_visible_files(root)
     if candidates is None:
@@ -116,7 +135,7 @@ def scan_files(root, exclude, suffixes=CODE_SUFFIXES):
         if not path.is_file() or path.suffix.lower() not in suffixes:
             continue
         relative = path.relative_to(root)
-        if is_excluded(relative, exclude):
+        if is_excluded(relative, exclude) or is_blank(path):
             continue
         files.append(relative)
     return files
@@ -177,6 +196,15 @@ def parse_file(root, relative):
             match = RE_PY_IMPORT.match(line)
             if match:
                 references.append("py:" + (match.group(1) or match.group(2)))
+            # "from balicek import modul": vazba vede na balicek/modul.py i tehdy, kdyz je __init__.py
+            # balicku prazdny (prazdne soubory se do rozboru neberou).
+            match = RE_PY_FROM_NAMES.match(line)
+            if match:
+                package = match.group(1).strip(".")
+                for name in match.group(2).split(","):
+                    name = name.split()[0] if name.split() else ""
+                    if name.isidentifier():
+                        references.append("py:" + (package + "." if package else "") + name)
         elif suffix == ".js":
             match = RE_JS_FUNCTION.match(line)
             if match:

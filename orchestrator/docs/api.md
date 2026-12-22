@@ -27,8 +27,9 @@ pole `section` je `default_section`. Agent zapisuje jen do úseku, který vlastn
 
 Všechny zdroje mají `id`, `created_at`, `updated_at` a stejné operace. Hodnota mimo výčet = `400`. Číselná pole
 (`0` / `1`, pořadí, procenta, id) se v JSON posílají jako čísla. Hlavička `X-Actor` říká, kdo zapisuje: zapisuje
-se do událostí (`/api/events`) a do historie změn a server podle ní rozhoduje, zda zápis projde. Bez hlavičky je
-zapisující `agent`; to je jméno bez role, takže zápis skončí `403`.
+se do událostí (`/api/events`) a do historie změn a server podle ní rozhoduje, zda zápis projde. Zápis bez
+hlavičky (nebo s prázdnou) nenese žádné jméno a skončí `403` se zprávou `zapis bez jmena odmitnut: …`, která
+říká, jak jméno nastavit (`ITHACA_ORCH_ACTOR`), a vyjmenuje jména, která projekt zná.
 
 Pole s autorstvím – `author`, u deníku `agent`, u `checks` a `screen-reviews` `reviewer` – **doplní server**
 jménem z `X-Actor`, když v těle `POST` chybí (nebo je prázdné). Jiné jméno než své smí uvést jen koordinátor
@@ -57,7 +58,7 @@ Co který agent udělal. Záznamy se nemění.
 | `task` | text | krátké jméno úkolu |
 | `status` | `info`, `started`, `progress`, `done`, `blocked`, `error` | výchozí `info` |
 | `text` | text | povinné |
-| `stream` | číslo | id streamu (fáze), ke kterému záznam patří; `0` = žádný |
+| `stream` | číslo | id streamu (fáze), ke kterému záznam patří; `0` = žádný. Je to pole `id` z `GET /api/streams` (`run.sh client list streams order=asc`), ne `key` z `docs/roadmap.json` |
 | `commit`, `branch` | text | commit a větev, ke kterým záznam patří; jen při založení |
 
 Server sám do deníku nic nezapisuje (ani svůj start; ten je ve stavu, klíč `started_at`).
@@ -91,7 +92,7 @@ Měnit lze `status`, `text`, `section`, `kind`, `pinned`.
 | `answer` | text | odpověď uživatele na otázku |
 | `author` | text | doplní server z `X-Actor` |
 | `source_post_id` | číslo | post, ze kterého položka vznikla (`0` = žádný) |
-| `stream` | číslo | id streamu (fáze); `0` = žádný |
+| `stream` | číslo | id streamu (fáze); `0` = žádný. Pole `id` z `GET /api/streams`, ne `key` z `docs/roadmap.json` |
 | `commit` | text | commit, kterým byla práce předána nebo přijata; hash, nebo text `bez commitu: <důvod>` |
 | `replaced_by` | číslo | id položky, která tuto nahrazuje (`0` = žádná) |
 
@@ -101,8 +102,9 @@ Měnit lze `kind`, `section`, `title`, `text`, `status`, `blocking`, `priority`,
 Stavy úkolu: `open` → `in_progress` → `handed_over` (agent práci předal) → `accepted` (koordinátor nebo uživatel
 ji ověřil a přijal). Stav `done` neexistuje. Otevřená práce jsou stavy `open`, `in_progress` a `handed_over`.
 
-- `accepted` vyžaduje neprázdné `commit` (v témže zápisu, nebo už uložené); jinak `400`. U práce, která commit
-  nemá, se uvede výslovně `bez commitu: <důvod>`. Zapsat ho smí jen koordinátor nebo uživatel.
+- `handed_over` i `accepted` vyžadují neprázdné `commit` (v témže zápisu, nebo už uložené); jinak `400`. U práce,
+  která commit nemá, se uvede výslovně `bez commitu: <důvod>`. Dokud je položka předaná nebo přijatá, nejde
+  `commit` vyprázdnit. `accepted` smí zapsat jen koordinátor nebo uživatel.
 - `duplicate` vyžaduje `replaced_by` s id jiné existující položky backlogu; jinak `400`.
 - `answer` a stav `answered` zapisuje jen koordinátor nebo uživatel.
 
@@ -142,7 +144,9 @@ Zapisuje jen koordinátor nebo uživatel.
 | `supersedes` | číslo | id staršího rozhodnutí, které tento záznam nahrazuje (`0` = žádné); musí existovat, jinak `400` |
 | `superseded_by` | číslo | jen v odpovědi (`GET` výpis i jeden záznam): id rozhodnutí, které tento záznam nahrazuje, jinak `0` |
 
-Záznamy se nemění (ani `decided_by` a `supersedes`); nové rozhodnutí se přidá jako nový záznam.
+Záznamy se nemění (ani `decided_by` a `supersedes`); nové rozhodnutí se přidá jako nový záznam. Rozhodnutí se
+mění tak, že se zapíše nové se `supersedes=<id původního>`; chybová zpráva `400` při pokusu o `PATCH` to
+připomene i s id (`… zmenu zapis jako nove rozhodnuti … supersedes=<id>`).
 
 ### `links` – odkazy
 
@@ -164,7 +168,13 @@ Měnit lze `section`, `title`, `url`, `text`, `status`, `pinned`.
 
 Stream je jedna souvislá linka práce, typicky fáze plánu (např. „1 · Zázemí“). Zapisuje ho koordinátor,
 uživatel nebo generátor (`run.sh import` z `docs/roadmap.json`).
-Záznamy `journal`, `backlog` a `previews` se k němu hlásí polem `stream` (id streamu, `0` = žádný).
+Záznamy `journal`, `backlog` a `previews` se k němu hlásí polem `stream` (id streamu, `0` = žádný). Do pole
+patří `id` záznamu ze zdroje `streams`, ne `key` fáze z `docs/roadmap.json`: klíč je jen začátek názvu
+streamu (`<key> · <title>`), id přidělí portál při prvním importu. Zjistíš ho výpisem:
+
+```
+project-web/run.sh client list streams order=asc      # u každé fáze pole "id" a "title"
+```
 Záložka Streamy ukazuje proudy ve sloupcích podle úseku, u každého poslední záznamy deníku
 a otevřené úkoly a otázky.
 
@@ -199,7 +209,7 @@ na disku později přepsaly.
 | `text` | text | co náhled ukazuje a co ověřuje |
 | `metrics` | text | měřená čísla, nejlépe před → po |
 | `author` | text | doplní server z `X-Actor` |
-| `stream` | číslo | id streamu (fáze); `0` = žádný; měnitelné |
+| `stream` | číslo | id streamu (fáze, pole `id` z `GET /api/streams`); `0` = žádný; měnitelné |
 
 Měnit lze `section`, `step`, `title`, `text`, `metrics`, `stream`. Obrázek vrací
 `GET /api/previews/<id>/image`.
@@ -239,8 +249,10 @@ project-web/run.sh client wait --since-id 12 --timeout 600
 - Hodnota `@cesta` se načte ze souboru (dlouhé texty).
 - Číselná pole (`priority`, `blocking`, `position`, `progress`, …) se převedou na číslo jen tehdy, když hodnota
   číslem je (`findings.priority=high` zůstane textem).
-- Jméno zapisujícího: proměnná `ITHACA_ORCH_ACTOR`. Bez ní posílá klient `agent`, což je jméno bez role: každý
-  zápis skončí `403` a zpráva vyjmenuje jména, která projekt zná. Čtení jméno nepotřebuje.
+- Jméno zapisujícího: proměnná `ITHACA_ORCH_ACTOR`. Když není nastavená (nebo je prázdná), klient před zápisem
+  (`post`, `patch`, `state` se dvěma argumenty) sám napíše na chybový výstup řádek `CHYBA: promenna
+  ITHACA_ORCH_ACTOR neni nastavena, …` a hlavičku `X-Actor` nepošle; server zápis odmítne (`403`, `zapis bez
+  jmena odmitnut`) a vyjmenuje jména, která projekt zná. Čtení jméno nepotřebuje a nic nehlásí.
 - Adresa: proměnná `ITHACA_ORCH_URL`, jinak port z `ITHACA_ORCH_CONFIG` (viz níže). Bez jedné z nich klient skončí
   chybou; žádné porty nezkouší.
 - Ochrana proti zápisu do cizího projektu: je-li nastavená `ITHACA_ORCH_PROJECT` (název projektu), klient před
@@ -274,7 +286,7 @@ project-web/run.sh client wait --since-id 12 --timeout 600
 | `ITHACA_ORCH_CONFIG` | klient | cesta k `project.json`; z něj port a název projektu |
 | `ITHACA_ORCH_URL` | klient | adresa portálu; přednost před konfigurací |
 | `ITHACA_ORCH_PROJECT` | klient | **název** projektu (ne cesta) pro ochranu zápisu; přednost před konfigurací |
-| `ITHACA_ORCH_ACTOR` | klient | jméno zapisujícího do hlavičky `X-Actor`; bez něj `agent` (jméno bez role, zápis `403`). Pole `author`, `agent` a `reviewer` podle něj doplní server. Generátory `import` a `junit` ji nečtou a zapisují vždy jako `generator` |
+| `ITHACA_ORCH_ACTOR` | klient | jméno zapisujícího do hlavičky `X-Actor`; bez něj klient hlavičku neposílá, před zápisem to sám oznámí a server zápis odmítne (`403`, „zapis bez jmena odmitnut“). Pole `author`, `agent` a `reviewer` podle něj doplní server. Generátory `import` a `junit` ji nečtou a zapisují vždy jako `generator` |
 | `ITHACA_LIB` | `project-web/run.sh` | kořen ithaca-lib |
 
 **Datová složka – přehled**
@@ -297,6 +309,20 @@ python3 orchestrator/server.py --project cesta/project.json --data-dir cesta/.pr
 `server.py` vyžaduje `--project` i `--data-dir` a port (z konfigurace nebo `--port`). Příkaz `serve` pustí server
 v popředí, `start` na pozadí s pid souborem a logem v datové složce; `stop` zastaví jen instanci ze svého pid
 souboru (pid musí souhlasit s tím, co hlásí portál na portu projektu). Obsazený port je chyba; záložní port není.
+
+| Příkaz | Návratový kód |
+|---|---|
+| `status` | `0` = portál běží a odpovídá (`bezi: pid …`); `1` = neběží (`nebezi`), port drží někdo jiný, nebo proces žije a neodpovídá (`nebezi (neodpovida): …`). Výpis (stav, `projekt`, `data`, `log`) jde vždy na standardní výstup; `run.sh status \|\| run.sh start` tedy spustí portál jen tehdy, když neběží |
+| `start` | `0` = běží (nově spuštěn, nebo už běžel); `1` = obsazený port, server se nespustil, nebo neodpovídající instance |
+| `stop` | `0` = zastaven, neběžel, nebo pid soubor ukazoval na cizí proces (soubor se smaže, proces se nechá být); `1` = neodpovídající instance |
+
+**Neodpovídající instance.** Proces z pid souboru žije a port přijímá spojení, ale na `GET /api/state` nepřijde
+do 2 s žádná odpověď (zaseknutý nebo přetížený server). Že jde o vlastní portál, se pak dokázat nedá: `stop`
+ho nezabije a pid soubor nechá na místě, `start`, `restart` a `serve` nic nespustí. Všechny skončí kódem `1` se
+zprávou `proces <pid> z pid souboru zije, ale portal na <adresa> neodpovedel na GET /api/state do 2 s` a radou:
+zkusit příkaz znovu; když neodpovídá dál, ověřit proces (`ps -p <pid> -o command=`), ukončit ho ručně
+(`kill <pid>`) a pustit `start`. Odpoví-li na portu někdo jiný (jiná služba, jiný pid), jde o starý pid soubor:
+`stop` ho smaže a proces nechá být.
 
 ```json
 {
@@ -359,7 +385,8 @@ Jméno je deklarativní (lokální nástroj bez přihlášení): pravidla chrán
 | jméno z `actors` | role podle `actors`; `agent` bez vlastního úseku smí zapsat jen `journal`, `backlog` a `feedback` do `default_section` |
 | `generator` | generátor (vestavěné jméno) |
 | jméno začínající `review-` | revizor (nový revizor nepotřebuje změnu konfigurace ani restart) |
-| cokoli jiného, i výchozí `agent` bez hlavičky | bez role: každý zápis `403` se seznamem známých jmen a pokynem nastavit `ITHACA_ORCH_ACTOR` |
+| chybějící nebo prázdná hlavička `X-Actor` | bez jména: každý zápis `403` se zprávou `zapis bez jmena odmitnut: …` (jméno nebylo zadáno; nastav `ITHACA_ORCH_ACTOR`) a se seznamem známých jmen |
+| cokoli jiného | bez role: každý zápis `403` se zprávou `zapisujici '<jméno>' nema v projektu zadnou roli`, seznamem známých jmen a pokynem nastavit `ITHACA_ORCH_ACTOR` |
 
 V `actors` nejde použít jméno `user`, dát jménu `generator` jinou roli než `generator`, ani dát vlastníkovi úseku
 roli revizora nebo generátoru; server se s takovou konfigurací nespustí.
@@ -385,8 +412,8 @@ roli revizora nebo generátoru; server se s takovou konfigurací nespustí.
 |---|---|
 | `contracts` | stav `frozen` a návrat do `draft` jen koordinátor nebo uživatel; agent smí jen `change_requested`. Zmrazený kontrakt agent jinak nezmění |
 | `feedback` | `decision` jiné než `pending` a `reason` jen koordinátor nebo uživatel |
-| `backlog` | stav `accepted` jen koordinátor nebo uživatel; `answer` a stav `answered` jen koordinátor nebo uživatel |
-| `findings` | stav `verified` jen revizor, generátor nebo uživatel (nikdy agent ani koordinátor); `refuted` a `wontfix` jen koordinátor nebo uživatel |
+| `backlog` | stav `accepted` jen koordinátor nebo uživatel; `answer` a stav `answered` jen koordinátor nebo uživatel. Stavy `handed_over` a `accepted` navíc potřebují `commit` (`400`, viz zdroj `backlog`) |
+| `findings` | stav `verified` jen revizor, generátor nebo uživatel (nikdy agent ani koordinátor) a jen s neprázdným `evidence` (`400`); `refuted` a `wontfix` jen koordinátor nebo uživatel |
 | `checks` | při `PATCH` se `status` doplní `reviewer` jménem zapisujícího; cizí jméno smí uvést jen koordinátor nebo uživatel |
 | pole s autorstvím | viz [Zdroje](#zdroje): doplní je server, cizí jméno jen koordinátor nebo uživatel |
 
@@ -406,7 +433,7 @@ server zakládá sám (nález z odchylky při revizi GUI, `author=gui-conformanc
 | `title` | text | povinné |
 | `location` | text | soubory a řádky (`cesta:řádek`) |
 | `text` | text | scénář a dopad |
-| `evidence` | text | důkaz posledního ověření |
+| `evidence` | text | důkaz posledního ověření: příkaz nebo test, který běžel, jeho výsledek a commit, nad kterým běžel. Stav `verified` ho vyžaduje neprázdný (v témže zápisu, nebo už uložený), jinak `400`; u ověřeného nálezu ho nejde vyprázdnit |
 | `remaining` | text | co ještě zbývá |
 | `source` | text | odkud nález pochází (zpráva, triáž) |
 | `author` | text | doplní server z `X-Actor` |
@@ -696,7 +723,7 @@ python3 orchestrator/orchestrator.py --project <repo>/project-web/project.json l
 python3 orchestrator/orchestrator.py --project <…>/project.json import [--library <ithaca-lib>]
 python3 orchestrator/orchestrator.py --project <…>/project.json backup [cíl]
 python3 orchestrator/orchestrator.py doctor
-python3 orchestrator/orchestrator.py --project <…>/project.json junit "<běh>" <úsek> <xml nebo složka> [--feature <id> --platform <p>] [--command "<příkaz>"]
+python3 orchestrator/orchestrator.py --project <…>/project.json junit "<běh>" <úsek> <xml nebo složka> [--feature <id> --platform <p>] [--command "<příkaz>"] [--allow-stale]
 python3 orchestrator/orchestrator.py test
 ```
 
@@ -705,13 +732,13 @@ python3 orchestrator/orchestrator.py test
 
 | Příkaz | Co dělá | Návratový kód 1 |
 |---|---|---|
-| `init` | Výchozí `--sections main`, `--layers` prázdné. Ze šablon `orchestrator/templates/*.tmpl` založí `project-web/project.json`, `project-web/run.sh`, `project-web/.gitignore`, místní `project-web/.ithaca-lib` (cesta ke knihovně, není v gitu) a kostru v `docs/` (katalog funkcí, pravidla, poznatky, slovníček, mapa knihoven, postup a principy, návod pro agenty, kontroly, manifest revizí, audit, rozpracováno, odchylky, předávací listy, `roadmap.json`, vygenerovaný `layers.json` – pro prázdný návrh `{}`, prázdný návrh na každý úsek). Existující soubor nepřepíše; vypíše `vytvoreno` / `ponechano`. První úsek je `default_section` s vlastníkem `koordinator`, ostatní mají `agent-<úsek>`; klíč `actors` je prázdný objekt. | chybné zadání (prázdný název, port mimo 1024–65535, jméno mimo `[a-z0-9_-]`, cílová složka neexistuje) |
-| `check` | Načte konfiguraci a dokumenty stejnými parsery jako server. Hlásí: chybu konfigurace, chybějící `port`, varování katalogu funkcí a slovníčku, chybějící soubor stránky nebo kořen dokumentace, chyby návrhu v `docs/architecture/design/*.json` (tvar, soubor mimo úseky, neznámá závislost, vrstva mimo vyhlášený seznam `layers`, rozdílný seznam `layers` ve dvou souborech, prefix knihovny, který není v prvním sloupci tabulek `docs/libraries.md`, chybný klíč `lint_extra`), `docs/layers.json`, který neodpovídá tomu, co by z návrhu vygeneroval příkaz `layers` (zpráva radí `project-web/run.sh layers`), chybný `docs/roadmap.json`. Navazování rozhodnutí (`supersedes`) se nekontroluje: je v databázi, ne v repu. Řádky `DOPLNIT: <soubor>: <počet>` připomínají nevyplněná místa šablon (`<doplň>`) a návratový kód nemění. | aspoň jeden problém |
+| `init` | Výchozí `--sections main`, `--layers` prázdné. Ze šablon `orchestrator/templates/*.tmpl` založí `project-web/project.json`, `project-web/run.sh`, `project-web/.gitignore`, místní `project-web/.ithaca-lib` (cesta ke knihovně, není v gitu) a kostru v `docs/` (katalog funkcí, pravidla, poznatky, slovníček, mapa knihoven, postup a principy, návod pro agenty, kontroly, manifest revizí, audit, rozpracováno, odchylky, předávací listy, popis plánů fází `plans/README.md`, `roadmap.json`, vygenerovaný `layers.json` – pro prázdný návrh `{}`, prázdný návrh na každý úsek). Existující soubor nepřepíše; vypíše `vytvoreno` / `ponechano`. První úsek je `default_section` s vlastníkem `koordinator`, ostatní mají `agent-<úsek>`; klíč `actors` je prázdný objekt. | chybné zadání (prázdný název, port mimo 1024–65535, jméno mimo `[a-z0-9_-]`, cílová složka neexistuje) |
+| `check` | Načte konfiguraci a dokumenty stejnými parsery jako server. Hlásí: chybu konfigurace, chybějící `port`, varování katalogu funkcí a slovníčku, chybějící soubor stránky nebo kořen dokumentace, chyby návrhu v `docs/architecture/design/*.json` (tvar, soubor mimo úseky, neznámá závislost, vrstva mimo vyhlášený seznam `layers`, rozdílný seznam `layers` ve dvou souborech, prefix knihovny, který není v prvním sloupci tabulek `docs/libraries.md`, chybný klíč `lint_extra`), `docs/layers.json`, který neodpovídá tomu, co by z návrhu vygeneroval příkaz `layers` (zpráva radí `project-web/run.sh layers`), chybný `docs/roadmap.json`. Navazování rozhodnutí (`supersedes`) se nekontroluje: je v databázi, ne v repu. Řádky `DOPLNIT: <soubor>: <počet>` připomínají nevyplněná místa šablon (`<doplň>`) a návratový kód nemění; `docs/plans/README.md` (popis a kostra plánu fáze) se mezi ně nepočítá. | aspoň jeden problém |
 | `layers` | Vygeneruje `docs/layers.json` (mapa povolených závislostí pro `codemap --lint`) z návrhu: každé id modulu → seřazené `depends_on` přesně tak, jak je v návrhu (externí `ithaca:core` doslova). Komponenty kódu, které nejsou moduly návrhu (testy, skripty), bere z nepovinného klíče `lint_extra` (objekt komponenta → seznam povolených závislostí) v kterémkoli souboru návrhu. Vypíše počet komponent a `zapsano` / `beze zmeny`. | návrh má chyby (nic se nezapíše) |
-| `import` | Kroky v pořadí: návrh architektury (kontrola a kopie do `<data>/architecture/design/`, soubory navíc smaže; chybný návrh se nenahraje), architektura z kódu (`orchestrator/codemap.py --emit-architecture`, jen když `docs/layers.json` není prázdný a v repu je aspoň jeden zdrojový soubor s hlavičkou), použití knihovny (`library_usage.py`; knihovna je ta, ve které nástroj leží, nebo `--library`; bez složky `include/` se krok vynechá), plachty (`sails.py`, jen s graphviz `dot`), fáze (zapisuje jako `generator`, proměnnou `ITHACA_ORCH_ACTOR` nečte). Každý krok vypíše `ok`, `vynechano` s důvodem nebo `CHYBA`. | aspoň jeden krok `CHYBA` |
+| `import` | Kroky v pořadí: návrh architektury (kontrola a kopie do `<data>/architecture/design/`, soubory navíc smaže; chybný návrh se nenahraje), architektura z kódu (`orchestrator/codemap.py --emit-architecture`, jen když `docs/layers.json` není prázdný a v repu je aspoň jeden zdrojový soubor s hlavičkou), použití knihovny (`library_usage.py`; knihovna je ta, ve které nástroj leží, nebo `--library`; krok se vynechá s důvodem, když žádný modul návrhu nezávisí na části knihovny – `ithaca:<část>` v `depends_on` –, a také bez složky `include/`), plachty (`sails.py`, jen s graphviz `dot`), fáze (zapisuje jako `generator`, proměnnou `ITHACA_ORCH_ACTOR` nečte). Každý krok vypíše `ok`, `vynechano` s důvodem nebo `CHYBA`. | aspoň jeden krok `CHYBA` |
 | `backup` | Kopie `orchestrator.db` přes zálohovací rozhraní SQLite s `PRAGMA integrity_check` a kopie složky `previews`. Výchozí cíl `~/Backups/<název>-portal/<čas>`; existující zálohu v cíli nepřepíše. | databáze chybí, cíl už zálohu obsahuje, kopie neprošla kontrolou |
-| `junit` | Generátor výsledků testů. Z JUnit XML (soubor, nebo složka se soubory `*.xml`; kořen `<testsuite>` nebo `<testsuites>`) zapíše za každou sadu jeden záznam `test-results` (`run`, `section`, `target` = jméno sady, `status`, `metrics` s počty, `text` s větví a commitem repozitáře, `source` = `soubor @ čas změny`, `author=generator`) a jeden záznam `gates` (`scope=project`, `gate=tests`) s nejhorším stavem. Stav sady: `fail` při selhání, chybě nebo **žádném vykonaném testu**; `partial`, když se něco přeskočilo; jinak `pass`. S `--feature` (a `--platform`) se výsledky navážou na funkci z katalogu. Zapisuje jen do běžícího portálu se stejným názvem projektu a vždy pod jménem `generator`, ať je `ITHACA_ORCH_ACTOR` jakkoli. | brána `fail`, chybný vstup, neznámý úsek, portál projektu neběží |
-| `lint` | Zkontroluje hlavičky zdrojových souborů (`@component`, `@purpose`, `@depends`) v repozitáři projektu nástrojem `orchestrator/codemap.py --lint`; s neprázdným `docs/layers.json` i povolené závislosti. Vynechává složky `docs`, `deps`, složku portálu a cizí kód. Další volby se předají nástroji. | aspoň jedna chyba |
+| `junit` | Generátor výsledků testů. Z JUnit XML (soubor, nebo složka se soubory `*.xml`; kořen `<testsuite>` nebo `<testsuites>`) zapíše za každou sadu jeden záznam `test-results` (`run`, `section`, `target` = jméno sady, `status`, `metrics` s počty, `text` s větví a commitem repozitáře, `source` = `soubor @ čas změny`, `author=generator`) a jeden záznam `gates` (`scope=project`, `gate=tests`) s nejhorším stavem. Stav sady: `fail` při selhání, chybě nebo **žádném vykonaném testu**; `partial`, když se něco přeskočilo; jinak `pass`. S `--feature` (a `--platform`) se výsledky navážou na funkci z katalogu. **Testy nespouští:** `--command "<příkaz>"` jen uloží text příkazu do pole `command`. **Starý soubor:** je-li čas změny některého souboru XML starší než čas posledního commitu repozitáře (`git log -1 --format=%ct` v kořeni repozitáře), příkaz skončí chybou dřív, než cokoli zapíše, a radí pustit testy znovu nad tímto commitem. S `--allow-stale` zapíše i takový soubor: `text` výsledku i brány začíná `VYSLEDEK ZE SOUBORU STARSIHO NEZ COMMIT (--allow-stale)` a stav sady z takového souboru i brány je nejvýš `partial`. Nemá-li repozitář žádný commit nebo `git` selže, stáří se neověřuje a `text` začíná `STARI SOUBORU NEOVERENO (…)`. Zapisuje jen do běžícího portálu se stejným názvem projektu a vždy pod jménem `generator`, ať je `ITHACA_ORCH_ACTOR` jakkoli. | brána `fail`, chybný vstup, neznámý úsek, portál projektu neběží, soubor XML starší než poslední commit (bez `--allow-stale`) |
+| `lint` | Zkontroluje hlavičky zdrojových souborů (`@component`, `@purpose`, `@depends`) v repozitáři projektu nástrojem `orchestrator/codemap.py --lint`; s neprázdným `docs/layers.json` i povolené závislosti. Vynechává složky `docs`, `deps`, složku portálu, cizí kód a prázdné soubory (bez obsahu nebo jen s bílými znaky, např. prázdný `__init__.py`; nenesou kód, a nejsou proto ani v mapě kódu a v architektuře z kódu). Další volby se předají nástroji. | aspoň jedna chyba |
 | `doctor` | Vypíše stav nástrojů: Python ≥ 3.9, `git` (povinné), `bash`, `dot`, `node` (volitelné). Obsazený port zjišťuje spouštěč sám (spojením na `127.0.0.1`), žádný další nástroj nepotřebuje. | chybí povinný nástroj |
 | `test` | Spustí testy samotného nástroje (`orchestrator/tests`) a lint jeho zdrojových souborů podle `orchestrator/layers.json`. | selhal test nebo lint |
 

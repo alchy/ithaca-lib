@@ -93,6 +93,40 @@ class CodemapTest(unittest.TestCase):
         self.assertTrue(any("sneaky.cpp" in e and "'gui'" in e for e in errors))
         self.assertTrue(any("window.h" in w for w in warnings))  # deklarovana, ale nepouzita zavislost
 
+    def test_empty_files_are_skipped_by_lint_map_and_architecture(self):
+        """Prazdny soubor (napr. __init__.py balicku) nenese kod: hlavicku nepotrebuje a v mape neni."""
+        write(self.root, "src/store/__init__.py", "")
+        write(self.root, "src/store/blank.py", " \n\t\n\n")
+        write(self.root, "src/store/store.py", '"""Uloziste.\n\n@component store\n@purpose Uklada.\n@depends -\n"""\n\ndef open_store():\n    pass\n')
+        self.assertTrue(codemap.is_blank(self.root / "src/store/__init__.py"))
+        self.assertTrue(codemap.is_blank(self.root / "src/store/blank.py"))
+        self.assertFalse(codemap.is_blank(self.root / "src/store/store.py"))
+        self.assertFalse(codemap.is_blank(self.root / "src/store/neni.py"))  # necitelny soubor se nevynechava potichu
+        names = [f.as_posix() for f in codemap.scan_files(self.root, EXCLUDE)]
+        self.assertEqual(names, ["src/core/log.h", "src/gui/window.cpp", "src/store/store.py"])
+        self.assertEqual(codemap.lint(self.root, 2, EXCLUDE, {}), ([], []))
+        outputs = codemap.generate(self.root, "Test", 2, EXCLUDE)
+        self.assertNotIn("__init__", "".join(outputs.values()))
+        self.assertNotIn("blank.py", "".join(outputs.values()))
+        data = codemap.emit_architecture(self.root, 2, EXCLUDE, {})
+        self.assertEqual([t["file"] for m in data["modules"] if m["id"] == "store" for t in m["types"]], ["src/store/store.py"])
+        # Soubor balicku s kodem (i jedinym radkem) hlavicku potrebuje.
+        write(self.root, "src/store/__init__.py", "from store import open_store\n")
+        errors, _warnings = codemap.lint(self.root, 2, EXCLUDE, {})
+        self.assertEqual(errors, ["src/store/__init__.py: v hlavicce chybi @component, @purpose, @depends"])
+
+    def test_import_from_a_package_with_an_empty_init_reaches_the_module(self):
+        """'from balicek import modul' vede na balicek/modul.py, i kdyz prazdny __init__.py v rozboru neni."""
+        write(self.root, "src/store/__init__.py", "")
+        write(self.root, "src/store/records.py", '"""Zaznamy.\n\n@component store\n@purpose Zaznamy.\n@depends -\n"""\n')
+        write(self.root, "src/app/main.py",
+              '"""Aplikace.\n\n@component app\n@purpose Spusteni.\n@depends store\n"""\nfrom store import records, neni as jinak\n')
+        self.assertEqual(codemap.lint(self.root, 2, EXCLUDE, {}), ([], []))
+        write(self.root, "src/app/main.py",
+              '"""Aplikace.\n\n@component app\n@purpose Spusteni.\n@depends -\n"""\nfrom store import records\n')
+        errors, _warnings = codemap.lint(self.root, 2, EXCLUDE, {})
+        self.assertEqual(errors, ["src/app/main.py: pouziva komponentu 'store', ale nema ji v @depends"])
+
     def test_lint_layer_rules(self):
         errors, _ = codemap.lint(self.root, 2, EXCLUDE, {"gui": [], "core": []})
         self.assertTrue(any("pravidla vrstev" in e for e in errors))

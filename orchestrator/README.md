@@ -51,28 +51,36 @@ a datovou složku a příkaz předá vstupnímu bodu beze změny, takže zná p�
 |---|---|---|
 | `serve` | ano | server v popředí (Ctrl+C ukončí) |
 | `start` | ano | spustí portál na pozadí, počká, až odpovídá, a vypíše adresu; pid a log jsou v datové složce |
-| `stop` | ano | zastaví portál spuštěný tímto nástrojem. Zastaví jen instanci ze svého pid souboru, a jen když portál na portu projektu hlásí tentýž pid; cizí proces nikdy nezabije |
+| `stop` | ano | zastaví portál spuštěný tímto nástrojem. Zastaví jen instanci ze svého pid souboru, a jen když portál na portu projektu hlásí tentýž pid; cizí proces nikdy nezabije. Když proces z pid souboru žije, ale portál neodpovídá, skončí kódem 1 a napíše číslo procesu a co udělat (viz pod tabulkou) |
 | `restart` | ano | `stop` a `start` |
-| `status` | ano | běží portál? adresa, projekt, datová složka a log |
+| `status` | ano | běží portál? adresa, projekt, datová složka a log. Návratový kód `0` = portál běží a odpovídá, `1` = neběží (nebo neodpovídá), takže funguje `run.sh status \|\| run.sh start` |
 | `open` | ano | spustí portál, pokud neběží, a otevře ho ve výchozím prohlížeči |
 | `client <příkaz>` | ano | čtení a zápis: `summary`, `meta`, `list`, `get`, `history`, `post`, `patch`, `state`, `wait`. Zápis potřebuje jméno v `ITHACA_ORCH_ACTOR` (kapitola 10) |
 | `init` | ne | založí konfiguraci portálu a kostru řízení projektu (kapitola 5) |
 | `check` | ano | kontrola konfigurace a dokumentů; každé varování je chyba. Řádky `DOPLNIT` připomínají nevyplněná místa šablon a kód nemění |
 | `import` | ano | návrh architektury z repa, architektura z kódu, použití knihovny, plachty, fáze |
 | `layers` | ano | vygeneruje `docs/layers.json` (mapa povolených závislostí pro lint) z návrhu: každý modul a jeho `depends_on`, k tomu komponenty z klíče `lint_extra` (testy, skripty). `check` hlásí, když soubor návrhu neodpovídá |
-| `lint` | ano | hlavičky zdrojových souborů (`@component`, `@purpose`, `@depends`) a závislosti podle `docs/layers.json`. Vynechává složky `docs`, `deps`, složku portálu a cizí kód |
-| `junit "<běh>" <úsek> <xml nebo složka>` | ano | generátor: z JUnit XML zapíše výsledky testů a bránu `tests`; nula vykonaných testů je neúspěch (kód 1). Volby `--feature <id> --platform <p>` navážou výsledek na funkci z katalogu, `--command "<příkaz>"` uloží příkaz. Zapisuje vždy pod jménem `generator`, i když ho spustí agent |
+| `lint` | ano | hlavičky zdrojových souborů (`@component`, `@purpose`, `@depends`) a závislosti podle `docs/layers.json`. Vynechává složky `docs`, `deps`, složku portálu, cizí kód a prázdné soubory (bez obsahu nebo jen s bílými znaky, např. prázdný `__init__.py`) |
+| `junit "<běh>" <úsek> <xml nebo složka>` | ano | generátor: z JUnit XML zapíše výsledky testů a bránu `tests`; nula vykonaných testů je neúspěch (kód 1). **Testy nespouští**: nejdřív je pusť sám. Soubor XML starší než poslední commit repozitáře odmítne (kód 1, nic nezapíše); `--allow-stale` ho zapíše s poznámkou v poli `text` a nejvýš jako `partial`. Volby `--feature <id> --platform <p>` navážou výsledek na funkci z katalogu, `--command "<příkaz>"` jen uloží text příkazu k výsledku (nic nepustí). Zapisuje vždy pod jménem `generator`, i když ho spustí agent |
 | `backup [cíl]` | ano | konzistentní kopie databáze a náhledů. Bez cíle do `~/Backups/<projekt>-portal/<čas>`; zadaný cíl se použije přesně tak, jak je (bez podsložky s časem), a existující zálohu v něm nepřepíše |
 | `doctor` | ne | co na stroji chybí |
 | `test` | ne | testy samotného nástroje a lint jeho zdrojových souborů |
 | `help` | ne | přehled příkazů; s projektem i cesta ke knihovně a datová složka |
 
 - Port je jen `port` z `project.json`. Záložní port není: když port drží jiný proces, `start` i `serve` skončí chybou.
+- Neodpovídající portál: když proces z pid souboru žije a na portu někdo přijímá spojení, ale na
+  `GET /api/state` nepřijde do 2 s odpověď (zaseknutý nebo přetížený server), `stop`, `start`, `restart`
+  i `serve` skončí kódem 1 se zprávou `proces <pid> z pid souboru zije, ale portal … neodpovedel` a `status`
+  vypíše `nebezi (neodpovida): …`. Nástroj takový proces nezabije, protože bez odpovědi nejde dokázat, že
+  je to jeho vlastní portál, a pid soubor nechá na místě. Co dělat: zkusit příkaz za chvíli znovu; když
+  neodpovídá dál, ověřit proces (`ps -p <pid> -o command=` má ukázat `orchestrator/server.py` a `project.json`
+  projektu), ukončit ho ručně (`kill <pid>`) a pustit `start`.
 - Neznámý příkaz nebo chybějící projekt skončí kódem 1 se zprávou, co zadat.
 - Klient jde volat i bez projektu, když je nastavená `ITHACA_ORCH_URL` (kapitola 6).
 - Každý krok `import` hlásí `ok`, `vynechano` (s důvodem) nebo `CHYBA`. Vynechaný krok není chyba: například
   architektura z kódu se přeskočí, dokud je `docs/layers.json` prázdný nebo v repu není žádný zdrojový
-  soubor s hlavičkou.
+  soubor s hlavičkou, a použití knihovny se přeskočí, dokud žádný modul návrhu nezávisí na části knihovny
+  ithaca-lib (`ithaca:<část>` v `depends_on`).
 
 ## 4. Kde co leží
 
@@ -105,6 +113,7 @@ Projekt (repozitář, ve kterém portál běží):
 | Mapa knihoven | `docs/libraries.md` | ano |
 | Návrh modulů po úsecích | `docs/architecture/design/<úsek>.json` | ano |
 | Fáze plánu | `docs/roadmap.json` | ano |
+| Plány fází (jeden soubor na fázi) a popis, co plán obsahuje | `docs/plans/<klíč fáze>-<název>.md`, `docs/plans/README.md` | ano |
 | Návod pro agenty | `docs/portal-agents.md` | ano |
 | Postup a architektonické principy | `docs/bootstrap.md` | ano |
 | Kontroly, revize, audit | `docs/checks.md`, `docs/review-manifest.md`, `docs/audit.md` | ano |
@@ -126,9 +135,11 @@ Projekt (repozitář, ve kterém portál běží):
    `project-web/.ithaca-lib` (není v gitu). `run.sh` ji pak najde sám; nic dalšího není třeba nastavovat.
    Worktree soubor nemá (není v gitu), proto `run.sh` čte i `project-web/.ithaca-lib` z hlavního checkoutu. Na jiném stroji nebo po přesunu knihovny soubor přepiš (jeden řádek s cestou), nebo nastav
    proměnnou `ITHACA_LIB`.
-2. Zjisti port. Každý repozitář má vlastní a přiděluje ho uživatel, který ho také doplní do informací
-   o repozitáři; agent si port nevymýšlí a nezkouší volné porty, zeptá se. Záložní port není, obsazený port
-   je chyba při startu.
+2. Zjisti port. Každý repozitář má vlastní a přiděluje ho uživatel; agent si port nevymýšlí a nezkouší
+   volné porty, zeptá se. Port se zapisuje na jedno místo: `init --port` ho uloží do klíče `port`
+   v `project-web/project.json`, odkud ho čte portál i klient. Uživatel ho navíc sám doplní do popisu
+   repozitáře (README). Zbylá místa `<doplň>` v `docs/portal-agents.md`, kapitola 0 (cizí porty, intervaly,
+   konvence), vyplní koordinátor po dotazu na uživatele. Záložní port není, obsazený port je chyba při startu.
 3. Založ kostru:
 
 ```
@@ -169,20 +180,22 @@ Výstup `import` na čerstvé kostře vypadá takto:
 ```
 ok         navrh architektury: 3 souboru
 vynechano  architektura z kodu: docs/layers.json je prazdny (navrh jeste nema moduly; mapu generuje prikaz layers)
-ok         pouziti knihovny: …
+vynechano  pouziti knihovny: zadny modul navrhu nezavisi na casti knihovny ithaca-lib (zavislost 'ithaca:<cast>' v depends_on)
 ok         plachty: plachty: 1 obrazku, 0 modulu (zdroj design), …; cykly 0, zakazane hrany 0, drift 0
 ok         faze: 5 fazi (novych 5, zmenenych 0)
 ```
 
 `check` na čerstvé kostře vypíše několik řádků `DOPLNIT: <soubor>: <počet> nevyplnenych mist` (prochází
-všechny dokumenty v `docs/` a hledá značku `<doplň>` a nevyplněné cíle v katalogu funkcí) a nakonec
+všechny dokumenty v `docs/` a hledá značku `<doplň>` a nevyplněné cíle v katalogu funkcí; `docs/plans/README.md`
+s kostrou plánu se nepočítá) a nakonec
 `kontrola kostry: OK` (kód 0). `DOPLNIT` není varování: připomíná místa, kam má koordinátor něco dopsat.
 Varování začíná slovem `VAROVANI` a znamená kód 1. `lint` na kostře bez zdrojových souborů hlásí „0 chyb“,
 protože nemá co kontrolovat; začne mít smysl s prvním souborem kódu.
 
 Za stavem je poslední řádek výstupu daného nástroje. U plachet říká, kolik obrázků a modulů vzniklo a kolik
-je porušení (cykly, závislosti proti směru vrstev, rozdíly návrhu a kódu). Text `POZOR: …` u použití
-knihovny je varování nástroje ke knihovně samotné, pro projekt neznamená chybu.
+je porušení (cykly, závislosti proti směru vrstev, rozdíly návrhu a kódu). Krok „pouziti knihovny“ běží
+jen u projektu, jehož návrh na knihovně závisí (`ithaca:<část>`); text `POZOR: …` u něj je pak varování
+nástroje ke knihovně samotné, pro projekt neznamená chybu.
 
 5. Commitni `project-web/` a `docs/`. Dál postupuj podle `docs/bootstrap.md` (od cílů ke kódu).
 
@@ -194,7 +207,7 @@ knihovny je varování nástroje ke knihovně samotné, pro projekt neznamená c
 | `ORCH_PROJECT` | cesta k `project.json`; totéž co `--project` |
 | `ORCH_DATA_DIR` | datová složka portálu, společná pro všechny worktree (má přednost před `data_dir` v `project.json`). Nastavuje ji `run.sh` |
 | `ITHACA_ORCH_CONFIG` | cesta k `project.json`; klient z ní vezme port a název projektu. Nastavuje ji `run.sh` |
-| `ITHACA_ORCH_ACTOR` | jméno zapisujícího (vlastník úseku, koordinátor, `review-<…>`, `generator`); bez známého jména portál zápis odmítne (kapitola 10) |
+| `ITHACA_ORCH_ACTOR` | jméno zapisujícího (vlastník úseku, koordinátor, `review-<…>`, `generator`). Bez proměnné klient před zápisem sám napíše, že není nastavená, a portál zápis odmítne zprávou „zapis bez jmena odmitnut“; jméno, které projekt nezná, odmítne zprávou „zapisujici '<jméno>' nema v projektu zadnou roli“ (kapitola 10) |
 | `ITHACA_ORCH_URL`, `ITHACA_ORCH_PROJECT` | přímé zadání adresy a názvu projektu; mají přednost před konfigurací |
 
 S `ITHACA_ORCH_CONFIG` klient nikdy nezkouší jiné porty: buď běží portál projektu, nebo skončí chybou.
@@ -225,7 +238,7 @@ Kostra vychází z praxe projektů, které portál používají. Každý dokumen
 | Cíle | `features.md`: cíle, ne-cíle, funkce s měřitelným kritériem | Cíle a funkce |
 | Architektura | `bootstrap.md` (principy), `layers.json`, `architecture/design/`, `deviations.md` | Postup a principy, Moduly, Plachty, Odchylky |
 | Knihovny | `libraries.md`: části ithaca-lib a externí knihovny | Knihovny, Knihovna |
-| Úkoly a plán | `roadmap.json`, úkoly v portálu | Přehled, Roadmapa |
+| Úkoly a plán | `roadmap.json`, `plans/README.md` (co obsahuje plán fáze a jak se soubor jmenuje), úkoly v portálu | Přehled, Roadmapa |
 | Kontroly | `checks.md`: doporučená sada kontrol | Kontroly, Brány, Testy |
 | Revize | `review-manifest.md` (malý model v kolech), `audit.md` (větší model) | Revize, Audit |
 | Čistota kódu | `rules.md`, kapitola 2, s tím, jak se každé pravidlo ověřuje | Pravidla |
@@ -278,8 +291,11 @@ zapisujícího (proměnná `ITHACA_ORCH_ACTOR`, hlavička `X-Actor`) a portál p
 
 - Další jména přidá klíč `actors` v `project.json`: `{"jméno": "coordinator" | "agent" | "reviewer" | "generator"}`.
   Agent z `actors` bez vlastního úseku smí zapsat jen deník, úkoly a zpětnou vazbu do `default_section`.
-- Zápis pod jménem bez role, do cizího úseku nebo do zdroje či pole, které roli nepatří, skončí chybou `403`
-  se zprávou, co udělat místo toho. Čtení je volné.
+- Zápis bez jména, pod jménem bez role, do cizího úseku nebo do zdroje či pole, které roli nepatří, skončí
+  chybou `403` se zprávou, co udělat místo toho. Čtení je volné.
+- Pravidla nad daty vrací `400`: předání (`handed_over`) i přijetí (`accepted`) úkolu potřebuje `commit`,
+  stav nálezu `verified` neprázdné `evidence` (příkaz nebo test, jeho výsledek, commit) a rozhodnutí se
+  nemění – nahrazuje ho nové rozhodnutí se `supersedes=<id>`.
 - Pole `author` (u deníku `agent`, u revizí `reviewer`) doplní server jménem zapisujícího.
 - Jméno je deklarativní (lokální nástroj bez přihlášení). Pravidla chrání před omylem, ne před úmyslem;
   nejde o řízení přístupu.

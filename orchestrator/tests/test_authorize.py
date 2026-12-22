@@ -138,17 +138,32 @@ class AuthorizeCase(PortalCase):
 
 class UnknownActorTest(AuthorizeCase):
     def test_write_without_role_is_refused_with_instructions(self):
-        for actor in ("", "agent", "nekdo-cizi", "review-", "generator-x"):
-            for method, path, body in (("POST", "/api/journal", {"text": "t"}), ("PATCH", "/api/backlog/1", {"title": "x"}),
-                                       ("PUT", "/api/state", {"key": "app:web", "value": "5173"}),
-                                       ("POST", "/api/previews", self.body("previews")),
-                                       ("POST", "/api/screen-reviews", self.body("screen-reviews"))):
-                message = self.refused(method, path, body, actor, "nema v projektu zadnou roli", "ITHACA_ORCH_ACTOR",
-                                       "koordinator (koordinator)", "agent-core (usek core)", "agent-app (usek app)",
-                                       "review-<jmeno> (revizor)", "generator (generator)")
-                self.assertIn(f"'{actor or 'agent'}'", message)
+        writes = (("POST", "/api/journal", {"text": "t"}), ("PATCH", "/api/backlog/1", {"title": "x"}),
+                  ("PUT", "/api/state", {"key": "app:web", "value": "5173"}),
+                  ("POST", "/api/previews", self.body("previews")),
+                  ("POST", "/api/screen-reviews", self.body("screen-reviews")))
+        names = ("koordinator (koordinator)", "agent-core (usek core)", "agent-app (usek app)",
+                 "review-<jmeno> (revizor)", "generator (generator)")
+        for actor in ("agent", "nekdo-cizi", "review-", "generator-x"):
+            for method, path, body in writes:
+                message = self.refused(method, path, body, actor, "nema v projektu zadnou roli", "ITHACA_ORCH_ACTOR", *names)
+                self.assertIn(f"'{actor}'", message)
         self.assertEqual(self.call("GET", "/api/journal")[1], [])
         self.assertNotIn("app:web", self.call("GET", "/api/state")[1])
+
+    def test_write_without_any_name_says_that_no_name_was_given(self):
+        """Chybejici (nebo prazdna) hlavicka X-Actor: zprava rika, ze jmeno chybi a jak ho nastavit, ne ze je nezname."""
+        for headers in (None, {"X-Actor": "  "}):
+            for method, path, body in (("POST", "/api/journal", {"text": "t"}), ("PATCH", "/api/backlog/1", {"title": "x"}),
+                                       ("PUT", "/api/state", {"key": "app:web", "value": "5173"})):
+                status, answer = self.call(method, path, body, actor="", headers=headers)
+                self.assertEqual(status, 403, answer)
+                for fragment in ("zapis bez jmena odmitnut", "chybi hlavicka X-Actor", "export ITHACA_ORCH_ACTOR=<jmeno>",
+                                 "koordinator (koordinator)", "agent-core (usek core)", "review-<jmeno> (revizor)"):
+                    self.assertIn(fragment, answer["error"])
+                self.assertNotIn("zapisujici '", answer["error"])
+                self.assertNotIn("'agent'", answer["error"])
+        self.assertEqual(self.call("GET", "/api/journal")[1], [])
 
     def test_reading_needs_no_role(self):
         for path in ("/api/summary", "/api/meta", "/api/journal", "/api/state", "/api/events", "/api/backlog/1/history"):
@@ -304,6 +319,21 @@ class FieldRuleTest(AuthorizeCase):
     def test_finding_statuses(self):
         finding = self.call("POST", "/api/findings", {"code": "CORE-1", "title": "Chyba", "section": "core"}, actor="agent-core")[1]
         path = f"/api/findings/{finding['id']}"
+        # Bez dukazu neni co overit: i revizor dostane 400 s tim, co dukaz je (pravo zapisu se kontroluje driv).
+        self.refused("PATCH", path, {"status": "verified"}, "agent-core", "jen revizor")
+        status, answer = self.call("PATCH", path, {"status": "verified"}, actor="review-prvni")
+        self.assertEqual(status, 400, answer)
+        for fragment in ("'verified'", "'evidence'", "prikaz nebo test", "vysledek", "commit"):
+            self.assertIn(fragment, answer["error"])
+        self.assertEqual(self.call("PATCH", path, {"status": "verified", "evidence": "  "}, actor="review-prvni")[0], 400)
+        self.assertEqual(self.call("GET", path)[1]["status"], "open")
+        self.assertEqual(self.call("POST", "/api/findings", {"code": "CORE-9", "title": "x", "status": "verified"},
+                                   actor="review-prvni")[0], 400)
+        status, row = self.call("PATCH", path, {"status": "verified", "evidence": "test store_open prosel, commit 0123abc"},
+                                actor="review-prvni")
+        self.assertEqual((status, row["status"]), (200, "verified"))
+        # Dukaz overeneho nalezu nejde smazat.
+        self.assertEqual(self.call("PATCH", path, {"evidence": ""}, actor="review-prvni")[0], 400)
         self.assertEqual(self.call("PATCH", path, {"status": "fixed", "evidence": "test x"}, actor="agent-core")[0], 200)
         self.refused("PATCH", path, {"status": "verified"}, "agent-core", "jen revizor", "nikdy ten, kdo opravoval", "'fixed'")
         self.refused("PATCH", path, {"status": "verified"}, "koordinator", "ani koordinator")

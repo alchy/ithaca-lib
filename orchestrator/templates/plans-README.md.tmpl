@@ -1,0 +1,73 @@
+# Plány fází
+
+V této složce má každá fáze projektu {{TITLE}} jeden dokument s plánem. Fáze samotné jsou
+v `docs/roadmap.json` (v portálu Roadmapa); plán říká, co přesně se ve fázi udělá. Plán píše koordinátor
+dřív, než zadá první úkol fáze (`bootstrap.md`, krok 9 a kapitola 3).
+
+## Jméno souboru
+
+`docs/plans/<klíč fáze>-<název>.md`
+
+- `<klíč fáze>` je hodnota `key` fáze v `docs/roadmap.json` (např. `1`, `2a`).
+- `<název>` je krátké jméno malými písmeny bez diakritiky a mezer, slova oddělená pomlčkou.
+- Příklad: fáze `{"key": "2", "title": "Úložiště"}` má plán `docs/plans/2-uloziste.md`.
+
+Jedna fáze má jeden plán. Když se plán změní, mění se tento soubor (historii drží git), nezakládá se nový.
+
+## Co plán obsahuje
+
+| Oddíl | Co v něm je |
+|---|---|
+| Cíl | jedna až tři věty: co bude po fázi fungovat a podle čeho se to pozná (odkaz na funkce z `features.md`) |
+| Úlohy | seznam úloh; každá se vejde do jednoho modulu, má úsek, řešitele a kritérium hotovosti. Každá úloha je úkol v backlogu (viz níže) |
+| Soubory | které soubory a složky vzniknou nebo se změní, u každého modul (`@component`) |
+| Rozhraní | která rozhraní (kontrakty) fáze zavádí nebo mění, kdo je poskytuje a kdo proti nim staví; odkaz na záznam `contracts` |
+| Testy | které testy mají po fázi existovat a projít, jakým příkazem se pouštějí a kam zapisují JUnit XML |
+| Co plán neřeší | co do fáze záměrně nepatří a kam se to odkládá (pozdější fáze, otázka na uživatele) |
+
+Plán neobsahuje stav práce: ten je v portálu (úkoly, deník) a procenta fáze v `docs/roadmap.json`.
+
+## Kostra plánu
+
+```
+# Fáze <klíč> – <název>
+
+## Cíl
+<doplň>
+
+## Úlohy
+| # | Úloha | Úsek | Modul | Řešitel | Hotovo, když |
+|---|---|---|---|---|---|
+| 1 | <doplň> | <úsek> | <id modulu> | <jméno> | <ověřitelné kritérium> |
+
+## Soubory
+| Soubor nebo složka | Modul | Nový / změna |
+|---|---|---|
+
+## Rozhraní
+| Rozhraní | Poskytuje | Používá | Kontrakt v portálu |
+|---|---|---|---|
+
+## Testy
+| Test | Co ověřuje | Příkaz |
+|---|---|---|
+
+## Co plán neřeší
+- <doplň>
+```
+
+Kostra je jen vzor: značky `<doplň>` v tomto souboru příkaz `run.sh check` nepočítá mezi nevyplněná místa.
+V plánu, který z kostry vznikne, je počítá, dokud je nenahradíš.
+
+## Úlohy plánu a úkoly v portálu
+
+Každá úloha plánu je úkol v backlogu svého úseku s polem `stream` nastaveným na **id fáze v portálu**.
+To je číslo `id` z výpisu `{{WEB_DIR}}/run.sh client list streams order=asc`, ne `key` z `docs/roadmap.json`
+(klíč je začátek názvu fáze před znakem `·`):
+
+```
+{{WEB_DIR}}/run.sh client list streams order=asc        # najdi fázi podle názvu "<klíč> · <název>", vezmi její "id"
+{{WEB_DIR}}/run.sh client post backlog section=<úsek> kind=task stream=<id fáze> title="…" text=@ukol.md
+```
+
+V textu úkolu odkaž na plán cestou (`docs/plans/<klíč fáze>-<název>.md`) a číslem úlohy.
