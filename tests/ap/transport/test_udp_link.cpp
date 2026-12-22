@@ -14,6 +14,7 @@
 #include <deque>
 #include <chrono>
 #include <cstdio>
+#include <cstring>   // std::memcpy (GCC 12 ho neprinasi tranzitivne)
 #include <memory>
 #include <random>
 #include <string>

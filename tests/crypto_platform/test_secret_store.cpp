@@ -20,7 +20,14 @@ using crypto::PlatformSecretStore;
 
 namespace {
 
-bool supported() { return std::string(PlatformSecretStore::backendName()) != "unsupported"; }
+// Linux: skutecny trezor se v testech nepouziva; viz tests/crypto_platform/linux (doplnek add/linux-keys).
+bool supported() {
+#if defined(__linux__)
+    return false;
+#else
+    return std::string(PlatformSecretStore::backendName()) != "unsupported";
+#endif
+}
 
 // Uklid polozky v ulozisti OS i pri selhani testu.
 struct Cleanup {
@@ -54,6 +61,8 @@ TEST_CASE("secret_store: jmeno backendu podle platformy") {
     CHECK(std::string(PlatformSecretStore::backendName()) == "macos_keychain");
 #elif defined(_WIN32)
     CHECK(std::string(PlatformSecretStore::backendName()) == "windows_dpapi");
+#elif defined(__linux__)
+    // Jmeno zavisi na trezoru (dotaz na D-Bus); overuje ho tests/crypto_platform/linux s fake trezorem.
 #else
     CHECK(std::string(PlatformSecretStore::backendName()) == "unsupported");
 #endif
@@ -73,6 +82,9 @@ TEST_CASE("secret_store: neplatne vstupy jsou InvalidArgument na vsech platforma
 }
 
 TEST_CASE("secret_store: bez uloziste OS vse vraci Unsupported, nikdy soubor s tajemstvim") {
+#if defined(__linux__)
+    return;   // Linux ma uloziste (linux_keyring / linux_file), viz tests/crypto_platform/linux
+#endif
     if (supported()) return;
     platform_test::TempDir dir("pss-none");
     CHECK(PlatformSecretStore::loadOrCreateSecret("s", "a", dir.str()).error().code == ErrorCode::Unsupported);

@@ -40,7 +40,11 @@ def is_private_directory(path) -> bool:
 # ---- tajemstvi v ulozisti OS (S19 bod 18) ----
 
 def secret_backend() -> str:
-    """'macos_keychain', 'windows_dpapi' nebo 'unsupported'."""
+    """'macos_keychain', 'windows_dpapi', 'linux_keyring', 'linux_file' nebo 'unsupported'.
+
+    Linux: 'linux_keyring', kdyz je ted dostupny trezor Secret Service (nove tajemstvi pujde do nej),
+    jinak 'linux_file' (soubor 0600 v metadata_dir). Ulozene tajemstvi zustava tam, kde vzniklo.
+    """
     return ffi.string(lib.ap_platform_secret_backend()).decode("ascii")
 
 
@@ -66,31 +70,41 @@ def delete_secret(service: str, account: str, metadata_dir) -> None:
 
 # ---- klice zarizeni v ulozisti OS (S19 bod 17) ----
 
-def _key_options(service: str, metadata_dir, account: str | None, create: bool, use_hardware: bool) -> tuple:
+def _key_options(service: str, metadata_dir, account: str | None, create: bool, use_hardware: bool,
+                 allow_software_file: bool = True) -> tuple:
     return json_argument({"service": service, "metadata_dir": os.fspath(metadata_dir), "account": account,
-                          "create": bool(create), "use_hardware": bool(use_hardware)})
+                          "create": bool(create), "use_hardware": bool(use_hardware),
+                          "allow_software_file": bool(allow_software_file)})
 
 
 class PlatformDeviceKeys(DeviceKeys):
     """Klice zarizeni v ulozisti OS (Secure Enclave / Keychain, TPM / CNG). Pouzitelne vsude, kde DeviceKeys.
 
-    store_kind: jmeno uloziste ('macos_secure_enclave', 'macos_keychain', 'windows_tpm', 'windows_cng').
-    storage: skutecne uloziste ('enclave', 'tpm', 'keychain', 'file'); fallback_reason: proc ne cip ('' = nepresel).
+    store_kind: jmeno uloziste ('macos_secure_enclave', 'macos_keychain', 'windows_tpm', 'windows_cng',
+    'linux_keyring', 'linux_file').
+    storage: skutecne uloziste ('enclave', 'tpm', 'keychain', 'file', 'keyring'); fallback_reason: proc ne cip
+    nebo trezor ('' = nepresel).
     created: True, kdyz open() klice prave zalozil.
     """
 
     store_kind: str = ""
-    storage: str = ""            # "enclave" | "tpm" | "keychain" | "file" (skutecne uloziste)
+    storage: str = ""            # "enclave" | "tpm" | "keychain" | "file" | "keyring" (skutecne uloziste)
     fallback_reason: str = ""    # proc ne cip, kdyz open() presel na zalozni uloziste; "" = nepresel
     created: bool = False
 
     @classmethod
     def open(cls, service: str, metadata_dir, *, account: str | None = None, create: bool = True,
-             use_hardware: bool = True) -> "PlatformDeviceKeys":
-        """Otevre nebo zalozi klice. account None = odvozeny z metadata_dir. Linux: ApError (Unsupported)."""
+             use_hardware: bool = True, allow_software_file: bool = True) -> "PlatformDeviceKeys":
+        """Otevre nebo zalozi klice. account None = odvozeny z metadata_dir.
+
+        allow_software_file=False: na Linuxu bez trezoru ApError (Unsupported) misto souborove zalohy
+        'linux_file'; existujici profil 'linux_file' take Unsupported (nic se nesmaze). Systemy bez
+        uloziste OS: ApError (Unsupported).
+        """
         out = ffi.new("ap_device_keys**")
         info = ffi.new("ap_buffer*")
-        check(lib.ap_device_keys_open_platform(*_key_options(service, metadata_dir, account, create, use_hardware),
+        check(lib.ap_device_keys_open_platform(*_key_options(service, metadata_dir, account, create, use_hardware,
+                                                             allow_software_file),
                                                out, info))
         keys = cls(out[0])
         described = decode(json.loads(take(info).decode("utf-8")))

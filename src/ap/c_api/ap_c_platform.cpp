@@ -51,6 +51,12 @@ namespace ithaca::ap::c_api {
 
 Result<PlatformKeysOpened> openPlatformDeviceKeys(const std::string& service, std::string account,
                                                   const std::string& metadata_dir, bool create, bool use_hardware) {
+    return openPlatformDeviceKeys(service, std::move(account), metadata_dir, create, use_hardware, true);
+}
+
+Result<PlatformKeysOpened> openPlatformDeviceKeys(const std::string& service, std::string account,
+                                                  const std::string& metadata_dir, bool create, bool use_hardware,
+                                                  bool allow_software_file) {
     if (account.empty()) {
         Result<std::string> derived = crypto::PlatformDeviceKeys::profileIdFromDirectory(metadata_dir);
         if (!derived.ok()) return derived.error();
@@ -62,6 +68,7 @@ Result<PlatformKeysOpened> openPlatformDeviceKeys(const std::string& service, st
     options.metadata_dir = metadata_dir;
     options.create_if_missing = create;
     options.use_hardware = use_hardware;
+    options.allow_software_file = allow_software_file;
     Result<std::unique_ptr<crypto::PlatformDeviceKeys>> opened = crypto::PlatformDeviceKeys::open(options);
     if (!opened.ok()) return opened.error();
     PlatformKeysOpened out;

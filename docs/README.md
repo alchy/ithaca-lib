@@ -26,7 +26,7 @@ je v kořenovém [`../README.md`](../README.md).
 | [api/process.md](api/process.md) | `ithaca::process`: podproces, JSON Lines, jednorázová úloha v Pythonu, trvalý pracovní proces |
 | [api/workflow.md](api/workflow.md) | `ithaca::workflow`: modul kroku, registr kroků, stav z hlaviček artefaktů, relace, příkazová řádka kroku |
 | [api/crypto.md](api/crypto.md) | `ithaca::crypto` (jen s `ITHACA_LIB_WITH_AP`): obálka nad mbedTLS – SHA-256 (i po částech), HMAC-SHA1/256/512, HKDF, AEAD, X25519, P-256 (deterministický ECDSA, ECDH), náhoda, tajné bajty; Argon2id a BLAKE2b (referenční kód Argon2); port identity zařízení `DeviceKeys` |
-| [api/crypto_platform.md](api/crypto_platform.md) | `ithaca::crypto_platform` (jen s `ITHACA_LIB_WITH_AP`): klíče zařízení (`PlatformDeviceKeys`: Secure Enclave / klíčenka, TPM / CNG) a tajemství (`PlatformSecretStore`) v úložišti OS; Linux zatím `Unsupported` |
+| [api/crypto_platform.md](api/crypto_platform.md) | `ithaca::crypto_platform` (jen s `ITHACA_LIB_WITH_AP`): klíče zařízení (`PlatformDeviceKeys`: Secure Enclave / klíčenka, TPM / CNG, Linux Secret Service) a tajemství (`PlatformSecretStore`) v úložišti OS; Linux bez trezoru softwarová záloha v souboru profilu (`linux_file`) |
 | [api/net.md](api/net.md) | `ithaca::net` (jen s `ITHACA_LIB_WITH_AP`): sokety TCP nad Winsock a BSD sokety – spojení podle jména s mezí, neblokující čtení a zápis, čekání s budíkem, naslouchání |
 | [api/ap_codec.md](api/ap_codec.md) | `ithaca::ap_codec` (jen s `ITHACA_LIB_WITH_AP`): přísné deterministické CBOR, hex, UTF-8 |
 | [api/ap_events.md](api/ap_events.md) | `ithaca::ap_events`: deterministický log protokolu ap – katalog 93 událostí generovaný z `log-events.json`, kodér zprávy, zápis do `ithaca::log` |
@@ -232,7 +232,7 @@ co který ověřuje, říká stránka komponenty v `api/`. Výběr:
 | `test_third_party_rtmidi` | výčet MIDI portů (CoreMIDI / WinMM) |
 | `test_third_party_gui_window` | SDL3 + OpenGL 3.3 core (glad) + ImGui: skryté okno, písmo Inter, tři snímky; bez displeje se **přeskočí** (návratový kód 77) |
 | `test_crypto_*` | jen s `ITHACA_LIB_WITH_AP`: známé vektory (RFC, NIST) a negativní případy komponenty `crypto`, viz [api/crypto.md](api/crypto.md) |
-| `test_crypto_platform_*` | jen s `ITHACA_LIB_WITH_AP`: klíče a tajemství v úložišti OS (macOS klíčenka, Windows DPAPI / CNG; Linux ověřuje `Unsupported`), viz [api/crypto_platform.md](api/crypto_platform.md) |
+| `test_crypto_platform_*` | jen s `ITHACA_LIB_WITH_AP`: klíče a tajemství v úložišti OS (macOS klíčenka, Windows DPAPI / CNG; Linux přes falešný trezor a soubor, `test_crypto_platform_linux_*`), viz [api/crypto_platform.md](api/crypto_platform.md) |
 | `test_ap_codec_*`, `test_ap_events_*`, `test_ap_secure_*`, `test_ap_identity_*` | jen s `ITHACA_LIB_WITH_AP`: jádro protokolu ap proti zlatým vektorům `tests/fixtures/ap/` bajt po bajtu (CBOR, 93 událostí logu, Noise NK a NN, rámce, ověřovací rámec, otisky, obalení tajemství, seznam zařízení a 24 případů pravidel přijetí), viz stránky `api/ap_*.md` |
 | `test_ap_control_*` | řídicí spojení: kodek zpráv proti `messages.json`, 11 toků `ControlClient` × `ControlServer` proti `control-flows.json` (bajty zpráv a posloupnost logu), oprávnění, časové meze, nepoctivý relay; relace mezi zařízeními přes hloupou rouru (1 MiB oběma směry, odvolané zařízení, změněný a přehraný bajt, utnutí), viz [api/ap_control.md](api/ap_control.md) |
 | `test_net_*` | jen s `ITHACA_LIB_WITH_AP`: sokety TCP na `127.0.0.1`, viz [api/net.md](api/net.md) |

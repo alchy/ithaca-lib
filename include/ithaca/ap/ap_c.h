@@ -800,21 +800,23 @@ AP_API const char* ap_connect_failure_name(int32_t failure);
 // Podrobnosti a tvary JSON: docs/api/ap_c.md a docs/api/crypto_platform.md.
 
 // Klice zarizeni v ulozisti OS (crypto::PlatformDeviceKeys): macOS Secure Enclave / Keychain, Windows
-// TPM / CNG. options_json: {"service": jmeno sluzby (povinne), "metadata_dir": slozka profilu (povinna;
+// TPM / CNG, Linux Secret Service ("linux_keyring"), bez trezoru soubor profilu ("linux_file"). options_json: {"service": jmeno sluzby (povinne), "metadata_dir": slozka profilu (povinna;
 // zalozi se jen pro uzivatele), "account": id profilu (prazdne = odvozene z metadata_dir), "create":
-// bool (vychozi true), "use_hardware": bool (vychozi true)}. out_info_json (smi byt NULL):
-// {"store_kind": jmeno uloziste, "storage": "enclave"|"tpm"|"keychain"|"file", "fallback_reason": text
-// (proc ne cip, "" = bez zalozni cesty), "created": bool}. Linux a dalsi: AP_UNSUPPORTED (zadne softwarove klice).
+// bool (vychozi true), "use_hardware": bool (vychozi true), "allow_software_file": bool (vychozi true;
+// false = Linux bez trezoru i existujici profil "linux_file" vrati AP_UNSUPPORTED, nic se nesmaze)}. out_info_json (smi byt NULL):
+// {"store_kind": jmeno uloziste, "storage": "enclave"|"tpm"|"keychain"|"file"|"keyring", "fallback_reason":
+// text (proc ne cip nebo trezor, "" = bez zalozni cesty), "created": bool}. Linux bez trezoru: "linux_file"
+// (softwarove klice v souboru 0600, duvod ve fallback_reason). Jine systemy: AP_UNSUPPORTED.
 // Chyby: INVALID_ARGUMENT, NOT_FOUND (create = false a klice nejsou), BUSY (otevreno jinde), DEVICE
 // (znacka je, klic v OS chybi - nikdy nova identita), FORMAT (osirely klic bez znacky, poskozena
 // znacka), VERIFICATION_FAILED (cizi prava znacky, jine klice), UNSUPPORTED, IO.
 AP_API int32_t ap_device_keys_open_platform(const uint8_t* options_json, size_t options_size, ap_device_keys** out_keys,
                                             ap_buffer* out_info_json);
-// Smaze klice a znacku profilu (tytez volby; "create" a "use_hardware" se ignoruji). Nic smazat = AP_OK.
+// Smaze klice a znacku profilu (tytez volby; "create", "use_hardware" a "allow_software_file" se ignoruji). Nic smazat = AP_OK.
 AP_API int32_t ap_device_keys_delete_platform(const uint8_t* options_json, size_t options_size);
 
-// Tajemstvi v ulozisti OS (crypto::PlatformSecretStore): "macos_keychain", "windows_dpapi", jinde
-// "unsupported" (staticky retezec). metadata_dir je povinna vsude (Windows v ni drzi obalku DPAPI).
+// Tajemstvi v ulozisti OS (crypto::PlatformSecretStore): "macos_keychain", "windows_dpapi", Linux
+// "linux_keyring" (trezor je ted dostupny) nebo "linux_file", jinde "unsupported" (staticky retezec). metadata_dir je povinna vsude (Windows v ni drzi obalku DPAPI).
 AP_API const char* ap_platform_secret_backend(void);
 // Nacte tajemstvi, nebo zalozi nahodne o `size` bajtech (0 = 32, nejvys 4096). Chyby: INVALID_ARGUMENT,
 // FORMAT (ulozene ma jinou delku - neprepise se), BUSY (soubezny zapis), UNSUPPORTED, DEVICE, IO.

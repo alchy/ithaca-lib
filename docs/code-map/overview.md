@@ -58,8 +58,8 @@ flowchart LR
     n_core_tests["<b>core-tests</b><br/>7 souboru"]:::c51
     n_crypto["<b>crypto</b><br/>31 souboru"]:::c52
     n_crypto_tests["<b>crypto-tests</b><br/>12 souboru"]:::c53
-    n_crypto_platform["<b>crypto_platform</b><br/>9 souboru"]:::c54
-    n_crypto_platform_tests["<b>crypto_platform-tests</b><br/>5 souboru"]:::c55
+    n_crypto_platform["<b>crypto_platform</b><br/>18 souboru"]:::c54
+    n_crypto_platform_tests["<b>crypto_platform-tests</b><br/>8 souboru"]:::c55
     n_examples["<b>examples</b><br/>8 souboru"]:::c56
     n_gui["<b>gui</b><br/>25 souboru"]:::c57
     n_gui_python["<b>gui-python</b><br/>2 souboru"]:::c58
@@ -282,13 +282,13 @@ flowchart LR
     n_crypto -->|12| n_core
     n_crypto_tests -->|11| n_core
     n_crypto_tests -->|21| n_crypto
-    n_crypto_platform -->|4| n_core
-    n_crypto_platform -->|13| n_crypto
-    n_crypto_platform -->|3| n_io
+    n_crypto_platform -->|6| n_core
+    n_crypto_platform -->|19| n_crypto
+    n_crypto_platform -->|4| n_io
     n_crypto_platform -->|2| n_util
     n_crypto_platform_tests -->|1| n_crypto
-    n_crypto_platform_tests -->|6| n_crypto_platform
-    n_crypto_platform_tests -->|2| n_io
+    n_crypto_platform_tests -->|11| n_crypto_platform
+    n_crypto_platform_tests -->|4| n_io
     n_examples -->|2| n_ap_connection
     n_examples -->|1| n_ap_secure
     n_examples -->|1| n_ap_transport
@@ -586,8 +586,8 @@ flowchart LR
 | `core-tests` | 7 | [core-tests.md](core-tests.md) |
 | `crypto` | 31 | [crypto.md](crypto.md) |
 | `crypto-tests` | 12 | [crypto-tests.md](crypto-tests.md) |
-| `crypto_platform` | 9 | [crypto_platform.md](crypto_platform.md) |
-| `crypto_platform-tests` | 5 | [crypto_platform-tests.md](crypto_platform-tests.md) |
+| `crypto_platform` | 18 | [crypto_platform.md](crypto_platform.md) |
+| `crypto_platform-tests` | 8 | [crypto_platform-tests.md](crypto_platform-tests.md) |
 | `examples` | 8 | [examples.md](examples.md) |
 | `gui` | 25 | [gui.md](gui.md) |
 | `gui-python` | 2 | [gui-python.md](gui-python.md) |

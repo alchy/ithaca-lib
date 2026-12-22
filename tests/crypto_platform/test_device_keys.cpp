@@ -27,7 +27,15 @@ using crypto::PlatformDeviceKeys;
 
 namespace {
 
-bool supported() { return std::string(crypto::PlatformSecretStore::backendName()) != "unsupported"; }
+// Linux: skutecny trezor se v testech nepouziva; linuxove druhy overuje tests/crypto_platform/linux
+// (fake Secret Service, docasne slozky). Doplnek add/linux-keys.
+bool supported() {
+#if defined(__linux__)
+    return false;
+#else
+    return std::string(crypto::PlatformSecretStore::backendName()) != "unsupported";
+#endif
+}
 
 struct Fixture {
     platform_test::TempDir      dir{"pdk"};
@@ -98,6 +106,9 @@ TEST_CASE("platform_device_keys: neplatne volby a id profilu") {
 }
 
 TEST_CASE("platform_device_keys: bez uloziste OS Unsupported, nikdy softwarove klice (C-07)") {
+#if defined(__linux__)
+    return;   // Linux ma uloziste (linux_keyring / linux_file), viz tests/crypto_platform/linux
+#endif
     if (supported()) return;
     Fixture fixture;
     const auto opened = PlatformDeviceKeys::open(fixture.options);
@@ -109,6 +120,7 @@ TEST_CASE("platform_device_keys: jmena uloziste") {
     CHECK(std::string(crypto::deviceKeyStorageName(crypto::DeviceKeyStorage::Tpm)) == "tpm");
     CHECK(std::string(crypto::deviceKeyStorageName(crypto::DeviceKeyStorage::Keychain)) == "keychain");
     CHECK(std::string(crypto::deviceKeyStorageName(crypto::DeviceKeyStorage::File)) == "file");
+    CHECK(std::string(crypto::deviceKeyStorageName(crypto::DeviceKeyStorage::Keyring)) == "keyring");
 }
 
 TEST_CASE("platform_device_keys: zalozeni, podpis, dohoda a znovuotevreni; ve slozce jen znacka bez tajemstvi (C-07)") {

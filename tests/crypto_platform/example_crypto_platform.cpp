@@ -48,7 +48,7 @@ int main() {
         std::fprintf(stderr, "profil: %s\n", dir.message.c_str());
         return 1;
     }
-    // 2. Klice zarizeni v ulozisti OS (Secure Enclave / Keychain, TPM / CNG).
+    // 2. Klice zarizeni v ulozisti OS (Secure Enclave / Keychain, TPM / CNG, Linux: Secret Service / soubor).
     const Result<std::string> profile_id = crypto::PlatformDeviceKeys::profileIdFromDirectory(profile);
     if (!profile_id.ok()) return 1;
     crypto::PlatformDeviceKeys::Options options;
@@ -57,7 +57,7 @@ int main() {
     options.metadata_dir = profile;
     auto keys = crypto::PlatformDeviceKeys::open(options);
     if (!keys.ok()) {
-        if (keys.error().code == ErrorCode::Unsupported) return 0;   // Linux: uloziste OS zatim neni
+        if (keys.error().code == ErrorCode::Unsupported) return 0;   // system bez uloziste OS (mimo macOS, Windows, Linux)
         std::fprintf(stderr, "klice: %s\n", keys.error().message.c_str());
         return 1;
     }

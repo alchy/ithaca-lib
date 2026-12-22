@@ -113,5 +113,9 @@ struct PlatformKeysOpened {
 // crypto::PlatformDeviceKeys::open; prazdny `account` = profileIdFromDirectory(metadata_dir).
 Result<PlatformKeysOpened> openPlatformDeviceKeys(const std::string& service, std::string account,
                                                   const std::string& metadata_dir, bool create, bool use_hardware);
+// Totez s volbou allow_software_file (doplnek add/linux-keys; varianta vyse = true).
+Result<PlatformKeysOpened> openPlatformDeviceKeys(const std::string& service, std::string account,
+                                                  const std::string& metadata_dir, bool create, bool use_hardware,
+                                                  bool allow_software_file);
 
 }  // namespace ithaca::ap::c_api

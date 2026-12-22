@@ -164,9 +164,13 @@ flowchart LR
         n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c54
         n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c54
         n_src_crypto_platform_device_keys_cpp["device_keys.cpp"]:::c54
+        n_src_crypto_platform_linux_store_cpp["linux_store.cpp"]:::c54
         n_src_crypto_platform_os_store_h["os_store.h"]:::c54
         n_src_crypto_platform_os_store_macos_cpp["os_store_macos.cpp"]:::c54
         n_src_crypto_platform_os_store_windows_cpp["os_store_windows.cpp"]:::c54
+        n_src_crypto_platform_secret_file_posix_cpp["secret_file_posix.cpp"]:::c54
+        n_src_crypto_platform_secret_file_posix_h["secret_file_posix.h"]:::c54
+        n_src_crypto_platform_secret_service_h["secret_service.h"]:::c54
         n_src_crypto_platform_secret_store_cpp["secret_store.cpp"]:::c54
     end
     subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
@@ -292,12 +296,18 @@ flowchart LR
     n_src_crypto_p256_cpp --> n_include_ithaca_crypto_p256_h
     n_src_crypto_p256_cpp --> n_src_crypto_psa_support_h
     n_src_crypto_platform_device_keys_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_crypto_platform_linux_store_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_crypto_platform_linux_store_cpp --> n_include_ithaca_crypto_p256_h
+    n_src_crypto_platform_linux_store_cpp --> n_include_ithaca_crypto_random_h
     n_src_crypto_platform_os_store_h --> n_include_ithaca_crypto_p256_h
     n_src_crypto_platform_os_store_h --> n_include_ithaca_crypto_secret_bytes_h
     n_src_crypto_platform_os_store_macos_cpp --> n_include_ithaca_crypto_p256_h
     n_src_crypto_platform_os_store_macos_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_crypto_platform_os_store_windows_cpp --> n_include_ithaca_crypto_hash_h
     n_src_crypto_platform_os_store_windows_cpp --> n_include_ithaca_crypto_random_h
+    n_src_crypto_platform_secret_file_posix_cpp --> n_include_ithaca_crypto_random_h
+    n_src_crypto_platform_secret_file_posix_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_crypto_platform_secret_service_h --> n_include_ithaca_crypto_secret_bytes_h
     n_src_crypto_platform_secret_store_cpp --> n_include_ithaca_crypto_hash_h
     n_src_crypto_platform_secret_store_cpp --> n_include_ithaca_crypto_random_h
     n_src_crypto_psa_support_cpp --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
