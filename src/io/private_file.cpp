@@ -693,6 +693,8 @@ DWORD entryStillListed(HANDLE dir, const FILE_ID_128& id, bool& listed) {
     if (!GetFileInformationByHandleEx(dir, FileIdInfo, &own, sizeof(own))) return GetLastError();
     FILE_ID_DESCRIPTOR descriptor{};
     descriptor.dwSize = sizeof(descriptor);
+    // Id ze sve vlastni FileIdInfo se otevira jako ExtendedFileIdType (overeno na NTFS); u potomku z
+    // vypisu se uzke id otevira jako FileIdType (viz tightenChildren) - jiny zdroj id.
     descriptor.Type = ExtendedFileIdType;
     descriptor.ExtendedFileId = own.FileId;
     ScopedHandle fresh;

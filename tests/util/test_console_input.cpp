@@ -12,6 +12,7 @@
 #  include <windows.h>
 
 #  include <chrono>
+#  include <cstdlib>
 #  include <future>
 #  include <vector>
 #endif
@@ -89,6 +90,8 @@ constexpr DWORD kLineMode = ENABLE_LINE_INPUT | ENABLE_PROCESSED_INPUT;
 constexpr DWORD kShellMode = ENABLE_VIRTUAL_TERMINAL_INPUT;
 
 // Spusti cteni s mezi 5 s: kdyz visi, probudi ho stisky Enter a test selze (misto zaseknuti ctest).
+// Po vyprseni zustanou v procesove mezipameti cteni zbytky: nasledujici testy uz neplati. Kdyz
+// ani probouzeni nepomuze, proces skonci (abort), at ctest nevisi.
 template <typename Read>
 bool readGuarded(const OwnConsole& console, Read read) {
     std::future<void> done = std::async(std::launch::async, read);
@@ -96,7 +99,10 @@ bool readGuarded(const OwnConsole& console, Read read) {
         done.get();
         return true;
     }
-    while (done.wait_for(std::chrono::milliseconds(100)) != std::future_status::ready) console.type(L"\r");
+    for (int attempt = 0; done.wait_for(std::chrono::milliseconds(100)) != std::future_status::ready; ++attempt) {
+        if (attempt == 50) std::abort();
+        console.type(L"\r");
+    }
     done.get();
     return false;
 }

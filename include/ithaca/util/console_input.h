@@ -31,7 +31,7 @@ size_t readInput(uint8_t* out, size_t capacity) noexcept;
 // Windows i samotne "\r"). Do `line` se zapise nejvys max_bytes + 1 bajtu (zbytek radku se zahodi),
 // takze s line.reserve(max_bytes + 2) se `line` nerealokuje; delsi radek pozna volajici podle
 // line.size() > max_bytes (z konzole Windows i radek, ktery conhost oriznul na delku bufferu, 16382
-// znaku). Z roury a souboru plati i posledni radek bez konce radku (jako
+// znaku - pro max_bytes pod 49152). Z roury a souboru plati i posledni radek bez konce radku (jako
 // std::getline); z konzole Windows je selhani cteni uprostred radku false a Ctrl+Z na zacatku radku
 // konec vstupu. false = konec vstupu nebo chyba (line je prazdna a vynulovana). Z roury a souboru
 // se cte pres std::cin (cte dopredu, jeho mezipamet se nenuluje): tam readInputLine a readInput

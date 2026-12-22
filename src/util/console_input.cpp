@@ -74,7 +74,9 @@ bool fillFromConsoleLocked(HANDLE input) noexcept {
         g_pending.full = false;
         return false;
     }
-    g_pending.full = got == kUnitsPerRead;
+    // Podpis oriznuti conhostem v radkovem rezimu: plny buffer zakonceny "\r\n" (vlozeny text v
+    // rezimu shellu buffer take zaplni, ale radek tim neoriznul).
+    g_pending.full = got == kUnitsPerRead && units[got - 2] == L'\r' && units[got - 1] == L'\n';
     size_t end = 0;
     for (DWORD index = 0; index < got; ++index) {
         const wchar_t unit = units[index];
@@ -188,7 +190,7 @@ bool readConsoleLineLocked(HANDLE input, std::string& line, size_t max_bytes) {
                 }
                 wipe(g_pending.bytes, g_pending.begin);   // prectena cast (radek muze byt heslo)
                 dropTakenLocked();
-                if (overflow && line.size() <= max_bytes) line.resize(max_bytes + 1, '\0');
+                if (overflow && line.size() <= max_bytes && max_bytes < kUnitsPerRead * 3) line.resize(max_bytes + 1, '\0');
                 return true;
             }
             if (line.size() <= max_bytes) line.push_back(byte);   // nejvys max_bytes + 1

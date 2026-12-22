@@ -151,20 +151,24 @@ TEST_CASE("private_directory: zprisneni existujici slozky necha soukrome soubory
 TEST_CASE("private_directory: soubory mizejici behem zprisneni (soubezny zapis .tmp) nezpusobi chybu") {
     // Potomek, ktery zmizi mezi vypisem a otevrenim, se preskoci (na Windows po overeni novym
     // vypisem slozky). Kazde kolo ma novou nesoukromou slozku, aby se potomci opravdu prochazeli.
+    // Smysl ma jen na Windows (POSIX potomky neprochazi); jinde jen overi, ze zapis nevadi.
     test_support::TempDir dir("private-dir-vanishing");
     for (int round = 0; round < 30; ++round) {
         const std::filesystem::path target = dir.path / ("profile-" + std::to_string(round));
         std::filesystem::create_directories(target);
         for (int index = 0; index < 20; ++index) std::ofstream(target / ("keep-" + std::to_string(index))) << "x";
         std::atomic<bool> stop{false};
+        std::atomic<bool> started{false};
         std::thread       churn([&] {
             for (int index = 0; !stop.load(); ++index) {
+                if (index == 8) started.store(true);   // par souboru uz probehlo: zprisneni s nimi soupe
                 const std::filesystem::path temp = target / ("w-" + std::to_string(index % 64) + ".tmp");
                 std::ofstream(temp) << "data";
                 std::error_code ignored;
                 std::filesystem::remove(temp, ignored);
             }
         });
+        while (!started.load()) std::this_thread::yield();
         const Status status = io::ensurePrivateDirectory(target.string());
         stop.store(true);
         churn.join();
