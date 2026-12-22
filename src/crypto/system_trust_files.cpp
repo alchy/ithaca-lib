@@ -99,6 +99,7 @@ Result<std::shared_ptr<const TlsTrust::Root>> systemRoots() {
     auto        root = std::make_shared<TlsTrust::Root>();
     std::string source;
     bool        usable = false;
+    bool        all_disabled = false;   // Android: slozka CA nalezena, ale uzivatel vypnul vsechny
     {
         PsaSession session;
         if (!session.ok()) return session.error();
@@ -120,8 +121,10 @@ Result<std::shared_ptr<const TlsTrust::Root>> systemRoots() {
             // Prazdna nebo necitelna slozka APEX predava slovo dalsi slozce, jako v Conscrypt.
             const std::string removed = removedDirectory();
             for (const char* candidate : kBundleDirectories) {
-                if (addCaDirectory(root->chain, candidate, removed).parsed != 0) {
+                const CaDirectoryCount count = addCaDirectory(root->chain, candidate, removed);
+                if (count.parsed != 0) {
                     source = candidate;
+                    all_disabled = count.added == 0;
                     break;
                 }
             }
@@ -143,6 +146,9 @@ Result<std::shared_ptr<const TlsTrust::Root>> systemRoots() {
         }
         // Prazdny seznam mbedTLS ma verzi 0 (zadny rozebrany certifikat).
         usable = root->chain.version != 0;
+    }
+    if (!usable && all_disabled) {
+        return makeError(ErrorCode::NotFound, "all system CAs (" + source + ") are disabled in Android settings");
     }
     if (!usable) {
         return makeError(ErrorCode::NotFound,

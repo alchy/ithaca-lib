@@ -10,6 +10,7 @@
 #include "tls_internal.h"
 
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -47,7 +48,9 @@ bool sameDer(const mbedtls_x509_crt& a, const mbedtls_x509_crt& b) {
     return a.raw.len == b.raw.len && std::memcmp(a.raw.p, b.raw.p, a.raw.len) == 0;
 }
 
-// Je certifikat vypnuty? Hleda <hash>.0, <hash>.1 ... ve slozce `removed`, dokud soubor existuje.
+// Je certifikat vypnuty? Hleda <hash>.0, <hash>.1 ... ve slozce `removed`, dokud soubor existuje
+// (mezera v cislovani = konec, necitelny soubor se preskoci - jako Conscrypt). <hash> se bere ze jmena
+// souboru ve slozce systemu, ne z predmetu certifikatu: tam je jmeno podle predmetu uz z konstrukce.
 bool isRemoved(const mbedtls_x509_crt& certificate, const std::string& file_name, const std::string& removed) {
     if (removed.empty()) return false;
     const size_t dot = file_name.rfind('.');
@@ -69,14 +72,15 @@ bool isRemoved(const mbedtls_x509_crt& certificate, const std::string& file_name
 
 CaDirectoryCount addCaDirectory(mbedtls_x509_crt& chain, const std::string& directory, const std::string& removed) {
     CaDirectoryCount count;
-    DIR* handle = opendir(directory.c_str());
-    if (handle == nullptr) return count;
     std::vector<std::string> names;
-    while (const dirent* entry = readdir(handle)) {
-        if (entry->d_name[0] == '.') continue;
-        names.emplace_back(entry->d_name);
+    {
+        const std::unique_ptr<DIR, int (*)(DIR*)> handle(opendir(directory.c_str()), &closedir);
+        if (handle == nullptr) return count;
+        while (const dirent* entry = readdir(handle.get())) {
+            if (entry->d_name[0] == '.') continue;
+            names.emplace_back(entry->d_name);
+        }
     }
-    closedir(handle);
 
     for (const std::string& name : names) {
         const std::string path = directory + "/" + name;

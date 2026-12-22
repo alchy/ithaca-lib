@@ -34,6 +34,11 @@ na Androidu selhaly (bezpecne, ale nefunkcne).
   kvuli auditu) 145/144 a zadne AVC pro misc_user_data_file -> politika cteni povoluje. Vsech 145 CA
   mbedTLS precte. Pak CA znovu zapnuta, emulator zastaven.
 
+- Opus re-check Q2 (8245cd6): merge-ready po opravach -> opraveno: test Linux preskoci jen bez souboru
+  svazku, podpripady mezera v cislovani a necitelny <hash>.0 (obe mutace chyceny), chyba "vsechny CA
+  vypnute", unique_ptr pro DIR, komentar k hashi. Po opravach znovu: macOS ctest 194/194, Linux kontejner
+  2/2, Android emulator 2/2.
+
 ## Otevrene
-1. Opus re-check zmeny Q2, pak ithaca main fast-forward (koordinator) a vetev bumpu v novem repu.
+1. ithaca main fast-forward (koordinator), pak vetev bumpu v novem repu.
 2. Varianta B (JNI X509TrustManagerExtensions) = backlog v1.1 (#253).

@@ -166,7 +166,7 @@ a volající počká na soketu.
   se bajty, samotná shoda jména nestačí). Aplikace tu složku smí číst (ověřeno na Androidu 15:
   skupina `everybody`, SELinux `untrusted_app`). Nečitelná nebo chybějící složka znamená, že
   vypnuté nic není. Protože se CA pamatují do konce procesu, vypnutí CA za běhu aplikace platí až
-  po jejím restartu (Java to pozná hned).
+  po jejím restartu (Java seznam kontroluje při každém hledání CA).
 
   Známé odchylky od Javy (`javax.net.ssl` na Androidu):
   - Vypnutí CA v Nastavení se projeví až po restartu aplikace (viz výše).

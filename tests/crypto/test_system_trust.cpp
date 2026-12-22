@@ -150,8 +150,10 @@ TEST_CASE("system trust: Android najde slozku CA systemu") {
 // Linux: vychozi cesty distribuci. Bez balicku ca-certificates (napr. holy kontejner) se pripad
 // jen ohlasi a preskoci - to neni chyba knihovny.
 TEST_CASE("system trust: Linux najde svazek CA distribuce (kdyz je nainstalovany)") {
+    // Jen soubory svazku: holy obraz s openssl bez ca-certificates ma prazdnou slozku /etc/ssl/certs.
     const char* const bundles[] = {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
-                                   "/etc/ssl/cert.pem", "/etc/ssl/certs"};
+                                   "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "/etc/ssl/ca-bundle.pem",
+                                   "/var/lib/ca-certificates/ca-bundle.pem", "/etc/ssl/cert.pem"};
     bool installed = false;
     for (const char* path : bundles) {
         std::error_code ignored;

@@ -175,6 +175,19 @@ TEST_CASE("addCaDirectory: CA vypnuta uzivatelem se vynecha (shoda obsahu, ne je
         CHECK_FALSE(loaded.has_test_root);
         CHECK(loaded.has_other_root);
     }
+    SUBCASE("mezera v cislovani: jen <hash>.1 bez <hash>.0 se nehleda (jako Conscrypt)") {
+        Fixture::write(fixture.removed() + "/aaaaaaaa.1", kTestRootPem);
+        const Loaded loaded = load(fixture.system(), fixture.removed());
+        CHECK(loaded.count.added == 2);
+        CHECK(loaded.has_test_root);
+    }
+    SUBCASE("necitelny <hash>.0 se preskoci a hleda se dal (<hash>.1)") {
+        Fixture::write(fixture.removed() + "/aaaaaaaa.0", "neni certifikat\n");
+        Fixture::write(fixture.removed() + "/aaaaaaaa.1", kTestRootPem);
+        const Loaded loaded = load(fixture.system(), fixture.removed());
+        CHECK(loaded.count.added == 1);
+        CHECK_FALSE(loaded.has_test_root);
+    }
     SUBCASE("vsechny CA vypnute: rozebrane 2, pridane 0") {
         Fixture::write(fixture.removed() + "/aaaaaaaa.0", kTestRootPem);
         Fixture::write(fixture.removed() + "/bbbbbbbb.0", kOtherRootPem);

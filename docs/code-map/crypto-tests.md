@@ -197,7 +197,7 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/crypto/crypto_test_util.h` | Pomocnici testu crypto: prevod hex <-> bajty a text -> bajty pro zname vektory. | crypto | – | `fromHex()`, `toHex()`, `bytesOf()` |
 | `tests/crypto/example_crypto.cpp` | Prekladany priklad ze stranky docs/api/crypto.md: obaleni tajemstvi pro zarizeni a podpis. | crypto, core | – | `bytesOf()`, `crypto::ByteView()`, `Wrapped`, `wrapFor()`, `unwrap()` |
-| `tests/crypto/internal_ca_directory.cpp` | Test vnitrni funkce addCaDirectory: slozka CA ve tvaru Androidu a vynechani CA vypnutych uzivatelem (cacerts-removed). | crypto, core | – | `Fixture`, `write()`, `Loaded`, `chainHas()`, `load()` |
+| `tests/crypto/internal_ca_directory.cpp` | Test vnitrni funkce addCaDirectory: slozka CA ve tvaru Androidu a vynechani CA vypnutych uzivatelem (cacerts-removed). | crypto | – | `Fixture`, `write()`, `Loaded`, `chainHas()`, `load()` |
 | `tests/crypto/test_aead.cpp` | Test AEAD: ChaCha20-Poly1305 (RFC 8439), AES-256-GCM (vektory NIST / McGrew-Viega), pozmenena data. | crypto, core | – | – |
 | `tests/crypto/test_argon2.cpp` | Test Argon2id: oficialni vektor RFC 9106, kap. 5.3 (tajemstvi, pridruzena data, 4 drahy), shoda argon2id a argon2idWithSecret, meze parametru. | crypto, core | – | `filled()`, `crypto::SecretBytes()`, `salt()`, `associated_data()` |
 | `tests/crypto/test_blake2b.cpp` | Test BLAKE2b: vektor RFC 7693 (priloha A) a samotest RFC 7693 (priloha E: bez klice i s klicem, delky 20-64 B), negativni pripady. | crypto, core | – | `selftestSequence()`, `out()`, `long_key()`, `max_key()` |
