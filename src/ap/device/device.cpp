@@ -1697,7 +1697,11 @@ Status Device::revoke(const control::DeviceId& device_id) {
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
         core.statuses.erase(device_id);
-        if (!new_signed.empty()) {
+        // Soubeh vlakno prikazu vs. disconnect z jineho vlakna (napr. pri vypinani; na toto vlakno neceka):
+        // skoncilo-li spojeni, seznam se tu nezapise - profil uz muze byt mazany. Nic se neztrati:
+        // seznam uz ulozilo vlakno sluzby z udalosti DeviceListChanged (dobehne pred navratem
+        // disconnect). Relace odvolaneho zarizeni se zavrou i tak.
+        if (!new_signed.empty() && core.connection == link) {
             core.storeListLocked(new_signed, work);
         }
         // I kdyz vlakno sluzby uz stihlo novy seznam ulozit driv, pockame zde na uzavreni vsech relaci odvolaneho zarizeni.
