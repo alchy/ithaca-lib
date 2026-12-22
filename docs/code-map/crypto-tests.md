@@ -17,7 +17,7 @@ flowchart LR
         n_tests_crypto_test_p256_cpp["<b>test_p256.cpp</b><br/>compressed()<br/>r_small()"]:::c53
         n_tests_crypto_test_secret_bytes_cpp["<b>test_secret_bytes.cpp</b><br/>zeros()<br/>secret()<br/>target()<br/>large()"]:::c53
         n_tests_crypto_test_sha256_stream_cpp["<b>test_sha256_stream.cpp</b><br/>streamHex()<br/>toHex()<br/>data()<br/>moved()"]:::c53
-        n_tests_crypto_test_system_trust_cpp["<b>test_system_trust.cpp</b><br/>SilentStream<br/>createWithSystemTrust()<br/>okStatus()<br/>makeTempDirectory()<br/>buffer()<br/>ScopedEnvironment<br/>no_file()"]:::c53
+        n_tests_crypto_test_system_trust_cpp["<b>test_system_trust.cpp</b><br/>SilentStream<br/>createWithSystemTrust()<br/>okStatus()<br/>TempDirectory<br/>ScopedEnvironment<br/>no_file()<br/>no_directory()"]:::c53
         n_tests_crypto_test_x25519_cpp["<b>test_x25519.cpp</b>"]:::c53
     end
     subgraph n_sg_core["core"]
@@ -201,5 +201,5 @@ flowchart LR
 | `tests/crypto/test_p256.cpp` | Test P-256: deterministicky ECDSA (RFC 6979 A.2.5), ECDH (RFC 5903), validace bodu, negativni pripady. | crypto, core | – | `compressed()`, `r_small()` |
 | `tests/crypto/test_secret_bytes.cpp` | Test SecretBytes (vznik, kopie, presun), secureZero, constantTimeEqual a nahody. | crypto, core | – | `zeros()`, `secret()`, `target()`, `large()` |
 | `tests/crypto/test_sha256_stream.cpp` | Test Sha256Stream: shoda s sha256() pri libovolnem deleni dat (FIPS 180-4 vektory), dvojity finish, reset a presun. | crypto, core | – | `streamHex()`, `toHex()`, `data()`, `moved()` |
-| `tests/crypto/test_system_trust.cpp` | Test uloziste duvery systemu pro TLS: uloziste existuje, soubory CA ve tvaru Androidu, cteni slozky z SSL_CERT_DIR. | crypto, core | – | `SilentStream`, `createWithSystemTrust()`, `okStatus()`, `makeTempDirectory()`, `buffer()`, `ScopedEnvironment`, `no_file()` |
+| `tests/crypto/test_system_trust.cpp` | Test uloziste duvery systemu pro TLS: soubory CA ve tvaru Androidu, cteni slozky z SSL_CERT_DIR, na Androidu slozka CA systemu. | crypto, core | – | `SilentStream`, `createWithSystemTrust()`, `okStatus()`, `TempDirectory`, `ScopedEnvironment`, `no_file()`, `no_directory()` |
 | `tests/crypto/test_x25519.cpp` | Test X25519: vektory RFC 7748, nahodne pary, odmitnuti bodu maleho radu a kratkych vstupu. | crypto, core | – | – |

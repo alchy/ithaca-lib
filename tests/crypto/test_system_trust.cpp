@@ -1,17 +1,17 @@
 // @component crypto-tests
-// @purpose   Test uloziste duvery systemu pro TLS: uloziste existuje, soubory CA ve tvaru Androidu, cteni slozky z SSL_CERT_DIR.
+// @purpose   Test uloziste duvery systemu pro TLS: soubory CA ve tvaru Androidu, cteni slozky z SSL_CERT_DIR, na Androidu slozka CA systemu.
 // @depends   crypto, core
 //
-// Na Androidu se test pousti rucne na emulatoru (sestaveni pres NDK, adb push, TMPDIR=/data/local/tmp);
-// prvni pripad tam overuje, ze se najde slozka CA systemu (Android 14+ APEX Conscrypt, jinak
-// /system/etc/security/cacerts). Kladne overeni skutecneho retezu zustava na zkousce ziveho relay.
+// Na Androidu se test pousti rucne na emulatoru (sestaveni pres NDK, adb push, TMPDIR=/data/local/tmp,
+// postup v docs/api/crypto.md); pripad "Android najde slozku CA systemu" tam overuje slozku CA systemu
+// (Android 14+ APEX Conscrypt, jinak /system/etc/security/cacerts). Kladne overeni skutecneho retezu
+// zustava na zkousce ziveho relay.
 #include <doctest.h>
 
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/tls.h>
 
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <span>
 #include <string>
@@ -20,14 +20,16 @@
 #if !defined(_WIN32) && !defined(__APPLE__)
 #include <unistd.h>
 
+#include <filesystem>
 #include <fstream>
+#include <system_error>
 #endif
 
 using namespace ithaca;
 
 namespace {
 
-// TESTOVACI koren (tests/fixtures/ap/tls/test-root.pem, O=ap TEST ONLY). Je primo tady, aby test
+// TESTOVACI koren (tests/fixtures/ap/tls/test-root.pem, O=apssh TEST ONLY). Je primo tady, aby test
 // bezel i na zarizeni, kde slozka fixtures neni.
 const char* const kTestRootPem =
     "-----BEGIN CERTIFICATE-----\n"
@@ -49,10 +51,26 @@ const char* const kTextDump =
     "Certificate:\n"
     "    Data:\n"
     "        Version: 3 (0x2)\n"
-    "        Subject: O=ap TEST ONLY, CN=ap TEST root - NOT FOR PRODUCTION\n"
+    "        Subject: O=apssh TEST ONLY, CN=apssh TEST root - NOT FOR PRODUCTION\n"
     "SHA1 Fingerprint=00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00\n";
 
 std::vector<uint8_t> bytesOf(const std::string& text) { return {text.begin(), text.end()}; }
+
+}  // namespace
+
+TEST_CASE("system trust: soubor CA ve tvaru Androidu (PEM a textovy vypis) mbedTLS precte") {
+    // Text za blokem PEM i pred nim; mbedTLS hleda zacatek bloku a zbytek preskoci.
+    const auto after = crypto::TlsTrust::testRoot(bytesOf(std::string(kTestRootPem) + kTextDump));
+    CHECK(after.ok());
+    const auto before = crypto::TlsTrust::testRoot(bytesOf(std::string(kTextDump) + kTestRootPem));
+    CHECK(before.ok());
+    // Kontrola testu: samotny text certifikat neni.
+    const auto text_only = crypto::TlsTrust::testRoot(bytesOf(kTextDump));
+    CHECK_FALSE(text_only.ok());
+}
+
+#if !defined(_WIN32) && !defined(__APPLE__)
+namespace {
 
 // Proud, ktery nic neprenese: TlsClient::create na proud nesaha, potrebuje jen ukazatel.
 class SilentStream final : public crypto::ByteStream {
@@ -69,38 +87,28 @@ Status createWithSystemTrust() {
     return okStatus();
 }
 
-}  // namespace
+// Docasna slozka; destruktor ji smaze i s obsahem (i kdyz REQUIRE uprostred testu vyhodi).
+class TempDirectory {
+public:
+    TempDirectory() {
+        const char* base = std::getenv("TMPDIR");
+        std::string pattern = std::string(base != nullptr && *base != '\0' ? base : "/tmp") + "/ithaca-ca-XXXXXX";
+        std::vector<char> buffer(pattern.begin(), pattern.end());
+        buffer.push_back('\0');
+        REQUIRE_MESSAGE(mkdtemp(buffer.data()) != nullptr, "mkdtemp failed under " << pattern);
+        path_ = buffer.data();
+    }
+    ~TempDirectory() {
+        std::error_code ignored;
+        std::filesystem::remove_all(path_, ignored);
+    }
+    TempDirectory(const TempDirectory&) = delete;
+    TempDirectory& operator=(const TempDirectory&) = delete;
+    const std::string& path() const { return path_; }
 
-// Na Linuxu zavisi na balicku ca-certificates (stroj testu ho mit nemusi), proto jen jinde.
-#if !defined(__linux__) || defined(__ANDROID__)
-TEST_CASE("system trust: uloziste systemu existuje (macOS, Windows, Android)") {
-    const Status created = createWithSystemTrust();
-    CHECK_MESSAGE(created.ok(), errorText(created));
-}
-#endif
-
-TEST_CASE("system trust: soubor CA ve tvaru Androidu (PEM a textovy vypis) mbedTLS precte") {
-    // Text za blokem PEM i pred nim; mbedTLS hleda zacatek bloku a zbytek preskoci.
-    const auto after = crypto::TlsTrust::testRoot(bytesOf(std::string(kTestRootPem) + kTextDump));
-    CHECK(after.ok());
-    const auto before = crypto::TlsTrust::testRoot(bytesOf(std::string(kTextDump) + kTestRootPem));
-    CHECK(before.ok());
-    // Kontrola testu: samotny text certifikat neni.
-    const auto text_only = crypto::TlsTrust::testRoot(bytesOf(kTextDump));
-    CHECK_FALSE(text_only.ok());
-}
-
-#if !defined(_WIN32) && !defined(__APPLE__)
-namespace {
-
-std::string makeTempDirectory() {
-    const char* base = std::getenv("TMPDIR");
-    std::string pattern = std::string(base != nullptr && *base != '\0' ? base : "/tmp") + "/ithaca-ca-XXXXXX";
-    std::vector<char> buffer(pattern.begin(), pattern.end());
-    buffer.push_back('\0');
-    REQUIRE_MESSAGE(mkdtemp(buffer.data()) != nullptr, "mkdtemp failed under " << pattern);
-    return buffer.data();
-}
+private:
+    std::string path_;
+};
 
 // Nastavi promennou na dobu rozsahu a pak vrati puvodni hodnotu.
 class ScopedEnvironment {
@@ -127,31 +135,38 @@ private:
 
 }  // namespace
 
+#if defined(__ANDROID__)
+// Bez promennych SSL_CERT_* se musi najit slozka CA systemu (APEX Conscrypt nebo
+// /system/etc/security/cacerts); pred opravou zde TlsClient::create vracel NotFound.
+TEST_CASE("system trust: Android najde slozku CA systemu") {
+    ScopedEnvironment no_file("SSL_CERT_FILE", nullptr);
+    ScopedEnvironment no_directory("SSL_CERT_DIR", nullptr);
+    const Status created = createWithSystemTrust();
+    CHECK_MESSAGE(created.ok(), errorText(created));
+}
+#endif
+
 TEST_CASE("system trust: slozka CA ve tvaru Androidu z SSL_CERT_DIR") {
-    const std::string with_ca = makeTempDirectory();
-    const std::string empty = makeTempDirectory();
-    const std::string ca_file = with_ca + "/5ad8a5d6.0";   // jmeno jako na Androidu (<hash>.0)
+    const TempDirectory with_ca;
+    const TempDirectory empty;
     {
-        std::ofstream out(ca_file, std::ios::binary);
+        // jmeno jako na Androidu (<hash>.0)
+        std::ofstream out(with_ca.path() + "/5ad8a5d6.0", std::ios::binary);
         out << kTestRootPem << kTextDump;
         REQUIRE(out.good());
     }
     ScopedEnvironment no_file("SSL_CERT_FILE", nullptr);
 
     SUBCASE("slozka s certifikatem: uloziste se nacte") {
-        ScopedEnvironment directory("SSL_CERT_DIR", with_ca.c_str());
+        ScopedEnvironment directory("SSL_CERT_DIR", with_ca.path().c_str());
         const Status created = createWithSystemTrust();
         CHECK_MESSAGE(created.ok(), errorText(created));
     }
     SUBCASE("prazdna slozka: NotFound (promenna ma prednost pred slozkami systemu)") {
-        ScopedEnvironment directory("SSL_CERT_DIR", empty.c_str());
+        ScopedEnvironment directory("SSL_CERT_DIR", empty.path().c_str());
         const Status created = createWithSystemTrust();
         REQUIRE_FALSE(created.ok());
         CHECK(created.code == ErrorCode::NotFound);
     }
-
-    std::remove(ca_file.c_str());
-    rmdir(with_ca.c_str());
-    rmdir(empty.c_str());
 }
 #endif

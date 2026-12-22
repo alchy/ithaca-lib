@@ -1,5 +1,6 @@
 # Testy komponenty crypto (cil ithaca::crypto): kazdy test_*.cpp -> ctest test_crypto_<x>.
-# Zname vektory z RFC a NIST, negativni pripady; nic se necte ani nepise na disk.
+# Zname vektory z RFC a NIST, negativni pripady; na disk pise jen test_crypto_system_trust (docasna
+# slozka v TMPDIR, na Linuxu a Androidu).
 if(ITHACA_LIB_WITH_AP)
     ithaca_add_tests(crypto "${CMAKE_CURRENT_SOURCE_DIR}" ithaca::crypto)
 

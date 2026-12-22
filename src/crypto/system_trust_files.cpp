@@ -13,8 +13,10 @@
 //      plati jen APEX, stejne jako v Conscrypt (TrustedCertificateStore), aby se nevratily CA, ktere
 //      aktualizace odebrala. Soubor v nich je PEM s textovym vypisem certifikatu; mbedTLS text mimo
 //      blok PEM preskoci.
-//      Uzivatelske zmeny (pridane a vypnute CA v /data/misc/...) se nectou: pridane CA aplikace
-//      od Androidu 7 ve vychozim stavu stejne neveri a slozku vypnutych CA aplikace precist nesmi.
+//      Na rozdil od Conscrypt se nekontroluje uroven API (APEX plati, kdykoli z ni jde cist).
+//      Uzivatelske zmeny (pridane a vypnute CA v /data/misc/...) nejsou implementovane: pridanym CA
+//      aplikace od Androidu 7 ve vychozim stavu neveri ani v Jave; CA vypnuta uzivatelem v Nastaveni
+//      ale zustava duveryhodna (znama odchylka, docs/api/crypto.md).
 // Certifikaty, ktere mbedTLS neumi precist (jiny algoritmus), se preskoci. Vysledek se pamatuje
 // po dobu procesu pro kazdou dvojici hodnot promennych zvlast.
 #include "psa_support.h"
@@ -34,7 +36,6 @@ namespace {
 
 #if defined(__ANDROID__)
 // Android nema svazek v jednom souboru, jen slozky s jednim certifikatem na soubor (<hash>.0).
-const char* const kBundleFiles[] = {nullptr};
 const char* const kBundleDirectories[] = {
     "/apex/com.android.conscrypt/cacerts",   // Android 14+ (modul Conscrypt, aktualizuje se mimo system)
     "/system/etc/security/cacerts",          // Android 13 a starsi
@@ -106,17 +107,22 @@ Result<std::shared_ptr<const TlsTrust::Root>> systemRoots() {
                 start = end + 1;
             }
         } else {
+#if !defined(__ANDROID__)
             for (const char* candidate : kBundleFiles) {
-                if (candidate != nullptr && addFile(root->chain, candidate)) {
+                if (addFile(root->chain, candidate)) {
                     source = candidate;
                     break;
                 }
             }
-            // Slozka plati, jen kdyz z ni prisel aspon jeden certifikat (prazdna nebo necitelna
-            // slozka APEX na Androidu predava slovo dalsi slozce, jako v Conscrypt).
+#endif
+            // Slozka plati, kdyz z ni prisel aspon jeden certifikat - i kdyz cteni slozky skoncilo
+            // chybou v pulce (napr. EACCES u jednoho souboru). Jinak by se pridala dalsi slozka a na
+            // Androidu se tak smichaly APEX a stara slozka systemu. Prazdna nebo necitelna slozka
+            // APEX predava slovo dalsi slozce, jako v Conscrypt.
             for (const char* candidate : kBundleDirectories) {
                 if (!source.empty()) break;
-                if (addDirectory(root->chain, candidate) && root->chain.version != 0) source = candidate;
+                (void)addDirectory(root->chain, candidate);
+                if (root->chain.version != 0) source = candidate;
             }
         }
         // Prazdny seznam mbedTLS ma verzi 0 (zadny rozebrany certifikat).
