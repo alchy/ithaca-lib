@@ -3,22 +3,13 @@
 // @depends   -
 #include <doctest.h>
 
+#include "control_client_test_access.h"
 #include "control_test_relay.h"
 
 #include <string>
 #include <vector>
 
 using namespace control_test;
-
-namespace ithaca::ap::control {
-// Pristup testu (friend ControlClient): oznameni primo do klienta, jako by ho poslal relay, ktery
-// gating verze nedodrzi (ControlServer by ho spojeni verze 2 neposlal).
-struct ControlClientTestAccess {
-    static void notification(ControlClient& client, const Notification& notification, uint64_t now_ms) {
-        client.handleNotification(notification, now_ms);
-    }
-};
-}  // namespace ithaca::ap::control
 
 namespace {
 
@@ -143,6 +134,12 @@ TEST_CASE("ap_control v3: protejsek verze 2 - box ani contact_account_reset se n
         REQUIRE(pc.last<InviteResultReceived>() != nullptr);
         CHECK_FALSE(pc.last<InviteResultReceived>()->box.has_value());
         CHECK(pc.last<ContactAccountResetReceived>() == nullptr);
+
+        ControlClientTestAccess::statusResult(*pc.client, kHandle, InviteStatusResult{InviteOutcome::Done, 0, box},
+                                              s.relay.now_ms);
+        s.relay.pump();
+        REQUIRE(pc.last<InviteStatusReceived>() != nullptr);
+        CHECK_FALSE(pc.last<InviteStatusReceived>()->box.has_value());
     }
     SUBCASE("klient verze 3, relay verze 2") {
         Scenario s(kV3, kV2);

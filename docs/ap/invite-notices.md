@@ -61,10 +61,19 @@ Přehled zpráv: [`../protocols/ap-messages.md`](../protocols/ap-messages.md), k
 | `ControlConnection`, `Device` | `Status completeInvite(const control::InviteHandle& handle, control::ByteView box)` | stejné typy událostí v `Device::Event`, jména `invite_result_received` / `invite_status_received` |
 | C API (od `AP_API_VERSION` 10500) | `ap_device_invite_done_box(device, handle, 8, box, size)` | událost `invite_result_received` / `invite_status_received` s polem `"box"` (hex) |
 | Python | `Device.invite_done(handle, box=b"…")` | událost `invite_result_received` / `invite_status_received`, `event.box` (`bytes`); chybí-li, `event.get("box")` je `None` |
+| relay (`ControlServer`) | `InviteDoneCmd::box` | `notify(InviteResult{…, box})`, `CommandResult::invite_box` u `invite_status` |
+
+Kterou variantu volat: s vyjednanou verzí 3 a boxem `completeInvite(handle, box)` /
+`ap_device_invite_done_box` / `invite_done(handle, box=…)`; bez boxu (nebo na verzi 2) dosavadní
+`completeInvite(handle)` / `ap_device_invite_done`. Záložní dotaz je `queryInviteStatus(handle)` /
+`ap_device_invite_status(device, handle, 8)` / `invite_status(handle)`; všechny jen odešlou
+požadavek a vrátí chybu odeslání, odpověď přijde jako událost (verzi 3 nepotřebují).
 
 Typy: `InviteHandle` = `std::array<uint8_t, 8>`, `ByteView` = `std::span<const uint8_t>`, `box` v
 událostech = `std::optional<std::vector<uint8_t>>`, `user_id` = `std::string` (`"u_"` + 32 hex).
-Hodnoty `outcome`: `pending` (jen `invite_status`), `done`, `rejected`, `expired`.
+Hodnoty `outcome`: `pending` (jen `invite_status`), `done`, `rejected`, `expired`; v C++
+`control::InviteOutcome` (`Pending`, `Done`, `Rejected`, `Expired`), v C API a Pythonu text.
+`expires_in` = `uint32_t` sekund (jen u `pending`). `handle` v JSON = hex, 16 znaků.
 
 ### Příjemce: výsledek bez boxu
 
@@ -74,7 +83,7 @@ Hodnoty `outcome`: `pending` (jen `invite_status`), `done`, `rejected`, `expired
 | tvůrce box neposlal (starší aplikace) | `outcome = done`, `box` chybí | rozhodne aplikace (např. výsledek bez porovnání kódu nepřijmout) |
 | `outcome` není `done` | `box` chybí vždy | pozvánka neskončila úspěchem |
 | oznámení nedošlo (příjemce byl offline) | nic | `queryInviteStatus(handle)`; relay vrátí výsledek i s boxem, dokud výsledek pozvánky drží (box drží stejně dlouho jako výsledek; lhůtu určuje relay) |
-| relay (`ControlServer`) | `InviteDoneCmd::box` | `notify(InviteResult{…, box})`, `CommandResult::invite_box` u `invite_status` |
+| relay výsledek už nedrží (lhůta uplynula) | odpověď na `queryInviteStatus` je `operation_failed` s `operation = invite_status` a chybou `invite_invalid` | pozvánka je pro příjemce ztracená; nová pozvánka |
 
 Chyby při odeslání:
 

@@ -43,6 +43,7 @@ je v kořenovém [`../README.md`](../README.md).
 | [ap/design.md](ap/design.md) | `ithaca::ap`: zadání protokolu ap – vrstvy L0–L6 (síť, kryptografie, identita, služba, API pro C++ i Python), řezy R1–R8; zdroj pravdy pro projekt ap |
 | [ap/pairing.md](ap/pairing.md) | párování se závazkem (verze 2 zpráv): QR jako hlavní cesta, krátký kód (6 číslic) jako záloha, kryptografie, API po vrstvách s příklady v C++ i Pythonu, rozbor hrozeb |
 | [ap/mailbox.md](ap/mailbox.md) | offline schránka a push (verze 2 zpráv): zapečetěné boxy pro offline zařízení, meze, `peer_offline`, API s příklady, povinnosti relay |
+| [ap/invite-notices.md](ap/invite-notices.md) | řídicí zprávy verze 3: box výsledku pozvánky (`invite_done` → `invite_result` / `invite_status`) a oznámení `contact_account_reset`; vyjednání, rozhraní po vrstvách, povinnosti relay |
 | [protocols/ap-protocol.md](protocols/ap-protocol.md) | bajty protokolu ap na drátě (závazně): otisky, obal relay, ap obal, rámce, podpisy, obalení tajemství |
 | [protocols/ap-registry.md](protocols/ap-registry.md) | seznam zařízení (závazně): formát, podpis, pravidla přijetí, nová verze |
 | [protocols/ap-messages.md](protocols/ap-messages.md) | katalog řídicích zpráv ap (zařízení ↔ `ap-relay`), chybové kódy; schéma [`ap-messages.cddl`](protocols/ap-messages.cddl) |

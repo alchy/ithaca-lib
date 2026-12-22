@@ -3,6 +3,7 @@
 // @depends   ap_secure
 #include <doctest.h>
 
+#include "control_client_test_access.h"
 #include "control_test_relay.h"
 
 #include <ithaca/ap/secure/pairing.h>
@@ -13,17 +14,6 @@
 #include <vector>
 
 using namespace control_test;
-
-namespace ithaca::ap::control {
-// Pristup testu ke stavu parovani (friend ControlClient): neodhalene nonce_b, kanal a obsluha challenge.
-struct ControlClientTestAccess {
-    static const secure::PairingNonce& nonceB(const ControlClient& client) { return client.pairing_nonce_b_; }
-    static void closeChannelOnly(ControlClient& client) { client.channel_->transportClosed(); }
-    static void challenged(ControlClient& client, const DeviceAddChallenged& message, uint64_t now_ms) {
-        client.handleChallenged(message, now_ms);
-    }
-};
-}  // namespace ithaca::ap::control
 
 namespace {
 

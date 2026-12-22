@@ -829,8 +829,8 @@ private:
 
 public:
     // Verze 2 (stav relay pro testy).
-    std::vector<std::optional<std::vector<uint8_t>>> invite_done_boxes;
-    CommandStatus                            group_edges_status = CommandStatus::Ok;   // odpoved na group_edges_sync   // box kazdeho invite_done v poradi
+    std::vector<std::optional<std::vector<uint8_t>>> invite_done_boxes;   // box kazdeho invite_done v poradi
+    CommandStatus                            group_edges_status = CommandStatus::Ok;   // odpoved na group_edges_sync
     size_t                                   pending_delivered = 0;   // device_add_pending dorucene schvalovatelum
     std::optional<secure::PairingNonce>      reveal_override;
     std::map<DeviceId, std::string>          push_tokens;
