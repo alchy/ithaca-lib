@@ -152,6 +152,22 @@ TEST_CASE("readInput: bez radkoveho rezimu prijdou klavesy hned; znak se nerozde
     CHECK(got == "a\xF0\x9F\x98\x80\xC5\xBE");
 }
 
+TEST_CASE("readInput po readInputLine: konec radku hesla neprijde do vstupu shellu") {
+    const OwnConsole console;
+    REQUIRE(console.ok());
+    REQUIRE(console.setMode(kLineMode));
+    REQUIRE(console.type(L"pw\r"));
+    std::string line;
+    REQUIRE(util::readInputLine(line, 64));
+    CHECK(line == "pw");
+
+    REQUIRE(console.setMode(0));
+    REQUIRE(console.type(L"x"));
+    uint8_t      chunk[16] = {};
+    const size_t size = util::readInput(chunk, sizeof(chunk));
+    CHECK(std::string(reinterpret_cast<const char*>(chunk), size) == "x");
+}
+
 TEST_CASE("readInput: osamely surrogat se nahradi znakem U+FFFD") {
     const OwnConsole console;
     REQUIRE(console.ok());

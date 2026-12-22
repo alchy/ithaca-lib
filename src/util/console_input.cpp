@@ -118,8 +118,16 @@ size_t readLocked(uint8_t* out, size_t capacity) noexcept {
         if (!ReadFile(input, out, want, &got, nullptr)) return 0;
         return got;
     }
-    while (g_pending.begin == g_pending.end) {
-        if (!fillFromConsoleLocked(input)) return 0;
+    for (;;) {
+        while (g_pending.begin == g_pending.end) {
+            if (!fillFromConsoleLocked(input)) return 0;
+        }
+        // '\n' patrici k "\r\n" radku, ktery uz precetl readInputLine (rozdelene mezi dve cteni).
+        if (!g_pending.skip_lf) break;
+        g_pending.skip_lf = false;
+        if (g_pending.bytes[g_pending.begin] != '\n') break;
+        ++g_pending.begin;
+        dropTakenLocked();
     }
     // Jen cele znaky: znak UTF-8 se nerozdeli mezi volani (capacity >= 4).
     size_t taken = 0;
@@ -145,11 +153,11 @@ size_t readLocked(uint8_t* out, size_t capacity) noexcept {
 
 // Radek z konzole: bere z g_pending jen po konec radku, zbytek tam necha pro dalsi cteni.
 // Konec radku je "\r\n", "\n" i samotne "\r" (konzole bez ENABLE_LINE_INPUT posle na Enter jen '\r').
+// Selhani cteni (i uprostred radku, napr. preruseni Ctrl+C) = false: rozepsane heslo neplati.
 bool readConsoleLineLocked(HANDLE input, std::string& line, size_t max_bytes) {
-    bool any = false;
     for (;;) {
         while (g_pending.begin == g_pending.end) {
-            if (!fillFromConsoleLocked(input)) return any;   // konec uprostred radku: radek plati (jako getline)
+            if (!fillFromConsoleLocked(input)) return false;
         }
         while (g_pending.begin < g_pending.end) {
             const char byte = static_cast<char>(g_pending.bytes[g_pending.begin]);
@@ -158,9 +166,14 @@ bool readConsoleLineLocked(HANDLE input, std::string& line, size_t max_bytes) {
                 g_pending.skip_lf = false;
                 if (byte == '\n') continue;
             }
-            any = true;
             if (byte == '\n' || byte == '\r') {
-                g_pending.skip_lf = byte == '\r';
+                // '\n' k "\r\n" se vezme hned; kdyz jeste neprisel (radek rozdeleny mezi cteni),
+                // zahodi ho az dalsi cteni (readInputLine i readInput).
+                if (byte == '\r' && g_pending.begin < g_pending.end && g_pending.bytes[g_pending.begin] == '\n') {
+                    ++g_pending.begin;
+                } else {
+                    g_pending.skip_lf = byte == '\r' && g_pending.begin == g_pending.end;
+                }
                 dropTakenLocked();
                 return true;
             }
