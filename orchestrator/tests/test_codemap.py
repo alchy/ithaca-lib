@@ -161,6 +161,29 @@ class CodemapTest(unittest.TestCase):
         write(self.root, "app/run.py", header.format("Beh", "app", "zz") + "from pkg import mod\n")
         errors, _warnings = codemap.lint(self.root, 2, EXCLUDE, {})
         self.assertEqual(errors, [])
+        edges = {(a.as_posix(), b.as_posix()) for a, b in codemap.analyze(self.root, 2, EXCLUDE)[2]}
+        self.assertIn(("app/run.py", "zz/pkg/mod.py"), edges)
+        self.assertNotIn(("app/run.py", "aa/deep/pkg/mod.py"), edges)
+        # Stejna delka cesty: abecedne (bb/ pred zz/), nezavisle na poradi souboru.
+        write(self.root, "bb/pkg/mod.py", header.format("Kratka B", "bb", "-"))
+        edges = {(a.as_posix(), b.as_posix()) for a, b in codemap.analyze(self.root, 2, EXCLUDE)[2]}
+        self.assertIn(("app/run.py", "bb/pkg/mod.py"), edges)
+        self.assertNotIn(("app/run.py", "zz/pkg/mod.py"), edges)
+
+    def test_relative_import_beyond_the_root_and_package_before_module(self):
+        """Tecky nad koren repa = zadny cil; balicek x/__init__.py ma prednost pred x.py (jako Python)."""
+        header = '"""{0}.\n\n@component {1}\n@purpose {0}.\n@depends {2}\n"""\n'
+        write(self.root, "x.py", header.format("Koren", "root", "-"))
+        write(self.root, "pkg/both.py", header.format("Modul", "pkg", "-"))
+        write(self.root, "pkg/both/__init__.py", header.format("Balicek", "pkg", "-") + "VALUE = 1\n")
+        write(self.root, "pkg/run.py", header.format("Beh", "pkg", "-") + "from .. import x\nfrom . import both\n")
+        edges = {(a.as_posix(), b.as_posix()) for a, b in codemap.analyze(self.root, 2, EXCLUDE)[2]}
+        self.assertIn(("pkg/run.py", "x.py"), edges)                    # ".." z pkg/ = koren repa
+        self.assertIn(("pkg/run.py", "pkg/both/__init__.py"), edges)
+        self.assertNotIn(("pkg/run.py", "pkg/both.py"), edges)
+        write(self.root, "pkg/run.py", header.format("Beh", "pkg", "-") + "from ... import x\n")
+        edges = {(a.as_posix(), b.as_posix()) for a, b in codemap.analyze(self.root, 2, EXCLUDE)[2]}
+        self.assertFalse(any(a == "pkg/run.py" for a, _b in edges))     # "..." je nad korenem
 
     def test_lint_layer_rules(self):
         errors, _ = codemap.lint(self.root, 2, EXCLUDE, {"gui": [], "core": []})

@@ -224,23 +224,30 @@ def parse_file(root, relative):
     return header.get("purpose") or first_comment(lines), unique, references, header
 
 
+def shortest(matches):
+    """Z vice shod nejkratsi cesta, pri shode delky abecedne; zadna shoda = None."""
+    return sorted(matches, key=lambda f: (len(f.parts), f.as_posix()))[0] if matches else None
+
+
 def resolve_python(source, name, by_posix):
     """Soubor importovaneho modulu Pythonu, nebo None.
 
     Relativni import (".a", "..b.c"): jen od slozky zdroje - kazda tecka navic = o slozku vys;
-    cil je <slozka>/a.py nebo <slozka>/a/__init__.py, jinde v repozitari se nehleda.
+    cil je <slozka>/a/__init__.py (balicek ma prednost, jako v Pythonu) nebo <slozka>/a.py, jinde
+    v repozitari se nehleda; vic tecek, nez kolik slozek je nad zdrojem v repu = zadny cil.
     Absolutni import ("a.b"): sourozenec a.py vedle zdroje ma prednost; jinak soubory, jejichz cesta
     je nebo konci na a/b.py ci a/b/__init__.py. Vic shod = nejkratsi cesta, pri shode delky abecedne
     (stejne pravidlo jako u #include) - vysledek nezavisi na poradi souboru.
     """
     if name.startswith("."):
         level = len(name) - len(name.lstrip("."))
-        base = source.parent
-        for _ in range(level - 1):
-            base = base.parent
+        parts = source.parent.parts
+        if level - 1 > len(parts):
+            return None
+        base = Path(*parts[:len(parts) - (level - 1)])
         rest = name[level:]
         module = (base / rest.replace(".", "/")).as_posix() if rest else None
-        candidates = [module + ".py", module + "/__init__.py"] if module else [(base / "__init__.py").as_posix()]
+        candidates = [module + "/__init__.py", module + ".py"] if module else [(base / "__init__.py").as_posix()]
         return next((by_posix[c] for c in candidates if c in by_posix), None)
     local = (source.parent / (name.split(".")[0] + ".py")).as_posix()
     if local in by_posix:
@@ -248,9 +255,7 @@ def resolve_python(source, name, by_posix):
     module = name.replace(".", "/")
     candidates = [module + ".py", module + "/__init__.py"]
     matches = [f for posix, f in by_posix.items() if any(posix == c or posix.endswith("/" + c) for c in candidates)]
-    if not matches:
-        return None
-    return sorted(matches, key=lambda f: (len(f.parts), f.as_posix()))[0]
+    return shortest(matches)
 
 
 def resolve_references(files, parsed):
@@ -277,7 +282,7 @@ def resolve_references(files, parsed):
                 else:
                     matches = [f for posix, f in by_posix.items() if posix == reference or posix.endswith("/" + reference)]
                     if len(matches) >= 1:
-                        target = sorted(matches, key=lambda f: (len(f.parts), f.as_posix()))[0]
+                        target = shortest(matches)
             if target is not None and target != source:
                 edges.add((source, target))
     return sorted(edges, key=lambda edge: (edge[0].as_posix(), edge[1].as_posix()))
