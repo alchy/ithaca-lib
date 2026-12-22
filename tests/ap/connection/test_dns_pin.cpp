@@ -251,10 +251,10 @@ TEST_CASE("dns_pin: parseDohPinResponse a lookupDnsServiceKeyPin (AD, konflikty,
               .status == connection::DnsPinStatus::NotFound);
     CHECK(connection::parseDohPinResponse(R"({"Status":0,"AD":false})", "_ap.relay.example.org", "cloudflare-dns.com")
               .status == connection::DnsPinStatus::NotFound);
-    CHECK(connection::parseDohPinResponse(
-              R"({"Status":0,"Answer":[{"type":16,"data":"\"v=spf1 -all\""}]})", "_ap.relay.example.org",
-              "cloudflare-dns.com")
-              .status == connection::DnsPinStatus::NotFound);
+    // Raw literal mimo CHECK: klasicky preprocesor MSVC ho v argumentu makra nezvladne (C3688/C2017).
+    const std::string spf_only = R"({"Status":0,"Answer":[{"type":16,"data":"\"v=spf1 -all\""}]})";
+    CHECK(connection::parseDohPinResponse(spf_only, "_ap.relay.example.org", "cloudflare-dns.com").status ==
+          connection::DnsPinStatus::NotFound);
 
     // 6. SERVFAIL (Status == 2) nebo necitelny JSON -> Unavailable.
     CHECK(connection::parseDohPinResponse(R"({"Status":2})", "_ap.relay.example.org", "cloudflare-dns.com").status ==
