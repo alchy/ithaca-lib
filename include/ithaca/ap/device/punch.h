@@ -29,7 +29,8 @@ struct PunchReport {
     net::PunchResult           result;
 };
 
-// Volajici strana; trva nekolik sekund.
+// Volajici strana; trva nekolik sekund. Bezi-li k protejsku jiny pokus o spojeni (napr. vymena
+// `route`), pocka na nej (nejvys 20 s) misto okamzite chyby.
 PunchReport punchDevice(Device& device, const control::DeviceId& peer);
 // Volana strana: obslouzi prijatou relaci a zavre ji.
 void answerPunch(Device& device, Session& session, const std::function<bool()>& cancelled = {});   // `cancelled` = program konci

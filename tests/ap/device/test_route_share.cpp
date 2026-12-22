@@ -1,9 +1,11 @@
 // @component ap_device-tests
-// @purpose   Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar.
+// @purpose   Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar; odklad vymeny po nezdaru.
 // @depends   ap_device, ap_codec
 // @thread    test
 #include <ithaca/ap/codec/cbor.h>
 #include <ithaca/ap/device/route_share.h>
+
+#include "../../../src/ap/device/route_retry.h"
 
 #include <doctest.h>
 
@@ -63,4 +65,17 @@ TEST_CASE("direct route defaults to none and attaches to Known") {
     CHECK(known.direct.measured_at == 0);
     CHECK_FALSE(known.direct.reached);
     CHECK(known.direct.hops.empty());
+}
+
+TEST_CASE("route exchange retry after a failure starts at 1 s and doubles up to the exchange interval") {
+    CHECK(device::exchangeRetryDelayMs(9, 300000) == 256000);
+    CHECK(device::exchangeRetryDelayMs(10, 300000) == 300000);
+    CHECK(device::exchangeRetryDelayMs(1, 60000) == 1000);
+    CHECK(device::exchangeRetryDelayMs(2, 60000) == 2000);
+    CHECK(device::exchangeRetryDelayMs(3, 60000) == 4000);
+    CHECK(device::exchangeRetryDelayMs(6, 60000) == 32000);
+    CHECK(device::exchangeRetryDelayMs(7, 60000) == 60000);
+    CHECK(device::exchangeRetryDelayMs(1000, 60000) == 60000);
+    CHECK(device::exchangeRetryDelayMs(1, 0) == 1000);   // nikdy pod 1 s
+    CHECK(device::exchangeRetryDelayMs(5, 3000) == 3000);
 }

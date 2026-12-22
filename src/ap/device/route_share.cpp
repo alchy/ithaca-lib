@@ -5,6 +5,7 @@
 #include <ithaca/ap/device/route_share.h>
 
 #include "frame.h"
+#include "route_retry.h"
 
 #include <ithaca/ap/codec/cbor.h>
 #include <ithaca/ap/transport/relay_address.h>
@@ -196,9 +197,10 @@ struct RouteShare::Impl {
         return true;
     }
 
-    void exchange(const control::DeviceId& peer) {
+    // true = obe zpravy vymeneny.
+    bool exchange(const control::DeviceId& peer) {
         Result<std::unique_ptr<Session>> opened = device.connectTo(peer, kRouteApplication, kOpenMs);
-        if (!opened.ok()) return;
+        if (!opened.ok()) return false;
         const std::unique_ptr<Session> session = opened.take();
         bool ok = session->waitOpen(kOpenMs).ok() && sendReport(*session, current()).ok();
         if (ok) {
@@ -207,6 +209,7 @@ struct RouteShare::Impl {
             if (ok) keep(peer, theirs.take());
         }
         session->close();
+        return ok;
     }
 
     void answer(Session& session) {
@@ -253,6 +256,7 @@ struct RouteShare::Impl {
     void run() {
         Clock::time_point                              next_measure{};
         std::map<control::DeviceId, Clock::time_point> next_exchange;
+        std::map<control::DeviceId, int>               exchange_failures;   // nezdary za sebou
         std::map<control::DeviceId, Clock::time_point> next_direct;
         std::map<control::DeviceId, std::string>       last_direct_host;
         while (!stopping.load()) {
@@ -268,8 +272,14 @@ struct RouteShare::Impl {
                 if (stopping.load()) break;
                 if (record.this_device || !record.online || record.device_class != control::DeviceClass::Computer) continue;
                 if (Clock::now() < next_exchange[record.device_id]) continue;
-                exchange(record.device_id);   // po nezdaru az pri dalsim kole
-                next_exchange[record.device_id] = Clock::now() + std::chrono::milliseconds(options.interval_ms);
+                // Po nezdaru brzy znovu (route_retry.h): cerstve pripojeny protejsek jinak ceka cely interval.
+                int delay_ms = options.interval_ms;
+                if (exchange(record.device_id)) {
+                    exchange_failures.erase(record.device_id);
+                } else {
+                    delay_ms = exchangeRetryDelayMs(++exchange_failures[record.device_id], options.interval_ms);
+                }
+                next_exchange[record.device_id] = Clock::now() + std::chrono::milliseconds(delay_ms);
             }
             for (const DirectPathInfo& info : device.directPaths()) {
                 if (stopping.load()) break;
