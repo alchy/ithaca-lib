@@ -60,7 +60,7 @@ Přehled zpráv: [`../protocols/ap-messages.md`](../protocols/ap-messages.md), k
 | `ControlClient` | `completeInvite(handle, ByteView box, now_ms)` | `InviteResultReceived::box`, `InviteStatusReceived::box` (`std::optional`) |
 | `ControlConnection`, `Device` | `Status completeInvite(const control::InviteHandle& handle, control::ByteView box)` | stejné typy událostí v `Device::Event`, jména `invite_result_received` / `invite_status_received` |
 | C API (od `AP_API_VERSION` 10500) | `ap_device_invite_done_box(device, handle, 8, box, size)` | událost `invite_result_received` / `invite_status_received` s polem `"box"` (hex) |
-| Python | `Device.invite_done(handle, box=b"…")` | událost `invite_result_received` / `invite_status_received`, `event.box` (`bytes`); chybí-li, `event.get("box")` je `None` |
+| Python | `Device.invite_done(handle, box=b"…")` | událost `invite_result_received` / `invite_status_received`, čtěte `event.get("box")` (`bytes`, nebo `None`, když box chybí) |
 | relay (`ControlServer`) | `InviteDoneCmd::box` | `notify(InviteResult{…, box})`, `CommandResult::invite_box` u `invite_status` |
 
 Kterou variantu volat: s vyjednanou verzí 3 a boxem `completeInvite(handle, box)` /
@@ -89,6 +89,12 @@ Chyby při odeslání:
 
 - bez vyjednané verze 3: `Unsupported` (`version_incompatible`), v C API `AP_UNSUPPORTED`;
 - prázdný box nebo box delší než 256 B: `InvalidArgument`, v C API `AP_INVALID_ARGUMENT`.
+
+V obou případech se nic neodešle a pozvánka zůstává otevřená: lze ji dokončit bez boxu
+(`completeInvite(handle)`), nebo zrušit.
+
+Obsah boxu je čistě věc aplikace; ithaca ho nevykládá a nepředepisuje pro něj žádné primitivum
+(primitiva párování zařízení s doménou `ap-pair-commit/1` jsou jen pro párování zařízení).
 
 ## 3. Oznámení `contact_account_reset`
 

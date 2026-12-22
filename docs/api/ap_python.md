@@ -410,7 +410,7 @@ Ve výchozím stavu zařízení cizí účty striktně odmítá. Pro meziúčtov
    serveru realmu musí být `"chat"` v `cross_account_applications`).
 2. Vyměňte a ověřte klíče kontaktu (např. přes pozvánky `dev.invite_create(handle8, box)` →
    `dev.invite_fetch(handle8)` → `dev.invite_accept(handle8, reply_box)` → `dev.invite_done(handle8)`).
-   Pole `event.handle` (8 B) i `event.box` (až 16 KiB) jsou v událostech přímo `bytes`.
+   Pole `event.handle` (8 B) i `event.box` (u pozvánky až 16 KiB; box výsledku pozvánky 1–256 B může chybět – čtěte `event.get("box")`) jsou v událostech přímo `bytes`.
 3. Zaregistrujte ověřená zařízení kontaktu do fasády:
 
 ```python
