@@ -501,7 +501,12 @@ Result<std::pair<TcpSocket, TcpSocket>> TcpSocket::pair() {
     prepareSocket(ends[0], true, false);
     prepareSocket(ends[1], true, false);
 #else
-    if (socketpair(AF_UNIX, SOCK_STREAM, 0, ends) != 0) return makeError(ErrorCode::Io, errorNumberText("socketpair", lastError()));
+#  if defined(SOCK_CLOEXEC)
+    constexpr int kPairType = SOCK_STREAM | SOCK_CLOEXEC;   // atomicky (Linux); jinde FD_CLOEXEC v setNonBlocking
+#  else
+    constexpr int kPairType = SOCK_STREAM;
+#  endif
+    if (socketpair(AF_UNIX, kPairType, 0, ends) != 0) return makeError(ErrorCode::Io, errorNumberText("socketpair", lastError()));
 #  if defined(SO_NOSIGPIPE)
     setOption(ends[0], SOL_SOCKET, SO_NOSIGPIPE, 1);
     setOption(ends[1], SOL_SOCKET, SO_NOSIGPIPE, 1);
@@ -586,7 +591,12 @@ Result<TcpSocket> TcpListener::accept(int timeout_ms, Waker* waker) {
         if (waited.timed_out) return makeError(ErrorCode::Timeout, "no connection arrived in time");
         sockaddr_storage peer{};
         SocketLength     length = sizeof(peer);
+#if defined(SOCK_CLOEXEC) && defined(__linux__)
+        // accept4: FD_CLOEXEC atomicky (zadne okno pro fork/exec z jineho vlakna).
+        const NativeSocket accepted = ::accept4(nativeOf(handle_), reinterpret_cast<sockaddr*>(&peer), &length, SOCK_CLOEXEC);
+#else
         const NativeSocket accepted = ::accept(nativeOf(handle_), reinterpret_cast<sockaddr*>(&peer), &length);
+#endif
         if (accepted == kInvalid) {
             const int code = lastError();
             if (wouldBlock(code) || interrupted(code)) continue;

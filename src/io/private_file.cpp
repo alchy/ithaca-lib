@@ -72,6 +72,54 @@ bool ownerIsUser(PSID owner, PSID user) {
     return CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr, admins.data(), &admins_size) && EqualSid(owner, admins.data());
 }
 
+// Je objekt (otevreny handle) soukromy: vlastnik je uzivatel (ownerIsUser), ACL je chraneny, jeho
+// povolujici zaznamy patri jen uzivateli a aspon jeden tam je? Jedina kontrola ACL pro soubory i
+// slozky (isPrivateFile, cteni soukromeho souboru, slozky). require_inherit (slozka): zaznam uzivatele se navic dedi
+// do souboru i slozek (OI|CI, ne jen dedici) - jinak by nove soubory dostaly vychozi DACL z tokenu.
+// Chyba cteni = Io s kodem systemu (ne tiche false).
+Result<bool> handleHasUserOnlyAcl(HANDLE handle, const std::string& path, PSID user, bool require_inherit) {
+    PACL                 acl = nullptr;
+    PSID                 owner = nullptr;
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    const DWORD status = GetSecurityInfo(handle, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner,
+                                         nullptr, &acl, nullptr, &descriptor);
+    if (status != ERROR_SUCCESS) return ioError("cannot read the access list of " + path + ": " + systemError(status));
+    SECURITY_DESCRIPTOR_CONTROL control = 0;
+    DWORD                       revision = 0;
+    if (acl != nullptr && !GetSecurityDescriptorControl(descriptor, &control, &revision)) {
+        const DWORD code = GetLastError();
+        LocalFree(descriptor);
+        return ioError("cannot read the access list of " + path + ": " + systemError(code));
+    }
+    bool is_private = acl != nullptr && (control & SE_DACL_PROTECTED) != 0 && ownerIsUser(owner, user);
+    bool inherits = !require_inherit;
+    bool has_user = false;   // prazdny DACL (nikdo nema pristup) neni "soukromy soubor uzivatele"
+    for (DWORD index = 0; is_private && index < acl->AceCount; ++index) {
+        void* ace = nullptr;
+        if (!GetAce(acl, index, &ace)) {
+            const DWORD code = GetLastError();
+            LocalFree(descriptor);
+            return ioError("cannot read the access list of " + path + ": " + systemError(code));
+        }
+        const ACE_HEADER* header = static_cast<const ACE_HEADER*>(ace);
+        if (header->AceType == ACCESS_DENIED_ACE_TYPE) continue;
+        if (header->AceType != ACCESS_ALLOWED_ACE_TYPE) {
+            is_private = false;
+            break;
+        }
+        const ACCESS_ALLOWED_ACE* allowed = static_cast<const ACCESS_ALLOWED_ACE*>(ace);
+        is_private = EqualSid(const_cast<PSID>(static_cast<const void*>(&allowed->SidStart)), user) != 0;
+        has_user = has_user || is_private;
+        constexpr BYTE kInheritBoth = OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE;
+        if (is_private && (header->AceFlags & kInheritBoth) == kInheritBoth && (header->AceFlags & INHERIT_ONLY_ACE) == 0) {
+            inherits = true;
+        }
+    }
+    LocalFree(descriptor);
+    return is_private && has_user && inherits;
+}
+
+
 #endif
 
 }  // namespace
@@ -148,33 +196,14 @@ Result<bool> isPrivateFile(const std::string& path) {
     std::vector<uint8_t> sid_storage;
     const PSID user = currentUserSid(sid_storage);
     if (user == nullptr) return ioError("cannot read the user of the process: " + systemError(GetLastError()));
-    PACL                 acl = nullptr;
-    PSECURITY_DESCRIPTOR descriptor = nullptr;
-    PSID                 owner = nullptr;
-    const std::wstring   wide = util::u8path(path).wstring();
-    const DWORD status = GetNamedSecurityInfoW(wide.c_str(), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
-                                               &owner, nullptr, &acl, nullptr, &descriptor);
-    if (status != ERROR_SUCCESS) return ioError("cannot read the access list of " + path + ": " + systemError(status));
-    SECURITY_DESCRIPTOR_CONTROL control = 0;
-    DWORD                       revision = 0;
-    bool is_private = acl != nullptr && GetSecurityDescriptorControl(descriptor, &control, &revision) &&
-                      (control & SE_DACL_PROTECTED) != 0 && ownerIsUser(owner, user);
-    for (DWORD index = 0; is_private && index < acl->AceCount; ++index) {
-        void* ace = nullptr;
-        if (!GetAce(acl, index, &ace)) {
-            is_private = false;
-            break;
-        }
-        const ACE_HEADER* header = static_cast<const ACE_HEADER*>(ace);
-        if (header->AceType == ACCESS_DENIED_ACE_TYPE) continue;
-        if (header->AceType != ACCESS_ALLOWED_ACE_TYPE) {
-            is_private = false;
-            break;
-        }
-        const ACCESS_ALLOWED_ACE* allowed = static_cast<const ACCESS_ALLOWED_ACE*>(ace);
-        is_private = EqualSid(const_cast<PSID>(static_cast<const void*>(&allowed->SidStart)), user) != 0;
-    }
-    LocalFree(descriptor);
+    // Handle bez FILE_FLAG_OPEN_REPARSE_POINT: jako drive se kontroluje cil odkazu (readPrivateFile
+    // odkaz odmita sam).
+    const std::wstring wide = util::u8path(path).wstring();
+    const HANDLE       file = CreateFileW(wide.c_str(), READ_CONTROL, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                          OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return ioError("cannot open " + path + ": " + systemError(GetLastError()));
+    const Result<bool> is_private = handleHasUserOnlyAcl(file, path, user, false);
+    CloseHandle(file);
     return is_private;
 #else
     struct stat info {};
@@ -205,33 +234,7 @@ Result<bool> handleIsPrivate(HANDLE file, const std::string& path) {
     std::vector<uint8_t> sid_storage;
     const PSID user = currentUserSid(sid_storage);
     if (user == nullptr) return ioError("cannot read the user of the process: " + systemError(GetLastError()));
-    PACL                 acl = nullptr;
-    PSECURITY_DESCRIPTOR descriptor = nullptr;
-    PSID        owner = nullptr;
-    const DWORD status = GetSecurityInfo(file, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner,
-                                         nullptr, &acl, nullptr, &descriptor);
-    if (status != ERROR_SUCCESS) return ioError("cannot read the access list of " + path + ": " + systemError(status));
-    SECURITY_DESCRIPTOR_CONTROL control = 0;
-    DWORD                       revision = 0;
-    bool is_private = acl != nullptr && GetSecurityDescriptorControl(descriptor, &control, &revision) &&
-                      (control & SE_DACL_PROTECTED) != 0 && ownerIsUser(owner, user);
-    for (DWORD index = 0; is_private && index < acl->AceCount; ++index) {
-        void* ace = nullptr;
-        if (!GetAce(acl, index, &ace)) {
-            is_private = false;
-            break;
-        }
-        const ACE_HEADER* header = static_cast<const ACE_HEADER*>(ace);
-        if (header->AceType == ACCESS_DENIED_ACE_TYPE) continue;
-        if (header->AceType != ACCESS_ALLOWED_ACE_TYPE) {
-            is_private = false;
-            break;
-        }
-        const ACCESS_ALLOWED_ACE* allowed = static_cast<const ACCESS_ALLOWED_ACE*>(ace);
-        is_private = EqualSid(const_cast<PSID>(static_cast<const void*>(&allowed->SidStart)), user) != 0;
-    }
-    LocalFree(descriptor);
-    return is_private;
+    return handleHasUserOnlyAcl(file, path, user, false);
 }
 
 // Bezny soubor na disku, ne odkaz (reparse point) ani slozka.
@@ -642,62 +645,59 @@ Status buildUserOnlyFileAcl(PSID user, std::vector<uint8_t>& acl_storage, PACL& 
     return okStatus();
 }
 
-// Je objekt (otevreny handle) soukromy: vlastnik je uzivatel (ownerIsUser), ACL je chraneny a jeho
-// povolujici zaznamy patri jen uzivateli? require_inherit (slozka): zaznam uzivatele se navic dedi
-// do souboru i slozek (OI|CI, ne jen dedici) - jinak by nove soubory dostaly vychozi DACL z tokenu.
-// Chyba cteni = Io s kodem systemu (ne tiche false).
-Result<bool> handleHasUserOnlyAcl(HANDLE handle, const std::string& path, PSID user, bool require_inherit) {
-    PACL                 acl = nullptr;
-    PSID                 owner = nullptr;
-    PSECURITY_DESCRIPTOR descriptor = nullptr;
-    const DWORD status = GetSecurityInfo(handle, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner,
-                                         nullptr, &acl, nullptr, &descriptor);
-    if (status != ERROR_SUCCESS) return ioError("cannot read the access list of " + path + ": " + systemError(status));
-    SECURITY_DESCRIPTOR_CONTROL control = 0;
-    DWORD                       revision = 0;
-    if (acl != nullptr && !GetSecurityDescriptorControl(descriptor, &control, &revision)) {
+// Zavre handle se zanikem objektu (i pri vyjimce).
+struct ScopedHandle {
+    HANDLE handle = INVALID_HANDLE_VALUE;
+    ~ScopedHandle() {
+        if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
+    }
+};
+
+// Nastavi chraneny DACL primo na objekt (SetKernelObjectSecurity): BEZ automatickeho sireni
+// dedicnych zaznamu do potomku podle jmen (to dela SetSecurityInfo). Potomky resi pruchod
+// tightenChildren pres popisovace. 0 = uspech, jinak kod chyby Windows.
+DWORD setProtectedDacl(HANDLE handle, PACL acl) {
+    SECURITY_DESCRIPTOR descriptor;
+    if (!InitializeSecurityDescriptor(&descriptor, SECURITY_DESCRIPTOR_REVISION) ||
+        !SetSecurityDescriptorDacl(&descriptor, TRUE, acl, FALSE) ||
+        !SetSecurityDescriptorControl(&descriptor, SE_DACL_PROTECTED, SE_DACL_PROTECTED) ||
+        !SetKernelObjectSecurity(handle, DACL_SECURITY_INFORMATION, &descriptor)) {
         const DWORD code = GetLastError();
-        LocalFree(descriptor);
-        return ioError("cannot read the access list of " + path + ": " + systemError(code));
+        return code == ERROR_SUCCESS ? ERROR_INVALID_FUNCTION : code;
     }
-    bool is_private = acl != nullptr && (control & SE_DACL_PROTECTED) != 0 && ownerIsUser(owner, user);
-    bool inherits = !require_inherit;
-    for (DWORD index = 0; is_private && index < acl->AceCount; ++index) {
-        void* ace = nullptr;
-        if (!GetAce(acl, index, &ace)) {
-            const DWORD code = GetLastError();
-            LocalFree(descriptor);
-            return ioError("cannot read the access list of " + path + ": " + systemError(code));
-        }
-        const ACE_HEADER* header = static_cast<const ACE_HEADER*>(ace);
-        if (header->AceType == ACCESS_DENIED_ACE_TYPE) continue;
-        if (header->AceType != ACCESS_ALLOWED_ACE_TYPE) {
-            is_private = false;
-            break;
-        }
-        const ACCESS_ALLOWED_ACE* allowed = static_cast<const ACCESS_ALLOWED_ACE*>(ace);
-        is_private = EqualSid(const_cast<PSID>(static_cast<const void*>(&allowed->SidStart)), user) != 0;
-        constexpr BYTE kInheritBoth = OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE;
-        if (is_private && (header->AceFlags & kInheritBoth) == kInheritBoth && (header->AceFlags & INHERIT_ONLY_ACE) == 0) {
-            inherits = true;
-        }
-    }
-    LocalFree(descriptor);
-    return is_private && inherits;
+    return ERROR_SUCCESS;
 }
 
-// Zprisni vse pod slozkou `dir` (otevreny handle s FILE_LIST_DIRECTORY): kazdy potomek se otevre
-// podle id souboru vuci tomuto handle (OpenFileById, bez nasledovani reparse pointu) a dostane chraneny
-// ACL jen pro uzivatele (slozky dedici dir_acl, soubory file_acl) - jako by ho zalozil writePrivateFile.
-// Nic se neprochazi podle jmena, takze zamena cesty behem pruchodu nic nezmeni mimo strom.
+// Cesta potomka pro hlasku; jmeno z disku muze byt neplatne UTF-16 (osamely surrogate) - pak
+// nahradni text misto vyjimky.
+std::string childPathOf(const std::string& path, const std::wstring& name) noexcept {
+    try {
+        return path + "\\" + util::u8str(std::filesystem::path(name));
+    } catch (...) {
+        try {
+            return path + "\\<name not representable in UTF-8>";
+        } catch (...) {
+            return std::string();
+        }
+    }
+}
+
+// Zprisni vse pod slozkou `dir` (otevreny handle s FILE_LIST_DIRECTORY): obsah se vypise pres tento
+// handle a kazdy potomek se otevre podle sveho id (OpenFileById; id plati pro cely svazek, takze
+// objekt presunuty mezi vypisem a otevrenim se otevre tam, kde je - kontroly nize jsou proto pres
+// otevreny handle) bez nasledovani reparse pointu. Kazdy dostane chraneny ACL jen pro uzivatele
+// (slozky dedici dir_acl, soubory file_acl) - jako by ho zalozil writePrivateFile. ACL se nastavuje
+// bez sireni podle jmen (setProtectedDacl).
 // FAIL-CLOSED: odkaz nebo jiny reparse point, soubor s vice jmeny (hardlink) nebo cizi vlastnik = Io
-// (volajici slozku samotnou zprisni az po uspechu - opakovani potomky projde znovu).
+// (volajici slozku samotnou zprisni az po uspechu - opakovani potomky projde znovu). Potomek, ktery
+// mezi vypisem a otevrenim zmizel, se preskoci.
 Status tightenChildren(HANDLE dir, const std::string& path, PSID user, PACL dir_acl, PACL file_acl, int depth) {
     if (depth > 64) return ioError("directory tree is too deep: " + path);
     std::vector<uint8_t> buffer(64 * 1024);
     bool                 first = true;
     for (;;) {
-        const FILE_INFO_BY_HANDLE_CLASS kind = first ? FileIdBothDirectoryRestartInfo : FileIdBothDirectoryInfo;
+        // Rozsirene (128bitove) id: plati i na ReFS, kde 64bitove id nemusi jit otevrit.
+        const FILE_INFO_BY_HANDLE_CLASS kind = first ? FileIdExtdDirectoryRestartInfo : FileIdExtdDirectoryInfo;
         first = false;
         if (!GetFileInformationByHandleEx(dir, kind, buffer.data(), static_cast<DWORD>(buffer.size()))) {
             const DWORD code = GetLastError();
@@ -706,19 +706,30 @@ Status tightenChildren(HANDLE dir, const std::string& path, PSID user, PACL dir_
         }
         size_t offset = 0;
         for (;;) {
-            const auto* entry = reinterpret_cast<const FILE_ID_BOTH_DIR_INFO*>(buffer.data() + offset);
+            const auto* entry = reinterpret_cast<const FILE_ID_EXTD_DIR_INFO*>(buffer.data() + offset);
             const std::wstring name(entry->FileName, entry->FileNameLength / sizeof(wchar_t));
             if (name != L"." && name != L"..") {
-                const std::string child_path = path + "\\" + util::u8str(std::filesystem::path(name));
+                const std::string child_path = childPathOf(path, name);
                 const bool        listed_dir = (entry->FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
                 FILE_ID_DESCRIPTOR id{};
                 id.dwSize = sizeof(id);
-                id.Type = FileIdType;
-                id.FileId = entry->FileId;
+                id.Type = ExtendedFileIdType;
+                id.ExtendedFileId = entry->FileId;
                 const DWORD  access = READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES | (listed_dir ? FILE_LIST_DIRECTORY : 0);
-                const HANDLE child = OpenFileById(dir, &id, access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                                                  FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
-                if (child == INVALID_HANDLE_VALUE) return ioError("cannot open " + child_path + ": " + systemError(GetLastError()));
+                ScopedHandle opened;
+                opened.handle = OpenFileById(dir, &id, access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                             FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
+                if (opened.handle == INVALID_HANDLE_VALUE) {
+                    const DWORD code = GetLastError();
+                    // Zmizel mezi vypisem a otevrenim (napr. .tmp soubezneho zapisu): neni co zprisnit.
+                    if (code == ERROR_FILE_NOT_FOUND || code == ERROR_INVALID_PARAMETER) {
+                        if (entry->NextEntryOffset == 0) break;
+                        offset += entry->NextEntryOffset;
+                        continue;
+                    }
+                    return ioError("cannot open " + child_path + ": " + systemError(code));
+                }
+                const HANDLE child = opened.handle;
                 Status                     result = okStatus();
                 BY_HANDLE_FILE_INFORMATION info{};
                 PSID                       owner = nullptr;
@@ -740,13 +751,11 @@ Status tightenChildren(HANDLE dir, const std::string& path, PSID user, PACL dir_
                 } else {
                     if (child_dir) result = tightenChildren(child, child_path, user, dir_acl, file_acl, depth + 1);
                     if (result.ok()) {
-                        const DWORD set = SetSecurityInfo(child, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
-                                                          nullptr, nullptr, child_dir ? dir_acl : file_acl, nullptr);
+                        const DWORD set = setProtectedDacl(child, child_dir ? dir_acl : file_acl);
                         if (set != ERROR_SUCCESS) result = ioError("cannot set the access list of " + child_path + ": " + systemError(set));
                     }
                 }
                 if (owner_descriptor != nullptr) LocalFree(owner_descriptor);
-                CloseHandle(child);
                 if (!result.ok()) return result;
             }
             if (entry->NextEntryOffset == 0) break;
@@ -837,9 +846,7 @@ Status ensurePrivateDirectory(const std::string& path) {
             result = built_file;
         } else if (Status children = tightenChildren(handle, path, user, acl, file_acl, 0); !children.ok()) {
             result = children;   // slozka sama zustava nezprisnena: dalsi volani projde potomky znovu
-        } else if (const DWORD set = SetSecurityInfo(handle, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
-                                                     nullptr, nullptr, acl, nullptr);
-                   set != ERROR_SUCCESS) {
+        } else if (const DWORD set = setProtectedDacl(handle, acl); set != ERROR_SUCCESS) {
             result = ioError("cannot set the access list of " + path + ": " + systemError(set));
         }
     }

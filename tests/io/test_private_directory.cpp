@@ -144,3 +144,23 @@ TEST_CASE("private_directory: zprisneni existujici slozky necha soukrome soubory
 #endif
     CHECK(io::ensurePrivateDirectory(target.string()).ok());   // idempotentni
 }
+
+#if defined(_WIN32)
+TEST_CASE("private_directory: hardlink ve volnejsi slozce = Io, slozka zustane nesoukroma; po odstraneni projde") {
+    // FAIL-CLOSED pruchod potomku: soubor s vice jmeny by zprisneni prepsalo i mimo strom.
+    test_support::TempDir dir("private-dir-hardlink");
+    const std::filesystem::path target = dir.path / "profile";
+    std::filesystem::create_directories(target);
+    std::ofstream(dir.path / "outside.txt") << "x";
+    std::filesystem::create_hard_link(dir.path / "outside.txt", target / "link.txt");
+    const Status first = io::ensurePrivateDirectory(target.string());
+    REQUIRE_FALSE(first.ok());
+    CHECK(first.code == ErrorCode::Io);
+    const Result<bool> is_private = io::isPrivateDirectory(target.string());
+    REQUIRE(is_private.ok());
+    CHECK_FALSE(is_private.value());
+    CHECK_FALSE(io::ensurePrivateDirectory(target.string()).ok());   // opakovani projde potomky znovu
+    std::filesystem::remove(target / "link.txt");
+    CHECK(io::ensurePrivateDirectory(target.string()).ok());
+}
+#endif

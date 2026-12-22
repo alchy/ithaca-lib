@@ -251,6 +251,8 @@ Status UdpProbe::open() {
 #if defined(_WIN32)
     // Soket se nededi do podprocesu (jako FD_CLOEXEC na POSIX).
     const Socket created = WSASocketW(AF_INET, SOCK_DGRAM, IPPROTO_UDP, nullptr, 0, WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
+#elif defined(SOCK_CLOEXEC)
+    const Socket created = ::socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, IPPROTO_UDP);   // atomicky (Linux)
 #else
     const Socket created = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
 #endif

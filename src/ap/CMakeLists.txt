@@ -139,6 +139,9 @@ if(ITHACA_LIB_WITH_AP)
         PUBLIC  ithaca::core ithaca::crypto ithaca::ap_secure ithaca::ap_identity ithaca::ap_control
                 ithaca::ap_transport
         PRIVATE ithaca::io ithaca::ap_codec ithaca::json)
+    if(WIN32)
+        target_link_libraries(ithaca_ap_profile PRIVATE advapi32)   # GetUserNameW (system_info.cpp)
+    endif()
 
     # --- ap_device (L6): fasada ---------------------------------------------------------------
     # Device: profil + ridici spojeni + relace za jednim objektem; vse se samo uklada do profilu.

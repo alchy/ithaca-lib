@@ -30,9 +30,17 @@ bool requireProcessUtf8(std::string_view program, bool gui) noexcept {
                                  "than Windows 10 version 1903)";
         std::fprintf(stderr, "%s\n", text.c_str());
         if (gui) {
-            // Text je ASCII (jmeno programu volajici zadava jako ASCII): prevod znak po znaku staci.
-            const std::wstring wide(text.begin(), text.end());
-            MessageBoxW(nullptr, wide.c_str(), L"Startup error", MB_OK | MB_ICONERROR);
+            // user32 se nacte az tady: ithaca_core ho jinak nepotrebuje (programy bez GUI ho nenactou).
+            const HMODULE user32 = LoadLibraryW(L"user32.dll");
+            using MessageBoxFunction = int(WINAPI*)(HWND, LPCWSTR, LPCWSTR, UINT);
+            const auto message_box = user32 != nullptr ? reinterpret_cast<MessageBoxFunction>(
+                                                             reinterpret_cast<void*>(GetProcAddress(user32, "MessageBoxW")))
+                                                       : nullptr;
+            const int     length = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+            std::wstring  wide(static_cast<size_t>(length > 0 ? length : 0), L'\0');
+            if (length > 0) MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), length);
+            if (message_box != nullptr) message_box(nullptr, wide.c_str(), L"Startup error", MB_OK | MB_ICONERROR);
+            if (user32 != nullptr) FreeLibrary(user32);
         }
     } catch (...) {
         std::fputs("the process code page is not UTF-8\n", stderr);
