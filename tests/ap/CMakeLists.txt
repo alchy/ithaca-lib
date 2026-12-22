@@ -26,6 +26,9 @@ if(ITHACA_LIB_WITH_AP)
 
     # Transport bez site: kodek WebSocketu, adresa relay, trubka v pameti a vlakno spojeni.
     _ap_tests(transport ithaca::ap_transport ithaca::net ithaca::crypto)
+    # Mereni propustnosti udp_link (spodni mez 3.0 MiB/s) pri paralelnim behu ctest na malo jadrech
+    # nedosahne meze; bezi samostatne, mez zustava.
+    set_tests_properties(test_ap_transport_udp_link PROPERTIES RUN_SERIAL TRUE)
 
     # Spojeni nad trubkou v pameti (bez site), profil zarizeni a fasada bez site. Profil a fasada
     # pisi jen do docasnych slozek (tests/io/io_test_dir.h).
