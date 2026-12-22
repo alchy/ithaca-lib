@@ -171,9 +171,12 @@ bool readConsoleLineLocked(HANDLE input, std::string& line, size_t max_bytes) {
                 // zahodi ho az dalsi cteni (readInputLine i readInput).
                 if (byte == '\r' && g_pending.begin < g_pending.end && g_pending.bytes[g_pending.begin] == '\n') {
                     ++g_pending.begin;
-                } else {
-                    g_pending.skip_lf = byte == '\r' && g_pending.begin == g_pending.end;
+                } else if (byte == '\r' && g_pending.begin == g_pending.end) {
+                    // Jen v radkovem rezimu: bez nej Enter dava samotne '\r' a '\n' je skutecna klavesa.
+                    DWORD mode = 0;
+                    g_pending.skip_lf = GetConsoleMode(input, &mode) != 0 && (mode & ENABLE_LINE_INPUT) != 0;
                 }
+                wipe(g_pending.bytes, g_pending.begin);   // prectena cast (radek muze byt heslo)
                 dropTakenLocked();
                 return true;
             }

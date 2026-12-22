@@ -80,6 +80,8 @@ private:
     bool                   ok_ = false;
 };
 
+// Stav cteni (mezipamet prevedeneho vstupu) je spolecny pro proces: test, ktery selze se
+// zbytkem v mezipameti, ho preda dalsimu testu.
 constexpr DWORD kLineMode = ENABLE_LINE_INPUT | ENABLE_PROCESSED_INPUT;
 
 }  // namespace
@@ -166,6 +168,42 @@ TEST_CASE("readInput po readInputLine: konec radku hesla neprijde do vstupu shel
     uint8_t      chunk[16] = {};
     const size_t size = util::readInput(chunk, sizeof(chunk));
     CHECK(std::string(reinterpret_cast<const char*>(chunk), size) == "x");
+}
+
+TEST_CASE("readInput po readInputLine: CRLF rozdeleny mezi dve cteni konzole") {
+    const OwnConsole console;
+    REQUIRE(console.ok());
+    REQUIRE(console.setMode(kLineMode));
+    REQUIRE(console.type(std::wstring(1023, L'x') + L"\r"));   // 1023 + '\r' = cele prvni cteni
+    std::string line;
+    REQUIRE(util::readInputLine(line, 2048));
+    CHECK(line == std::string(1023, 'x'));
+
+    REQUIRE(console.setMode(0));
+    REQUIRE(console.type(L"y"));
+    uint8_t      chunk[16] = {};
+    const size_t size = util::readInput(chunk, sizeof(chunk));
+    CHECK(std::string(reinterpret_cast<const char*>(chunk), size) == "y");
+}
+
+TEST_CASE("readInput po readInputLine bez radkoveho rezimu: '\\n' jako prvni klavesa projde") {
+    const OwnConsole console;
+    REQUIRE(console.ok());
+    REQUIRE(console.setMode(0));
+    REQUIRE(console.type(L"ab\r"));
+    std::string line;
+    REQUIRE(util::readInputLine(line, 64));
+    CHECK(line == "ab");
+
+    REQUIRE(console.type(L"\nz"));
+    std::string got;
+    uint8_t     chunk[16] = {};
+    while (got.size() < 2) {
+        const size_t size = util::readInput(chunk, sizeof(chunk));
+        REQUIRE(size > 0);
+        got.append(reinterpret_cast<const char*>(chunk), size);
+    }
+    CHECK(got == "\nz");
 }
 
 TEST_CASE("readInput: osamely surrogat se nahradi znakem U+FFFD") {
