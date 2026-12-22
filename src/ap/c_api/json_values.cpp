@@ -299,6 +299,8 @@ void version2EventJson(const ClientEvent& event, Json& value) {
         value["item_ids"] = std::move(ids);
     } else if (const auto* available = std::get_if<MailboxAvailableReceived>(&event)) {
         value["pending_items"] = available->pending_items;
+    } else if (const auto* reset = std::get_if<ContactAccountResetReceived>(&event)) {
+        value["user_id"] = reset->user_id;   // verze 3
     }
 }
 
@@ -414,6 +416,7 @@ Json clientEventJson(const ClientEvent& event) {
         value["handle"] = hexOf(inv_status->handle);
         value["outcome"] = inviteOutcomeName(inv_status->outcome);
         if (inv_status->outcome == InviteOutcome::Pending) value["expires_in"] = inv_status->expires_in;
+        if (inv_status->box) value["box"] = hexOf(*inv_status->box);   // verze 3
     } else if (const auto* inv_req = std::get_if<InviteRequestReceived>(&event)) {
         value["handle"] = hexOf(inv_req->handle);
         value["box"] = hexOf(inv_req->box);
@@ -421,6 +424,7 @@ Json clientEventJson(const ClientEvent& event) {
     } else if (const auto* inv_res = std::get_if<InviteResultReceived>(&event)) {
         value["handle"] = hexOf(inv_res->handle);
         value["outcome"] = inviteOutcomeName(inv_res->outcome);
+        if (inv_res->box) value["box"] = hexOf(*inv_res->box);   // verze 3
     } else if (const auto* inv_cancelled = std::get_if<InviteCancelledReceived>(&event)) {
         value["handle"] = hexOf(inv_cancelled->handle);
     } else if (const auto* contact_rm = std::get_if<ContactRemoved>(&event)) {
@@ -548,6 +552,7 @@ Json commandJson(const ServerCommand& command) {
         value["realm"] = inv_done->realm;
         value["user_id"] = inv_done->user_id;
         value["handle"] = hexOf(inv_done->handle);
+        if (inv_done->box) value["box"] = hexOf(*inv_done->box);   // verze 3
     } else if (const auto* inv_rej = std::get_if<InviteRejectCmd>(&command.body)) {
         value["realm"] = inv_rej->realm;
         value["user_id"] = inv_rej->user_id;
@@ -830,7 +835,8 @@ Result<Notification> notificationFromJson(const Json& value) {
         } else if (parsed_outcome.has_value()) {
             message.outcome = *parsed_outcome;
         }
-        notification = message;
+        if (reader.has("box")) message.box = reader.bytes("box");   // verze 3, jen u done (overi kodek)
+        notification = std::move(message);
     } else if (type == "invite_cancelled") {
         notification = InviteCancelled{reader.fixed<8>("handle")};
     } else if (type == "device_add_challenged") {
@@ -841,6 +847,8 @@ Result<Notification> notificationFromJson(const Json& value) {
         notification = DeviceAddClaimed{reader.fixed<16>("pairing_id"), reader.fixed<32>("claimed_by_device_id")};
     } else if (type == "mailbox_available") {
         notification = MailboxAvailable{static_cast<uint32_t>(std::min<uint64_t>(reader.number("pending_items"), UINT32_MAX))};
+    } else if (type == "contact_account_reset") {
+        notification = ContactAccountReset{reader.text("user_id")};   // verze 3
     } else if (!reader.failed()) {
         reader.fail("unknown type (bye is sent by close)");
     }

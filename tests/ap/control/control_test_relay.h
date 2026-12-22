@@ -690,6 +690,19 @@ private:
             REQUIRE(connection.server->complete(command.id, CommandResult{}, now_ms).ok());
             return;
         }
+        // Pozvanky (jen invite_done a invite_status; verze 3 = box vysledku): relay si box zapamatuje.
+        if (const auto* invite_done = std::get_if<InviteDoneCmd>(&command.body)) {
+            invite_done_boxes.push_back(invite_done->box);
+            REQUIRE(connection.server->complete(command.id, CommandResult{}, now_ms).ok());
+            return;
+        }
+        if (std::holds_alternative<InviteStatusCmd>(command.body)) {
+            CommandResult result;
+            result.invite_outcome = InviteOutcome::Done;
+            if (!invite_done_boxes.empty() && invite_done_boxes.back()) result.invite_box = *invite_done_boxes.back();
+            REQUIRE(connection.server->complete(command.id, result, now_ms).ok());
+            return;
+        }
         if (std::holds_alternative<RefreshPresence>(command.body)) {
             ++presence_refreshes;
             return;
@@ -814,6 +827,7 @@ private:
 
 public:
     // Verze 2 (stav relay pro testy).
+    std::vector<std::optional<std::vector<uint8_t>>> invite_done_boxes;   // box kazdeho invite_done v poradi
     size_t                                   pending_delivered = 0;   // device_add_pending dorucene schvalovatelum
     std::optional<secure::PairingNonce>      reveal_override;
     std::map<DeviceId, std::string>          push_tokens;

@@ -36,8 +36,10 @@ struct RawDevice {
     uint64_t                                    now = 0;
     uint32_t                                    next_request_id = 1;
     DeviceInfo                                  info;
+    std::vector<uint16_t>                       offered = {kControlProtocolVersion};   // verze v hello zarizeni
 
-    explicit RawDevice(const char* device = "pc", ControlTiming timing = {}, bool handshake = true) {
+    explicit RawDevice(const char* device = "pc", ControlTiming timing = {}, bool handshake = true,
+                       std::vector<uint16_t> server_versions = {kControlProtocolVersion}) {
         now = world.at("time").get<uint64_t>() * 1000;
         const io::Json& described = world.at("devices").at(device);
         keys = ap_test::deviceKeys(described);
@@ -59,6 +61,7 @@ struct RawDevice {
         config.node = "1";
         config.client_address = described.at("client_address").get<std::string>();
         config.timing = timing;
+        config.protocol_versions = std::move(server_versions);
         auto created = ControlServer::create(config, now);
         REQUIRE_MESSAGE(created.ok(), errorText(created.error()));
         server = created.take();
@@ -140,6 +143,7 @@ struct RawDevice {
         Hello hello;
         hello.realm = std::move(realm);
         hello.device_info = info;
+        hello.protocol_versions = offered;
         return hello;
     }
     // hello neregistrovaneho zarizeni az po odpoved.
@@ -1011,6 +1015,82 @@ TEST_CASE("ap_control server: invite_* and contact_remove commands, results and 
         CHECK(std::holds_alternative<InviteRequest>(notifs[0].notification));
         CHECK(std::holds_alternative<InviteResult>(notifs[1].notification));
         CHECK(std::holds_alternative<InviteCancelled>(notifs[2].notification));
+    }
+}
+
+TEST_CASE("ap_control server: version 3 - invite result box and contact_account_reset only on a version 3 connection") {
+    const InviteHandle handle = {1, 2, 3, 4, 5, 6, 7, 8};
+    const std::vector<uint8_t> result_box(kInviteResultBoxMaxBytes, 0xC3);
+    const ContactAccountReset reset{"u_abcdef0123456789abcdef0123456789"};
+
+    SUBCASE("version 3 negotiated: box goes through all three messages, the notice is sent") {
+        RawDevice device("pc", {}, true, {1, 2, 3});
+        device.offered = {1, 2, 3};
+        device.helloRegistered("signed_list_1");
+        CHECK(device.server->protocolVersion() == 3);
+
+        const uint32_t done_id = device.send(InviteDone{handle, result_box});
+        const ServerCommand done = device.command();
+        CHECK(std::get<InviteDoneCmd>(done.body).box == result_box);
+        device.complete(done);
+        (void)device.expectResult(done_id, MessageType::InviteDone);
+
+        const uint32_t status_id = device.send(InviteStatus{handle});
+        CommandResult status;
+        status.invite_outcome = InviteOutcome::Done;
+        status.invite_box = result_box;
+        device.complete(device.command(), status);
+        CHECK(std::get<InviteStatusResult>(device.expectResult(status_id, MessageType::InviteStatus)).box == result_box);
+
+        REQUIRE(device.server->notify(InviteResult{handle, InviteOutcome::Done, result_box}).ok());
+        const Result<bool> offered = device.server->offerNotification(reset);
+        REQUIRE(offered.ok());
+        CHECK(offered.value());
+        const std::vector<DecodedMessage> notices = device.received();
+        REQUIRE(notices.size() == 2);
+        CHECK(std::get<InviteResult>(notices[0].notification).box == result_box);
+        CHECK(std::get<ContactAccountReset>(notices[1].notification).user_id == reset.user_id);
+    }
+
+    SUBCASE("version 2 connection: no box is accepted or delivered, the notice does not fit") {
+        RawDevice device("pc", {}, true, {1, 2, 3});
+        device.offered = {1, 2};
+        device.helloRegistered("signed_list_1");
+        CHECK(device.server->protocolVersion() == 2);
+
+        device.expectError(device.send(InviteDone{handle, result_box}), ProtocolError::Invalid);
+        device.noCommand();
+
+        const uint32_t status_id = device.send(InviteStatus{handle});
+        CommandResult status;
+        status.invite_outcome = InviteOutcome::Done;
+        status.invite_box = result_box;
+        device.complete(device.command(), status);
+        CHECK_FALSE(std::get<InviteStatusResult>(device.expectResult(status_id, MessageType::InviteStatus)).box.has_value());
+
+        REQUIRE(device.server->notify(InviteResult{handle, InviteOutcome::Done, result_box}).ok());
+        const std::vector<DecodedMessage> notices = device.received();
+        REQUIRE(notices.size() == 1);
+        CHECK_FALSE(std::get<InviteResult>(notices[0].notification).box.has_value());
+
+        const Result<bool> offered = device.server->offerNotification(reset);
+        REQUIRE(offered.ok());
+        CHECK_FALSE(offered.value());
+        CHECK_FALSE(device.server->notify(reset).ok());
+        CHECK(device.received().empty());
+    }
+
+    SUBCASE("relay side mistakes stay errors: box with another outcome") {
+        RawDevice device("pc", {}, true, {1, 2, 3});
+        device.offered = {1, 2, 3};
+        device.helloRegistered("signed_list_1");
+        (void)device.send(InviteStatus{handle});
+        const ServerCommand command = device.command();
+        CommandResult status;
+        status.invite_outcome = InviteOutcome::Rejected;
+        status.invite_box = result_box;
+        CHECK_FALSE(device.server->complete(command.id, status, device.now).ok());
+        CHECK_FALSE(device.server->notify(InviteResult{handle, InviteOutcome::Expired, result_box}).ok());
     }
 }
 

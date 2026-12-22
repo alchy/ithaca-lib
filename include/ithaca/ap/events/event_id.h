@@ -119,10 +119,11 @@ enum class EventId : uint16_t {
     DeviceAddPendingIgnored = 103,   // device_add_pending_ignored
     PairingSasConfirmed = 104,   // pairing_sas_confirmed
     DeviceAddClaimedIgnored = 105,   // device_add_claimed_ignored
+    ContactAccountResetReceived = 106,   // contact_account_reset_received
 };
 
 // Pocet udalosti katalogu.
-inline constexpr size_t kEventCount = 106;
+inline constexpr size_t kEventCount = 107;
 
 // Nejdelsi mozna zprava katalogu v bajtech UTF-8 (pole na nejvetsich delkach).
 inline constexpr size_t kEventMessageMaxBytes = 2551;

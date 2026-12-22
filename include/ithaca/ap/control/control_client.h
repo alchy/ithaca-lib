@@ -218,6 +218,7 @@ struct InviteStatusReceived {
     InviteHandle  handle{};
     InviteOutcome outcome = InviteOutcome::Pending;
     uint32_t      expires_in = 0;
+    std::optional<std::vector<uint8_t>> box{};   // verze 3: box vysledku od tvurce pozvanky (jen u Done)
 };
 struct InviteRequestReceived {
     InviteHandle         handle{};
@@ -227,6 +228,7 @@ struct InviteRequestReceived {
 struct InviteResultReceived {
     InviteHandle  handle{};
     InviteOutcome outcome = InviteOutcome::Done;
+    std::optional<std::vector<uint8_t>> box{};   // verze 3: box vysledku od tvurce pozvanky (jen u Done)
 };
 struct InviteCancelledReceived {
     InviteHandle handle{};
@@ -286,6 +288,15 @@ struct MailboxAvailableReceived {
     uint32_t pending_items = 0;
 };
 
+// ---- Verze 3: kontakty -----------------------------------------------------------------------------
+
+// Relay hlasi, ze ucet kontaktu `user_id` byl obnoven (novy identitni klic). NEOVERENE tvrzeni relay:
+// smi kontakt jen oznacit, nic neautorizuje a novy klic nenese. Muze prijit opakovane (zpracovat
+// idempotentne).
+struct ContactAccountResetReceived {
+    std::string user_id;
+};
+
 using ClientEvent = std::variant<HelloCompleted, OperationFailed, RegistrationCreated, RegistrationEmailConfirmed,
                                  RegistrationExpired, RegistrationCancelled, RegistrationCompleted, DeviceAddCreated,
                                  DeviceAddCodeReady, DeviceAddCompleted, DeviceAddEnded, DeviceAddRequested,
@@ -295,7 +306,8 @@ using ClientEvent = std::variant<HelloCompleted, OperationFailed, RegistrationCr
                                  InviteRejected, InviteStatusReceived, InviteRequestReceived, InviteResultReceived,
                                  InviteCancelledReceived, ContactRemoved, GroupEdgesSynced,
                                  PairingSasReady, PairingCommitMismatch, DeviceAddClaimedElsewhere, PushRegistered,
-                                 PushUnregistered, MailboxStored, MailboxFetched, MailboxAcked, MailboxAvailableReceived>;
+                                 PushUnregistered, MailboxStored, MailboxFetched, MailboxAcked, MailboxAvailableReceived,
+                                 ContactAccountResetReceived>;
 // Jmeno udalosti ("hello_completed", "operation_failed", ...). Vlakno: libovolne, RT-SAFE.
 const char* clientEventName(const ClientEvent& event) noexcept;
 
@@ -470,6 +482,10 @@ public:
     Status fetchInvite(const InviteHandle& handle, uint64_t now_ms);
     Status acceptInvite(const InviteHandle& handle, ByteView box, uint64_t now_ms);
     Status completeInvite(const InviteHandle& handle, uint64_t now_ms);
+    // Verze 3: dokonceni s neprusvitnym boxem vysledku (1..kInviteResultBoxMaxBytes = 256 B), ktery
+    // relay preda prijemci pozvanky v invite_result / invite_status. Bez vyjednane verze 3 =
+    // Unsupported (version_incompatible); spatna velikost = WrongState jako u ostatnich boxu.
+    Status completeInvite(const InviteHandle& handle, ByteView result_box, uint64_t now_ms);
     Status rejectInvite(const InviteHandle& handle, uint64_t now_ms);
     Status queryInviteStatus(const InviteHandle& handle, uint64_t now_ms);
     Status removeContact(std::string_view peer_user_id, uint64_t now_ms);

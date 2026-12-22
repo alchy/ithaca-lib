@@ -54,6 +54,11 @@ inline constexpr uint16_t kControlProtocolVersion = 1;
 // group_member_limit. Zapina se vyjednanim v `hello` (Config::protocol_versions obou automatu);
 // vychozi zustava verze 1. Protistrana bez verze 2 = version_incompatible.
 inline constexpr uint16_t kControlProtocolVersionPairingMailbox = 2;
+// Verze 3 = verze 2 + neprusvitny box vysledku pozvanky (pole `box` v invite_done, invite_result a ve
+// vysledku invite_status; docs/ap/invite-notices.md) + oznameni contact_account_reset. Zapina se
+// vyjednanim v `hello` jako verze 2. Na spojeni verze 2 server box vysledku nepredava a
+// contact_account_reset neposila; klient bez vyjednane verze 3 box neodesle (Unsupported).
+inline constexpr uint16_t kControlProtocolVersionInviteNotices = 3;
 // Nejvetsi ridici zprava (otevreny text jednoho ramce obalu relay).
 inline constexpr size_t kControlMessageMaxSize = secure::kFramePlaintextMax;
 inline constexpr uint32_t kRetryAfterMax = 86400;
@@ -63,6 +68,8 @@ inline constexpr size_t kInviteHandleSize = 8;
 // Strop sifrovaneho boxu pozvanky (16 KiB).
 inline constexpr size_t kInviteBoxMaxBytes = 16384;
 inline constexpr uint32_t kInviteExpiresInMax = 86400;
+// Strop boxu vysledku pozvanky (verze 3; neprusvitny pro relay).
+inline constexpr size_t kInviteResultBoxMaxBytes = 256;
 inline constexpr size_t kGroupIdMaxBytes = 64;
 inline constexpr size_t kGroupMembersMax = 32;
 // Offline schranka a push (verze 2; limity S11 kanonu - stropy fronty hlida relay).
@@ -79,7 +86,8 @@ inline constexpr size_t   kPushTokenMaxBytes = 4096;
 
 // Typ zpravy (pole `type`). Pozadavky: Hello .. GroupEdgesSync a DeviceAddChallenge .. MailboxAck;
 // oznameni: RegisterEmailConfirmed .. InviteCancelled a DeviceAddChallenged .. MailboxAvailable.
-// Hodnoty se jen pridavaji na konec (verze 2 od DeviceAddChallenge); druh rozhoduje isRequestType.
+// Hodnoty se jen pridavaji na konec (verze 2 od DeviceAddChallenge, verze 3 od ContactAccountReset);
+// druh rozhoduje isRequestType.
 enum class MessageType : uint8_t {
     Hello, Register, RegisterConfirm, AccountInit, RegisterCancel,
     DeviceAddRequest, DeviceAddConfirm, DeviceAddApprove, DeviceAddReject, Connect, Ping,
@@ -92,9 +100,13 @@ enum class MessageType : uint8_t {
     DeviceAddChallenge, DeviceAddReveal, PushRegister, PushUnregister, MailboxPut, MailboxFetch, MailboxAck,
     // Verze 2: oznameni.
     DeviceAddChallenged, DeviceAddRevealed, DeviceAddClaimed, MailboxAvailable,
+    // Verze 3: oznameni.
+    ContactAccountReset,
 };
-// Patri typ do verze 2 katalogu (verze 1 ho nezna)? Vlakno: libovolne, RT-SAFE.
+// Patri typ do verze 2 katalogu (verze 1 ho nezna; plati i pro typy verze 3)? Vlakno: libovolne, RT-SAFE.
 bool isVersion2Type(MessageType type) noexcept;
+// Patri typ do verze 3 katalogu (verze 1 a 2 ho neznaji)? Vlakno: libovolne, RT-SAFE.
+bool isVersion3Type(MessageType type) noexcept;
 // "hello", "register", ... Vlakno: libovolne, RT-SAFE.
 const char* messageTypeName(MessageType type) noexcept;
 // Je to typ pozadavku (ma request_id a odpovida se na nej)? Vlakno: libovolne, RT-SAFE.
@@ -259,6 +271,9 @@ struct InviteAccept {
 };
 struct InviteDone {
     InviteHandle handle{};
+    // Verze 3: neprusvitny box vysledku pro prijemce pozvanky (1..256 B); relay ho ulozi k vysledku
+    // a preda v invite_result / invite_status. Bez boxu se zprava koduje stejne jako ve verzi 2.
+    std::optional<std::vector<uint8_t>> box{};
     bool operator==(const InviteDone&) const = default;
 };
 struct InviteReject {
@@ -385,6 +400,7 @@ struct InviteAcceptResult {
 struct InviteStatusResult {
     InviteOutcome outcome = InviteOutcome::Pending;
     uint32_t      expires_in = 0;                       // prave u outcome == Pending
+    std::optional<std::vector<uint8_t>> box{};            // verze 3, jen u outcome == Done (1..256 B)
     bool operator==(const InviteStatusResult&) const = default;
 };
 struct GroupEdgesSyncResult {
@@ -495,6 +511,7 @@ struct InviteRequest {
 struct InviteResult {
     InviteHandle  handle{};
     InviteOutcome outcome = InviteOutcome::Done;        // Done, Rejected nebo Expired (nikdy Pending)
+    std::optional<std::vector<uint8_t>> box{};            // verze 3, jen u outcome == Done (1..256 B)
     bool operator==(const InviteResult&) const = default;
 };
 struct InviteCancelled {
@@ -524,11 +541,18 @@ struct MailboxAvailable {
     uint32_t pending_items = 0;                         // 1..512
     bool operator==(const MailboxAvailable&) const = default;
 };
+// Verze 3: ucet kontaktu `user_id` byl obnoven (reset uctu, novy identitni klic). NEOVERENE tvrzeni
+// relay: smi kontakt jen oznacit, nic neautorizuje a novy klic nenese. Jen registrovanemu zarizeni.
+struct ContactAccountReset {
+    std::string user_id;                                // "u_" + 32 hex
+    bool operator==(const ContactAccountReset&) const = default;
+};
 
 using Notification = std::variant<RegisterEmailConfirmed, RegisterExpired, DeviceAddPending, DeviceAddResult,
                                   DeviceAddResolved, IncomingSession, DeviceListUpdate, DevicesStatus, Bye,
                                   InviteRequest, InviteResult, InviteCancelled,
-                                  DeviceAddChallenged, DeviceAddRevealed, DeviceAddClaimed, MailboxAvailable>;
+                                  DeviceAddChallenged, DeviceAddRevealed, DeviceAddClaimed, MailboxAvailable,
+                                  ContactAccountReset>;
 MessageType notificationType(const Notification& notification) noexcept;
 
 // ---- Kodovani --------------------------------------------------------------------------------------

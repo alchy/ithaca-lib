@@ -161,6 +161,7 @@ const char* eventName(const Event& event) noexcept {
                           [](const MailboxFetched&) { return "mailbox_fetched"; },
                           [](const MailboxAcked&) { return "mailbox_acked"; },
                           [](const MailboxAvailable&) { return "mailbox_available"; },
+                          [](const ContactAccountResetReceived&) { return "contact_account_reset"; },
                       },
                       event);
 }
@@ -818,6 +819,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             [&](const control::MailboxFetched& ev) { push(ev); },
             [&](const control::MailboxAcked& ev) { push(ev); },
             [&](const control::MailboxAvailableReceived& ev) { push(ev); },
+            [&](const control::ContactAccountResetReceived& ev) { push(ev); },
         },
         event);
     lock.unlock();
@@ -1822,6 +1824,10 @@ Status Device::completeInvite(const control::InviteHandle& handle) {
 Status Device::rejectInvite(const control::InviteHandle& handle) {
     return operate(*core_, [&](connection::ControlConnection& link) { return link.rejectInvite(handle); });
 }
+Status Device::completeInvite(const control::InviteHandle& handle, control::ByteView result_box) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.completeInvite(handle, result_box); });
+}
+
 Status Device::queryInviteStatus(const control::InviteHandle& handle) {
     return operate(*core_, [&](connection::ControlConnection& link) { return link.queryInviteStatus(handle); });
 }

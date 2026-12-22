@@ -717,5 +717,62 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(len(core._LIVE_HARDWARE_BINDINGS), live_before)
 
 
+    def _registered(self, name: str, email: str, versions: list):
+        device = self.device(name, name, protocol_versions=versions)
+        watch = Watch(device)
+        device.connect()
+        device.wait_connected(20000)
+        device.register_account(email)
+        watch.wait("registration_email_confirmed")
+        device.complete_registration(REGISTRATION_TOTP)
+        completed = watch.wait("registration_completed")
+        return device, watch, completed.user_id
+
+    def test_invite_result_box_and_contact_account_reset_need_version_3(self):
+        # Verze 3 ridicich zprav: box vysledku pozvanky (invite_done -> invite_result / invite_status)
+        # a oznameni contact_account_reset. Zarizeni ve verzi 2 ani jedno nedostane.
+        anna, anna_watch, anna_id = self._registered("inv-anna", "anna_v3@firma.cz", [1, 2, 3])
+        bert, bert_watch, bert_id = self._registered("inv-bert", "bert_v3@firma.cz", [1, 2, 3])
+        handle, result_box = os.urandom(8), b"commitment-reveal" * 4
+
+        anna.invite_create(handle, b"box-a")
+        anna_watch.wait("invite_created")
+        bert.invite_fetch(handle)
+        self.assertEqual(bert_watch.wait("invite_fetched").box, b"box-a")
+        bert.invite_accept(handle, b"box-b")
+        bert_watch.wait("invite_accepted")
+        self.assertEqual(anna_watch.wait("invite_request_received").box, b"box-b")
+        with self.assertRaises(ap.ApError):
+            anna.invite_done(handle, b"")                     # prazdny box
+        with self.assertRaises(ap.ApError):
+            anna.invite_done(handle, b"x" * 257)              # nad strop 256 B
+        anna.invite_done(handle, result_box)
+        anna_watch.wait("invite_completed")
+        result = bert_watch.wait("invite_result_received")
+        self.assertEqual((result.outcome, result.box), ("done", result_box))
+        bert.invite_status(handle)                            # zaloha po obnoveni spojeni
+        status = bert_watch.wait("invite_status_received")
+        self.assertEqual((status.outcome, status.box), ("done", result_box))
+
+        # Zarizeni ve verzi 2: box poslat nejde a contact_account_reset mu relay neposle (ceka dal).
+        carl, carl_watch, carl_id = self._registered("inv-carl", "carl_v2@firma.cz", [1, 2])
+        with self.assertRaises(ap.ApError):
+            carl.invite_done(os.urandom(8), result_box)       # verze 3 nevyjednana
+        RELAY.pending_resets[carl_id] = [anna_id]
+        carl.disconnect()
+        carl.connect()
+        carl.wait_connected(20000)
+        # session_ready (a tedy pokus o doruceni) relay vyridi pred odpovedi na hello.
+        self.assertEqual(RELAY.pending_resets[carl_id], [anna_id])
+
+        # Zarizeni ve verzi 3 ho dostane pri pristim spojeni, jednou.
+        RELAY.pending_resets[bert_id] = [anna_id]
+        bert.disconnect()
+        bert.connect()
+        bert.wait_connected(20000)
+        self.assertEqual(bert_watch.wait("contact_account_reset").user_id, anna_id)
+        self.assertEqual(RELAY.pending_resets[bert_id], [])
+
+
 if __name__ == "__main__":
     unittest.main()

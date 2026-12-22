@@ -195,6 +195,8 @@ using MailboxStored = control::MailboxStored;
 using MailboxFetched = control::MailboxFetched;
 using MailboxAcked = control::MailboxAcked;
 using MailboxAvailable = control::MailboxAvailableReceived;
+// Verze 3: ucet kontaktu byl obnoven (neovereno, jen oznacit; popis v control_client.h).
+using ContactAccountResetReceived = control::ContactAccountResetReceived;
 
 using Event = std::variant<ConnectionChanged, Connected, AccountLost, RegistrationStarted, RegistrationEmailConfirmed,
                            RegistrationCompleted, RegistrationEnded, DeviceAddStarted, PairingCodeReady, DeviceAddCompleted,
@@ -203,7 +205,8 @@ using Event = std::variant<ConnectionChanged, Connected, AccountLost, Registrati
                            InviteAccepted, InviteCompleted, InviteRejected, InviteStatusReceived, InviteRequestReceived,
                            InviteResultReceived, InviteCancelledReceived, ContactRemoved, GroupEdgesSynced,
                            PairingSasReady, PairingCommitMismatch, DeviceAddClaimedElsewhere, PushRegistered,
-                           PushUnregistered, MailboxStored, MailboxFetched, MailboxAcked, MailboxAvailable>;
+                           PushUnregistered, MailboxStored, MailboxFetched, MailboxAcked, MailboxAvailable,
+                           ContactAccountResetReceived>;
 // "connection_changed", "connected", "account_lost", "registration_started", ... Vlakno: libovolne, RT-SAFE.
 const char* eventName(const Event& event) noexcept;
 
@@ -556,6 +559,8 @@ public:
     Status fetchInvite(const control::InviteHandle& handle);
     Status acceptInvite(const control::InviteHandle& handle, control::ByteView box);
     Status completeInvite(const control::InviteHandle& handle);
+    // Verze 3: dokonceni s boxem vysledku pro prijemce (1..256 B; popis v ControlClient::completeInvite).
+    Status completeInvite(const control::InviteHandle& handle, control::ByteView result_box);
     Status rejectInvite(const control::InviteHandle& handle);
     Status queryInviteStatus(const control::InviteHandle& handle);
     Status removeContact(std::string_view peer_user_id);

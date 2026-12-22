@@ -195,6 +195,9 @@ struct InviteDoneCmd {
     std::string  realm;
     std::string  user_id;
     InviteHandle handle{};
+    // Verze 3: neprusvitny box vysledku (1..256 B), relay ho ulozi k vysledku pozvanky a preda
+    // prijemci v invite_result (a ve vysledku invite_status). Chybi = verze 2 nebo bez boxu.
+    std::optional<std::vector<uint8_t>> box{};
 };
 struct InviteRejectCmd {
     std::string  realm;
@@ -437,6 +440,8 @@ public:
     const std::string&           realm() const noexcept { return realm_; }
     const std::string&           userId() const noexcept { return user_id_; }
     const DeviceInfo&            deviceInfo() const noexcept { return device_info_; }
+    // Vyjednana verze ridicich zprav (0 pred hello).
+    uint16_t                     protocolVersion() const noexcept { return protocol_version_; }
 
 private:
     struct HelloWork {

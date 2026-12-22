@@ -362,6 +362,13 @@ SECTIONS += [
          "`device_add_claimed` k žádosti, kterou otevřelo toto zařízení, se ignoruje (relay ji nesmí zablokovat)"),
     ]),
 ]
+# Verze 3 ridicich zprav (doplneno na konec, poradi zustava).
+SECTIONS += [
+    ("Pozvánky a kontakty (verze 3)", "Klient. Box výsledku pozvánky se nikdy neloguje; `user_id` v `contact_account_reset` je neověřené tvrzení relay.", [
+        ("contact_account_reset_received", "INFO", "ap.service", [("user_id", "text")],
+         "přišlo `contact_account_reset` (účet kontaktu byl obnoven; jen tvrzení relay)"),
+    ]),
+]
 
 
 LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR"]

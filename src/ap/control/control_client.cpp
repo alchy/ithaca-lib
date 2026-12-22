@@ -54,6 +54,7 @@ const char* clientEventName(const ClientEvent& event) noexcept {
         "invite_cancelled_received", "contact_removed", "group_edges_synced",
         "pairing_sas_ready", "pairing_commit_mismatch", "device_add_claimed_elsewhere", "push_registered",
         "push_unregistered", "mailbox_stored", "mailbox_fetched", "mailbox_acked", "mailbox_available_received",
+        "contact_account_reset_received",
     };
     static_assert(std::size(kNames) == std::variant_size_v<ClientEvent>);
     return kNames[event.index()];
@@ -476,7 +477,7 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             break;
         case MessageType::InviteStatus: {
             const InviteStatusResult& status = std::get<InviteStatusResult>(result);
-            emit(InviteStatusReceived{handleFromBytes(request.id), status.outcome, status.expires_in});
+            emit(InviteStatusReceived{handleFromBytes(request.id), status.outcome, status.expires_in, status.box});
             break;
         }
         case MessageType::ContactRemove:
@@ -786,7 +787,7 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         emit(InviteRequestReceived{invite_req->handle, invite_req->box, invite_req->expires_in});
     } else if (const auto* invite_res = std::get_if<InviteResult>(&notification)) {
         if (!registered_) return;
-        emit(InviteResultReceived{invite_res->handle, invite_res->outcome});
+        emit(InviteResultReceived{invite_res->handle, invite_res->outcome, invite_res->box});
     } else if (const auto* invite_cancel = std::get_if<InviteCancelled>(&notification)) {
         if (!registered_) return;
         emit(InviteCancelledReceived{invite_cancel->handle});
@@ -809,6 +810,10 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         if (!registered_) return;
         log(EventId::MailboxAvailableReceived, {Field::integer(available->pending_items)});
         emit(MailboxAvailableReceived{available->pending_items});
+    } else if (const auto* reset = std::get_if<ContactAccountReset>(&notification)) {
+        if (!registered_) return;
+        log(EventId::ContactAccountResetReceived, {Field::text(reset->user_id)});
+        emit(ContactAccountResetReceived{reset->user_id});
     }
 }
 
@@ -1667,6 +1672,22 @@ Status ControlClient::completeInvite(const InviteHandle& handle, uint64_t now_ms
     const Status ready = requireReady(true);
     if (!ready.ok()) return ready;
     const Result<uint32_t> sent = sendRequest(InviteDone{handle}, handleBytes(handle), now_ms);
+    return sent.ok() ? okStatus() : sent.error();
+}
+
+Status ControlClient::completeInvite(const InviteHandle& handle, ByteView result_box, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    if (protocol_version_ < kControlProtocolVersionInviteNotices) {
+        return makeError(ErrorCode::Unsupported, "control client: version_incompatible (protocol version 3 was not negotiated)");
+    }
+    if (result_box.empty() || result_box.size() > kInviteResultBoxMaxBytes) {
+        return wrongState("invite result box size is outside 1..256");
+    }
+    InviteDone message;
+    message.handle = handle;
+    message.box = std::vector<uint8_t>(result_box.begin(), result_box.end());
+    const Result<uint32_t> sent = sendRequest(std::move(message), handleBytes(handle), now_ms);
     return sent.ok() ? okStatus() : sent.error();
 }
 

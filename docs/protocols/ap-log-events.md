@@ -291,6 +291,14 @@ Klient, schvalující zařízení A. Relay není důvěryhodný: zprávy, které
 | `pairing_sas_confirmed` | INFO | `ap.service` | `pairing_id` id16 | uživatel na A potvrdil shodu krátkého kódu (`confirmPairingSas`; kód se nezapisuje) |
 | `device_add_claimed_ignored` | WARNING | `ap.service` | `pairing_id` id16, `claimed_by_device_id` id32 | `device_add_claimed` k žádosti, kterou otevřelo toto zařízení, se ignoruje (relay ji nesmí zablokovat) |
 
+### Pozvánky a kontakty (verze 3)
+
+Klient. Box výsledku pozvánky se nikdy neloguje; `user_id` v `contact_account_reset` je neověřené tvrzení relay.
+
+| Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
+|---|---|---|---|---|
+| `contact_account_reset_received` | INFO | `ap.service` | `user_id` text | přišlo `contact_account_reset` (účet kontaktu byl obnoven; jen tvrzení relay) |
+
 ### Výčty
 
 | Výčet | Hodnoty |

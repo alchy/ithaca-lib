@@ -70,6 +70,7 @@ constexpr TypeName kTypeNames[] = {
     {MessageType::DeviceAddRevealed, "device_add_revealed"},
     {MessageType::DeviceAddClaimed, "device_add_claimed"},
     {MessageType::MailboxAvailable, "mailbox_available"},
+    {MessageType::ContactAccountReset, "contact_account_reset"},
 };
 
 // Typy pozadavku v poradi alternativ RequestBody.
@@ -92,6 +93,7 @@ constexpr MessageType kNotificationTypes[] = {
     MessageType::DeviceListUpdate, MessageType::DevicesStatus, MessageType::Bye, MessageType::InviteRequest,
     MessageType::InviteResult, MessageType::InviteCancelled, MessageType::DeviceAddChallenged,
     MessageType::DeviceAddRevealed, MessageType::DeviceAddClaimed, MessageType::MailboxAvailable,
+    MessageType::ContactAccountReset,
 };
 static_assert(std::size(kNotificationTypes) == std::variant_size_v<Notification>);
 
@@ -234,6 +236,17 @@ public:
         const CborValue* value = take(key);
         if (value == nullptr) return;
         if (!value->isBytes() || value->asBytes().empty() || value->asBytes().size() > kInviteBoxMaxBytes) return fail();
+        out = value->asBytes();
+    }
+
+    // Nepovinny box vysledku pozvanky (verze 3): 1..256 B.
+    void optionalResultBox(std::string_view key, std::optional<std::vector<uint8_t>>& out) {
+        if (!has(key)) return;
+        const CborValue* value = take(key);
+        if (value == nullptr) return;
+        if (!value->isBytes() || value->asBytes().empty() || value->asBytes().size() > kInviteResultBoxMaxBytes) {
+            return fail();
+        }
         out = value->asBytes();
     }
 
@@ -436,7 +449,10 @@ CborValue requestValue(const Request& request) {
             map.set("handle", bytes(m.handle));
             map.set("box", CborValue::bytes(m.box));
         }
-        void operator()(const InviteDone& m) const { map.set("handle", bytes(m.handle)); }
+        void operator()(const InviteDone& m) const {
+            map.set("handle", bytes(m.handle));
+            if (m.box) map.set("box", CborValue::bytes(*m.box));
+        }
         void operator()(const InviteReject& m) const { map.set("handle", bytes(m.handle)); }
         void operator()(const InviteStatus& m) const { map.set("handle", bytes(m.handle)); }
         void operator()(const ContactRemove& m) const { map.set("peer_user_id", text(m.peer_user_id)); }
@@ -590,7 +606,8 @@ bool readRequestBody(MessageType type, Fields& fields, RequestBody& out) {
         case MessageType::InviteDone: {
             InviteDone m;
             fields.bytes("handle", m.handle);
-            out = m;
+            fields.optionalResultBox("box", m.box);
+            out = std::move(m);
             break;
         }
         case MessageType::InviteReject: {
@@ -751,6 +768,7 @@ CborValue resultValue(const ResultBody& result) {
         void operator()(const InviteStatusResult& m) const {
             map.set("outcome", text(inviteOutcomeName(m.outcome)));
             if (m.outcome == InviteOutcome::Pending) map.set("expires_in", number(m.expires_in));
+            if (m.box) map.set("box", CborValue::bytes(*m.box));
         }
         void operator()(const GroupEdgesSyncResult&) const { map.set("type", text("group_edges_sync_result")); }
         void operator()(const MailboxPutResult& m) const {
@@ -847,7 +865,9 @@ bool readResult(MessageType request_type, const CborValue& value, ResultBody& ou
             if (fields.ok() && m.outcome == InviteOutcome::Pending) {
                 fields.number("expires_in", 1, kInviteExpiresInMax, m.expires_in);
             }
-            out = m;
+            fields.optionalResultBox("box", m.box);
+            if (m.box && m.outcome != InviteOutcome::Done) fields.fail();   // box jen u vysledku Done
+            out = std::move(m);
             break;
         }
         case MessageType::GroupEdgesSync: {
@@ -992,6 +1012,7 @@ CborValue notificationValue(const Notification& notification) {
         void operator()(const InviteResult& m) const {
             map.set("handle", bytes(m.handle));
             map.set("outcome", text(inviteOutcomeName(m.outcome)));
+            if (m.box) map.set("box", CborValue::bytes(*m.box));
         }
         void operator()(const InviteCancelled& m) const { map.set("handle", bytes(m.handle)); }
         void operator()(const DeviceAddChallenged& m) const {
@@ -1007,6 +1028,7 @@ CborValue notificationValue(const Notification& notification) {
             map.set("claimed_by_device_id", bytes(m.claimed_by_device_id));
         }
         void operator()(const MailboxAvailable& m) const { map.set("pending_items", number(m.pending_items)); }
+        void operator()(const ContactAccountReset& m) const { map.set("user_id", text(m.user_id)); }
     };
     std::visit(Visitor{map}, notification);
     return map;
@@ -1137,7 +1159,9 @@ bool readNotification(MessageType type, Fields& fields, Notification& out) {
             fields.bytes("handle", m.handle);
             fields.enumeration("outcome", kInviteOutcomeNames, m.outcome);
             if (fields.ok() && m.outcome == InviteOutcome::Pending) fields.fail();
-            out = m;
+            fields.optionalResultBox("box", m.box);
+            if (m.box && m.outcome != InviteOutcome::Done) fields.fail();   // box jen u vysledku Done
+            out = std::move(m);
             break;
         }
         case MessageType::InviteCancelled: {
@@ -1171,6 +1195,12 @@ bool readNotification(MessageType type, Fields& fields, Notification& out) {
             MailboxAvailable m;
             fields.number("pending_items", 1, kMailboxMaxItemsPerDevice, m.pending_items);
             out = m;
+            break;
+        }
+        case MessageType::ContactAccountReset: {
+            ContactAccountReset m;
+            fields.text("user_id", m.user_id, validUserId);
+            out = std::move(m);
             break;
         }
         default:
@@ -1207,6 +1237,10 @@ bool isRequestType(MessageType type) noexcept {
 
 bool isVersion2Type(MessageType type) noexcept {
     return static_cast<uint8_t>(type) >= static_cast<uint8_t>(MessageType::DeviceAddChallenge);
+}
+
+bool isVersion3Type(MessageType type) noexcept {
+    return static_cast<uint8_t>(type) >= static_cast<uint8_t>(MessageType::ContactAccountReset);
 }
 
 std::optional<MessageType> messageTypeFromName(std::string_view name) noexcept {

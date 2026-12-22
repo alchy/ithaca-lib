@@ -533,7 +533,9 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
     } else if (const auto* inv_accept = std::get_if<InviteAccept>(&request.body)) {
         issue(InviteAcceptCmd{realm_, user_id_, inv_accept->handle, inv_accept->box}, true);
     } else if (const auto* inv_done = std::get_if<InviteDone>(&request.body)) {
-        issue(InviteDoneCmd{realm_, user_id_, inv_done->handle}, true);
+        // Box vysledku je pole verze 3: spojeni verze 2 ho poslat nesmi.
+        if (inv_done->box && protocol_version_ < kControlProtocolVersionInviteNotices) return replyError(ProtocolError::Invalid);
+        issue(InviteDoneCmd{realm_, user_id_, inv_done->handle, inv_done->box}, true);
     } else if (const auto* inv_reject = std::get_if<InviteReject>(&request.body)) {
         issue(InviteRejectCmd{realm_, user_id_, inv_reject->handle}, true);
     } else if (const auto* inv_status = std::get_if<InviteStatus>(&request.body)) {
@@ -1181,7 +1183,12 @@ Status ControlServer::completeCommand(const CommandResult& result) {
             return badCall("status does not belong to invite_status");
         }
         if (status == S::Ok) {
-            const InviteStatusResult reply{result.invite_outcome, result.expires_in};
+            InviteStatusResult reply{result.invite_outcome, result.expires_in, std::nullopt};
+            // Box vysledku (verze 3) jen u Done; spojeni verze 2 ho nedostane (nezna ho).
+            if (!result.invite_box.empty()) {
+                if (result.invite_outcome != InviteOutcome::Done) return badCall("invite_status box belongs to outcome done only");
+                if (protocol_version_ >= kControlProtocolVersionInviteNotices) reply.box = result.invite_box;
+            }
             if (!encodeResult(0, reply).ok()) return badCall("invite_status result is outside the schema");
             replyResult(reply);
             return okStatus();
@@ -1469,6 +1476,8 @@ bool ControlServer::notificationFits(const Notification& notification) const noe
                           (std::holds_alternative<DeviceAddPending>(notification) &&
                            std::get<DeviceAddPending>(notification).commit.has_value());
     if (version2 && protocol_version_ < kControlProtocolVersionPairingMailbox) return false;
+    // Verze 3: contact_account_reset jen spojeni, ktere verzi 3 vyjednalo.
+    if (isVersion3Type(notificationType(notification)) && protocol_version_ < kControlProtocolVersionInviteNotices) return false;
     return registered != for_unregistered;
 }
 
@@ -1492,6 +1501,14 @@ Status ControlServer::notify(const Notification& notification) {
     if (!notificationFits(notification)) return badCall("device in this state must not get this notification");
     Result<std::vector<uint8_t>> encoded = encodeNotification(notification);
     if (!encoded.ok()) return encoded.error();
+    // Spojeni verze 2 box vysledku pozvanky nezna: posle se invite_result bez nej (jako ve verzi 2).
+    if (const auto* invite_result = std::get_if<InviteResult>(&notification);
+        invite_result != nullptr && invite_result->box && protocol_version_ < kControlProtocolVersionInviteNotices) {
+        InviteResult stripped = *invite_result;
+        stripped.box.reset();
+        encoded = encodeNotification(Notification{std::move(stripped)});
+        if (!encoded.ok()) return encoded.error();
+    }
 
     if (const auto* confirmed = std::get_if<RegisterEmailConfirmed>(&notification)) {
         if (registration_.active && registration_.id == confirmed->registration_id) registration_.state = PendingState::WaitingCode;

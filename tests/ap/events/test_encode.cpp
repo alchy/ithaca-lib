@@ -82,11 +82,11 @@ const std::vector<uint8_t> kId32(32, 0xCD);
 
 }  // namespace
 
-TEST_CASE("zlate zpravy: kazda z 106 udalosti katalogu da bajtove shodnou zpravu, kanal a uroven") {
+TEST_CASE("zlate zpravy: kazda ze 107 udalosti katalogu da bajtove shodnou zpravu, kanal a uroven") {
     const io::Json fixture = ap_test::loadFixture("log-events.json");
     const io::Json& examples = fixture.at("examples");
     REQUIRE(examples.size() == events::kEventCount);
-    REQUIRE(examples.size() == 106);
+    REQUIRE(examples.size() == 107);
 
     ap_test::EventLog log;
     for (size_t index = 0; index < examples.size(); ++index) {

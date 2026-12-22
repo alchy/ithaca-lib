@@ -1,4 +1,4 @@
-# ap – katalog zpráv (verze 1 a 2)
+# ap – katalog zpráv (verze 1 až 3)
 
 Zprávy mezi zařízením a `ap-relay` pro kroky 0 → V3.
 Návrh: [`../ap/design.md`](../ap/design.md) (vrstva A).
@@ -325,3 +325,22 @@ Zásady, meze a povinnosti relay: [`../ap/mailbox.md`](../ap/mailbox.md).
 - Odpověď `mailbox_fetch` se vejde do jedné zprávy (65 519 B): relay vrátí méně položek a
   `more = true`; položky jdou od nejstarší. Položka zmizí až po `mailbox_ack` nebo vypršení.
 - `from_device_id` je tvrzení relay; původ ověřuje obsah boxu.
+
+## 10. Verze 3: box výsledku pozvánky, oznámení o obnově účtu
+
+Verze 3 **jen přidává**, stejně jako verze 2. Platí jen po spojení, které v `hello` vyjednalo
+verzi 3. Spojení s nižší verzí nedostane nic z toho, co je níže. Podrobnosti, povinnosti relay
+a rozhraní: [`../ap/invite-notices.md`](../ap/invite-notices.md).
+
+| Zpráva | Směr | Pole | Výsledek | Chyby |
+|---|---|---|---|---|
+| `invite_done` | tvůrce pozvánky → relay | + `box` (1–256 B, neprůhledný), nepovinné | beze změny | `invalid` (box po spojení nižší verze) |
+| `invite_result` | relay → příjemce (oznámení) | + `box`, jen s `outcome = "done"` | – | – |
+| výsledek `invite_status` | relay → příjemce | + `box`, jen s `outcome = "done"` | – | – |
+| `contact_account_reset` | relay → zařízení kontaktu (oznámení) | `user_id` účtu, který si obnovil identitu | – | – |
+
+- Bez boxu mají `invite_done`, `invite_result` i výsledek `invite_status` stejné bajty jako
+  ve verzi 2.
+- `contact_account_reset` je **neověřené tvrzení relay**: nenese nový klíč, kontakt se jen
+  označí. Může přijít opakovaně.
+

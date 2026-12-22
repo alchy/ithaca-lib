@@ -375,8 +375,14 @@ class Device(_Handle):
     def invite_accept(self, handle: bytes, box: bytes) -> None:
         check(lib.ap_device_invite_accept(self.pointer, *data(handle), *data(box)))
 
-    def invite_done(self, handle: bytes) -> None:
-        check(lib.ap_device_invite_done(self.pointer, *data(handle)))
+    def invite_done(self, handle: bytes, box: bytes | None = None) -> None:
+        """Dokonci pozvanku. `box` (verze 3, 1..256 B) = neprusvitny box vysledku pro prijemce;
+        relay ho preda v udalosti invite_result / invite_status (pole "box", bytes). Bez vyjednane verze 3
+        s boxem = chyba (AP_UNSUPPORTED)."""
+        if box is None:
+            check(lib.ap_device_invite_done(self.pointer, *data(handle)))
+        else:
+            check(lib.ap_device_invite_done_box(self.pointer, *data(handle), *data(box)))
 
     def invite_reject(self, handle: bytes) -> None:
         check(lib.ap_device_invite_reject(self.pointer, *data(handle)))

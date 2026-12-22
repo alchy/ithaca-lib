@@ -164,13 +164,16 @@ Json eventJson(const device::Event& event) {
             [](const device::InviteStatusReceived& ev) {
                 Json out = {{"handle", hexOf(ev.handle)}, {"outcome", control::inviteOutcomeName(ev.outcome)}};
                 if (ev.outcome == control::InviteOutcome::Pending) out["expires_in"] = ev.expires_in;
+                if (ev.box) out["box"] = hexOf(*ev.box);   // verze 3
                 return out;
             },
             [](const device::InviteRequestReceived& ev) {
                 return Json{{"handle", hexOf(ev.handle)}, {"box", hexOf(ev.box)}, {"expires_in", ev.expires_in}};
             },
             [](const device::InviteResultReceived& ev) {
-                return Json{{"handle", hexOf(ev.handle)}, {"outcome", control::inviteOutcomeName(ev.outcome)}};
+                Json out = {{"handle", hexOf(ev.handle)}, {"outcome", control::inviteOutcomeName(ev.outcome)}};
+                if (ev.box) out["box"] = hexOf(*ev.box);   // verze 3
+                return out;
             },
             [](const device::InviteCancelledReceived& ev) { return Json{{"handle", hexOf(ev.handle)}}; },
             [](const device::ContactRemoved& ev) { return Json{{"peer_user_id", ev.peer_user_id}}; },
@@ -209,6 +212,7 @@ Json eventJson(const device::Event& event) {
                 return Json{{"item_ids", std::move(ids)}};
             },
             [](const device::MailboxAvailable& ev) { return Json{{"pending_items", ev.pending_items}}; },
+            [](const device::ContactAccountResetReceived& ev) { return Json{{"user_id", ev.user_id}}; },
         },
         event);
     value["event"] = device::eventName(event);
@@ -945,6 +949,17 @@ int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t h
         const auto h = fixedArray<8>(handle, handle_size, "handle");
         if (!h.ok()) return h.error();
         return target.completeInvite(h.value());
+    });
+}
+
+int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box,
+                                  size_t box_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const auto h = fixedArray<8>(handle, handle_size, "handle");
+        if (!h.ok()) return h.error();
+        const Result<crypto::ByteView> b = c_api::viewOf(box, box_size);
+        if (!b.ok()) return b.error();
+        return target.completeInvite(h.value(), b.value());
     });
 }
 

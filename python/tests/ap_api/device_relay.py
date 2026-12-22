@@ -74,13 +74,18 @@ class DeviceRelay:
         self.sessions = 0
         self.revoked = 0
         self.group_edges = {}     # (user_id, group_id) -> list[str]
+        self.invites = {}         # handle -> {creator, box, accepter, outcome, result_box}
+        self.pending_resets = {}  # user_id kontaktu -> [user_id obnoveneho uctu] (test je zaklada pred hello)
+        self.delivered_resets = []  # (device_id, user_id obnoveneho uctu) odeslana oznameni
         self.realm_policy = {"allow_phone_user_key": False, "max_devices": 64,
                              "cross_account_applications": ["chat"]}
 
     # --- obsluha spojeni (vlakno serveru) ---
 
     async def __call__(self, websocket) -> None:
-        connection = _Connection(self.relay.create_connection("127.0.0.1", now_ms()), websocket)
+        # Verze 1-3: zarizeni bez nabidky vyssi verze dal jedou ve verzi 1 (vychozi ap.Device).
+        connection = _Connection(self.relay.create_connection("127.0.0.1", now_ms(), protocol_versions=[1, 2, 3]),
+                                 websocket)
         self.connections.append(connection)
         automaton = connection.automaton
         try:
@@ -144,6 +149,24 @@ class DeviceRelay:
             if pairing["device_id"] == device_id:
                 return pairing
         return None
+
+    def _notify_user(self, user_id: str, notification: dict) -> None:
+        """Oznameni vsem online zarizenim uctu (spojeni bez vyjednane verze ho samo odmitne)."""
+        for other in self.connections:
+            account = self._account_of_device(other.device_id) if other.device_id else None
+            if account is not None and account["user_id"] == user_id:
+                other.notify(notification)
+
+    def _deliver_resets(self, connection: _Connection, user_id: str) -> None:
+        """Ceka-li na ucet user_id oznameni contact_account_reset, posle je tomuto spojeni (jako relay pri
+        hello: online zarizeni hned, offline pri pristim spojeni). Spojeni bez verze 3 ho odmitne a
+        oznameni zustane cekat."""
+        waiting = self.pending_resets.get(user_id, [])
+        for reset_user_id in list(waiting):
+            if connection.automaton.offer_notification({"type": "contact_account_reset", "user_id": reset_user_id},
+                                                       now_ms()):
+                waiting.remove(reset_user_id)
+                self.delivered_resets.append((connection.device_id, reset_user_id))
 
     def _members(self, user_id: str, excluding=None):
         """Online spojeni zarizeni uctu."""
@@ -232,6 +255,7 @@ class DeviceRelay:
                 if command.list_changed:
                     self._list_changed(account, connection)
                 self._tell_status(account)
+                self._deliver_resets(connection, command.user_id)
             return None
         if name == "start_registration":
             registration = {"id": os.urandom(16), "email": command.email, "state": "waiting_code", "user_id": "",
@@ -374,6 +398,46 @@ class DeviceRelay:
             else:
                 self.group_edges[key] = list(command.member_user_ids)
             return done()
+        # Pozvanky kontaktu (zjednodusene: bez lhut a stropu; verze 3 = box vysledku u invite_done).
+        if name == "invite_create":
+            self.invites[command.handle] = {"creator": command.user_id, "box": command.box, "accepter": None,
+                                            "outcome": "pending", "result_box": None}
+            return done(handle=command.handle, expires_in=300)
+        if name == "invite_fetch":
+            invite = self.invites.get(command.handle)
+            if invite is None or invite["outcome"] != "pending":
+                return done("invite_invalid")
+            return done(box=invite["box"], expires_in=300)
+        if name == "invite_accept":
+            invite = self.invites.get(command.handle)
+            if invite is None or invite["outcome"] != "pending" or invite["accepter"] is not None:
+                return done("invite_invalid")
+            invite["accepter"] = command.user_id
+            done(expires_in=300)
+            self._notify_user(invite["creator"], {"type": "invite_request", "handle": command.handle,
+                                                  "box": command.box, "expires_in": 300})
+            return None
+        if name == "invite_done":
+            invite = self.invites.get(command.handle)
+            if invite is None or invite["creator"] != command.user_id or invite["accepter"] is None:
+                return done("invite_invalid")
+            invite["outcome"] = "done"
+            invite["result_box"] = getattr(command, "box", None)
+            done()
+            result = {"type": "invite_result", "handle": command.handle, "outcome": "done"}
+            if invite["result_box"] is not None:
+                result["box"] = invite["result_box"]
+            self._notify_user(invite["accepter"], result)
+            return None
+        if name == "invite_status":
+            invite = self.invites.get(command.handle)
+            if invite is None:
+                return done("invite_invalid")
+            if invite["outcome"] == "pending":
+                return done(outcome="pending", expires_in=300)
+            if invite["result_box"] is not None:
+                return done(outcome=invite["outcome"], box=invite["result_box"])
+            return done(outcome=invite["outcome"])
         if name == "refresh_presence":
             return None
         if name == "close_transport":

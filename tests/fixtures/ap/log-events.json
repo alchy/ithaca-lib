@@ -2588,6 +2588,17 @@
           "type": "id32"
         }
       ]
+    },
+    {
+      "event": "contact_account_reset_received",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "user_id",
+          "type": "text"
+        }
+      ]
     }
   ],
   "maximum_message_bytes": 2551,
@@ -3197,6 +3208,11 @@
       "channel": "ap.service",
       "level": "WARNING",
       "message": "{\"event\":\"device_add_claimed_ignored\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"claimed_by_device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"contact_account_reset_received\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\"}"
     }
   ],
   "encoding_examples": [

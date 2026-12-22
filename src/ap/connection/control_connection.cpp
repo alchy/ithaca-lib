@@ -502,6 +502,10 @@ Status ControlConnection::acceptInvite(const control::InviteHandle& handle, cont
 Status ControlConnection::completeInvite(const control::InviteHandle& handle) {
     return call([&](control::ControlClient& client, uint64_t now) { return client.completeInvite(handle, now); });
 }
+
+Status ControlConnection::completeInvite(const control::InviteHandle& handle, control::ByteView result_box) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.completeInvite(handle, result_box, now); });
+}
 Status ControlConnection::rejectInvite(const control::InviteHandle& handle) {
     return call([&](control::ControlClient& client, uint64_t now) { return client.rejectInvite(handle, now); });
 }

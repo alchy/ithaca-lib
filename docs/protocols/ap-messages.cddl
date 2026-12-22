@@ -1,8 +1,13 @@
-; ap – schema ridicich zprav, verze 1 a 2 (CDDL, RFC 8610). Zavazne; prehled je v ap-messages.md.
+; ap – schema ridicich zprav, verze 1 az 3 (CDDL, RFC 8610). Zavazne; prehled je v ap-messages.md.
 ;
 ; Verze 2 (kap. 9 prehledu) jen pridava: pole `commit` v device_add_request a device_add_pending,
 ; zpravy device_add_challenge/reveal, push_*, mailbox_* a oznameni device_add_challenged/revealed/claimed
 ; a mailbox_available. Posilaji se jen po spojeni, ktere v `hello` vyjednalo verzi 2.
+;
+; Verze 3 (kap. 10 prehledu, ../ap/invite-notices.md) jen pridava: oznameni contact_account_reset
+; a nepovinny `box` (1..256 B) u invite_done, invite_result a vysledku invite_status (jen outcome
+; "done"). Zpravy pozvanek (invite_*) toto schema zatim nepopisuje; jejich tvar urcuje kodek
+; (src/ap/control/messages.cpp).
 ;
 ; Vsechny zpravy jsou deterministicke CBOR (RFC 8949, 4.2.1). Prijemce dekoduje prisne:
 ; Klice map jsou vzdy text (v uvozovkach). Neznamy klic, opakovany klic, nekanonicky tvar nebo hodnota mimo toto schema = chyba `invalid`.
@@ -22,6 +27,7 @@ notification = register_email_confirmed / register_expired
              / device_add_pending / device_add_result / device_add_resolved
              / incoming_session / device_list_update / devices_status / bye
              / device_add_challenged / device_add_revealed / device_add_claimed / mailbox_available ; verze 2
+             / contact_account_reset                                                       ; verze 3
 
 ; ---------------------------------------------------------------------------------------------
 ; Zakladni typy
@@ -424,3 +430,6 @@ mailbox_item = {
 mailbox_ack = {"type": "mailbox_ack", "request_id": request_id, "item_ids": [1*64 mailbox_item_id]}
 
 mailbox_available = {"type": "mailbox_available", "pending_items": 1..512}
+
+; --- verze 3 ---
+contact_account_reset = {"type": "contact_account_reset", "user_id": user_id}

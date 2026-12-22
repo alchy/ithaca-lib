@@ -137,6 +137,7 @@ public:
     Status fetchInvite(const control::InviteHandle& handle);
     Status acceptInvite(const control::InviteHandle& handle, control::ByteView box);
     Status completeInvite(const control::InviteHandle& handle);
+    Status completeInvite(const control::InviteHandle& handle, control::ByteView result_box);   // verze 3
     Status rejectInvite(const control::InviteHandle& handle);
     Status queryInviteStatus(const control::InviteHandle& handle);
     // Verze 2 ridicich zprav (pruchod do ControlClient; popis tam). Chyby jako ostatni operace.

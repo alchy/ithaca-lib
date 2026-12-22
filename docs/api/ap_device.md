@@ -354,7 +354,7 @@ Podpis seznamu klíčem účtu (`selfUserKey()`) knihovna ověřila už při př
 | `device_add_*` kromě `device_add_request` | `pairing_id` (16 B) |
 | `connect`, `mailbox_put` | `target_device_id` (32 B) |
 | `mailbox_ack` | zřetězená 16B id položek |
-| `invite_*` | handle pozvánky (8 B) |
+| `invite_*` | handle pozvánky (8 B); verze 3 (od 10500): `completeInvite(handle, box)` přiloží box výsledku (1–256 B), který příjemce dostane v `invite_result` / `invite_status` (pole `box`, jen u `done`) – [invite-notices](../ap/invite-notices.md) |
 | `group_edges_sync` | bajty textu `group_id` |
 | `contact_remove` | bajty textu `peer_user_id` |
 | `register`, `device_add_request`, `hello`, `mailbox_fetch`, `push_*` | prázdné |
@@ -525,6 +525,7 @@ začít znovu.
 | `mailbox_fetched` | `MailboxFetched` | verze 2: položky schránky | `items` [`item_id`, `from_device_id`, `box`, `stored_at`, `expires_at`], `more` |
 | `mailbox_acked` | `MailboxAcked` | verze 2: položky smazány | `item_ids` |
 | `mailbox_available` | `MailboxAvailable` | verze 2: ve schránce čekají položky – `fetchMailbox()` | `pending_items` |
+| `contact_account_reset` | `ContactAccountResetReceived` | verze 3 (od 10500): účet kontaktu si obnovil identitu – neověřené tvrzení relay, kontakt jen označit; může přijít opakovaně ([invite-notices](../ap/invite-notices.md)) | `user_id` |
 | `operation_failed` | `OperationFailed` | relay operaci odmítl | `operation`, `error`, `retry_after`, `request_ref` (C++ `id`, od 10400: id odmítnutého požadavku, viz výše); u `connect` i `target_device_id` (komu bylo spojení určeno) a `application` (kdo vytáčel) |
 | `storage_failed` | `StorageFailed` | zápis do profilu selhal (disk) – stav v paměti platí dál | `what`, `detail` |
 

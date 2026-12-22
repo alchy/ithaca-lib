@@ -88,7 +88,11 @@ extern "C" {
 // (hex id odmitnuteho pozadavku); device_add_completed a device_add_ended nesou "pairing_id";
 // ap_device_status nese "pairing_id" (B) a nastaveni
 // "connection.user_disconnected" (true | false, meni se i za spojeni).
-#define AP_API_VERSION 10400
+// 10500 (jen pridava; ridici zpravy verze 3, options "protocol_versions":[1,2,3]):
+// ap_device_invite_done_box; udalosti invite_result(_received) a invite_status(_received) nesou
+// "box" (hex, jen u outcome done, kdyz ho tvurce poslal); nova udalost contact_account_reset
+// (ap_device) / contact_account_reset_received (automat) s "user_id".
+#define AP_API_VERSION 10500
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -623,6 +627,11 @@ AP_API int32_t ap_device_invite_fetch(ap_device* device, const uint8_t* handle, 
 AP_API int32_t ap_device_invite_accept(ap_device* device, const uint8_t* handle, size_t handle_size,
                                        const uint8_t* box, size_t box_size);
 AP_API int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size);
+// Od AP_API_VERSION 10500 (verze 3 ridicich zprav): dokonceni pozvanky s neprusvitnym boxem vysledku
+// pro prijemce (1..256 B; relay ho preda v invite_result / invite_status). Bez vyjednane verze 3 =
+// AP_UNSUPPORTED, spatna velikost boxu = AP_INVALID_ARGUMENT.
+AP_API int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size,
+                                         const uint8_t* box, size_t box_size);
 AP_API int32_t ap_device_invite_reject(ap_device* device, const uint8_t* handle, size_t handle_size);
 AP_API int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);
 AP_API int32_t ap_device_contact_remove(ap_device* device, const char* peer_user_id);
