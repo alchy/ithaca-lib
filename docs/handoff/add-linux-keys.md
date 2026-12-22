@@ -20,8 +20,12 @@ mazani klicu). Slouceni do main dela koordinator.
       os_store_native_at.cpp (forwardery *At pro macOS/Windows/none), device_keys.cpp (kKinds 5/6, *At, Keyring)
 - [x] volba Options::allow_software_file (C API "allow_software_file", Python allow_software_file=):
       aplikace muze souborovou zalohu pri zakladani zakazat (bez trezoru pak Unsupported)
-- [x] testy macOS: cely beh 219/219 (b812148; tests/crypto_platform/linux proti ithaca_crypto_platform_linux_sim)
-- [ ] Linux kontejner (podman, debian bookworm, libsecret 0.20.5) nad b812148: viz report
+- [x] testy macOS: cely beh 219/219 (e9ae576; tests/crypto_platform/linux proti ithaca_crypto_platform_linux_sim)
+- [x] Linux kontejner (podman, debian bookworm, gcc 12, libsecret 0.20.5) nad e9ae576 + oprava testu eae01e7:
+      191 testu - 189 prošlo, 2 opraveny a znovu spusteny OK (test_layers padal jen na pomocny skript
+      v kopii zdroje; test_ap_python ocekaval "unsupported"); priklad: bez D-Bus linux_file, gnome-keyring
+      odemceny linux_keyring + uklid 0 polozek, zamceny/aktivovany zamceny = Device (zadna zaloha).
+      Opraveno navic: chybejici <cstring> v tests/ap/transport/test_udp_link.cpp (GCC 12).
 - [x] docs/api/crypto_platform.md, ap_c.h, python platform.py + test_platform.py (LinuxFileTests), code-map
 - [x] Haiku H2 kola 1-3 (+4) - viz add-linux-keys/haiku-log.md
 - [x] Opus review souborove zalohy a soubehu: opraveny nalezy 1 (vypadek trezoru = Device), 2 (libsecret
