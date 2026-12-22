@@ -17,8 +17,14 @@ na Androidu selhaly (bezpecne, ale nefunkcne).
   slozka z SSL_CERT_DIR (Linux/Android), na Androidu nalezeni slozky systemu bez SSL_CERT_*.
 - Dokumentace: docs/api/crypto.md (tabulka, odstavec Android, zname odchylky od Javy, rucni beh na zarizeni),
   tls.h, tls_internal.h, CHANGELOG, code-map crypto.
-- Overeni: macOS ctest 193/193; krizovy preklad NDK r27 arm64 (android-33) test_crypto_system_trust OK;
-  obe vetve #if prelozeny s -Wall -Wextra (NDK clang, i s -U__ANDROID__) bez varovani. codemap lint 0.
+- Overeni: zmeneny kod (system_trust_files.cpp i pripady testu se slozkami) se na macOS NEPREKLADA (macOS ma
+  system_trust_macos.cpp) a zatim NEBEZEL nikde. macOS ctest 193/193 jen dokazuje, ze nic jineho nespadlo
+  (z noveho testu tam bezi jen pripad tvaru souboru pres testRoot). Krizovy preklad NDK r27 arm64
+  (android-33) test_crypto_system_trust OK; .cpp i test prelozeny s -Wall -Wextra pro Android i s -U__ANDROID__
+  (vetev Linux) bez varovani. codemap lint 0.
+- Pred sloucenim chybi dva behy: (a) Linux `ctest -R system_trust` (smycka slozek je spolecna s Linuxem
+  a relay), (b) Android 14+ beh testu + mutace (vratit .cpp na origin/main -> pripad "Android najde slozku
+  CA systemu" musi spadnout na NotFound).
 - Review: Opus (merge-ready po opravach -> opraveno v b72f951), Haiku H1 (s vyhradami -> doplneno).
 
 ## Otevrene
