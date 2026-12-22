@@ -357,6 +357,11 @@ public:
     // Smi relace k protejsku jeste vzniknout? Ucet registrovany (ne ztraceny) a protejsek je ve
     // vlastnim seznamu zarizeni (relace uctu), nebo v povolenych kontaktech (relace kontaktu).
     bool sessionAllowedLocked(const SessionInfo& info) const;
+    // Je zarizeni kontaktu porad v povolenych kontaktech se stejnym otiskem uctu?
+    bool contactStillAllowedLocked(const control::DeviceId& device_id, const std::array<uint8_t, 32>& account_fp) const {
+        const std::optional<ContactPeer> contact = findContactPeer(device_id);
+        return contact.has_value() && contact->user_fp == account_fp;
+    }
     // Zaradi otevrenou relaci mezi relace zarizeni, jen kdyz ji sessionAllowedLocked jeste pusti -
     // overeni a zarazeni jsou pod jednim zamkem. Relace se otevira bez zamku (zadost u relay, prima
     // cesta, handshake); kdyby mezitim prislo odvolani, ztrata uctu nebo odebrani kontaktu, uz by ji
@@ -841,7 +846,7 @@ Session::Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::S
 bool DeviceCore::sessionAllowedLocked(const SessionInfo& info) const {
     if (profile->registrationState() != profile::RegistrationState::Registered) return false;
     if (!info.peer_account_fp.has_value()) return isOwnDevice(info.peer_device_id);
-    return findContactPeer(info.peer_device_id).has_value();
+    return contactStillAllowedLocked(info.peer_device_id, *info.peer_account_fp);
 }
 
 Result<std::unique_ptr<Session>> DeviceCore::admit(const std::shared_ptr<DeviceCore>& self,
@@ -1105,10 +1110,34 @@ void Device::setProxyPassword(std::string password) {
 }
 
 void Device::setContactPeers(std::vector<ContactPeer> peers) {
-    const std::lock_guard<std::mutex> lock(core_->mutex);
-    core_->contact_peers = std::move(peers);
-    // Volani pod core_->mutex zajisti shodne poradi aktualizaci i pri soubeznem setContactPeers().
-    if (core_->connection != nullptr) core_->connection->setContactPeers(core_->contact_peers);
+    std::vector<std::shared_ptr<connection::SessionConnection>> to_close;
+    {
+        const std::lock_guard<std::mutex> lock(core_->mutex);
+        core_->contact_peers = std::move(peers);
+        // Volani pod core_->mutex zajisti shodne poradi aktualizaci i pri soubeznem setContactPeers().
+        if (core_->connection != nullptr) core_->connection->setContactPeers(core_->contact_peers);
+        // Odebrany kontakt (nebo jeho zarizeni) uz relaci mit nesmi: zavrou se otevrene relace
+        // kontaktu i cekajici prichozi zadosti (protejsek ani ve vlastnim seznamu uctu neni).
+        for (Session* session : core_->sessions) {
+            const std::optional<std::array<uint8_t, 32>> fp = session->peerAccountFp();
+            if (fp.has_value() && !core_->contactStillAllowedLocked(session->peerDeviceId(), *fp)) {
+                to_close.push_back(session->connection_);
+            }
+        }
+        for (auto it = core_->incoming.begin(); it != core_->incoming.end();) {
+            const control::DeviceId& peer = it->second.event.from_device_id;
+            if (!core_->isOwnDevice(peer) && !core_->findContactPeer(peer).has_value()) {
+                core_->direct->reject(peer, it->first);
+                it = core_->incoming.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+    // Zavreni mimo zamek (jako RevocationWork::execute).
+    for (const auto& connection : to_close) {
+        if (connection != nullptr) connection->close();
+    }
 }
 
 std::vector<ContactPeer> Device::contactPeers() const {

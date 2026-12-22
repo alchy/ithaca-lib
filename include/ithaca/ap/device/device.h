@@ -404,6 +404,8 @@ public:
     // Heslo k HTTP proxy (jen Basic, s uzivatelem v nastaveni `proxy`): jen v pameti, od pristiho spojeni.
     void setProxyPassword(std::string password);
     // Registr overenych zarizeni cizich kontaktu (thread-safe; plati okamzite i pro dalsi spojeni).
+    // Relace zarizeni, ktere v novem registru neni (nebo ma jiny otisk uctu), se zavrou a cekajici
+    // prichozi zadosti od nej se odmitnou.
     void                     setContactPeers(std::vector<ContactPeer> peers);
     std::vector<ContactPeer> contactPeers() const;
     // Volitelny sekundarni relay pro Active-Passive failover (od pristiho connect()).
