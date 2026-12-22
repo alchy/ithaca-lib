@@ -9,6 +9,7 @@ flowchart LR
         n_tests_third_party_test_eigen_cpp["<b>test_eigen.cpp</b><br/>b()"]:::c91
         n_tests_third_party_test_gui_window_cpp["<b>test_gui_window.cpp</b><br/>requestOpenGl33Core()<br/>createHiddenWindow()<br/>canOpenWindow()<br/>main()<br/>context()"]:::c91
         n_tests_third_party_test_json_cpp["<b>test_json.cpp</b>"]:::c91
+        n_tests_third_party_test_mbedtls_key_store_cpp["<b>test_mbedtls_key_store.cpp</b>"]:::c91
         n_tests_third_party_test_miniaudio_cpp["<b>test_miniaudio.cpp</b>"]:::c91
         n_tests_third_party_test_pocketfft_cpp["<b>test_pocketfft.cpp</b><br/>signal()<br/>spectrum()"]:::c91
         n_tests_third_party_test_rtmidi_cpp["<b>test_rtmidi.cpp</b>"]:::c91
@@ -127,6 +128,7 @@ flowchart LR
 | `tests/third_party/test_eigen.cpp` | Smoke test Eigen: reseni male soustavy linearnich rovnic. | – | – | `b()` |
 | `tests/third_party/test_gui_window.cpp` | Smoke test SDL3 + OpenGL 3.3 core (glad) + Dear ImGui: skryte okno, pismo Inter, tri snimky. | – | gui | `requestOpenGl33Core()`, `createHiddenWindow()`, `canOpenWindow()`, `main()`, `context()` |
 | `tests/third_party/test_json.cpp` | Smoke test nlohmann/json: rozbor textu, cteni hodnot, zapis zpet, chybny vstup. | – | – | – |
+| `tests/third_party/test_mbedtls_key_store.cpp` | Test konfigurace mbedTLS (ithaca_mbedtls_config.h): uloziste klicu PSA unese vic nez 32 soucasnych klicu (MBEDTLS_PSA_KEY_STORE_DYNAMIC). | – | – | – |
 | `tests/third_party/test_miniaudio.cpp` | Smoke test miniaudio: inicializace kontextu a vycet zarizeni (bez prehravani). | – | – | – |
 | `tests/third_party/test_pocketfft.cpp` | Smoke test pocketfft: FFT kratkeho sinu najde spicku ve spravnem binu. | – | – | `signal()`, `spectrum()` |
 | `tests/third_party/test_rtmidi.cpp` | Smoke test RtMidi: vytvoreni vstupu a vystupu a vycet portu (bez otevirani). | – | – | – |

@@ -6,6 +6,11 @@ ithaca_add_test(test_third_party_pocketfft test_pocketfft.cpp ithaca::pocketfft)
 ithaca_add_test(test_third_party_eigen     test_eigen.cpp     ithaca::eigen)
 ithaca_add_test(test_third_party_stb       test_stb.cpp       ithaca::3p_stb)
 
+if(ITHACA_LIB_WITH_AP)
+    # Konfigurace mbedTLS (src/crypto/mbedtls/ithaca_mbedtls_config.h): uloziste klicu PSA bez pevneho stropu.
+    ithaca_add_test(test_third_party_mbedtls_key_store test_mbedtls_key_store.cpp ithaca::3p_mbedtls)
+endif()
+
 if(ITHACA_LIB_WITH_AUDIO)
     ithaca_add_test(test_third_party_miniaudio test_miniaudio.cpp ithaca::3p_miniaudio)
 endif()

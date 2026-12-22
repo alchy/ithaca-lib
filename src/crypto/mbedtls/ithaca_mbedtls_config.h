@@ -5,14 +5,15 @@
 // Soubor vklada mbedTLS misto sveho mbedtls_config.h (definice MBEDTLS_CONFIG_FILE, viz
 // cmake/ThirdParty.cmake). Zdroje v 3rd-party/mbedtls se neupravuji - vse se ridi odtud.
 //
-// Zapnuto: PSA Crypto (bez uloziste klicu), SHA-256, SHA-1 (jen pro HMAC-SHA1, TOTP), HMAC, HKDF, ChaCha20-Poly1305, AES-256-GCM,
+// Zapnuto: PSA Crypto (bez trvaleho uloziste klicu, klice v pameti bez pevneho stropu), SHA-256, SHA-1 (jen pro HMAC-SHA1, TOTP), HMAC, HKDF, ChaCha20-Poly1305, AES-256-GCM,
 // krivky secp256r1 a Curve25519, ECDSA vcetne deterministickeho (RFC 6979), ECDH, generator
 // CTR-DRBG se zdrojem entropie operacniho systemu.
 // Klient TLS (crypto::TlsClient, transport ap): TLS 1.3 a 1.2 jen jako klient, jen vymena klice
 // ECDHE (X25519, P-256, P-384) s AEAD, cteni certifikatu X.509 (RSA i ECDSA, SHA-256/384/512),
 // SNI. Kvuli TLS 1.3 je zapnute MBEDTLS_USE_PSA_CRYPTO.
+// Uloziste klicu PSA v pameti roste podle potreby (MBEDTLS_PSA_KEY_STORE_DYNAMIC, vychozi stav mbedTLS 3.6).
 // Vypnuto: server TLS, DTLS, obnova relace (tickets), renegociace, CBC, PSK, zapis certifikatu,
-// sokety mbedTLS (sit dela komponenta net), uloziste klicu PSA, vlakna mbedTLS (zamyka si
+// sokety mbedTLS (sit dela komponenta net), trvale uloziste klicu PSA, vlakna mbedTLS (zamyka si
 // komponenta crypto).
 //
 // Aplikace muze k tomuto souboru pridat vlastni doplnek (ITHACA_LIB_MBEDTLS_USER_CONFIG, napr. moduly
@@ -107,5 +108,12 @@
 // Bez MBEDTLS_PSA_CRYPTO_CONFIG: sada algoritmu PSA se odvodi z modulu zapnutych vyse.
 // Bez MBEDTLS_PSA_CRYPTO_STORAGE_C: klice jsou jen v pameti procesu.
 #define MBEDTLS_PSA_CRYPTO_C
+// Pocet klicu v pameti neni pevny: bez teto volby ma cely proces tabulku MBEDTLS_PSA_KEY_SLOT_COUNT = 32
+// klicu. Kazde otevrene spojeni TLS 1.3 (crypto::TlsClient) v ni drzi klice zaznamove vrstvy (sifrovani
+// prenasenych dat) a pri navazovani spojeni (handshake) docasne dalsi. Nekolik desitek soubeznych spojeni
+// TLS tabulku vycerpa a navazani dalsiho skonci MBEDTLS_ERR_SSL_ALLOC_FAILED (-0x7F00). Klice spojeni se
+// uvolni, kdyz spojeni TLS zanikne. Vychozi mbedtls_config.h verze 3.6 volbu zapina; tento soubor ho
+// nahrazuje, proto ji uvadi vyslovne.
+#define MBEDTLS_PSA_KEY_STORE_DYNAMIC
 
 #endif  // ITHACA_MBEDTLS_CONFIG_H

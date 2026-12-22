@@ -95,7 +95,7 @@ flowchart LR
     n_tasks_tests["<b>tasks-tests</b><br/>5 souboru"]:::c88
     n_testkit["<b>testkit</b><br/>8 souboru"]:::c89
     n_testkit_tests["<b>testkit-tests</b><br/>5 souboru"]:::c90
-    n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c91
+    n_third_party_tests["<b>third_party-tests</b><br/>8 souboru"]:::c91
     n_tools["<b>tools</b><br/>11 souboru"]:::c92
     n_tools_tests["<b>tools/tests</b><br/>2 souboru"]:::c93
     n_util["<b>util</b><br/>21 souboru"]:::c94
@@ -621,7 +621,7 @@ flowchart LR
 | `tasks-tests` | 5 | [tasks-tests.md](tasks-tests.md) |
 | `testkit` | 8 | [testkit.md](testkit.md) |
 | `testkit-tests` | 5 | [testkit-tests.md](testkit-tests.md) |
-| `third_party-tests` | 7 | [third_party-tests.md](third_party-tests.md) |
+| `third_party-tests` | 8 | [third_party-tests.md](third_party-tests.md) |
 | `tools` | 11 | [tools.md](tools.md) |
 | `tools/tests` | 2 | [tools-tests.md](tools-tests.md) |
 | `util` | 21 | [util.md](util.md) |
