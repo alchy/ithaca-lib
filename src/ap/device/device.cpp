@@ -545,6 +545,7 @@ DeviceCore::RevocationWork DeviceCore::collectAccountLostLocked() {
 
 void DeviceCore::storeListLocked(const std::vector<uint8_t>& signed_device_list, RevocationWork& out_work) {
     if (profile->registrationState() == profile::RegistrationState::Unregistered) return;   // ucet ulozi udalost dokonceni
+    if (profile->filesReleased()) return;   // profil se maze (releaseProfileFiles): nic neukladat ani nehlasit
     const std::optional<identity::DeviceList> old_list = listOf(profile->account());
     const Status status = profile->storeDeviceList(signed_device_list);
     if (!status.ok()) {
@@ -1194,6 +1195,18 @@ void Device::setRevocationCallback(std::function<void(const std::vector<control:
     core_->revocation_callback = std::move(callback);
 }
 
+Status Device::releaseProfileFiles() {
+    DeviceCore& core = *core_;
+    const std::lock_guard<std::mutex> lock(core.mutex);
+    if (core.connection != nullptr && !core.service_done) {
+        return makeError(ErrorCode::InvalidArgument, "the profile files cannot be released while connected");
+    }
+    // Vlastni logger profilu zustava (vsichni, kdo ho drzi, pisou dal), jen uz ne do souboru.
+    if (core.own_logger != nullptr) core.own_logger->closeFile();
+    core.profile->releaseFiles();
+    return okStatus();
+}
+
 Status Device::deleteHardwareKeys() {
     return core_->profile->deviceKeys().deleteStoredKeys();
 }
@@ -1263,6 +1276,7 @@ Status Device::connect() {
         if (core.connection != nullptr && !core.service_done) {
             return makeError(ErrorCode::InvalidArgument, "the device is already connecting or connected");
         }
+        if (core.profile->filesReleased()) return makeError(ErrorCode::InvalidArgument, "the profile files were released");
     }
     disconnectInternal(false);   // uklid po spojeni, ktere skoncilo samo (zachova sticky PinMismatchMitm)
 

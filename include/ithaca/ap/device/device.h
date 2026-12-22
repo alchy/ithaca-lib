@@ -425,6 +425,15 @@ public:
     void setRevocationCallback(std::function<void(const std::vector<control::DeviceId>&)> callback);
     // Smaze klice z vnejsiho / hardwaroveho uloziste (vola DeviceKeys::deleteStoredKeys).
     Status deleteHardwareKeys();
+    // Uvolni soubory profilu, aby aplikace mohla slozku profilu smazat i tam, kde otevrene soubory
+    // smazat nejde (Windows; wipe). Zavre soubor logu profilu (vlastni logger z Options::log_to_profile
+    // zustava platny, jen uz nepise do souboru; logger predany v Options::logger se nemeni) a pusti
+    // zamek profilu. Potom zapisy do profilu (setSetting a dalsi) a connect() vrati InvalidArgument
+    // "the profile files were released"; cteni (settings, state) vraci posledni stav v pameti.
+    // Otevrene relace bezi dal, seznam zarizeni, ktery prinesou, se uz neulozi. deleteHardwareKeys
+    // funguje dal. Idempotentni. Jen bez spojeni a ne soubezne s connect().
+    // Chyba: InvalidArgument (spojeni bezi - nejdriv disconnect()).
+    Status releaseProfileFiles();
 
     // ---- Stav a nastaveni ----
     DeviceStatus status() const;

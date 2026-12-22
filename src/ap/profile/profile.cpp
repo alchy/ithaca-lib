@@ -46,6 +46,8 @@ constexpr size_t  kKeysFileSize = kKeysMagic.size() + 1 + crypto::kSoftwareDevic
 constexpr size_t  kWrappedUserKeySize = 113;
 
 Error fail(ErrorCode code, const std::string& text) { return makeError(code, text); }
+// Zapis po Profile::releaseFiles (soubory profilu uz nepatri tomuto objektu, slozka se maze).
+Error filesReleasedError() { return makeError(ErrorCode::InvalidArgument, "the profile files were released"); }
 
 bool fileExists(const std::string& path) {
     std::error_code ec;
@@ -500,9 +502,21 @@ Settings Profile::settings() const {
     return out;
 }
 
+void Profile::releaseFiles() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    files_released_ = true;
+    lock_.reset();   // zavre soubor zamku (na Windows drzeny bez sdileni)
+}
+
+bool Profile::filesReleased() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return files_released_;
+}
+
 Status Profile::setSetting(std::string_view key, std::string_view value) {
     const auto invalid = [&](const char* why) { return fail(ErrorCode::InvalidArgument, "setting `" + std::string(key) + "`: " + why); };
     const std::lock_guard<std::mutex> lock(mutex_);
+    if (files_released_) return filesReleasedError();
     const bool has_account = state_ != RegistrationState::Unregistered;
     if (key == "name") {
         if (!validNewName(value)) return invalid("device name must be 1-64 bytes of UTF-8 without control characters");
@@ -570,6 +584,7 @@ Status Profile::storeAccount(const control::ClientAccount& account, std::string_
                                                        identity::listVerdictName(decision.value().verdict) + ")");
     }
     const std::lock_guard<std::mutex> lock(mutex_);
+    if (files_released_) return filesReleasedError();
     // Poradi: soubory uctu, nakonec stav (teprve ten rika, ze ucet plati).
     Status written = io::writePrivateFile(file(kListSuffix), account.signed_device_list);
     if (!written.ok()) return written;
@@ -591,6 +606,7 @@ Status Profile::storeAccount(const control::ClientAccount& account, std::string_
 
 Status Profile::storeDeviceList(control::ByteView signed_device_list) {
     const std::lock_guard<std::mutex> lock(mutex_);
+    if (files_released_) return filesReleasedError();
     if (!account_.has_value()) return fail(ErrorCode::InvalidArgument, "profile holds no account");
     const Result<identity::SignedDeviceList> held = identity::decodeSignedDeviceList(account_->signed_device_list);
     if (!held.ok()) return fail(ErrorCode::Internal, "held device list cannot be decoded");
@@ -615,6 +631,7 @@ Status Profile::storeDeviceList(control::ByteView signed_device_list) {
 
 Status Profile::setAccountLost(bool lost) {
     const std::lock_guard<std::mutex> lock(mutex_);
+    if (files_released_) return filesReleasedError();
     if (!account_.has_value()) return okStatus();
     const RegistrationState wanted = lost ? RegistrationState::Lost : RegistrationState::Registered;
     if (state_ == wanted) return okStatus();
@@ -627,6 +644,7 @@ Status Profile::setAccountLost(bool lost) {
 
 Status Profile::clearAccount() {
     const std::lock_guard<std::mutex> lock(mutex_);
+    if (files_released_) return filesReleasedError();
     const auto previous = std::make_tuple(state_, account_, account_realm_, highest_version_);
     state_ = RegistrationState::Unregistered;
     account_.reset();
@@ -652,6 +670,7 @@ Status Profile::pinServiceKey(const transport::RelayAddress& relay, const crypto
     if (!fingerprint.ok()) return fingerprint.error();
     const std::string address = relay.display();
     const std::lock_guard<std::mutex> lock(mutex_);
+    if (files_released_) return filesReleasedError();
     if (pin_.has_value() && pin_->relay == address) {
         if (crypto::constantTimeEqual(pin_->service_key, service_key)) return okStatus();
         return fail(ErrorCode::VerificationFailed,
@@ -671,6 +690,7 @@ Status Profile::pinServiceKey(const transport::RelayAddress& relay, const crypto
 
 Status Profile::forgetServicePin() {
     const std::lock_guard<std::mutex> lock(mutex_);
+    if (files_released_) return filesReleasedError();
     if (state_ != RegistrationState::Unregistered) {
         return fail(ErrorCode::InvalidArgument, "the service key of a profile with an account cannot be forgotten");
     }

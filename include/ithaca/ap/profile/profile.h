@@ -178,6 +178,14 @@ public:
     // Chyba: InvalidArgument (profil ma ucet), Io.
     Status forgetServicePin();
 
+    // ---- Uvolneni souboru (add-only) ----
+    // Pusti zamek profilu, aby slozku profilu slo smazat i tam, kde otevrene soubory smazat nejde
+    // (Windows). Potom kazdy zapis (setSetting, storeAccount, storeDeviceList, setAccountLost,
+    // clearAccount, pinServiceKey, forgetServicePin) vrati InvalidArgument "the profile files were
+    // released" a nic nezapise; cteni vraci posledni stav v pameti. Idempotentni. Vlakno: libovolne.
+    void releaseFiles();
+    bool filesReleased() const;
+
 private:
     Profile();
     Status create();
@@ -198,6 +206,7 @@ private:
     std::string                        default_realm_;
 
     mutable std::mutex                 mutex_;          // vse niz
+    bool                               files_released_ = false;
     std::unique_ptr<io::LayeredConfig> config_;
     RegistrationState                  state_ = RegistrationState::Unregistered;
     std::optional<control::ClientAccount> account_;

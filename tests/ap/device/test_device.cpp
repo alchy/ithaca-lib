@@ -102,6 +102,36 @@ TEST_CASE("device: profil smi mit otevreny jediny objekt; create = false profil 
     CHECK(missing.error().code == ErrorCode::NotFound);
 }
 
+TEST_CASE("device: releaseProfileFiles pusti zamek a soubor logu; zapisy pak definovane selzou") {
+    test_support::TempDir dir("ap-device-release");
+    std::unique_ptr<device::Device> first = openDevice(dir.str(), true);
+    REQUIRE(first->logger() != nullptr);
+    CHECK_FALSE(first->logger()->filePath().empty());
+    REQUIRE(first->setSetting("name", "PC-pred").ok());
+    REQUIRE(first->setSetting("relay", "relay.example.org").ok());   // connect() by jinak selhal na chybejicim relay
+
+    REQUIRE(first->releaseProfileFiles().ok());
+    CHECK(first->releaseProfileFiles().ok());   // idempotentni
+    // Logger zustava platny, jen bez souboru.
+    REQUIRE(first->logger() != nullptr);
+    CHECK(first->logger()->filePath().empty());
+    first->logger()->log("test", log::Severity::Info, "po uvolneni");
+    // Zapisy a spojeni: definovana chyba, nic se nezapise; cteni vraci stav v pameti.
+    const Status renamed = first->setSetting("name", "PC-po");
+    CHECK(renamed.code == ErrorCode::InvalidArgument);
+    CHECK(renamed.message.find("released") != std::string::npos);
+    const Status connected = first->connect();
+    CHECK(connected.code == ErrorCode::InvalidArgument);
+    CHECK(connected.message.find("released") != std::string::npos);
+    CHECK(first->status().settings.name == "PC-pred");
+    // Zamek je pusteny: slozku jde znovu otevrit (a na Windows smazat) jeste za zivota prvniho objektu.
+    {
+        const std::unique_ptr<device::Device> second = openDevice(dir.str());
+        CHECK(second->status().settings.name == "PC-pred");
+    }
+    first.reset();
+}
+
 TEST_CASE("device: bez spojeni operace selzou hned a nic neblokuje") {
     test_support::TempDir dir("ap-device-offline");
     const std::unique_ptr<device::Device> opened = openDevice(dir.str());
