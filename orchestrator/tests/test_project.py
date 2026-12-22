@@ -1,4 +1,4 @@
-"""Testy projektove konfigurace: vychozi chovani beze zmeny, useky, nalezy, testy, dokumentace a plachty.
+"""Testy projektove konfigurace: useky, nalezy, testy, dokumentace, plachty a spoustec.
 
 @component orchestrator/tests
 @purpose Testy projektove konfigurace orchestratoru (project.json).
@@ -31,7 +31,8 @@ import library_usage  # noqa: E402
 import project  # noqa: E402
 import server  # noqa: E402
 
-DEFAULT_RESOURCES = ["journal", "posts", "backlog", "api-items", "decisions", "links", "previews", "streams"]
+GENERATOR = "generator"
+REVIEWER = "review-gui"
 
 
 DESIGN_TOKENS_CSS = """/* --zakomentovano: #000; */
@@ -51,7 +52,7 @@ DESIGN_TOKENS_CSS = """/* --zakomentovano: #000; */
 
 
 class ServerCase(unittest.TestCase):
-    """Server na volnem portu; podtrida nastavi project_config v setUp."""
+    """Server na volnem portu; podtrida nastavi project_config v prepare()."""
 
     project_config = None
 
@@ -68,7 +69,6 @@ class ServerCase(unittest.TestCase):
         self.httpd.shutdown()
         self.httpd.server_close()
         self.thread.join()
-        db.configure()  # vratit vychozi useky a zdroje pro dalsi testy v procesu
         self.tmp.cleanup()
 
     def prepare(self):
@@ -83,9 +83,11 @@ class ServerCase(unittest.TestCase):
             with exc:
                 return exc.code, exc.headers, exc.read()
 
-    def call(self, method, path, body=None):
+    def call(self, method, path, body=None, actor="koordinator"):
+        """Volani API; vychozi zapisujici je koordinator projektu (vlastnik vychoziho useku)."""
         data = json.dumps(body).encode("utf-8") if body is not None else None
         request = urllib.request.Request(self.url + path, data=data, method=method)
+        request.add_header("X-Actor", actor)
         try:
             with urllib.request.urlopen(request, timeout=5) as response:
                 return response.status, json.loads(response.read().decode("utf-8"))
@@ -93,43 +95,9 @@ class ServerCase(unittest.TestCase):
             with exc:
                 return exc.code, json.loads(exc.read().decode("utf-8"))
 
-
-class DefaultBehaviorTest(ServerCase):
-    """Bez konfigurace: stejne useky, zdroje a cesty jako pred zavedenim projektu."""
-
-    def test_meta_shape_unchanged(self):
-        _status, meta = self.call("GET", "/api/meta")
-        self.assertEqual(meta["sections"], ["general", "lib", "legacy", "avatar"])
-        self.assertEqual(list(meta["resources"]), DEFAULT_RESOURCES)
-        self.assertNotIn("project", meta)
-        _status, summary = self.call("GET", "/api/summary")
-        self.assertEqual(list(summary["counts"]), DEFAULT_RESOURCES)
-
-    def test_project_routes_absent(self):
-        for path in ("/api/findings", "/api/test-results", "/api/documents", "/api/diagrams", "/api/modules",
-                     "/api/contracts", "/api/feedback", "/api/gates", "/api/checks", "/api/repository", "/api/library",
-                     "/api/glossary", "/api/features", "/api/gui"):
-            self.assertEqual(self.call("GET", path)[0], 404, path)
-
-    def test_codemap_roots_default(self):
-        self.assertIs(self.httpd.RequestHandlerClass.codemap_roots, server.CODEMAP_ROOTS)
-
-    def test_streams_without_progress(self):
-        _status, meta = self.call("GET", "/api/meta")
-        self.assertNotIn("progress", meta["resources"]["streams"]["fields"])
-        self.assertEqual(self.call("POST", "/api/streams", {"title": "t", "progress": 5})[0], 400)
-
-    def test_links_without_status(self):
-        _status, meta = self.call("GET", "/api/meta")
-        self.assertNotIn("status", meta["resources"]["links"]["fields"])
-        self.assertNotIn("status", meta["resources"]["links"]["enums"])
-        self.assertNotIn("pinned", meta["resources"]["links"]["fields"])
-        self.assertNotIn("pinned", meta["resources"]["posts"]["fields"])
-        self.assertEqual(self.call("POST", "/api/posts", {"text": "t", "pinned": 1})[0], 400)
-        self.assertEqual(self.call("POST", "/api/links", {"title": "t", "url": "https://x", "status": "done"})[0], 400)
-
-    def test_default_section_general(self):
-        self.assertEqual(self.call("POST", "/api/backlog", {"title": "t"})[1]["section"], "general")
+    def generate(self, resource, body):
+        """Zapis generatoru (vysledky testu, brany) se zdrojem."""
+        return self.call("POST", f"/api/{resource}", dict({"source": "vystup.xml @ t"}, **body), actor=GENERATOR)
 
 
 FEATURES_TEXT = """# Cíle
@@ -293,6 +261,7 @@ class ProjectTest(ServerCase):
         self.assertEqual(meta["project"]["owners"], {"core": "agent-core", "main": "koordinator"})
         self.assertEqual(self.call("POST", "/api/backlog", {"title": "t"})[1]["section"], "main")
         self.assertIn("findings", meta["resources"])
+        self.assertEqual(meta["project"]["coordinator"], "koordinator")
         self.assertEqual(self.call("POST", "/api/journal", {"agent": "a", "text": "t", "section": "lib"})[0], 400)
         self.assertEqual(self.call("POST", "/api/journal", {"agent": "a", "text": "t", "section": "relay"})[0], 201)
         self.assertEqual(self.call("GET", "/api/codemaps")[1], [])
@@ -308,9 +277,11 @@ class ProjectTest(ServerCase):
         self.assertEqual(len(self.call("GET", "/api/findings?status=fixed")[1]), 1)
 
     def test_test_results(self):
-        status, row = self.call("POST", "/api/test-results", {"run": "baseline", "target": "relay pytest", "status": "pass"})
+        status, row = self.generate("test-results", {"run": "baseline", "target": "relay pytest", "status": "pass"})
         self.assertEqual(status, 201)
-        self.assertEqual(self.call("POST", "/api/test-results", {"run": "b", "target": "t", "status": "ok"})[0], 400)
+        self.assertEqual(self.generate("test-results", {"run": "b", "target": "t", "status": "ok"})[0], 400)
+        # Vysledky testu zapisuje jen generator; rucni zapis koordinatora ani uzivatele neprojde.
+        self.assertEqual(self.call("POST", "/api/test-results", {"run": "b", "target": "t", "source": "rucne"})[0], 403)
         self.assertEqual(self.call("GET", "/api/summary")[1]["counts"]["test-results"], 1)
 
     def test_documents_listing(self):
@@ -419,15 +390,16 @@ class ProjectTest(ServerCase):
     def test_module_id_fields(self):
         for resource, body in (("findings", {"code": "X-1", "title": "t"}), ("test-results", {"run": "r", "target": "t"}),
                                ("gates", {"gate": "lint", "scope": "module"})):
-            status, row = self.call("POST", f"/api/{resource}", dict(body, module_id="store"))
+            status, row = self.generate(resource, dict(body, module_id="store"))
             self.assertEqual((status, row["module_id"]), (201, "store"), resource)
             self.assertEqual(len(self.call("GET", f"/api/{resource}?module_id=store")[1]), 1)
-        self.assertEqual(self.call("POST", "/api/gates", {"gate": "x", "scope": "store"})[0], 400)
+        self.assertEqual(self.generate("gates", {"gate": "x", "scope": "store"})[0], 400)
 
     def test_client_refuses_foreign_project(self):
         import subprocess
         client = str(Path(__file__).resolve().parent.parent / "client.py")
-        base = dict(os.environ, ITHACA_ORCH_URL=self.url)
+        base = dict({k: v for k, v in os.environ.items() if not k.startswith("ITHACA_ORCH_")},
+                    ITHACA_ORCH_URL=self.url, ITHACA_ORCH_ACTOR="koordinator")
         foreign = subprocess.run([sys.executable, client, "post", "posts", "text=x"], capture_output=True, text=True,
                                  env=dict(base, ITHACA_ORCH_PROJECT="Jiný projekt"), timeout=20)
         self.assertNotEqual(foreign.returncode, 0)
@@ -438,6 +410,18 @@ class ProjectTest(ServerCase):
         without = subprocess.run([sys.executable, client, "post", "posts", "text=y"], capture_output=True, text=True,
                                  env={k: v for k, v in base.items() if k != "ITHACA_ORCH_PROJECT"}, timeout=20)
         self.assertEqual(without.returncode, 0, without.stderr)
+        # Bez jmena zapisujiciho server zapis odmitne: klient vypise odpoved 403 a skonci kodem 1.
+        nameless = subprocess.run([sys.executable, client, "post", "posts", "text=z"], capture_output=True, text=True,
+                                  env={k: v for k, v in base.items() if k != "ITHACA_ORCH_ACTOR"}, timeout=20)
+        self.assertEqual(nameless.returncode, 1)
+        self.assertIn("nema v projektu zadnou roli", json.loads(nameless.stdout)["error"])
+        self.assertIn("ITHACA_ORCH_ACTOR", nameless.stderr)
+        self.assertEqual(len(self.call("GET", "/api/posts")[1]), 2)
+        # Klient bez adresy i konfigurace nezkousi zadne porty a rekne, co nastavit.
+        lost = subprocess.run([sys.executable, client, "summary"], capture_output=True, text=True, timeout=20,
+                              env={k: v for k, v in base.items() if k != "ITHACA_ORCH_URL"})
+        self.assertEqual(lost.returncode, 1)
+        self.assertIn("ITHACA_ORCH_CONFIG", lost.stderr)
 
     def test_glossary(self):
         status, data = self.call("GET", "/api/glossary")
@@ -457,8 +441,8 @@ class ProjectTest(ServerCase):
         self.assertEqual(onboarding["cells"]["android"]["state"], "planned")
         self.assertEqual(onboarding["cells"]["ios"]["state"], "blocked")
         self.assertIn("rucni stav 'done' neni povolen", " ".join(data["warnings"]))
-        self.call("POST", "/api/test-results", {"run": "r1", "target": "onb", "status": "pass", "feature_id": "APCHAT-ONB-01",
-                                                "platform": "android", "source": "junit.xml @ t"})
+        self.generate("test-results", {"run": "r1", "target": "onb", "status": "pass", "feature_id": "APCHAT-ONB-01",
+                                       "platform": "android", "source": "junit.xml @ t"})
         _status, data = self.call("GET", "/api/features")
         cell = data["features"][0]["cells"]["android"]
         self.assertEqual(cell["state"], "done")
@@ -466,10 +450,10 @@ class ProjectTest(ServerCase):
         # ios=later u APCHAT-ONB-02 se do procenta v1.0 nepocita (2 + 1 bunky, 1 hotova).
         self.assertEqual(data["features"][2]["cells"]["ios"]["state"], "later")
         self.assertEqual(data["summary"]["apchat"]["v1.0"], {"cells": 3, "done": 1, "percent": 33})
-        self.call("POST", "/api/gates", {"gate": "acceptance", "status": "pass", "feature_id": "APCHAT-ONB-01"})
+        self.generate("gates", {"gate": "acceptance", "status": "pass", "feature_id": "APCHAT-ONB-01"})
         # Obrazovka funkce (screens.md) jeste nema shodu s mockupem -> nejvys done.
         self.assertEqual(self.call("GET", "/api/features")[1]["features"][0]["cells"]["android"]["state"], "done")
-        self.call("POST", "/api/test-results", {"run": "r2", "target": "onb", "status": "fail", "feature_id": "APCHAT-ONB-01"})
+        self.generate("test-results", {"run": "r2", "target": "onb", "status": "fail", "feature_id": "APCHAT-ONB-01"})
         cells = self.call("GET", "/api/features")[1]["features"][0]["cells"]
         self.assertEqual((cells["android"]["state"], cells["ios"]["state"]), ("failing", "failing"))
 
@@ -544,33 +528,54 @@ class ProjectTest(ServerCase):
         self.assertEqual(self.raw("/api/screens/APCHAT-SCR-CHATS/ios/image")[0], 404)
         self.assertEqual(self.raw("/api/screens/..%2F..%2Fx/android/image")[0], 404)
         # Revize: neznama obrazovka/platforma a odchylka bez popisu se odmitnou.
-        self.assertEqual(self.call("POST", "/api/screen-reviews", {"screen_id": "NE", "platform": "android", "verdict": "match"})[0], 400)
-        self.assertEqual(self.call("POST", "/api/screen-reviews", {"screen_id": "APCHAT-SCR-CHATS", "platform": "cli", "verdict": "match"})[0], 400)
-        self.assertEqual(self.call("POST", "/api/screen-reviews", {"screen_id": "APCHAT-SCR-CHATS", "platform": "android", "verdict": "deviation"})[0], 400)
-        status, review = self.call("POST", "/api/screen-reviews", {"screen_id": "APCHAT-SCR-CHATS", "platform": "android",
-                                                                    "verdict": "deviation", "text": "jiné písmo"})
-        self.assertEqual((status, review["section"], review["reviewer"]), (201, "relay", "agent"))
-        finding = self.call("GET", f"/api/findings/{review['finding_id']}")[1]
-        self.assertEqual((finding["section"], finding["module_id"], finding["code"]), ("relay", "store", "GUI-APCHAT-SCR-CHATS-android-1"))
+        def review(body, actor=REVIEWER):
+            return self.call("POST", "/api/screen-reviews", body, actor=actor)
+        self.assertEqual(review({"screen_id": "NE", "platform": "android", "verdict": "match"})[0], 400)
+        self.assertEqual(review({"screen_id": "APCHAT-SCR-CHATS", "platform": "cli", "verdict": "match"})[0], 400)
+        self.assertEqual(review({"screen_id": "APCHAT-SCR-CHATS", "platform": "android", "verdict": "deviation"})[0], 400)
+        # Verdikt zapisuje revizor (nebo koordinator); agent useku ne a cizi jmeno revizora neprojde.
+        deviation = {"screen_id": "APCHAT-SCR-CHATS", "platform": "android", "verdict": "deviation", "text": "jiné písmo"}
+        self.assertEqual(review(deviation, actor="agent-core")[0], 403)
+        self.assertEqual(review(dict(deviation, reviewer="nekdo-jiny"))[0], 403)
+        # Revize s chybnym telem se odmitne cela: nezustane po ni nalez a dalsi revize projde.
+        self.assertEqual(review(dict(deviation, nezname=1))[0], 400)
+        self.assertEqual(review(dict(deviation, text=5))[0], 400)
+        self.assertEqual(self.call("GET", "/api/findings")[1], [])
+        self.assertEqual(self.call("GET", "/api/screen-reviews")[1], [])
+        status, review_row = review(deviation)
+        self.assertEqual((status, review_row["section"], review_row["reviewer"]), (201, "relay", REVIEWER))
+        # Nalez zalozil server sam (vnitrni zapis): autor neni zapisujici a pravidlo autorstvi se na nej nevztahuje.
+        finding = self.call("GET", f"/api/findings/{review_row['finding_id']}")[1]
+        self.assertEqual((finding["section"], finding["module_id"], finding["code"], finding["author"]),
+                         ("relay", "store", "GUI-APCHAT-SCR-CHATS-android-1", "gui-conformance"))
         self.assertEqual(self.call("GET", "/api/screens")[1]["screens"][0]["cells"]["android"]["state"], "deviation")
         # Funkce s testy a branami by byla verified, ale obrazovka nema shodu -> done.
-        self.call("POST", "/api/test-results", {"run": "r", "target": "onb", "status": "pass", "feature_id": "APCHAT-ONB-01"})
-        self.call("POST", "/api/gates", {"gate": "acceptance", "status": "pass", "feature_id": "APCHAT-ONB-01"})
+        self.generate("test-results", {"run": "r", "target": "onb", "status": "pass", "feature_id": "APCHAT-ONB-01"})
+        self.generate("gates", {"gate": "acceptance", "status": "pass", "feature_id": "APCHAT-ONB-01"})
         cell = self.call("GET", "/api/features")[1]["features"][0]["cells"]["android"]
         self.assertEqual(cell["state"], "done")
         self.assertIn("GUI bez shody s mockupem: APCHAT-SCR-CHATS", cell["sources"])
-        self.call("POST", "/api/screen-reviews", {"screen_id": "APCHAT-SCR-CHATS", "platform": "android", "verdict": "match"})
+        status, match = review({"screen_id": "APCHAT-SCR-CHATS", "platform": "android", "verdict": "match"}, actor="koordinator")
+        self.assertEqual((status, match["reviewer"]), (201, "koordinator"))
         self.assertEqual(self.call("GET", "/api/features")[1]["features"][0]["cells"]["android"]["state"], "verified")
-        self.assertEqual(self.call("PATCH", f"/api/screen-reviews/{review['id']}", {"verdict": "match"})[0], 400)
+        self.assertEqual(self.call("PATCH", f"/api/screen-reviews/{review_row['id']}", {"verdict": "match"}, actor=REVIEWER)[0], 400)
+        # Dalsi odchylka dostane dalsi volny kod, i kdyz nalez s ocekavanym poradim uz existuje.
+        self.assertEqual(self.call("POST", "/api/findings", {"code": "GUI-APCHAT-SCR-CHATS-android-3", "title": "rucne"})[0], 201)
+        status, again = review(deviation)
+        self.assertEqual(status, 201)
+        self.assertEqual(self.call("GET", f"/api/findings/{again['finding_id']}")[1]["code"], "GUI-APCHAT-SCR-CHATS-android-4")
 
     def test_notes_links_and_posts(self):
-        status, link = self.call("POST", "/api/links", {"title": "Firebase", "url": "https://console.firebase.google.com", "author": "user"})
+        status, link = self.call("POST", "/api/links", {"title": "Firebase", "url": "https://console.firebase.google.com"}, actor="user")
         self.assertEqual((status, link["status"], link["section"]), (201, "active", "main"))
         self.assertEqual(self.call("PATCH", f"/api/links/{link['id']}", {"status": "done"})[1]["status"], "done")
         self.assertEqual(self.call("PATCH", f"/api/links/{link['id']}", {"status": "smazano"})[0], 400)
         self.assertEqual(self.call("PATCH", f"/api/links/{link['id']}", {"text": "nový text"})[1]["text"], "nový text")
-        status, note = self.call("POST", "/api/posts", {"kind": "note", "text": "<b>bez html</b>", "section": "core"})
-        self.assertEqual((status, note["status"]), (201, "new"))
+        self.assertEqual(link["author"], "user")
+        status, note = self.call("POST", "/api/posts", {"kind": "note", "text": "<b>bez html</b>", "section": "core"}, actor="user")
+        self.assertEqual((status, note["status"], note["author"]), (201, "new", "user"))
+        # Poznamky uzivatele agent nemeni.
+        self.assertEqual(self.call("PATCH", f"/api/posts/{note['id']}", {"status": "done"}, actor="agent-core")[0], 403)
         self.assertEqual(self.call("PATCH", f"/api/posts/{note['id']}", {"status": "done"})[1]["status"], "done")
         self.assertEqual(len(self.call("GET", "/api/posts?kind=note")[1]), 1)
         self.assertIn("status", self.call("GET", "/api/meta")[1]["resources"]["links"]["patch"])
@@ -587,26 +592,23 @@ class ProjectTest(ServerCase):
         self.assertEqual(status, 400)
         self.assertIn("module_id 'neexistuje' neni v architekture", error["error"])
         self.assertEqual(self.call("POST", "/api/findings", {"code": "V-2", "title": "t", "module_id": "store"})[0], 201)
-        status, error = self.call("POST", "/api/test-results", {"run": "r", "target": "t", "feature_id": "NENI-01"})
+        status, error = self.generate("test-results", {"run": "r", "target": "t", "feature_id": "NENI-01"})
         self.assertEqual(status, 400)
         self.assertIn("feature_id 'NENI-01' neni v katalogu", error["error"])
-        self.assertEqual(self.call("POST", "/api/test-results", {"run": "r", "target": "t", "feature_id": "APCHAT-ONB-01"})[0], 201)
-        _status, row = self.call("POST", "/api/gates", {"gate": "g"})
-        self.assertEqual(self.call("PATCH", f"/api/gates/{row['id']}", {"module_id": "neni"})[0], 400)
+        self.assertEqual(self.generate("test-results", {"run": "r", "target": "t", "feature_id": "APCHAT-ONB-01"})[0], 201)
+        _status, row = self.generate("gates", {"gate": "g"})
+        self.assertEqual(self.call("PATCH", f"/api/gates/{row['id']}", {"module_id": "neni"}, actor=GENERATOR)[0], 400)
 
-    def test_owner_warning_in_journal(self):
+    def test_foreign_section_is_refused_without_journal_warning(self):
         def post(actor, body):
-            request = urllib.request.Request(self.url + "/api/backlog", data=json.dumps(body).encode("utf-8"), method="POST",
-                                             headers={"Content-Type": "application/json", "X-Actor": actor})
-            with urllib.request.urlopen(request, timeout=5) as response:
-                return response.status
-        self.assertEqual(post("agent-core", {"title": "do ciziho", "section": "main"}), 201)  # neodmita
+            return self.call("POST", "/api/backlog", body, actor=actor)[0]
+        self.assertEqual(post("agent-core", {"title": "do ciziho", "section": "main"}), 403)
+        self.assertEqual(post("agent-core", {"title": "do useku bez vlastnika", "section": "relay"}), 403)
         self.assertEqual(post("agent-core", {"title": "do sveho", "section": "core"}), 201)
         self.assertEqual(post("koordinator", {"title": "koordinator smi", "section": "core"}), 201)
-        self.assertEqual(post("generator-x", {"title": "generator", "section": "core"}), 201)
-        warnings = [j for j in self.call("GET", "/api/journal?agent=orchestrator")[1] if j["task"] == "vlastnik-useku"]
-        self.assertEqual(len(warnings), 1)
-        self.assertIn("agent-core zapsal do 'backlog' v useku main, jehoz vlastnik je koordinator", warnings[0]["text"])
+        self.assertEqual(post("generator-x", {"title": "nezname jmeno", "section": "core"}), 403)
+        self.assertEqual([row["title"] for row in self.call("GET", "/api/backlog?order=asc")[1]], ["do sveho", "koordinator smi"])
+        self.assertEqual(self.call("GET", "/api/journal")[1], [])  # zadne varovani pod jmenem orchestrator
 
     def test_gui_design(self):
         _status, meta = self.call("GET", "/api/meta")
@@ -701,35 +703,30 @@ class ProjectTest(ServerCase):
         self.assertEqual(self.call("PATCH", f"/api/streams/{row['id']}", {"progress": 90})[1]["progress"], 90)
 
     def call_as(self, actor, method, path, body):
-        request = urllib.request.Request(self.url + path, data=json.dumps(body).encode("utf-8"), method=method)
-        request.add_header("X-Actor", actor)
-        try:
-            with urllib.request.urlopen(request, timeout=5) as response:
-                return response.status, json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            with exc:
-                return exc.code, json.loads(exc.read().decode("utf-8"))
+        return self.call(method, path, body, actor=actor)
 
     def test_coordinator_only_changes(self):
-        status, contract = self.call_as("agent-core", "POST", "/api/contracts", {"title": "IStore", "module_id": "store"})
-        self.assertEqual((status, contract["status"]), (201, "draft"))
-        self.assertEqual(self.call_as("agent-core", "POST", "/api/contracts", {"title": "X", "status": "frozen"})[0], 403)
+        status, contract = self.call_as("agent-core", "POST", "/api/contracts", {"title": "IStore", "module_id": "store", "section": "core"})
+        self.assertEqual((status, contract["status"], contract["author"]), (201, "draft", "agent-core"))
+        self.assertEqual(self.call_as("agent-core", "POST", "/api/contracts", {"title": "X", "section": "core", "status": "frozen"})[0], 403)
         self.assertEqual(self.call_as("agent-core", "PATCH", f"/api/contracts/{contract['id']}", {"status": "frozen"})[0], 403)
         self.assertEqual(self.call_as("koordinator", "PATCH", f"/api/contracts/{contract['id']}", {"status": "frozen"})[0], 200)
         self.assertEqual(self.call_as("agent-core", "PATCH", f"/api/contracts/{contract['id']}", {"status": "change_requested"})[0], 200)
-        status, item = self.call_as("agent-core", "POST", "/api/feedback", {"title": "Rozdělit Store", "target_kind": "module", "target": "store"})
+        status, item = self.call_as("agent-core", "POST", "/api/feedback", {"title": "Rozdělit Store", "target_kind": "module",
+                                                                            "target": "store", "section": "core"})
         self.assertEqual((status, item["decision"]), (201, "pending"))
         self.assertEqual(self.call_as("agent-core", "PATCH", f"/api/feedback/{item['id']}", {"decision": "accepted"})[0], 403)
         status, item = self.call_as("user", "PATCH", f"/api/feedback/{item['id']}", {"decision": "deferred", "reason": "po M1"})
         self.assertEqual((status, item["decision"], item["reason"]), (200, "deferred", "po M1"))
 
     def test_gates_and_checks(self):
-        self.assertEqual(self.call("POST", "/api/gates", {"gate": "G1", "status": "pass", "source": "a.xml @ t"})[0], 201)
-        self.assertEqual(self.call("POST", "/api/gates", {"gate": "G1", "status": "green"})[0], 400)
+        self.assertEqual(self.generate("gates", {"gate": "G1", "status": "pass", "source": "a.xml @ t"})[0], 201)
+        self.assertEqual(self.generate("gates", {"gate": "G1", "status": "green"})[0], 400)
+        self.assertEqual(self.call("POST", "/api/gates", {"gate": "G1", "status": "pass", "source": "rucne"}, actor="user")[0], 403)
         status, check = self.call("POST", "/api/checks", {"module_id": "store", "title": "Klíče jen v enklávě"})
         self.assertEqual((status, check["status"]), (201, "open"))
-        status, check = self.call("PATCH", f"/api/checks/{check['id']}", {"status": "ok", "reviewer": "revizor"})
-        self.assertEqual((check["status"], check["reviewer"]), ("ok", "revizor"))
+        status, check = self.call("PATCH", f"/api/checks/{check['id']}", {"status": "ok"}, actor=REVIEWER)
+        self.assertEqual((check["status"], check["reviewer"]), ("ok", REVIEWER))
 
     def test_repository_scan(self):
         status, data = self.call("GET", "/api/repository")
@@ -836,7 +833,7 @@ class GuiConfigTest(unittest.TestCase):
 
 
 class LauncherProjectTest(unittest.TestCase):
-    """orchestrator-run.sh: s projektem data, logy a pid z project.json, bez projektu beze zmeny."""
+    """orchestrator-run.sh: data, logy a pid z project.json; bez projektu sluzbu nespusti."""
 
     def test_status_paths(self):
         import subprocess
@@ -856,10 +853,32 @@ class LauncherProjectTest(unittest.TestCase):
             missing = subprocess.run(["bash", str(launcher), "--project", str(Path(folder) / "neni.json"), "status"],
                                      capture_output=True, text=True, timeout=30)
             self.assertNotEqual(missing.returncode, 0)
-        env = {k: v for k, v in os.environ.items() if k != "ORCH_PROJECT"}
-        result = subprocess.run(["bash", str(launcher), "status"], capture_output=True, text=True, timeout=30, env=env)
-        self.assertIn("orchestrator_data", result.stdout)
-        self.assertNotIn("projekt:", result.stdout)
+        # Bez projektu sluzba nebezi: chyba rekne, co zadat; napoveda funguje i bez projektu.
+        env = {k: v for k, v in os.environ.items() if k not in ("ORCH_PROJECT", "ORCH_DATA_DIR")}
+        for command in ("status", "start", "run", "stop"):
+            result = subprocess.run(["bash", str(launcher), command], capture_output=True, text=True, timeout=30, env=env)
+            self.assertEqual(result.returncode, 1, command)
+            self.assertIn("--project", result.stderr)
+            self.assertNotIn("orchestrator_data", result.stdout + result.stderr)
+        result = subprocess.run(["bash", str(launcher), "help"], capture_output=True, text=True, timeout=30, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--project <project.json>", result.stdout)
+        text = launcher.read_text(encoding="utf-8")
+        self.assertEqual([removed for removed in ("7277", "7278", "PORT_BACKUP", "orchestrator_data") if removed in text], [])
+
+    def test_server_command_line_needs_project_data_dir_and_port(self):
+        import subprocess
+        script = str(Path(__file__).resolve().parent.parent / "server.py")
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / "project.json"
+            config.write_text(json.dumps({"title": "T", "sections": ["main"], "default_section": "main"}), encoding="utf-8")
+            for arguments, fragment in (([], "--project"), (["--project", str(config)], "--data-dir"),
+                                        (["--project", str(config), "--data-dir", folder], "chybi port"),
+                                        (["--project", str(Path(folder) / "neni.json"), "--data-dir", folder], "nelze precist")):
+                result = subprocess.run([sys.executable, script, *arguments], capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 2, arguments)
+                self.assertIn(fragment, result.stderr)
+            self.assertFalse((Path(folder) / "orchestrator.db").exists())
 
 
 class SailsLogicTest(unittest.TestCase):

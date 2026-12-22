@@ -11,12 +11,12 @@
 // Zalozky: klic -> popis. "resource" odpovida ceste /api/<resource>.
 const TABS = {
   overview: { label: "Přehled" },
-  streams: { label: "Streamy", resource: "streams", title: "title", extraFilter: "status", add: ["section", "title", "text", "status", "agent"] },
+  streams: { label: "Roadmapa", resource: "streams", title: "title", extraFilter: "status", add: ["section", "title", "text", "status", "agent", "progress"] },
   journal: { label: "Deník", resource: "journal", title: "task", extraFilter: "agent", add: ["agent", "section", "task", "status", "text"] },
   posts: { label: "Posty", resource: "posts", title: null, extraFilter: "kind", add: ["kind", "section", "text"] },
-  backlog: { label: "Backlog", resource: "backlog", title: "title", extraFilter: "status", add: ["kind", "section", "title", "text", "priority", "blocking"] },
+  backlog: { label: "Úkoly a otázky", resource: "backlog", title: "title", extraFilter: "status", add: ["kind", "section", "title", "text", "priority", "blocking"] },
   "api-items": { label: "API a rizika", resource: "api-items", title: "title", extraFilter: "kind", add: ["section", "kind", "title", "text"] },
-  decisions: { label: "Rozhodnutí", resource: "decisions", title: "title", extraFilter: "kind", add: ["kind", "section", "title", "text"] },
+  decisions: { label: "Rozhodnutí", resource: "decisions", title: "title", extraFilter: "kind", add: ["kind", "section", "decided_by", "supersedes", "title", "text"] },
   previews: { label: "Náhledy", resource: "previews", title: "title", extraFilter: null, add: ["section", "step", "title", "path", "text", "metrics"] },
   links: { label: "Odkazy", resource: "links", title: "title", extraFilter: null, add: ["section", "title", "url", "text"] },
   codemap: { label: "Mapa kódu" },
@@ -27,7 +27,13 @@ const LABELS = {
   agent: "Agent", section: "Úsek", task: "Úkol", status: "Stav", text: "Text", kind: "Druh",
   step: "Krok", path: "Cesta k obrázku (absolutní)", metrics: "Čísla (před → po)",
   url: "Adresa (URL nebo cesta)", title: "Název", priority: "Priorita (1 = nejvyšší)", blocking: "Blokující (0/1)",
+  decided_by: "Rozhodl", supersedes: "Nahrazuje rozhodnutí č. (volitelně)",
 };
+
+// Zdroje, u kterych stitek a filtr stavu ukazuji cesky popisek (RefreshLogic.statusLabel).
+const LABELED_STATUS = ["backlog", "findings"];
+// Karty s rozbalovaci historii zmen (GET /api/<zdroj>/<id>/history).
+const HISTORY_RESOURCES = ["backlog", "contracts", "findings", "feedback"];
 
 const state = { tab: "overview", meta: null, counts: {}, section: "", extra: "" };
 
@@ -56,10 +62,10 @@ async function api(method, path, body) {
 function renderTabs() {
   const nav = $("tabs");
   nav.replaceChildren();
-  // Projekt ma uzsi globalni navigaci (state.nav); ostatni zalozky jsou na strance useku.
-  for (const key of state.nav || Object.keys(TABS)) {
+  // Globalni navigace je uzsi (state.nav, viz applyProject); ostatni zalozky jsou na strance useku.
+  for (const key of state.nav) {
     const tab = TABS[key];
-    const active = state.nav ? (key === "sections" ? Boolean(state.pageSection) || state.tab === "sections" : !state.pageSection && (key === state.tab || (key === "diagrams" && state.tab === "codemap"))) : key === state.tab;
+    const active = key === "sections" ? Boolean(state.pageSection) || state.tab === "sections" : !state.pageSection && (key === state.tab || (key === "diagrams" && state.tab === "codemap"));
     const button = el("button", (active ? "active" : "") + (tab.highlight ? " nav-highlight" : ""), tab.label);
     button.type = "button";
     if (tab.resource && state.counts[tab.resource] !== undefined) {
@@ -75,7 +81,8 @@ function renderTabs() {
   }
 }
 
-function fillSelect(select, values, current, allLabel) {
+// labelOf (volitelne): popisek hodnoty; hodnota volby zustava surova.
+function fillSelect(select, values, current, allLabel, labelOf) {
   select.replaceChildren();
   if (allLabel) {
     const all = el("option", "", allLabel);
@@ -83,7 +90,7 @@ function fillSelect(select, values, current, allLabel) {
     select.append(all);
   }
   for (const value of values) {
-    const option = el("option", "", value);
+    const option = el("option", "", labelOf ? labelOf(value) : value);
     option.value = value;
     select.append(option);
   }
@@ -99,15 +106,16 @@ function renderToolbar() {
   $("filter-section").parentElement.hidden = Boolean(state.pageSection);
   // Zdroje plnene jen generatory (brany) nemaji formular.
   $("add-button").hidden = !tab.add || !tab.add.length;
-  // Projekt s vlastniky useku: u useku ukazat i vlastnika (agenta).
-  const owners = state.meta.project ? state.meta.project.owners : {};
+  // U useku ukazat i vlastnika (agenta).
+  const owners = state.meta.project.owners;
   for (const option of $("filter-section").options) if (owners[option.value]) option.textContent += " · " + owners[option.value];
   const enums = state.meta.resources[tab.resource].enums;
   const values = enums[tab.extraFilter];
   $("filter-extra-label").hidden = !values;
   if (values) {
     $("filter-extra-name").textContent = LABELS[tab.extraFilter] || tab.extraFilter;
-    fillSelect($("filter-extra"), values, state.extra, "vše");
+    const labeled = tab.extraFilter === "status" && LABELED_STATUS.includes(tab.resource);
+    fillSelect($("filter-extra"), values, state.extra, "vše", labeled ? (value) => RefreshLogic.statusLabel(tab.resource, value) : null);
   }
 }
 
@@ -124,8 +132,13 @@ function renderAddForm() {
     let input;
     if (enums[field]) {
       input = document.createElement("select");
-      fillSelect(input, enums[field], enums[field][0]);
+      // Stav "duplicate" ve formulari neni: server k nemu vyzaduje replaced_by.
+      const choices = field === "status" ? enums[field].filter((value) => value !== "duplicate") : enums[field];
+      const labeled = field === "status" && LABELED_STATUS.includes(tab.resource);
+      fillSelect(input, choices, choices[0], null, labeled ? (value) => RefreshLogic.statusLabel(tab.resource, value) : null);
       if (field === "section" && state.section) input.value = state.section;
+      // Rozhodnuti zapsane ve webu udelal uzivatel (pole jde nastavit jen pri vytvoreni).
+      if (field === "decided_by" && enums[field].includes("user")) input.value = "user";
     } else if (field === "text") {
       input = document.createElement("textarea");
       textArea = input;
@@ -133,7 +146,7 @@ function renderAddForm() {
       input = document.createElement("input");
       if (field === "priority") input.value = "2";
       if (field === "blocking") input.value = "0";
-      if (field === "agent") input.value = "user";
+      if (field === "agent" || field === "decided_by") input.value = "user";
     }
     input.name = field;
     label.append(input);
@@ -153,9 +166,11 @@ function renderAddForm() {
     const body = {};
     for (const field of tab.add) {
       const value = form.elements[field].value;
-      body[field] = field === "priority" || field === "blocking" ? Number(value) : value;
+      // Nepovinny odkaz na nahrazovane rozhodnuti: prazdne pole se neposila.
+      if (field === "supersedes" && !value.trim()) continue;
+      body[field] = ["priority", "blocking", "supersedes", "progress"].includes(field) ? Number(value) : value;
     }
-    if (["backlog", "api-items", "decisions", "links", "previews", "findings", "test-results", "contracts", "feedback", "gates", "checks"].includes(tab.resource)) body.author = "user";
+    if (["backlog", "api-items", "decisions", "links", "previews", "findings", "contracts", "feedback", "checks"].includes(tab.resource)) body.author = "user";
     try {
       await api("POST", tab.resource, body);
       form.hidden = true;
@@ -174,16 +189,51 @@ function alertInline(parent, message) {
   parent.append(el("span", "tag s-error", message));
 }
 
-// Jedna karta zaznamu; akce se lisi podle zdroje.
+// Rozbalovaci historie zmen zaznamu; nacita se az po rozbaleni. Klic (data-key) drzi rozbaleni
+// pri prekresleni u jedne karty, i kdyz maji vsechny karty stejny souhrn.
+function historyBlock(resource, row) {
+  const details = el("details", "labeled history");
+  details.dataset.key = "history:" + resource + ":" + row.id;
+  details.append(el("summary", "", "Historie"));
+  const list = el("div", "history-list");
+  details.append(list);
+  details.ontoggle = async () => {
+    if (!details.open) return;
+    list.replaceChildren(el("div", "source", "načítám…"));
+    try {
+      const changes = await api("GET", resource + "/" + row.id + "/history");
+      list.replaceChildren();
+      if (!Array.isArray(changes) || !changes.length) { list.append(el("div", "source", "Zatím žádná změna.")); return; }
+      for (const change of changes) list.append(el("div", "source", RefreshLogic.historyLine(change)));
+    } catch (error) {
+      list.replaceChildren(el("div", "source", "Historii nelze načíst: " + error.message));
+    }
+  };
+  return details;
+}
+
+// Jedna karta zaznamu; akce se lisi podle zdroje. Nova pole (commit, replaced_by, decided_by, ...)
+// se ukazuji jen kdyz je radek ma, aby se vykreslily i starsi radky.
 function renderCard(resource, row) {
   const tab = TABS[resource];
-  const card = el("article", "card" + (row.blocking ? " blocking" : ""));
+  const superseded = RefreshLogic.supersededText(row);
+  // "nahrazeno #N" jen u duplicity: znovu otevreny zaznam si replaced_by muze nechat, ale ztlumeny byt nema.
+  const duplicate = row.status === "duplicate";
+  const replaced = duplicate ? RefreshLogic.replacedText(row) : "";
+  const muted = superseded || duplicate;
+  const card = el("article", "card" + (row.blocking ? " blocking" : "") + (muted ? " superseded" : ""));
   const head = el("div", "head");
   head.append(el("span", "tag section", row.section));
   if (row.kind) head.append(el("span", "tag k-" + row.kind, row.kind));
-  if (row.status) head.append(el("span", "tag s-" + row.status, row.status));
+  if (row.status) head.append(el("span", "tag s-" + row.status, LABELED_STATUS.includes(resource) ? RefreshLogic.statusLabel(resource, row.status) : row.status));
   if (row.blocking) head.append(el("span", "tag blocking", "blokuje"));
   if (row.agent) head.append(el("span", "tag", row.agent));
+  if (resource === "decisions") {
+    if (row.decided_by) head.append(el("span", "tag", RefreshLogic.decidedByText(row)));
+    if (RefreshLogic.supersedesText(row)) head.append(el("span", "tag", RefreshLogic.supersedesText(row)));
+    if (superseded) head.append(el("span", "tag s-duplicate", superseded));
+  }
+  if (replaced) head.append(el("span", "tag s-duplicate", replaced));
   if (tab.title && row[tab.title]) head.append(el("span", "title", row[tab.title]));
   const who = row.author ? row.author + " · " : "";
   head.append(el("span", "meta", "#" + row.id + " · " + who + row.created_at));
@@ -214,8 +264,11 @@ function renderCard(resource, row) {
   }
   if (row.text) card.append(el("div", "text", row.text));
   if (row.answer) card.append(el("div", "answer", "Odpověď: " + row.answer));
-  // Projektove zdroje (nalezy, testy) maji vlastni pole a akce, viz project.js.
-  const projectActions = typeof projectCardDetails === "function" ? projectCardDetails(resource, row, card, head) : [];
+  // Denik: vetev a commit, ke kterym zaznam patri; backlog: commit, se kterym byl ukol predan nebo prijat.
+  if (resource === "journal" && RefreshLogic.originText(row)) card.append(el("div", "source", "Větev a commit: " + RefreshLogic.originText(row)));
+  if (resource === "backlog" && row.commit) card.append(el("div", "source", "Commit: " + row.commit));
+  // Nalezy, testy, kontrakty a dalsi zdroje maji vlastni pole a akce, viz project.js.
+  const projectActions = projectCardDetails(resource, row, card, head);
 
   const actions = el("div", "actions");
   const patch = async (body) => {
@@ -231,7 +284,7 @@ refresh(); }
   };
 
   if (resource === "backlog") {
-    if (row.kind === "question" && row.status !== "done" && row.status !== "rejected") {
+    if (RefreshLogic.acceptsAnswer(row)) {
       const input = document.createElement("input");
       input.placeholder = "Odpověď uživatele…";
       input.value = row.answer || "";
@@ -247,10 +300,8 @@ refresh(); }
         actions.append(button);
       }
     }
-    if (row.status === "open") action("V práci", { status: "in_progress" });
-    if (row.status !== "done") action("Hotovo", { status: "done" });
-    if (row.status !== "rejected" && row.status !== "done") action("Zamítnout", { status: "rejected" });
-    if (row.status === "done" || row.status === "rejected") action("Znovu otevřít", { status: "open" });
+    // Stavy a tlacitka uzivatele: viz RefreshLogic.backlogActions (prijeti posila commit).
+    for (const item of RefreshLogic.backlogActions(row)) action(item.label, item.body, item.primary);
   } else if (resource === "posts") {
     if (row.status === "new") action("Přečteno", { status: "seen" });
     if (row.status !== "done") action("Vyřízeno", { status: "done" });
@@ -273,6 +324,7 @@ refresh(); }
   }
   for (const [label, body] of projectActions) action(label, body);
   if (actions.childNodes.length) card.append(actions);
+  if (HISTORY_RESOURCES.includes(resource)) card.append(historyBlock(resource, row));
   return card;
 }
 
@@ -295,8 +347,8 @@ async function renderList() {
 async function renderOverview(summary) {
   const content = $("content");
   content.replaceChildren();
-  // Projekt: nahore monitoring stavu (faze, bezici agenti, co ceka na rozhodnuti), viz project.js.
-  if (state.meta.project) await renderProjectStatus(content);
+  // Nahore monitoring stavu (faze, bezici agenti, co ceka na rozhodnuti), viz project.js.
+  const backlog = await renderProjectStatus(content);
   const grid = el("div", "grid");
   for (const [key, tab] of Object.entries(TABS)) {
     if (!tab.resource) continue;
@@ -309,6 +361,13 @@ async function renderOverview(summary) {
   content.append(el("h2", "", "Otázky na uživatele"));
   if (!summary.open_questions.length) content.append(el("div", "empty", "Žádná otevřená otázka."));
   for (const row of summary.open_questions) content.append(renderCard("backlog", row));
+
+  // Otevrene ukoly (open, in_progress, handed_over); predane cekaji na prijeti a jsou prvni.
+  const tasks = RefreshLogic.openTasks(backlog);
+  const taskCount = typeof summary.open_tasks === "number" ? summary.open_tasks : tasks.length;
+  content.append(el("h2", "", "Otevřené úkoly (" + taskCount + ")"));
+  if (!tasks.length) content.append(el("div", "empty", "Žádný otevřený úkol."));
+  for (const row of tasks) content.append(renderCard("backlog", row));
 
   content.append(el("h2", "", "Poslední záznamy deníku"));
   const journal = await api("GET", "journal?limit=8");
@@ -363,10 +422,13 @@ async function renderStreams() {
         line.append(el("span", "tag s-" + entry.status, entry.status), el("span", "", entry.created_at.slice(5, 16) + " " + entry.text));
         card.append(line);
       }
-      const open = backlog.filter((b) => b.stream === stream.id && ["open", "in_progress"].includes(b.status));
+      const open = backlog.filter((b) => b.stream === stream.id && RefreshLogic.isOpenWork(b.status));
       for (const item of open) {
         const line = el("div", "stream-line");
-        line.append(el("span", "tag " + (item.blocking ? "blocking" : "k-" + item.kind), item.kind === "question" ? "otázka" : "úkol"), el("span", "", item.title));
+        line.append(el("span", "tag " + (item.blocking ? "blocking" : "k-" + item.kind), item.kind === "question" ? "otázka" : "úkol"));
+        // Predany ukol je porad otevreny (ceka na prijeti), proto ma vlastni stitek.
+        if (item.status === "handed_over") line.append(el("span", "tag s-handed_over", RefreshLogic.statusLabel("backlog", item.status)));
+        line.append(el("span", "", item.title));
         card.append(line);
       }
       const actions = el("div", "actions");
@@ -505,7 +567,7 @@ async function refresh() {
   try {
     if (!state.meta) {
       state.meta = await api("GET", "meta");
-      if (typeof applyProject === "function") applyProject(state.meta);
+      applyProject(state.meta);
     }
     const summary = await api("GET", "summary");
     state.counts = summary.counts;
@@ -521,7 +583,7 @@ async function refresh() {
     renderTabs();
     // Siroka stranka pro zalozky s mockupem (desktopovy rezim potrebuje misto).
     document.querySelector("main").classList.toggle("wide-page", WIDE_TABS.includes(state.tab));
-    if (typeof renderSectionBar === "function") renderSectionBar();
+    renderSectionBar();
     renderToolbar();
     if (state.tab === "overview") await renderOverview(summary);
     else if (state.tab === "docs") await renderDocs();
@@ -531,7 +593,7 @@ async function refresh() {
     else if (state.tab === "glossary") await renderGlossary();
     else if (state.tab === "features") await renderFeatures();
     else if (state.tab === "rules") await renderRules();
-    else if (state.tab.startsWith("page-") && typeof renderPage === "function") await renderPage();
+    else if (state.tab.startsWith("page-")) await renderPage();
     else if (state.tab === "notes") await renderNotes();
     else if (state.tab === "gui") await renderGui();
     else if (state.tab === "mockups") await renderMockups();

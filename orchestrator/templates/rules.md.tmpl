@@ -33,7 +33,7 @@ Rozsah, platformy, priority a omezení, o kterých rozhodl uživatel. Každý ř
 | # | Pravidlo | Jak se ověří |
 |---|---|---|
 | O1 | **Nejdřív návrh, potom kód.** Modul je v návrhu dřív, než vznikne. | stránka Moduly, plachty |
-| O2 | **Jeden agent, jeden úsek, jedna větev.** Agent mění jen soubory svého úseku. | varování portálu při zápisu do cizího úseku, revize |
+| O2 | **Jeden agent, jeden úsek, jedna větev.** Agent mění jen soubory svého úseku. | portál zápis do cizího úseku odmítne; soubory hlídá revize |
 | O3 | **Do hlavní větve slučuje jen koordinátor**, po sestavení, testech a kontrole na tajemství. | historie hlavní větve |
 | O4 | **Hotovo jsou prošlé testy a brány**, ne zpráva agenta. | Cíle a funkce, Brány |
 | O5 | **Revize každé změny** podle `review-manifest.md`, audit podle `audit.md`. | záznamy deníku `review-…` a `audit-…` |
@@ -57,7 +57,8 @@ nebo o pravidlo z kapitoly 1, rozhoduje uživatel.
 ## 4. Kdo co dělá
 
 Tabulku vyplní koordinátor s uživatelem před spuštěním prvního agenta. Jména v portálu jsou vlastníci úseků
-z `project-web/project.json`; revizoři dostanou jméno v zadání (např. `review-<úsek>`). Nevyplněná místa
+z `project-web/project.json`; revizoři dostanou jméno v zadání, vždy s předponou `review-` (např.
+`review-<úsek>`), podle které jim portál dá roli revizora. Další jména a role patří do klíče `actors` tamtéž. Nevyplněná místa
 připomíná `project-web/run.sh check` řádkem `DOPLNIT`.
 
 | Role | Kdo (model, jméno v portálu) | Úsek |

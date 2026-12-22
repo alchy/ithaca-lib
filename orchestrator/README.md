@@ -7,6 +7,9 @@ Nic nespouští. Agenty řídí koordinátor; portál jen přijímá a zobrazuje
 Tento dokument popisuje, jak portál zprovoznit v libovolném repozitáři. Úplný popis zdrojů, polí a cest
 API je v [docs/orchestrator-api.md](../docs/orchestrator-api.md).
 
+**Agent, který má v projektu s portálem pracovat, čte nejdřív [AGENTS.md](AGENTS.md)** – stručný výtah,
+co musí vědět, než cokoli zapíše. Tento dokument je pro toho, kdo portál zakládá nebo rozšiřuje.
+
 ## 1. Co je potřeba
 
 | Co | Povinné | K čemu |
@@ -29,8 +32,9 @@ Ověřeno na macOS. Na Linuxu spouštěč potřebuje `lsof`; příkaz `open` (ot
    `project-web/.ithaca-lib` (není v gitu). `run.sh` ji pak najde sám; nic dalšího není třeba nastavovat.
    Worktree soubor nemá (není v gitu), proto `run.sh` čte i `project-web/.ithaca-lib` z hlavního checkoutu. Na jiném stroji nebo po přesunu knihovny soubor přepiš (jeden řádek s cestou), nebo nastav
    proměnnou `ITHACA_LIB`.
-2. Zvol volný port. Každý projekt má vlastní; porty `7277` a `7278` (hlavní a záložní port režimu bez
-   projektu) nepoužívej.
+2. Zjisti port. Každý repozitář má vlastní a přiděluje ho uživatel, který ho také doplní do informací
+   o repozitáři; agent si port nevymýšlí a nezkouší volné porty, zeptá se. Záložní port není, obsazený port
+   je chyba při startu.
 3. Založ kostru:
 
 ```
@@ -48,6 +52,8 @@ python3 <ithaca-lib>/orchestrator/provision.py init \
   `docs/architecture/design/<úsek>.json`; to je jediný zdroj pořadí vrstev a jde tam kdykoli změnit
   (stejně ve všech souborech). Soubor `docs/layers.json` je něco jiného: mapa povolených závislostí pro
   lint kódu, která vzniká až s kódem (popis v `docs/bootstrap.md`, kapitola 2.4).
+- Do `project-web/project.json` se zapíšou vlastníci úseků (`owners`: první úsek `koordinator`, ostatní
+  `agent-<úsek>`) a prázdný klíč `actors` pro další jména a role (kapitola 9). Jména si uprav podle projektu.
 - Existující soubor se nikdy nepřepíše. Příkaz vypíše, co vytvořil a co ponechal, takže ho lze pustit
   i v repozitáři, který část kostry už má.
 
@@ -68,7 +74,7 @@ Výstup `import` na čerstvé kostře vypadá takto:
 
 ```
 ok         navrh architektury: 3 souboru
-vynechano  architektura z kodu: docs/layers.json je prazdny (kod jeste nema hlavicky a mapu vrstev)
+vynechano  architektura z kodu: docs/layers.json je prazdny (navrh jeste nema moduly; mapu generuje prikaz layers)
 ok         pouziti knihovny: …
 ok         plachty: plachty: 1 obrazku, 0 modulu (zdroj design), …; cykly 0, zakazane hrany 0, drift 0
 ok         faze: 5 fazi (novych 5, zmenenych 0)
@@ -95,7 +101,7 @@ knihovny je varování nástroje ke knihovně samotné, pro projekt neznamená c
 | Data (databáze, logy, plachty, kopie mockupů, pid, port) | `project-web/.data/` **v hlavním checkoutu** | ne (`project-web/.gitignore`) |
 | Cíle a funkce | `docs/features.md` | ano |
 | Pravidla, poznatky, slovníček | `docs/rules.md`, `docs/lessons.md`, `docs/glossary.md` | ano |
-| Mapa vrstev pro lint | `docs/layers.json` | ano |
+| Mapa vrstev pro lint | `docs/layers.json` (generuje `project-web/run.sh layers` z návrhu) | ano |
 | Mapa knihoven | `docs/libraries.md` | ano |
 | Návrh modulů po úsecích | `docs/architecture/design/<úsek>.json` | ano |
 | Fáze plánu | `docs/roadmap.json` | ano |
@@ -117,16 +123,18 @@ knihovny je varování nástroje ke knihovně samotné, pro projekt neznamená c
 | Příkaz | Co dělá |
 |---|---|
 | `start`, `stop`, `restart`, `status`, `run`, `open` | služba portálu (`run` = v popředí) |
-| `client <příkaz>` | čtení a zápis: `summary`, `meta`, `list`, `get`, `post`, `patch`, `state`, `wait` |
+| `client <příkaz>` | čtení a zápis: `summary`, `meta`, `list`, `get`, `history`, `post`, `patch`, `state`, `wait`. Zápis potřebuje jméno v `ITHACA_ORCH_ACTOR` (kapitola 9) |
 | `import` | návrh architektury z repa, architektura z kódu, použití knihovny, plachty, fáze |
 | `check` | kontrola konfigurace a dokumentů; každé varování je chyba. Řádky `DOPLNIT` připomínají nevyplněná místa šablon a kód nemění |
+| `layers` | vygeneruje `docs/layers.json` (mapa povolených závislostí pro lint) z návrhu: každý modul a jeho `depends_on`, k tomu komponenty z klíče `lint_extra` (testy, skripty). `check` hlásí, když soubor návrhu neodpovídá |
 | `lint` | hlavičky zdrojových souborů (`@component`, `@purpose`, `@depends`) a závislosti podle `docs/layers.json`. Vynechává složky `docs`, `deps`, složku portálu a cizí kód |
-| `junit "<běh>" <úsek> <xml nebo složka>` | generátor: z JUnit XML zapíše výsledky testů a bránu `tests`; nula vykonaných testů je neúspěch (kód 1). Volby `--feature <id> --platform <p>` navážou výsledek na funkci z katalogu, `--command "<příkaz>"` uloží příkaz |
+| `junit "<běh>" <úsek> <xml nebo složka>` | generátor: z JUnit XML zapíše výsledky testů a bránu `tests`; nula vykonaných testů je neúspěch (kód 1). Volby `--feature <id> --platform <p>` navážou výsledek na funkci z katalogu, `--command "<příkaz>"` uloží příkaz. Zapisuje vždy pod jménem `generator`, i když ho spustí agent |
 | `backup [cíl]` | konzistentní kopie databáze a náhledů. Bez cíle do `~/Backups/<projekt>-portal/<čas>`; zadaný cíl se použije přesně tak, jak je (bez podsložky s časem), a existující zálohu v něm nepřepíše |
 | `doctor` | co na stroji chybí |
 
 Každý krok `import` hlásí `ok`, `vynechano` (s důvodem) nebo `CHYBA`. Vynechaný krok není chyba: například
-architektura z kódu se přeskočí, dokud je `docs/layers.json` prázdný.
+architektura z kódu se přeskočí, dokud je `docs/layers.json` prázdný nebo v repu není žádný zdrojový
+soubor s hlavičkou.
 
 ## 5. Proměnné prostředí
 
@@ -135,12 +143,12 @@ architektura z kódu se přeskočí, dokud je `docs/layers.json` prázdný.
 | `ITHACA_LIB` | kořen ithaca-lib; má přednost před souborem `project-web/.ithaca-lib` a před `deps/ithaca-lib` |
 | `ORCH_DATA_DIR` | datová složka portálu (má přednost před `data_dir` v `project.json`) |
 | `ITHACA_ORCH_CONFIG` | cesta k `project.json`; klient z ní vezme port a název projektu. Nastavuje ji `run.sh` |
-| `ITHACA_ORCH_ACTOR` | jméno zapisujícího (agent, koordinátor); výchozí `agent` |
+| `ITHACA_ORCH_ACTOR` | jméno zapisujícího (vlastník úseku, koordinátor, `review-<…>`, `generator`); bez známého jména portál zápis odmítne (kapitola 9) |
 | `ITHACA_ORCH_URL`, `ITHACA_ORCH_PROJECT` | přímé zadání adresy a názvu projektu; mají přednost před konfigurací |
 
 S `ITHACA_ORCH_CONFIG` klient nikdy nezkouší jiné porty: buď běží portál projektu, nebo skončí chybou.
 Před každým zápisem ověří název projektu na serveru a při neshodě nic nezapíše. Klient spuštěný přímo, bez
-`run.sh client` a bez proměnných, zkouší porty režimu bez projektu.
+`run.sh client` a bez proměnných, skončí chybou a řekne, co nastavit; žádné porty nezkouší.
 
 ## 6. Záhlaví portálu
 
@@ -191,15 +199,34 @@ Kam co v kódu patří (všechny cesty jsou v `orchestrator/`):
 | Chci přidat | Kde |
 |---|---|
 | stránku s dokumentem z repa | bez kódu: klíč `pages` v `project.json` |
-| pole nebo zdroj záznamů | `db.py`: slovník `RESOURCES` platí pro oba režimy, `PROJECT_FIELDS` jen pro režim s projektem (nové pole patří sem, aby se režim bez projektu neměnil). Sloupec do existující databáze doplní server sám při startu. Pole popiš v `docs/orchestrator-api.md`; klient změnu nepotřebuje. Test v `tests/test_api.py` nebo `tests/test_project.py` |
+| pole nebo zdroj záznamů | `db.py`: slovník `RESOURCES` (pole, výčty, `patch` = měnitelná pole, `fixed` = pole jen pro založení). Sloupec do existující databáze doplní server sám při startu. Pravidlo nad daty (povinná kombinace polí, odkaz na jiný záznam) patří do `_check_rules`. Pole popiš v `docs/orchestrator-api.md`; klient změnu nepotřebuje. Test v `tests/test_api.py` nebo `tests/test_project.py` |
+| pravidlo, kdo smí co zapsat | `server.py`, funkce `authorize` (jediné místo; volá se pro každý zápis a vrací tělo s doplněným autorstvím); odvození role ze jména v `project.py`, funkce `actor_role`. Chybová zpráva říká, co má zapisující udělat. Test v `tests/test_authorize.py` |
 | cestu API | `server.py`, metoda `route_api` a vlastní `route_<jméno>`; popis do `docs/orchestrator-api.md` |
-| záložku nebo vykreslení ve webu | `static/app.js` (společné záložky, obnovování), `static/project.js` (záložky režimu s projektem), `static/index.html`, `static/style.css` |
+| záložku nebo vykreslení ve webu | `static/app.js` (společné záložky, obnovování), `static/project.js` (záložky projektu), `static/index.html`, `static/style.css` |
 | logiku webu, kterou jde testovat bez prohlížeče | `static/refresh.js` a test `tests/test_refresh.js` |
 | generátor | dva druhy: soubor do datové složky po vzoru `sails.py` nebo `library_usage.py` (krok do `provision.py`, funkce `import_all`), nebo zápis záznamů přes REST po vzoru `provision.py`, funkce `import_junit` (nikdy přímo do databáze) |
 | soubor kostry projektu | šablona v `templates/` a řádek v seznamu `DOCUMENTS` v `provision.py`; test v `tests/test_provision.py` |
 | parser dokumentu z repa | po vzoru `features.py`, `glossary.py`, `rules.py`; zapojit do `provision.py`, funkce `check` |
 
-## 9. Režim bez projektu
+## 9. Role a pravidla zápisu
 
-`./orchestrator-run.sh start` bez `--project` spustí portál samotné knihovny (úseky `general`, `lib`,
-`legacy`, `avatar`, port `7277`, data v `orchestrator_data/`). Pro jiné projekty se nepoužívá.
+Portál běží vždy nad jedním projektem (`project.json`); režim bez projektu neexistuje. Každý zápis nese jméno
+zapisujícího (proměnná `ITHACA_ORCH_ACTOR`, hlavička `X-Actor`) a portál podle něj určí roli:
+
+| Role | Jméno | Smí zapsat |
+|---|---|---|
+| uživatel | `user` (webové rozhraní) | vše kromě výsledků testů a bran |
+| koordinátor | vlastník `default_section` z `owners`; další v `actors` | vše kromě výsledků testů a bran, v kterémkoli úseku; ne stav nálezu `verified` |
+| agent | vlastník úseku z `owners` | jen ve svém úseku: deník, úkoly, zpětná vazba, nálezy, kontrakty, požadavky, odkazy, náhledy |
+| revizor | jméno začínající `review-`; další v `actors` | body invariantu, verdikty shody GUI, nálezy (i stav `verified`), deník, zpětná vazba |
+| generátor | `generator`; další v `actors` | výsledky testů a brány (jen on), nálezy, fáze, deník, stav |
+
+- Další jména přidá klíč `actors` v `project.json`: `{"jméno": "coordinator" | "agent" | "reviewer" | "generator"}`.
+  Agent z `actors` bez vlastního úseku smí zapsat jen deník, úkoly a zpětnou vazbu do `default_section`.
+- Zápis pod jménem bez role, do cizího úseku nebo do zdroje či pole, které roli nepatří, skončí chybou `403`
+  se zprávou, co udělat místo toho. Čtení je volné.
+- Pole `author` (u deníku `agent`, u revizí `reviewer`) doplní server jménem zapisujícího.
+- Jméno je deklarativní (lokální nástroj bez přihlášení). Pravidla chrání před omylem, ne před úmyslem;
+  nejde o řízení přístupu.
+
+Úplná pravidla jsou v [docs/orchestrator-api.md](../docs/orchestrator-api.md), kapitola „Role a právo zápisu“.

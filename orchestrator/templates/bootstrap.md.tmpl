@@ -13,13 +13,13 @@ Kroky dělá koordinátor, pokud není uvedeno jinak.
 | 3 | Pravidla a slovníček | `docs/rules.md` včetně kapitoly 4 (kdo je koordinátor, kdo malý a kdo větší model), `docs/glossary.md` | Pravidla, Slovníček | `check` bez řádku `DOPLNIT` u `rules.md`, revize R1 |
 | 4 | Vrstvy | seznam `layers` v souborech návrhu (kap. 2.4); moduly přibudou v kroku 6 | Moduly, Plachty | `run.sh check` |
 | 5 | Mapa knihoven | `docs/libraries.md` | Knihovny, Knihovna | každý prefix z návrhu je v mapě |
-| 6 | Návrh modulů | `docs/architecture/design/<úsek>.json` | Moduly, Úseky | `run.sh import`, revize R2 |
+| 6 | Návrh modulů | `docs/architecture/design/<úsek>.json`, z něj `docs/layers.json` (`run.sh layers`) | Moduly, Úseky | `run.sh check`, `run.sh import`, revize R2 |
 | 7 | Mapy závislostí | generují se z návrhu | Plachty | žádný cyklus, žádný zakázaný směr |
 | 8 | Kontrakty | hlavičky rozhraní v repu, záznamy `contracts` v portálu (kap. 2.3) | Kontrakty | zmrazení koordinátorem |
 | 8a | Design GUI (má-li projekt GUI) | dokument designu, mockupy, katalog obrazovek (`portal-agents.md`, kapitola 11) | GUI design, Mockupy, Shoda GUI | závazná varianta schválená uživatelem |
 | 9 | Plán fází a úkoly | `docs/roadmap.json`, plány fází v `docs/plans/`, úkoly v backlogu | Přehled, Roadmapa, Úkoly a otázky | každý úkol má úsek, fázi a řešitele |
 | 10 | Kontroly a revize | `docs/review-manifest.md`, `docs/audit.md`, generátory bran | Revize, Audit, Brány | první brána zapsaná generátorem |
-| 11 | Kód | zdrojové soubory s hlavičkou, `docs/layers.json` | Moduly (návrh proti kódu), Plachty | `run.sh lint`, testy, brány, revize R3 |
+| 11 | Kód | zdrojové soubory s hlavičkou | Moduly (návrh proti kódu), Plachty | `run.sh lint`, testy, brány, revize R3 |
 
 Pojmy: **fáze** je položka plánu v `docs/roadmap.json` (v portálu Roadmapa). **Vlna** je skupina úloh uvnitř
 fáze, které běží souběžně. **Milník** je bod, ve kterém se dělá audit a akceptace; bývá na konci fáze.
@@ -88,6 +88,7 @@ Návrh je v repu po úsecích, v souboru `docs/architecture/design/<úsek>.json`
                          "invariants": "Otevřené úložiště má právě jednoho vlastníka."}],
               "tests": ["store_open_twice"],
               "invariant_checks": ["Zápis je vidět až po potvrzení transakce."]}],
+ "lint_extra": {"tests": ["store"]},
  "repo_tree": [{"path": "src/store", "purpose": "Úložiště záznamů", "module_id": "store"}]}
 ```
 
@@ -106,11 +107,13 @@ svého projektu a knihovnu nejdřív zapiš do `docs/libraries.md`. Tentýž typ
 | `types` | typy modulu: `name` (jméno typu), `kind` (volný text: `class`, `struct`, `interface`, `function`…), `file` (soubor s definicí), `responsibility`, `invariants` (co o typu vždy platí) |
 | `methods` | `signature`, `purpose`, `errors` (názvy chyb oddělené čárkou), `thread` (volný text: kde metoda běží) |
 | `tests`, `invariant_checks` | jména testů; věty, které má revizor ověřit |
+| `lint_extra` | nepovinné: komponenty kódu, které nejsou moduly návrhu (testy, skripty), a na čem smějí záviset; přenese se do mapy pro lint |
 | `repo_tree` | nepovinné: složky repa, jejich účel a modul; portál podle toho ukáže, co v repu chybí nebo přebývá |
 
 - Soubor obsahuje jen moduly svého úseku. Agent mění jen soubor svého úseku: modul přidá do pole `modules`,
   seznam `layers` nechá stejný jako v ostatních souborech.
-- Do portálu ho nahraje `project-web/run.sh import`.
+- Do portálu ho nahraje `project-web/run.sh import`. Po změně modulů nebo závislostí spusť
+  `project-web/run.sh layers` (mapa pro lint, viz níže).
 - V kódu nese každý soubor hlavičku `@component` (id modulu), `@purpose` a `@depends`. Hlavička spojuje
   kód s návrhem: z hlaviček se generuje architektura z kódu a portál ji porovná s návrhem.
 
@@ -128,23 +131,30 @@ V jazycích s jiným komentářem stejně: `// @component store`, nebo značky n
 blokového komentáře či dokumentačního řetězce. Závislost na jiném modulu: `# @depends store, ithaca:core`.
 
 - Hlavičku potřebuje **každý** zdrojový soubor a skript v repu, tedy i testy a pomocné skripty, které
-  v návrhu modulů nejsou. Dej jim vlastní komponentu (např. `tests`, `scripts`) a tu zapiš do
-  `docs/layers.json` (např. `"tests": ["store", "service"]`, `"scripts": []`).
+  v návrhu modulů nejsou. Dej jim vlastní komponentu (např. `tests`, `scripts`) a tu zapiš do klíče
+  `lint_extra` v souboru návrhu svého úseku (např. `"lint_extra": {"tests": ["store", "service"], "scripts": []}`).
+  Jedna komponenta smí být jen v jednom souboru návrhu.
 - Lint ověřuje i opačný směr: závislost uvedená v `@depends`, kterou soubor nepoužívá (neimportuje ji),
   je varování. Uváděj jen to, co soubor opravdu používá.
 
 **Mapa pro lint (`docs/layers.json`).** Soubor neobsahuje vrstvy, ale povolené závislosti: ke každé komponentě
 (hodnota `@component` v hlavičce souboru, tedy id modulu) vyjmenuje komponenty, na kterých smí záviset.
-Je to opis `depends_on` z návrhu pro nástroj lintu. Žádný příkaz ho negeneruje: zapisuje ho koordinátor
-ručně podle návrhu a je v gitu.
+Je to opis `depends_on` z návrhu pro nástroj lintu a ručně se nepíše: generuje ho
+`project-web/run.sh layers` ze všech souborů návrhu (každý modul a jeho `depends_on` doslova, včetně knihoven
+s prefixem, a komponenty z `lint_extra`). Soubor je v gitu; `run.sh check` hlásí, když návrhu neodpovídá.
+Z příkladu návrhu výše vznikne:
 
 ```json
-{"store": [], "service": ["store"], "app": ["service", "store"]}
+{
+  "store": ["ithaca:core", "sqlite:core"],
+  "tests": ["store"]
+}
 ```
 
 Lint nekontroluje složky `docs`, `deps`, složku portálu a cizí kód (`3rd-party`, `vendor`, `node_modules`),
-takže v mapě být nemusí. Vzniká v kroku 11, až má kód hlavičky. Koordinátor soubor přepisuje celý. Dokud je prázdný (`{}`),
-`run.sh lint` kontroluje jen hlavičky a `run.sh import` vynechá architekturu z kódu. Řádek
+takže v mapě být nemusí. Naplní se s prvními moduly v návrhu (krok 6). Příkaz soubor přepisuje celý. Dokud je prázdný (`{}`),
+`run.sh lint` kontroluje jen hlavičky a `run.sh import` vynechá architekturu z kódu (vynechá ji i tehdy,
+když v repu ještě není žádný zdrojový soubor s hlavičkou). Řádek
 `POZOR: hlavicka bez @component: …` ve výstupu `import` u kroku „pouziti knihovny“ se týká souboru knihovny
 ithaca-lib, ne projektu; chybou projektu není. Lint je nástroj `tools/codemap.py` z ithaca-lib; `run.sh lint`
 ho najde sám.
@@ -174,7 +184,10 @@ ho najde sám.
   Úlohy jsou úkoly v backlogu úseku s id fáze.
 - Řešitelem úkolu je vlastník úseku, do kterého úkol patří. Má-li ho řešit někdo jiný, stojí to na prvním
   řádku textu úkolu („Řešitel: <jméno>“).
-- Tvar úkolu: `run.sh client post backlog author=<jméno> section=<úsek> kind=task stream=<id fáze> title="…" text=@ukol.md`.
+- Tvar úkolu: `run.sh client post backlog section=<úsek> kind=task stream=<id fáze> title="…" text=@ukol.md`.
+  Pole `author` doplní portál jménem zapisujícího (`ITHACA_ORCH_ACTOR`).
+- Úkol prochází stavy `open` → `in_progress` → `handed_over` (agent předal, uvede `commit`) → `accepted`
+  (koordinátor ověřil a sloučil; jen s polem `commit`). Stav `done` úkol nemá.
 - Úkol se vejde do jednoho modulu s danou smlouvou a testy. Úkol, který mění smlouvu nebo zasahuje do více
   modulů, jde zpět koordinátorovi.
 - Fáze jsou v `docs/roadmap.json`. Po změně je nahraje `project-web/run.sh import`.
@@ -183,7 +196,7 @@ ho najde sám.
 
 | Kontrola | Kdy | Kdo zapisuje výsledek |
 |---|---|---|
-| `project-web/run.sh check` | před každým commitem dokumentů a návrhu | nikdo, vrací kód chyby |
+| `project-web/run.sh check` | před každým commitem dokumentů a návrhu (po změně návrhu nejdřív `run.sh layers`) | nikdo, vrací kód chyby |
 | `project-web/run.sh lint` (hlavičky a vrstvy) | před každým commitem kódu | nikdo, vrací kód chyby |
 | Testy | před sloučením | generátor: `project-web/run.sh junit "<běh>" <úsek> <JUnit XML>` |
 | Revize malým modelem | každá změna | koordinátor do deníku (`review-…`) |

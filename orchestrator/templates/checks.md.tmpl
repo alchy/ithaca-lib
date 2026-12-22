@@ -24,7 +24,7 @@ jedním příkazem.
 | Kontrola | Co ověřuje | Příkaz |
 |---|---|---|
 | Kostra a dokumenty | konfigurace, katalog funkcí, slovníček, návrh, vrstvy, mapa knihoven bez varování | `project-web/run.sh check` |
-| Hlavičky a vrstvy | každý soubor má hlavičku; závislosti odpovídají `docs/layers.json` | `project-web/run.sh lint` |
+| Hlavičky a vrstvy | každý soubor má hlavičku; závislosti odpovídají `docs/layers.json` (generuje `project-web/run.sh layers` z návrhu) | `project-web/run.sh lint` |
 | Testy změněného modulu | projdou a jejich počet není nula | `<doplň>` |
 | Tajemství | v rozdílu commitu nejsou hesla, klíče, tokeny ani skutečná jména serverů | `<doplň>` |
 | Cesty | nic neodkazuje mimo repo ani do dočasné složky | `<doplň>` |
@@ -50,6 +50,9 @@ s polem `module_id`. Zpět je přečteš `project-web/run.sh client list gates` 
 XML nevydá), `ctest --output-junit build/junit.xml`, Gradle ho zapisuje do `build/test-results/`.
 Nástroje pro testy si projekt instaluje do vlastního prostředí (např. `.venv` v repu, mimo git). Ostatní brány
 z tabulky zapisují generátory, které si projekt doplní stejným způsobem (zápis `gates` s polem `source`).
+Generátor zapisuje pod jménem `generator` (`ITHACA_ORCH_ACTOR=generator`, nebo jméno s rolí `generator` v klíči
+`actors` souboru `project-web/project.json`); od nikoho jiného portál výsledky testů ani brány nepřijme a bez pole
+`source` je odmítne.
 
 | Brána | Prošla, když |
 |---|---|
@@ -81,7 +84,8 @@ Dělá jen koordinátor, v tomto pořadí:
 2. sestavení z čistého stavu a všechny testy,
 3. kontrola na tajemství,
 4. push a ověření, že proběhl,
-5. v portálu: nový výsledek testů s commitem, uzavření souvisejících úkolů a nálezů, úprava fáze,
+5. v portálu: nový výsledek testů s commitem (generátor), přijetí souvisejících úkolů (`accepted` s commitem
+   sloučení), úprava fáze; opravené nálezy ověřuje revizor,
 6. přegenerování plachet a stránek modulů.
 
 Nástroj pro commit smí pushnout jen větev, na které stojí. Do hlavní větve jen z hlavní větve.

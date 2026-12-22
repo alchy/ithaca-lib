@@ -271,8 +271,8 @@ def build(config, data_dir, dot_binary):
     bad = set(forbidden) | in_cycle
     usage, drift, depends_extra = library_usage_full(data_dir)
     if "design" in loaded and "code" in loaded:
-        # Porovnavaji se jen hrany mezi moduly projektu: zavislosti na knihovne (ithaca:core...) code
-        # architektura z codemap nenese a jejich drift hlasi pouziti knihovny (library_usage).
+        # Porovnavaji se jen hrany mezi moduly projektu: drift zavislosti na knihovne (ithaca:core...)
+        # hlasi pouziti knihovny (library_usage) ze skutecnych includu, ne z hlavicek @depends.
         project_ids = {m["id"] for m in loaded["design"]["modules"]} | {m["id"] for m in loaded["code"]["modules"]}
         design = {m["id"]: set(m["depends_on"]) & project_ids for m in loaded["design"]["modules"]}
         for m in loaded["code"]["modules"]:

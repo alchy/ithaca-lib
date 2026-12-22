@@ -68,6 +68,19 @@ class CodemapTest(unittest.TestCase):
         self.assertEqual([m["signature"] for m in runner["methods"]], ["def start(self)"])
         self.assertIn("gui", modules)  # komponenta z hlavicky souboru window.cpp
 
+    def test_emit_architecture_keeps_external_dependencies(self):
+        write(self.root, "src/store/store.py",
+              "# @component store\n# @purpose Uloziste.\n# @depends ithaca:core, sqlite:core, neznamy, :spatne, taky:\n")
+        write(self.root, "src/service/service.py", "# @component service\n# @purpose Sluzba.\n# @depends store, ithaca:log\n")
+        # Mapa vrstev z navrhu nese externi zavislosti jen jako hodnoty, ne jako klice.
+        layers = {"store": ["ithaca:core", "sqlite:core"], "service": ["ithaca:log", "store"]}
+        modules = {m["id"]: m for m in codemap.emit_architecture(self.root, 2, EXCLUDE, layers)["modules"]}
+        self.assertEqual(modules["store"]["depends_on"], ["ithaca:core", "sqlite:core"])
+        self.assertEqual(modules["service"]["depends_on"], ["store", "ithaca:log"])
+        self.assertEqual((modules["store"]["layer"], modules["service"]["layer"]), ("L1", "L2"))
+        self.assertTrue(codemap.is_external("ithaca:core"))
+        self.assertFalse(any(codemap.is_external(name) for name in ("core", ":core", "ithaca:", "")))
+
     def test_lint_clean(self):
         self.assertEqual(codemap.lint(self.root, 2, EXCLUDE, {}), ([], []))
 

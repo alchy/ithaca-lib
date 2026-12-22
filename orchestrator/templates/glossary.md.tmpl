@@ -10,8 +10,9 @@ Lokální web projektu (orchestrátor z ithaca-lib). Pasivní tabule: přijímá
 Viz: Úsek, Generátor
 
 ## Úsek
-Část projektu s jedním vlastníkem. Každý záznam v portálu patří do jednoho úseku a agent zapisuje jen do svého.
-Viz: Modul
+Část projektu s jedním vlastníkem. Každý záznam v portálu patří do jednoho úseku a agent zapisuje jen do svého;
+zápis do cizího úseku portál odmítne.
+Viz: Modul, Role
 
 ## Modul
 Jednotka kódu s jednou odpovědností. Patří do jednoho úseku a leží v jedné vrstvě.
@@ -22,7 +23,8 @@ Viz: Vrstva, Kontrakt
 Viz: Plachta
 
 ## Kontrakt
-Dohodnuté rozhraní mezi moduly. Před paralelní prací se zmrazí; změnit ho smí jen koordinátor.
+Dohodnuté rozhraní mezi moduly. Před paralelní prací se zmrazí; zmrazený smí změnit jen koordinátor, agent
+jen požádá o změnu. Kdo a kdy stav měnil, drží historie záznamu.
 Viz: Modul
 
 ## Plachta
@@ -39,11 +41,12 @@ Viz: Generátor
 
 ## Generátor
 Nástroj, který přepisuje výstup jiných nástrojů do portálu (výsledky testů, brány, architektura z kódu, plachty).
-Co zapisuje generátor, agent ručně nezapisuje.
-Viz: Brána
+Zapisuje pod jménem `generator`. Výsledky testů a brány portál od nikoho jiného nepřijme.
+Viz: Brána, Role
 
 ## Nález
-Záznam o chybě s trvalým kódem, prioritou, místem v kódu, scénářem a navrženým testem.
+Záznam o chybě s trvalým jedinečným kódem, prioritou, místem v kódu, scénářem a navrženým testem. Opravu
+ověřuje (`verified`) revizor, ne ten, kdo opravoval; nadbytečný nález dostane stav `duplicate`.
 Viz: Revize
 
 ## Revize
@@ -79,6 +82,7 @@ Viz: Backlog
 
 ## Backlog
 Úkoly, otázky na uživatele, nápady a chyby v portálu (zdroj `backlog`); v portálu záložka „Úkoly a otázky“.
+Agent úkol předává stavem `handed_over`, koordinátor ho po ověření a sloučení přijme stavem `accepted` s commitem.
 Viz: Deník
 
 ## Šev
@@ -103,13 +107,15 @@ Soubor `docs/features.md`: co má projekt umět, s měřitelným kritériem u ka
 Viz: Brána
 
 ## Lint
-Automatická kontrola hlaviček zdrojových souborů a povolených závislostí (`project-web/run.sh lint`).
+Automatická kontrola hlaviček zdrojových souborů a povolených závislostí (`project-web/run.sh lint`). Mapu
+povolených závislostí `docs/layers.json` generuje z návrhu `project-web/run.sh layers`.
 Viz: Vrstva
 
 ## Čtenář, recenzent, auditor
 Tři role revize. Čtenář je malý model, který čte jeden předmět a říká, čemu nerozumí. Recenzent je větší
-model pro cílenou revizi. Auditor je větší model, který na konci milníku hodnotí celek. Souhrnně „revizor“.
-Viz: Revize, Audit
+model pro cílenou revizi. Auditor je větší model, který na konci milníku hodnotí celek. Souhrnně „revizor“;
+v portálu zapisuje pod jménem začínajícím `review-`.
+Viz: Revize, Audit, Role
 
 ## Audit
 Souhrnná revize hotového celku větším modelem na konci milníku, jen pro čtení.
@@ -133,8 +139,8 @@ Návrh agenta na změnu cizího modulu, kontraktu, plánu nebo pravidla (zdroj `
 Viz: Koordinátor
 
 ## Rozhodnutí
-Záznam o tom, co bylo rozhodnuto, kdo rozhodl a proč (zdroj `decisions`). Nemění se; nové rozhodnutí uvede,
-které starší nahrazuje.
+Záznam o tom, co bylo rozhodnuto, kdo rozhodl (`decided_by`) a proč (zdroj `decisions`). Nemění se; nové
+rozhodnutí uvede, které starší nahrazuje (`supersedes`). Zapisuje ho koordinátor nebo uživatel.
 Viz: Koordinátor
 
 ## Náhled
@@ -145,6 +151,13 @@ Viz: Portál
 Klikací návrh obrazovek GUI v HTML. Závazná varianta je specifikací GUI; shoda implementace s ní se eviduje
 po obrazovkách.
 Viz: Brána
+
+## Role
+Co smí zapisující v portálu zapsat. Odvozuje se ze jména (`ITHACA_ORCH_ACTOR`): uživatel (`user`), koordinátor
+(vlastník výchozího úseku), agent (vlastník úseku), revizor (jméno začínající `review-`) a generátor
+(`generator`); další jména jsou v klíči `actors` souboru `project-web/project.json`. Jméno bez role nezapíše nic.
+Pravidla chrání před omylem, ne před úmyslem.
+Viz: Úsek, Koordinátor, Generátor
 
 ## Worktree
 Další pracovní složka téhož repozitáře s jinou větví (`git worktree`). Všechny worktree sdílejí jeden portál

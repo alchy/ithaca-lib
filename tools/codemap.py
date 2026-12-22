@@ -481,6 +481,12 @@ def layer_depths(layers):
     return depths
 
 
+def is_external(name):
+    """Externi zavislost: '<knihovna>:<cast>' s neprazdnymi obema castmi (stejne pravidlo jako v portalu)."""
+    library, colon, part = name.partition(":")
+    return bool(colon and library and part)
+
+
 def emit_architecture(root, depth, exclude, layers):
     """Architektura z kodu ve tvaru souboru architektury projektoveho webu (zdroj "code")."""
     files = scan_files(root, exclude, ARCHITECTURE_SUFFIXES)
@@ -520,7 +526,9 @@ def emit_architecture(root, depth, exclude, layers):
             module["language"] = ", ".join(filter(None, [module["language"], language]))
     known = set(modules)
     for module in modules.values():
-        module["depends_on"] = [d for d in module["depends_on"] if d in known or d in layers]
+        # Externi zavislost ("knihovna:cast", napr. ithaca:core) zustava, i kdyz neni klicem mapy vrstev:
+        # navrh ji uvadi take, takze jde navrh s kodem porovnat. Ostatni nezname jmeno se vynecha.
+        module["depends_on"] = [d for d in module["depends_on"] if d in known or d in layers or is_external(d)]
     ordered = sorted(modules.values(), key=lambda m: (m["layer"], m["id"]))
     layer_names = sorted({m["layer"] for m in ordered}, key=lambda name: (not name.startswith("L"), len(name), name))
     return {"generated_by": "tools/codemap.py --emit-architecture", "layers": layer_names, "modules": ordered}

@@ -1,8 +1,10 @@
-"""Projektova konfigurace orchestratoru (volitelny soubor project.json).
+"""Projektova konfigurace orchestratoru (soubor project.json; bez nej server nebezi).
 
-Bez konfigurace se orchestrator chova jako drive (useky a mapy kodu projektu Ithaca).
-S konfiguraci dostane vlastni nazev, useky, port, mapy kodu, koreny dokumentace
-a zdroje pro nalezy a vysledky testu. Relativni cesty se berou od slozky konfigurace.
+Urcuje nazev, useky a jejich vlastniky, role zapisujicich, port, mapy kodu, koreny dokumentace
+a soubory, ktere portal zobrazuje. Relativni cesty se berou od slozky konfigurace.
+
+Role zapisujiciho (hlavicka X-Actor) se odvozuji tady (actor_role): server podle nich
+rozhoduje, kdo smi co zapsat. Jmeno je deklarativni - chrani pred omylem, ne pred umyslem.
 
 @component orchestrator
 @purpose Nacteni a kontrola projektove konfigurace project.json.
@@ -14,8 +16,16 @@ import re
 from pathlib import Path
 
 NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-KNOWN_KEYS = {"title", "sections", "default_section", "owners", "port", "codemap_roots", "document_roots",
+KNOWN_KEYS = {"title", "sections", "default_section", "owners", "actors", "port", "codemap_roots", "document_roots",
               "repository_root", "glossary", "features", "screens", "data_dir", "mockups", "rules", "gui", "lessons", "pages"}
+# Role, ktere lze priradit v klici "actors" (jmeno -> role).
+ROLES = ("coordinator", "agent", "reviewer", "generator")
+# Vestavena jmena: webGUI, generatory kostry a predpona revizoru (novy revizor nepotrebuje zmenu konfigurace).
+USER_ACTOR = "user"
+GENERATOR_ACTOR = "generator"
+REVIEWER_PREFIX = "review-"
+# Jmeno koordinatora, kdyz vychozi usek nema v "owners" vlastnika.
+DEFAULT_COORDINATOR = "coordinator"
 
 
 class ProjectError(Exception):
@@ -26,6 +36,77 @@ def _check_name(value, what):
     if not isinstance(value, str) or not NAME_PATTERN.match(value):
         raise ProjectError(f"{what} '{value}' musi byt kratke jmeno z [a-z0-9_-]")
     return value
+
+
+def _actors(raw, owners, coordinator):
+    """Klic 'actors': jmeno -> role. Jmeno s pevnou roli (user, generator, vlastnik useku) nesmi dostat jinou."""
+    if not isinstance(raw, dict):
+        raise ProjectError("'actors' musi byt objekt jmeno -> role")
+    result = {}
+    for name, role in raw.items():
+        _check_name(name, "jmeno v 'actors'")
+        if role not in ROLES:
+            raise ProjectError(f"'actors.{name}' musi byt jedna z roli: {', '.join(ROLES)}")
+        if name == USER_ACTOR:
+            raise ProjectError(f"'actors': jmeno '{USER_ACTOR}' je vyhrazene pro webGUI")
+        if name == GENERATOR_ACTOR and role != "generator":
+            raise ProjectError(f"'actors': jmeno '{GENERATOR_ACTOR}' je vestaveny generator a jinou roli mit nemuze")
+        if name == coordinator and role != "coordinator":
+            raise ProjectError(f"'actors.{name}': vlastnik vychoziho useku je koordinator a jinou roli mit nemuze")
+        if name in owners.values() and role not in ("agent", "coordinator"):
+            raise ProjectError(f"'actors.{name}': vlastnik useku je agent (nebo koordinator), ne '{role}'")
+        result[name] = role
+    return result
+
+
+def coordinator_name(config):
+    """Koordinator = vlastnik vychoziho useku; bez vlastnika vestavene jmeno 'coordinator'."""
+    return config["owners"].get(config["default_section"], DEFAULT_COORDINATOR)
+
+
+def actor_role(config, actor):
+    """Role zapisujiciho: user, coordinator, agent, reviewer, generator, nebo None (nezname jmeno).
+
+    Poradi: webGUI, koordinator (vlastnik vychoziho useku nebo 'actors'), vlastnik useku,
+    vyslovna role z 'actors', vestaveny generator, predpona revizoru.
+    """
+    if actor == USER_ACTOR:
+        return "user"
+    if actor == coordinator_name(config) or config["actors"].get(actor) == "coordinator":
+        return "coordinator"
+    if actor in config["owners"].values():
+        return "agent"
+    if actor in config["actors"]:
+        return config["actors"][actor]
+    if actor == GENERATOR_ACTOR:
+        return "generator"
+    if actor.startswith(REVIEWER_PREFIX) and len(actor) > len(REVIEWER_PREFIX):
+        return "reviewer"
+    return None
+
+
+def owned_sections(config, actor):
+    """Useky, ktere jmeno vlastni (v poradi useku projektu)."""
+    return [section for section in config["sections"] if config["owners"].get(section) == actor]
+
+
+def known_actors(config):
+    """Jmena, pod kterymi lze zapisovat, pro chybovou zpravu: text s vlastniky, koordinatorem a vestavenymi jmeny."""
+    coordinator = coordinator_name(config)
+    parts = [f"{coordinator} (koordinator)"]
+    extra = sorted(name for name, role in config["actors"].items() if role == "coordinator" and name != coordinator)
+    parts += [f"{name} (koordinator)" for name in extra]
+    for section in config["sections"]:
+        owner = config["owners"].get(section)
+        if owner and owner != coordinator:
+            parts.append(f"{owner} (usek {section})")
+    for name, role in sorted(config["actors"].items()):
+        if role == "agent" and name not in config["owners"].values():
+            parts.append(f"{name} (agent bez useku)")
+        elif role in ("reviewer", "generator") and name != GENERATOR_ACTOR:
+            parts.append(f"{name} ({'revizor' if role == 'reviewer' else 'generator'})")
+    parts += [f"{REVIEWER_PREFIX}<jmeno> (revizor)", f"{GENERATOR_ACTOR} (generator)"]
+    return ", ".join(parts)
 
 
 def _named_paths(raw, what, base):
@@ -162,7 +243,7 @@ def load_project(path):
         _check_name(section, "usek")
     if len(set(sections)) != len(sections):
         raise ProjectError("useky v 'sections' se opakuji")
-    # Vychozi usek pole section u vsech zdroju (bez konfigurace "general").
+    # Vychozi usek pole section u vsech zdroju (bez klice "general", ktery pak musi byt mezi useky).
     default_section = raw.get("default_section", "general")
     if default_section not in sections:
         raise ProjectError(f"'default_section' ('{default_section}') musi byt jeden z 'sections'")
@@ -174,6 +255,8 @@ def load_project(path):
             raise ProjectError(f"'owners': neznamy usek '{section}'")
         if not isinstance(owner, str) or not owner.strip():
             raise ProjectError(f"'owners.{section}' musi byt neprazdny text")
+    owners = {section: owner.strip() for section, owner in owners.items()}
+    actors = _actors(raw.get("actors", {}), owners, owners.get(default_section, DEFAULT_COORDINATOR))
     port = raw.get("port", 0)
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
         raise ProjectError("'port' musi byt cislo 0..65535")
@@ -184,7 +267,8 @@ def load_project(path):
         "title": title.strip(),
         "sections": list(sections),
         "default_section": default_section,
-        "owners": {section: owner.strip() for section, owner in owners.items()},
+        "owners": owners,
+        "actors": actors,
         "port": port,
         "codemap_roots": _named_paths(raw.get("codemap_roots", {}), "codemap_roots", base),
         "document_roots": _named_paths(raw.get("document_roots", {}), "document_roots", base),

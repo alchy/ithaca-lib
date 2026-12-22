@@ -1,7 +1,7 @@
 """Testy zalozeni portalu: kostra ze sablon projde vsemi parsery, nic neprepise a jde naimportovat.
 
 @component orchestrator/tests
-@purpose Testy provision.py (init, check, import, backup, doctor) a klienta s ITHACA_ORCH_CONFIG.
+@purpose Testy provision.py (init, check, layers, import, junit, backup, doctor) a klienta s ITHACA_ORCH_CONFIG.
 @depends orchestrator
 """
 
@@ -40,7 +40,6 @@ class ProvisionCase(unittest.TestCase):
             self.httpd.shutdown()
             self.httpd.server_close()
             self.thread.join()
-        server.db.configure()  # vratit vychozi useky pro dalsi testy
         self.tmp.cleanup()
 
     def init(self, **overrides):
@@ -69,6 +68,12 @@ class ProvisionCase(unittest.TestCase):
     def get(self, path):
         with urllib.request.urlopen(self.url + path, timeout=5) as response:
             return json.loads(response.read().decode("utf-8"))
+
+    def write_design(self, section, modules, **extra):
+        """Navrh jednoho useku se spolecnym seznamem vrstev."""
+        path = self.repo / "docs" / "architecture" / "design" / f"{section}.json"
+        path.write_text(json.dumps(dict({"layers": ["core", "service", "app"], "modules": modules}, **extra)), encoding="utf-8")
+        return path
 
 
 class InitTest(ProvisionCase):
@@ -105,6 +110,11 @@ class InitTest(ProvisionCase):
         self.assertEqual(config["title"], "Ukázka – projekt")
         self.assertEqual(config["default_section"], "main")
         self.assertEqual(config["owners"], {"main": "koordinator", "core": "agent-core", "app": "agent-app"})
+        # Klic "actors" je v zalozene konfiguraci pripraveny (prazdny) a role plynou z vlastniku.
+        self.assertEqual(json.loads(self.config.read_text(encoding="utf-8"))["actors"], {})
+        self.assertEqual([project.actor_role(config, name) for name in ("koordinator", "agent-core", "review-x", "generator", "agent")],
+                         ["coordinator", "agent", "reviewer", "generator", None])
+        self.assertEqual((self.repo / "docs" / "layers.json").read_text(encoding="utf-8"), "{}\n")
         self.assertEqual(config["repository_root"], self.repo)
         self.assertEqual([page["key"] for page in config["pages"]],
                          ["guide", "bootstrap", "wip", "checks", "review", "audit", "deviations", "libraries"])
@@ -152,19 +162,24 @@ class CheckTest(ProvisionCase):
         self.assertNotIn("knihovna 'ithaca'", text)
 
     def test_documented_design_example_passes_check(self):
-        """Priklad navrhu z docs/bootstrap.md musi projit kontrolou, jakmile je knihovna v mape."""
+        """Priklad navrhu z docs/bootstrap.md musi projit kontrolou, jakmile je knihovna v mape a mapa pro lint vygenerovana."""
         self.init()
         text = (self.repo / "docs" / "bootstrap.md").read_text(encoding="utf-8")
         example = json.loads(text.split("```json\n", 1)[1].split("```", 1)[0])
         (self.repo / "docs" / "architecture" / "design" / "core.json").write_text(json.dumps(example), encoding="utf-8")
-        self.assertEqual(provision.check(self.config), ["modul 'store': knihovna 'sqlite' neni v docs/libraries.md"])
+        outdated = "docs/layers.json neodpovida navrhu architektury; vygeneruj ho znovu: project-web/run.sh layers"
+        self.assertEqual(provision.check(self.config), ["modul 'store': knihovna 'sqlite' neni v docs/libraries.md", outdated])
+        # Mapa pro lint se z chybneho navrhu nezapise.
+        self.assertEqual(provision.main(["layers", "--project", str(self.config)]), 1)
         libraries = self.repo / "docs" / "libraries.md"
         libraries.write_text(libraries.read_text(encoding="utf-8") + "| `sqlite` | SQLite | 3 | public domain | úložiště | store | store |\n", encoding="utf-8")
+        self.assertEqual(provision.check(self.config), [outdated])
+        self.assertEqual(provision.main(["layers", "--project", str(self.config)]), 0)
         self.assertEqual(provision.check(self.config), [])
         self.assertEqual(provision.import_all(self.config, self.data)[0][1], "ok")
-        # Druhy priklad v dokumentu je mapa pro lint: platny JSON objekt komponenta -> seznam.
-        lint_map = json.loads(text.split("```json\n", 2)[2].split("```", 1)[0])
-        self.assertTrue(all(isinstance(value, list) for value in lint_map.values()))
+        # Druhy priklad v dokumentu je mapa pro lint presne tak, jak ji z prvniho prikladu vygeneruje prikaz layers.
+        documented = text.split("```json\n", 2)[2].split("```", 1)[0]
+        self.assertEqual(documented, (self.repo / "docs" / "layers.json").read_text(encoding="utf-8"))
 
     def test_unfilled_places_are_listed_but_are_not_problems(self):
         self.init()
@@ -188,6 +203,73 @@ class CheckTest(ProvisionCase):
         problems = provision.check(self.config)
         self.assertEqual(len(problems), 1)
         self.assertIn("nezname klice", problems[0])
+
+
+class LayersTest(ProvisionCase):
+    """Prikaz layers: mapa pro lint z navrhu (moduly a lint_extra), kontrola shody a chyby."""
+
+    def test_map_is_generated_from_design_and_lint_extra(self):
+        self.init()
+        self.write_design("core", [{"id": "store", "layer": "core", "depends_on": ["ithaca:core"]},
+                                   {"id": "service", "layer": "service", "depends_on": ["store", "ithaca:log", "ithaca:core"]}])
+        self.write_design("app", [{"id": "gui", "layer": "app", "depends_on": ["service"]}],
+                          lint_extra={"tests": ["store", "service"], "scripts": []})
+        config = project.load_project(self.config)
+        mapping, problems = provision.layers_map(config, self.repo)
+        self.assertEqual(problems, [])
+        self.assertEqual(mapping, {"store": ["ithaca:core"], "service": ["ithaca:core", "ithaca:log", "store"],
+                                   "gui": ["service"], "tests": ["service", "store"], "scripts": []})
+        self.assertIn("run.sh layers", "\n".join(provision.check(self.config)))
+        path, count, changed = provision.write_layers(self.config)
+        self.assertEqual((path, count, changed), (self.repo / "docs" / "layers.json", 5, True))
+        text = path.read_text(encoding="utf-8")
+        self.assertEqual(json.loads(text), mapping)
+        self.assertEqual(list(json.loads(text)), sorted(mapping))  # serazeno, jedna komponenta na radek
+        self.assertEqual(len(text.splitlines()), 7)
+        self.assertEqual(provision.check(self.config), [])
+        self.assertEqual(provision.write_layers(self.config)[2], False)  # druhy beh nic nemeni
+        # Rucne prepsana mapa se stejnym obsahem (jine odsazeni) je v poradku; jiny obsah je problem.
+        path.write_text(json.dumps(mapping), encoding="utf-8")
+        self.assertEqual(provision.check(self.config), [])
+        path.write_text(json.dumps(dict(mapping, gui=[])), encoding="utf-8")
+        self.assertEqual(provision.check(self.config),
+                         ["docs/layers.json neodpovida navrhu architektury; vygeneruj ho znovu: project-web/run.sh layers"])
+        path.write_text("{neni json", encoding="utf-8")
+        self.assertIn("nelze precist", provision.check(self.config)[0])
+
+    def test_code_architecture_is_skipped_until_there_is_code(self):
+        """Mapa pro lint vznika uz s navrhem; prazdna architektura z kodu nesmi v portalu zastinit navrh."""
+        self.init()
+        self.write_design("core", [{"id": "store", "layer": "core"}])
+        provision.write_layers(self.config)
+        steps = {name: (state, detail) for name, state, detail in
+                 provision.import_all(self.config, self.data, library=HERE.parent.parent)}
+        self.assertEqual(steps["architektura z kodu"][0], "vynechano", steps)
+        self.assertIn("zadny zdrojovy soubor", steps["architektura z kodu"][1])
+        self.assertEqual(architecture.source_files(self.data, "code"), [])
+        self.assertEqual(len(architecture.source_files(self.data, "design")), 3)
+
+    def test_lint_extra_problems_and_broken_design(self):
+        self.init()
+        self.write_design("core", [{"id": "store", "layer": "core"}], lint_extra={"store": [], "tests": "store"})
+        self.write_design("app", [], lint_extra=["tests"])
+        problems = "\n".join(provision.check(self.config))
+        for fragment in ("'lint_extra.tests' musi byt seznam", "'lint_extra' musi byt objekt",
+                         "komponenta 'store' v 'lint_extra' je modul navrhu"):
+            self.assertIn(fragment, problems)
+        self.assertEqual(provision.main(["layers", "--project", str(self.config)]), 1)
+        self.assertEqual((self.repo / "docs" / "layers.json").read_text(encoding="utf-8"), "{}\n")
+        # Stejna komponenta ve dvou souborech.
+        self.write_design("core", [], lint_extra={"tests": []})
+        self.write_design("app", [], lint_extra={"tests": []})
+        self.assertIn("komponenta 'tests' v 'lint_extra' uz je v", "\n".join(provision.check(self.config)))
+        # Navrh, ktery nejde nacist, hlasi kontrola navrhu; mapa se neporovnava a nezapise.
+        self.write_design("app", [])
+        (self.repo / "docs" / "architecture" / "design" / "core.json").write_text('{"modules": [{"id": "store"}]}', encoding="utf-8")
+        problems = provision.check(self.config)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertNotIn("layers.json", problems[0])
+        self.assertEqual(provision.main(["layers", "--project", str(self.config)]), 1)
 
 
 class ServerOverSkeletonTest(ProvisionCase):
@@ -255,7 +337,7 @@ class ImportTest(ProvisionCase):
     def test_roadmap_is_upserted_by_key(self):
         self.init()
         self.start()
-        state, detail = provision.import_roadmap(project.load_project(self.config), self.repo, "koordinator")
+        state, detail = provision.import_roadmap(project.load_project(self.config), self.repo)
         self.assertEqual((state, detail), ("ok", "5 fazi (novych 5, zmenenych 0)"))
         rows = self.get("/api/streams?order=asc&limit=1000")
         self.assertEqual([row["position"] for row in rows], [1, 2, 3, 4, 5])
@@ -267,8 +349,8 @@ class ImportTest(ProvisionCase):
         raw["phases"][0].update(status="done", progress=100)
         path.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
         config = project.load_project(self.config)
-        self.assertEqual(provision.import_roadmap(config, self.repo, "koordinator")[1], "5 fazi (novych 0, zmenenych 1)")
-        self.assertEqual(provision.import_roadmap(config, self.repo, "koordinator")[1], "5 fazi (novych 0, zmenenych 0)")
+        self.assertEqual(provision.import_roadmap(config, self.repo)[1], "5 fazi (novych 0, zmenenych 1)")
+        self.assertEqual(provision.import_roadmap(config, self.repo)[1], "5 fazi (novych 0, zmenenych 0)")
         rows = self.get("/api/streams?order=asc&limit=1000")
         self.assertEqual(len(rows), 5)
         self.assertEqual((rows[0]["status"], rows[0]["progress"]), ("done", 100))
@@ -278,10 +360,55 @@ class ImportTest(ProvisionCase):
         self.start()
         config = project.load_project(self.config)
         config["title"] = "Jiný projekt"
-        state, detail = provision.import_roadmap(config, self.repo, "koordinator")
+        state, detail = provision.import_roadmap(config, self.repo)
         self.assertEqual(state, "CHYBA")
         self.assertIn("nic nezapsano", detail)
         self.assertEqual(self.get("/api/streams"), [])
+
+
+class GeneratorActorTest(ProvisionCase):
+    """Generatory zapisuji pod vestavenym jmenem generator, i kdyz je spusti agent se svym ITHACA_ORCH_ACTOR."""
+
+    def test_import_and_junit_ignore_actor_from_environment(self):
+        self.init()
+        self.start()
+        report = Path(self.tmp.name) / "vysledky.xml"
+        report.write_text('<testsuite name="core" tests="2" failures="0" errors="0" skipped="0"/>', encoding="utf-8")
+        before = os.environ.get("ITHACA_ORCH_ACTOR")
+        os.environ["ITHACA_ORCH_ACTOR"] = "agent-core"
+        try:
+            self.assertEqual(provision.main(["import", "--project", str(self.config), "--data-dir", str(self.data)]), 0)
+            self.assertEqual(provision.main(["junit", "--project", str(self.config), "--run", "beh", "--section", "core",
+                                             str(report)]), 0)
+        finally:
+            if before is None:
+                del os.environ["ITHACA_ORCH_ACTOR"]
+            else:
+                os.environ["ITHACA_ORCH_ACTOR"] = before
+        events = self.get("/api/events?limit=1000")
+        self.assertEqual({event["resource"] for event in events}, {"streams", "test-results", "gates"})
+        self.assertEqual({event["actor"] for event in events}, {"generator"})
+        self.assertEqual(self.get("/api/test-results")[0]["author"], "generator")
+        # Totez pres obalovy skript projektu: agent spusti run.sh junit a zapis presto patri generatoru.
+        if shutil.which("bash"):
+            env = dict(os.environ, ITHACA_LIB=str(HERE.parent.parent), ITHACA_ORCH_ACTOR="agent-core", ORCH_DATA_DIR=str(self.data))
+            done = subprocess.run(["bash", str(self.repo / "project-web" / "run.sh"), "junit", "beh 2", "core", str(report)],
+                                  capture_output=True, text=True, env=env)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertEqual({event["actor"] for event in self.get("/api/events?limit=1000")}, {"generator"})
+            self.assertEqual(len(self.get("/api/test-results")), 2)
+
+    def test_agent_cannot_write_test_results_by_hand(self):
+        self.init()
+        self.start()
+        env = {key: value for key, value in os.environ.items() if not key.startswith("ITHACA_ORCH_")}
+        env.update(ITHACA_ORCH_CONFIG=str(self.config), ITHACA_ORCH_ACTOR="agent-core")
+        done = subprocess.run([sys.executable, str(CLIENT), "post", "test-results", "section=core", "run=rucne", "target=vse",
+                               "source=moje slovo"], capture_output=True, text=True, env=env)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("run.sh junit", json.loads(done.stdout)["error"])
+        self.assertIn("CHYBA 403", done.stderr)
+        self.assertEqual(self.get("/api/test-results"), [])
 
 
 class JunitTest(ProvisionCase):
@@ -377,6 +504,7 @@ class ClientConfigTest(ProvisionCase):
     def run_client(self, *arguments, config=None, extra=None):
         env = {key: value for key, value in os.environ.items() if not key.startswith("ITHACA_ORCH_")}
         env["ITHACA_ORCH_CONFIG"] = str(config or self.config)
+        env["ITHACA_ORCH_ACTOR"] = "koordinator"
         env.update(extra or {})
         return subprocess.run([sys.executable, str(CLIENT), *arguments], capture_output=True, text=True, env=env)
 
@@ -386,9 +514,26 @@ class ClientConfigTest(ProvisionCase):
         done = self.run_client("meta")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)["project"]["title"], "Ukázka – projekt")
-        done = self.run_client("post", "journal", "agent=koordinator", "section=main", "status=started", "text=Začínám")
+        done = self.run_client("post", "journal", "section=main", "status=started", "text=Začínám", "commit=0123abc")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(len(self.get("/api/journal")), 1)
+        row = self.get("/api/journal")[0]
+        self.assertEqual((row["agent"], row["commit"]), ("koordinator", "0123abc"))  # jmeno doplnil server
+        # Historie zmen zaznamu pres klienta.
+        task = json.loads(self.run_client("post", "backlog", "title=Úkol").stdout)
+        self.assertEqual(self.run_client("patch", "backlog", str(task["id"]), "status=accepted", "commit=0123abc").returncode, 0)
+        history = json.loads(self.run_client("history", "backlog", str(task["id"])).stdout)
+        self.assertEqual([(h["field"], h["new"]) for h in history], [("status", "accepted"), ("commit", "0123abc")])
+
+    def test_write_without_actor_prints_the_refusal_and_returns_one(self):
+        self.init()
+        self.start()
+        done = self.run_client("post", "journal", "section=main", "text=Kdo jsem?", extra={"ITHACA_ORCH_ACTOR": ""})
+        self.assertEqual(done.returncode, 1)
+        answer = json.loads(done.stdout)["error"]
+        for fragment in ("ITHACA_ORCH_ACTOR", "koordinator (koordinator)", "agent-core (usek core)", "review-<jmeno>", "generator"):
+            self.assertIn(fragment, answer)
+        self.assertIn("CHYBA 403", done.stderr)
+        self.assertEqual(self.get("/api/journal"), [])
 
     def test_refuses_write_when_title_differs(self):
         self.init()
@@ -474,40 +619,57 @@ class WrapperWorktreeTest(ProvisionCase):
         done = subprocess.run(["bash", str(self.repo / "project-web" / "run.sh"), "neznamy"], capture_output=True, text=True, env=env)
         self.assertEqual(done.returncode, 1)
         # lint: soubor bez hlavicky je chyba, s hlavickou projde (mapa vrstev je zatim prazdna).
+        run = str(self.repo / "project-web" / "run.sh")
         source = self.repo / "src" / "store.py"
         source.parent.mkdir()
         source.write_text("x = 1\n", encoding="utf-8")
-        done = subprocess.run(["bash", str(self.repo / "project-web" / "run.sh"), "lint"], capture_output=True, text=True, env=env)
+        done = subprocess.run(["bash", run, "lint"], capture_output=True, text=True, env=env)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         source.write_text('"""Uloziste.\n\n@component store\n@purpose Uklada zaznamy.\n@depends -\n"""\n\n\nclass Store:\n    def open(self, path):\n        return path\n', encoding="utf-8")
-        done = subprocess.run(["bash", str(self.repo / "project-web" / "run.sh"), "lint"], capture_output=True, text=True, env=env)
+        done = subprocess.run(["bash", run, "lint"], capture_output=True, text=True, env=env)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        # S vyplnenou mapou pro lint (tvar z docs/bootstrap.md): skript portalu ani knihovna v deps/ se
+        # Mapa pro lint se generuje z navrhu (run.sh layers): skript portalu ani knihovna v deps/ se
         # nekontroluji, i kdyz v mape nejsou; zakazana zavislost je chyba.
+        modules = [{"id": "store", "layer": "core"}, {"id": "service", "layer": "service", "depends_on": ["store"]}]
+        self.write_design("core", modules, lint_extra={"tests": ["store"]})
         layers = self.repo / "docs" / "layers.json"
-        layers.write_text('{"store": [], "service": ["store"]}\n', encoding="utf-8")
+        done = subprocess.run(["bash", run, "check"], capture_output=True, text=True, env=env)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("project-web/run.sh layers", done.stdout)
+        done = subprocess.run(["bash", run, "layers"], capture_output=True, text=True, env=env)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("3 komponent (zapsano)", done.stdout)
+        self.assertEqual(json.loads(layers.read_text(encoding="utf-8")), {"service": ["store"], "store": [], "tests": ["store"]})
+        done = subprocess.run(["bash", run, "check"], capture_output=True, text=True, env=env)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         vendored = self.repo / "deps" / "ithaca-lib" / "tools" / "bez_hlavicky.py"
         vendored.parent.mkdir(parents=True)
         vendored.write_text("x = 1\n", encoding="utf-8")
-        done = subprocess.run(["bash", str(self.repo / "project-web" / "run.sh"), "lint"], capture_output=True, text=True, env=env)
+        done = subprocess.run(["bash", run, "lint"], capture_output=True, text=True, env=env)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         service = self.repo / "src" / "service.py"
         # Tvar hlavicky s komentarem '#', jak ho uvadi docs/bootstrap.md.
         service.write_text("# @component service\n# @purpose Pouziva uloziste.\n# @depends store\n", encoding="utf-8")
         self.assertIn("# @depends -", (self.repo / "docs" / "bootstrap.md").read_text(encoding="utf-8"))
-        done = subprocess.run(["bash", str(self.repo / "project-web" / "run.sh"), "lint"], capture_output=True, text=True, env=env)
+        # Test neni modul navrhu: jeho komponenta je v lint_extra.
+        test_file = self.repo / "tests" / "test_store.py"
+        test_file.parent.mkdir()
+        test_file.write_text("# @component tests\n# @purpose Testy uloziste.\n# @depends store\n", encoding="utf-8")
+        done = subprocess.run(["bash", run, "lint"], capture_output=True, text=True, env=env)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        layers.write_text('{"store": [], "service": []}\n', encoding="utf-8")
-        done = subprocess.run(["bash", str(self.repo / "project-web" / "run.sh"), "lint"], capture_output=True, text=True, env=env)
+        self.write_design("core", [modules[0], {"id": "service", "layer": "service"}], lint_extra={"tests": ["store"]})
+        subprocess.run(["bash", run, "layers"], capture_output=True, text=True, env=env, check=True)
+        done = subprocess.run(["bash", run, "lint"], capture_output=True, text=True, env=env)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        layers.write_text('{"store": [], "service": ["store"]}\n', encoding="utf-8")
-        # Architektura z kodu: jen moduly projektu (ne skript portalu ani deps), nacte ji server bez chyb.
+        self.write_design("core", modules, lint_extra={"tests": ["store"]})
+        subprocess.run(["bash", run, "layers"], capture_output=True, text=True, env=env, check=True)
+        # Architektura z kodu: jen komponenty projektu (ne skript portalu ani deps), nacte ji server bez chyb.
         steps = {name: (state, detail) for name, state, detail in
                  provision.import_all(self.config, self.data, library=HERE.parent.parent)}
         self.assertEqual(steps["architektura z kodu"][0], "ok", steps)
         code, errors = architecture.merge_files(architecture.source_files(self.data, "code"), [])
         self.assertEqual(errors, [])
-        self.assertEqual(sorted(module["id"] for module in code["modules"]), ["service", "store"])
+        self.assertEqual(sorted(module["id"] for module in code["modules"]), ["service", "store", "tests"])
         store = next(module for module in code["modules"] if module["id"] == "store")
         self.assertEqual([t["name"] for t in store["types"]], ["Store"])
 

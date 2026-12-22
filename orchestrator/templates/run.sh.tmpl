@@ -5,12 +5,14 @@
 #
 # Pouziti: {{WEB_DIR}}/run.sh <prikaz>
 #   start | stop | restart | status | open | run   sluzba portalu
-#   client <prikaz klienta>     zapis a cteni (summary, list, get, post, patch, state, meta, wait)
+#   client <prikaz klienta>     zapis a cteni (summary, list, get, history, post, patch, state, meta, wait)
 #   import                      nahraje navrh architektury a faze z repa, pregeneruje plachty
 #   check                       zkontroluje konfiguraci a dokumenty kostry; chyba = nenulovy kod
+#   layers                      vygeneruje docs/layers.json (mapa pro lint) z navrhu architektury
 #   lint                        zkontroluje hlavicky zdrojovych souboru a zavislosti podle docs/layers.json
 #   junit "<beh>" <usek> <xml|slozka> [--feature ID --platform P --command "…"]
 #                               generator: zapise vysledky testu z JUnit XML a branu tests
+#                               (zapisuje pod jmenem generator, ne pod ITHACA_ORCH_ACTOR)
 #   backup [cil]                konzistentni kopie dat portalu
 #   doctor                      vypise, co na stroji chybi
 #   help                        tato napoveda
@@ -64,6 +66,8 @@ case "$command" in
     exec python3 "$PROVISION" import --project "$CONFIG" --data-dir "$ORCH_DATA_DIR" --library "$LIB" "$@" ;;
   check)
     exec python3 "$PROVISION" check --project "$CONFIG" "$@" ;;
+  layers)
+    exec python3 "$PROVISION" layers --project "$CONFIG" "$@" ;;
   lint)
     # Bez mapy vrstev se kontroluji jen hlavicky; s ni i povolene zavislosti. Slozka portalu, deps,
     # docs a cizi kod se nekontroluji (jmeno kterekoli casti cesty).

@@ -1,12 +1,15 @@
-"""Centralni orchestrator projektu Ithaca: pasivni REST API a webGUI nad SQLite.
+"""Projektovy portal (orchestrator): pasivni REST API a webGUI nad SQLite.
 
 Jen standardni knihovna Pythonu (http.server + sqlite3), zadny Node build.
-Server sam nic nespousti - agenty ridi hlavni koordinator; tady se jen cte a zapisuje.
+Server sam nic nespousti - agenty ridi koordinator; tady se jen cte a zapisuje.
 
-Spusteni (bezne pres ../orchestrator-run.sh):
-    python3 orchestrator/server.py --port 7277 --data-dir orchestrator_data
-Jiny projekt (vlastni nazev, useky, dokumentace, plachty, nalezy, testy):
-    python3 orchestrator/server.py --project cesta/project.json --data-dir cesta/data
+Spusteni (bezne pres ../orchestrator-run.sh --project, v projektu pres project-web/run.sh):
+    python3 orchestrator/server.py --project cesta/project.json --data-dir cesta/data [--port N]
+Bez projektove konfigurace (project.json) server nebezi.
+
+Kazdy zapis (POST, PATCH, PUT) prochazi funkci authorize(): podle role zapisujiciho (hlavicka
+X-Actor, role z project.json) rozhodne, zda smi do zdroje, useku a pole zapsat. Jmeno je
+deklarativni: pravidla chrani pred omylem, ne pred umyslem.
 
 @component orchestrator
 @purpose HTTP server: REST API, staticke webGUI, nahledy.
@@ -42,12 +45,6 @@ HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
 API_DOC = HERE.parent / "docs" / "orchestrator-api.md"
 MERMAID_JS = HERE.parent / "3rd-party" / "mermaid" / "mermaid.min.js"
-# Mapy kodu (docs/code-map/ z tools/codemap.py) vsech tri repozitaru; chybejici slozka se preskoci.
-CODEMAP_ROOTS = {
-    "lib": HERE.parent / "docs" / "code-map",
-    "legacy": HERE.parent.parent / "ithaca-legacy-wlib" / "docs" / "code-map",
-    "avatar": HERE.parent.parent / "ithaca-avatar-editor-wlib" / "docs" / "code-map",
-}
 MAX_BODY = 2 * 1024 * 1024  # 2 MB staci na text; chrani pred omylem poslanym souborem
 MAX_PREVIEW = 64 * 1024 * 1024  # nejvetsi obrazek nahledu
 IMAGE_TYPES = {
@@ -81,12 +78,189 @@ CONTENT_TYPES = {
 }
 
 
+# --- kdo smi co zapsat ------------------------------------------------------
+
+# Zdroje, do kterych smi zapisovat role agent, revizor a generator ("state" = PUT /api/state).
+# Koordinator a uzivatel smi vse krome vysledku testu a bran.
+AGENT_RESOURCES = {"journal", "backlog", "feedback", "findings", "contracts", "api-items", "links", "previews", "state"}
+SECTIONLESS_AGENT_RESOURCES = {"journal", "backlog", "feedback", "state"}
+REVIEWER_RESOURCES = {"checks", "screen-reviews", "findings", "journal", "feedback", "state"}
+GENERATOR_RESOURCES = {"test-results", "gates", "findings", "streams", "journal", "state"}
+GENERATED_RESOURCES = {"test-results", "gates"}
+# Klice stavu, ktere smi zapsat i agent a revizor: porty aplikaci projektu do zahlavi.
+APPLICATION_STATE_PREFIX = "app:"
+# Pole s autorstvim, ktera server pri POST doplni jmenem zapisujiciho (k poli "author", ma-li ho zdroj).
+AUTHORSHIP_FIELDS = {"journal": ["agent"], "checks": ["reviewer"], "screen-reviews": ["reviewer"]}
+ROLE_LABELS = {"user": "uzivatel", "coordinator": "koordinator", "agent": "agent", "reviewer": "revizor",
+               "generator": "generator"}
+
+
+def authorship_fields(resource):
+    """Pole zdroje, ktera nesou jmeno zapisujiciho."""
+    own = ["author"] if "author" in db.RESOURCES.get(resource, {}).get("fields", {}) else []
+    return own + AUTHORSHIP_FIELDS.get(resource, [])
+
+
+def _resource_refusal(config, actor, role, resource):
+    """Text odmitnuti zapisu do zdroje, ktery role nesmi: kdo ho zapisuje a co ma zapisujici udelat misto toho."""
+    coordinator = project.coordinator_name(config)
+    who = f"{ROLE_LABELS[role]} '{actor}'"
+    if resource in GENERATED_RESOURCES:
+        return (f"zdroj '{resource}' zapisuji jen generatory z vystupu nastroju, ne {who}; vysledky testu zapis "
+                f"prikazem 'run.sh junit', vlastni generator at zapisuje pod jmenem '{project.GENERATOR_ACTOR}' "
+                "(nebo pod jmenem s roli generator v 'actors') a uvadi pole 'source'")
+    hints = {
+        "decisions": f"rozhodnuti zapisuje jen koordinator ({coordinator}) nebo uzivatel; navrh posli jako feedback "
+                     "do sveho useku, otazku na uzivatele jako backlog kind=question",
+        "posts": f"posty a poznamky zapisuje uzivatel ve webu nebo koordinator ({coordinator}); zpravu pro ostatni "
+                 "zapis do deniku, navrh jako feedback",
+        "streams": f"faze (streams) meni koordinator ({coordinator}), uzivatel nebo generator (run.sh import "
+                   "z docs/roadmap.json); zmenu planu navrhni jako feedback target_kind=plan",
+        "checks": f"body invariantu (checks) zapisuje revizor (jmeno {project.REVIEWER_PREFIX}<jmeno>) nebo "
+                  f"koordinator ({coordinator}); vadu zapis jako nalez (findings)",
+        "screen-reviews": f"verdikt shody GUI zapisuje revizor (jmeno {project.REVIEWER_PREFIX}<jmeno>) nebo "
+                          f"koordinator ({coordinator}); odchylku, kterou vidis, zapis jako nalez (findings)",
+        "state": f"stav portalu meni koordinator ({coordinator}), uzivatel nebo generator; {who} smi zapsat jen "
+                 f"klice '{APPLICATION_STATE_PREFIX}<jmeno>' (porty aplikaci projektu)",
+    }
+    allowed = {"agent": AGENT_RESOURCES, "reviewer": REVIEWER_RESOURCES, "generator": GENERATOR_RESOURCES}[role]
+    default = (f"zdroj '{resource}' {who} nezapisuje (smi: {', '.join(sorted(allowed - {'state'}))}); "
+               f"pozadej koordinatora ({coordinator}), nebo to navrhni jako feedback")
+    return hints.get(resource, default) if role != "generator" else default
+
+
+def authorize(config, actor, method, resource, body, stored_row=None):
+    """Rozhodne, zda zapis projde; jinak PermissionError (403) nebo db.ValidationError (400) s navodem.
+
+    Jedine misto, kde se rozhoduje o pravu zapisu: role (project.actor_role), zdroj, usek, pole
+    a autorstvi. Vraci telo, ktere se ma zapsat (s doplnenym jmenem zapisujiciho v polich s autorstvim).
+    resource je jmeno zdroje, nebo "state" pro PUT /api/state; stored_row je ulozeny zaznam u PATCH
+    (None u POST a kdyz zaznam neexistuje). Cteni (GET) se nekontroluje.
+    """
+    original, body = body, (body if isinstance(body, dict) else {})
+    role = project.actor_role(config, actor)
+    coordinator = project.coordinator_name(config)
+    if role is None:
+        raise PermissionError(
+            f"zapisujici '{actor}' nema v projektu zadnou roli, zapis odmitnut; nastav promennou ITHACA_ORCH_ACTOR "
+            f"(hlavicka X-Actor) na sve jmeno: {project.known_actors(config)}")
+    full = role in ("user", "coordinator")
+    creating = method == "POST"
+
+    # Zdroj podle role.
+    if full:
+        if resource in GENERATED_RESOURCES:
+            raise PermissionError(_resource_refusal(config, actor, role, resource))
+    else:
+        sectionless = role == "agent" and not project.owned_sections(config, actor)
+        allowed = {"agent": SECTIONLESS_AGENT_RESOURCES if sectionless else AGENT_RESOURCES,
+                   "reviewer": REVIEWER_RESOURCES, "generator": GENERATOR_RESOURCES}[role]
+        if resource not in allowed:
+            if sectionless and resource in AGENT_RESOURCES:
+                raise PermissionError(
+                    f"agent '{actor}' nevlastni zadny usek, smi zapsat jen denik, backlog a zpetnou vazbu "
+                    f"do useku '{config['default_section']}'; o usek pozadej koordinatora ({coordinator})")
+            raise PermissionError(_resource_refusal(config, actor, role, resource))
+
+    if resource == "state":
+        key = str(body.get("key", ""))
+        if role in ("agent", "reviewer") and not key.startswith(APPLICATION_STATE_PREFIX):
+            raise PermissionError(_resource_refusal(config, actor, role, resource))
+        return original
+
+    # Usek: agent jen do sveho (u zmeny usek ulozeneho zaznamu i novy usek z tela).
+    if role == "agent":
+        own = project.owned_sections(config, actor) or [config["default_section"]]
+        touched = [body.get("section", config["default_section"])] if creating else []
+        if not creating:
+            touched = ([stored_row["section"]] if stored_row and "section" in stored_row else []) + (
+                [body["section"]] if "section" in body else [])
+        for section in touched:
+            if section in config["sections"] and section not in own:
+                owner = config["owners"].get(section)
+                holder = f"jeho vlastnik ({owner})" if owner and owner != coordinator else "koordinator"
+                both = f"{holder} nebo koordinator ({coordinator})" if holder != "koordinator" else f"koordinator ({coordinator})"
+                raise PermissionError(
+                    f"zapis do useku '{section}' smi jen {both}; '{actor}' zapisuje do useku "
+                    f"{', '.join(own)}. Navrh zmeny posli jako feedback do sveho useku (target = cizi modul)")
+
+    # Pole podle role.
+    status = body.get("status")
+    if resource in GENERATED_RESOURCES:
+        if (creating and not str(body.get("source", "")).strip()) or (not creating and "source" in body and not str(body["source"]).strip()):
+            raise db.ValidationError(
+                f"zdroj '{resource}' potrebuje neprazdne pole 'source': odkud vysledek pochazi (soubor a cas zmeny, "
+                "napr. 'vysledky.xml @ 2026-01-05 10:00:00')")
+    elif resource == "contracts" and not full:
+        if status is not None and status not in (("draft", "change_requested") if creating else ("change_requested",)):
+            raise PermissionError(
+                f"stav kontraktu '{status}' zapisuje jen koordinator ({coordinator}) nebo uzivatel; o zmenu "
+                "zmrazeneho kontraktu pozadej stavem 'change_requested' a duvod zapis jako feedback target_kind=contract")
+        if not creating and stored_row and stored_row.get("status") == "frozen" and set(body) - {"status"}:
+            raise PermissionError(
+                f"kontrakt #{stored_row['id']} je zmrazeny, jeho text meni jen koordinator ({coordinator}); pozadej "
+                "o zmenu: PATCH status=change_requested a duvod jako feedback target_kind=contract")
+    elif resource == "feedback" and not full:
+        decided = body.get("decision", "pending") != "pending"
+        reasoned = bool(str(body.get("reason", "")).strip()) if creating else "reason" in body
+        if decided or reasoned:
+            raise PermissionError(
+                f"o zpetne vazbe rozhoduje jen koordinator ({coordinator}) nebo uzivatel (pole 'decision' a 'reason'); "
+                "sam zapis jen navrh a pockej na rozhodnuti")
+    elif resource == "backlog" and not full:
+        if status == "accepted":
+            raise PermissionError(
+                f"stav 'accepted' zapisuje jen koordinator ({coordinator}) nebo uzivatel po overeni a slouceni; "
+                "svou praci predej stavem 'handed_over' a zaznamem deniku 'done' s commitem")
+        answering = bool(str(body.get("answer", "")).strip()) if creating else "answer" in body
+        if answering or status == "answered":
+            raise PermissionError(
+                f"odpoved na otazku (pole 'answer', stav 'answered') zapisuje jen uzivatel nebo koordinator "
+                f"({coordinator}); svuj nazor napis do textu otazky nebo jako feedback")
+    elif resource == "findings":
+        if status == "verified" and role not in ("reviewer", "generator", "user"):
+            raise PermissionError(
+                f"stav 'verified' zapisuje jen revizor (jmeno {project.REVIEWER_PREFIX}<jmeno>), generator nebo "
+                "uzivatel - nikdy ten, kdo opravoval, ani koordinator; opravu predej stavem 'fixed' s dukazem "
+                "v poli 'evidence' a over ji nezavislym revizorem")
+        if status in ("refuted", "wontfix") and not full:
+            raise PermissionError(
+                f"stavy 'refuted' a 'wontfix' zapisuje jen koordinator ({coordinator}) nebo uzivatel; duvod, "
+                "proc nalez neplati nebo se neopravi, posli jako feedback")
+    return apply_authorship(config, actor, resource, original, creating)
+
+
+def apply_authorship(config, actor, resource, body, creating=True):
+    """Cast authorize(): doplni pole s autorstvim jmenem zapisujiciho; cizi jmeno smi uvest jen koordinator
+    a uzivatel (jinak 403). Vnitrni zapisy serveru (nalez z revize GUI) touto cestou nejdou.
+
+    U zmeny (PATCH) se tyka jen checks.reviewer: kdo meni stav bodu invariantu, je jeho revizor.
+    """
+    if not isinstance(body, dict):
+        return body
+    fields = authorship_fields(resource) if creating else (["reviewer"] if resource == "checks" else [])
+    if not fields:
+        return body
+    full = project.actor_role(config, actor) in ("user", "coordinator")
+    body = dict(body)
+    for field in fields:
+        value = body.get(field)
+        if value is None or value == "":
+            if creating or "status" in body:
+                body[field] = actor
+        elif value != actor and not full:
+            raise PermissionError(
+                f"pole '{field}' musi byt tvoje jmeno ('{actor}'), ne '{value}'; pole vynech, server ho doplni sam. "
+                f"Za jineho smi zapsat jen koordinator ({project.coordinator_name(config)}) nebo uzivatel")
+    return body
+
+
 class OrchestratorHandler(BaseHTTPRequestHandler):
-    """Jeden HTTP pozadavek. db_path a port nastavuje make_server() na tride."""
+    """Jeden HTTP pozadavek. db_path a project nastavuje make_server() na tride."""
 
     db_path = None
-    project = None  # projektova konfigurace (project.load_project) nebo None = vychozi chovani
-    codemap_roots = CODEMAP_ROOTS
+    project = None  # projektova konfigurace (project.load_project); make_server() ji vzdy nastavi
+    codemap_roots = {}
     server_version = "IthacaOrchestrator/1"
 
     # --- pomocne odpovedi -------------------------------------------------
@@ -136,8 +310,12 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         return True
 
     def actor(self):
-        """Kdo zapisuje: GUI posila 'user', agenti sve jmeno. Podle toho filtruje klient 'wait'."""
+        """Kdo zapisuje: GUI posila 'user', agenti sve jmeno; bez hlavicky 'agent' (ten v projektu roli nema)."""
         return (self.headers.get("X-Actor") or "agent")[:64]
+
+    def authorize(self, method, resource, body, stored_row=None):
+        """Kontrola prava zapisu pro tento pozadavek; vraci telo k zapisu (viz authorize() na urovni modulu)."""
+        return authorize(self.project, self.actor(), method, resource, body, stored_row)
 
     # --- smerovani --------------------------------------------------------
 
@@ -194,6 +372,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.send_json(200, db.get_state(conn))
         elif name == "state" and method == "PUT":
             body = self.read_json_body()
+            self.authorize("PUT", "state", body)
             if not isinstance(body, dict) or "key" not in body or "value" not in body:
                 raise db.ValidationError("ocekavam {\"key\": ..., \"value\": ...}")
             db.set_state(conn, body["key"], body["value"])
@@ -210,53 +389,55 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             text = API_DOC.read_text(encoding="utf-8") if API_DOC.exists() else ""
             self.send_json(200, {"markdown": text})
         elif name == "meta" and method == "GET":
-            # Popis zdroju pro GUI a klienty: pole, vyctove hodnoty, menitelna pole.
+            # Popis zdroju pro GUI a klienty: pole, vyctove hodnoty, menitelna pole a pole jen pro zalozeni.
             meta = {
-                res: {"fields": list(spec["fields"]), "enums": spec["enums"], "patch": spec["patch"]}
+                res: {"fields": list(spec["fields"]), "enums": spec["enums"], "patch": spec["patch"],
+                      "fixed": spec.get("fixed", [])}
                 for res, spec in db.RESOURCES.items()
             }
             payload = {"sections": db.SECTIONS, "resources": meta}
-            if self.project:
-                payload["project"] = {
-                    "title": self.project["title"],
-                    "default_section": self.project["default_section"],
-                    "owners": self.project["owners"],
-                    "document_roots": list(self.project["document_roots"]),
-                    "mockup_sections": sorted({m["section"] for m in self.project["mockups"]}),
-                    "mockup_previous": [{"section": m["section"], "variant": m["variant"], "page": m["file"].name, "previous": m["previous"]}
-                                        for m in self.project["mockups"] if m.get("previous")],
-                    "gui": bool(self.project["gui"]),
-                    "pages": [{"key": p["key"], "label": p["label"]} for p in self.project["pages"]],
-                    "gui_applications": [{"id": a["id"], "section": a["section"]} for a in (self.project["gui"] or {}).get("applications", [])],
-                }
+            payload["project"] = {
+                "title": self.project["title"],
+                "default_section": self.project["default_section"],
+                "owners": self.project["owners"],
+                "actors": self.project["actors"],
+                "coordinator": project.coordinator_name(self.project),
+                "document_roots": list(self.project["document_roots"]),
+                "mockup_sections": sorted({m["section"] for m in self.project["mockups"]}),
+                "mockup_previous": [{"section": m["section"], "variant": m["variant"], "page": m["file"].name, "previous": m["previous"]}
+                                    for m in self.project["mockups"] if m.get("previous")],
+                "gui": bool(self.project["gui"]),
+                "pages": [{"key": p["key"], "label": p["label"]} for p in self.project["pages"]],
+                "gui_applications": [{"id": a["id"], "section": a["section"]} for a in (self.project["gui"] or {}).get("applications", [])],
+            }
             self.send_json(200, payload)
         elif name == "codemaps" and method == "GET":
             self.route_codemaps(parts[1:])
-        elif name == "documents" and method == "GET" and self.project:
+        elif name == "documents" and method == "GET":
             self.route_documents(parts[1:], query)
-        elif name == "diagrams" and method == "GET" and self.project:
+        elif name == "diagrams" and method == "GET":
             self.route_diagrams(parts[1:], query)
-        elif name == "modules" and method == "GET" and self.project:
+        elif name == "modules" and method == "GET":
             self.route_modules(parts[1:], conn)
-        elif name == "repository" and method == "GET" and self.project:
+        elif name == "repository" and method == "GET":
             self.route_repository()
-        elif name == "library" and method == "GET" and self.project:
+        elif name == "library" and method == "GET":
             self.route_library()
-        elif name == "glossary" and method == "GET" and self.project:
+        elif name == "glossary" and method == "GET":
             self.route_glossary(conn)
-        elif name == "features" and method == "GET" and self.project:
+        elif name == "features" and method == "GET":
             self.route_features(conn)
-        elif name == "mockups" and method == "GET" and self.project:
+        elif name == "mockups" and method == "GET":
             self.route_mockups(parts[1:])
-        elif name == "screens" and method == "GET" and self.project:
+        elif name == "screens" and method == "GET":
             self.route_screens(parts[1:], conn)
-        elif name == "sails" and method == "GET" and self.project:
+        elif name == "sails" and method == "GET":
             self.route_sails()
-        elif name == "rules" and method == "GET" and self.project:
+        elif name == "rules" and method == "GET":
             self.route_rules()
-        elif name == "pages" and method == "GET" and self.project:
+        elif name == "pages" and method == "GET":
             self.route_pages(parts[1:], conn)
-        elif name == "gui" and method == "GET" and self.project:
+        elif name == "gui" and method == "GET":
             self.route_gui(parts[1:])
         elif name == "check-runs" and method == "GET":
             # Historie behu kontrol; /api/checks je checklist invariantu (jiny zdroj).
@@ -267,12 +448,10 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.send_error_json(404, "neznama cesta API")
 
     def workplace(self, state):
-        """Popis pracoviste: s projektem jeho repozitar, jinak repozitar, ve kterem orchestrator lezi."""
-        if self.project:
-            root = self.project["repository_root"]
-            return workplace.describe(state, root, self.project["path"],
-                                      fallback_folder=root or self.project["path"].parent)
-        return workplace.describe(state, HERE.parent, fallback_folder=HERE.parent)
+        """Popis pracoviste: repozitar projektu (repository_root, jinak slozka s project.json)."""
+        root = self.project["repository_root"]
+        return workplace.describe(state, root, self.project["path"],
+                                  fallback_folder=root or self.project["path"].parent)
 
     def route_codemaps(self, rest):
         """Seznam map kodu, nebo jedna mapa: {markdown, mermaid}."""
@@ -413,7 +592,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
 
     def check_starts(self, *paths):
         """Kde hledat git pro metadata kontroly: zdrojove soubory, data-dir, soubor projektu."""
-        return [*paths, Path(self.db_path).parent, (self.project or {}).get("path")]
+        return [*paths, Path(self.db_path).parent, self.project["path"]]
 
     def record_check(self, conn, kind, warnings, count, source_paths, error=False):
         """Vysledek kontroly s casem, zdroji a gitem; do historie jen pri zmene."""
@@ -693,7 +872,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                              "lessons_markdown": lessons_markdown, "warnings": warnings})
 
     def load_screens(self, conn, record=False):
-        """Katalog obrazovek se stavem shody; ([], [varovani]) bez konfigurace nebo pri chybe.
+        """Katalog obrazovek se stavem shody; ([], [varovani]) bez klice 'screens' nebo pri chybe.
 
         record=True: vrati navic vysledek kontroly (zapis do historie jen pri zmene).
         """
@@ -783,14 +962,19 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             raise db.ValidationError(f"obrazovka {screen['id']} nema platformu '{body.get('platform')}'")
         section = screen["section"] if screen["section"] in db.SECTIONS else self.project["default_section"]
         body = dict(body, section=section)
-        body.setdefault("reviewer", self.actor())
+        # Cele telo revize se overi driv, nez vznikne nalez: jinak by po odmitnute revizi zustal nalez bez revize.
+        db.new_values(conn, "screen-reviews", body)
         if body.get("verdict") == "deviation":
             if not str(body.get("text", "")).strip():
                 raise db.ValidationError("odchylka potrebuje popis (text)")
-            count = conn.execute("SELECT COUNT(*) FROM screen_reviews WHERE screen_id = ? AND platform = ?",
-                                 (screen["id"], body["platform"])).fetchone()[0]
+            # Kod nalezu je jedinecny: dalsi volne poradi pro tuto obrazovku a platformu.
+            prefix = f"GUI-{screen['id']}-{body['platform']}-"
+            number = 1 + conn.execute("SELECT COUNT(*) FROM screen_reviews WHERE screen_id = ? AND platform = ?",
+                                      (screen["id"], body["platform"])).fetchone()[0]
+            while conn.execute("SELECT 1 FROM findings WHERE code = ?", (prefix + str(number),)).fetchone():
+                number += 1
             finding = db.create_row(conn, "findings", {
-                "code": f"GUI-{screen['id']}-{body['platform']}-{count + 1}", "section": section, "author": "gui-conformance",
+                "code": prefix + str(number), "section": section, "author": "gui-conformance",
                 "source": f"revize GUI {body['reviewer']} @ {db.now_iso()}",
                 "module_id": screen["modules"][0] if screen["modules"] else "", "priority": "medium",
                 "title": f"Odchylka GUI od mockupu: {screen['title']} ({body['platform']})",
@@ -799,27 +983,12 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             body["finding_id"] = finding["id"]
         return db.create_row(conn, "screen-reviews", body, self.actor())
 
-    def coordinator_check(self, resource, body, creating):
-        """Stav kontraktu a rozhodnuti o zpetne vazbe meni jen koordinator (vlastnik vychoziho useku) nebo uzivatel."""
-        if not self.project or not isinstance(body, dict):
-            return
-        if resource == "contracts":
-            allowed = ("draft", "change_requested") if creating else ("change_requested",)
-            needs = "status" in body and body["status"] not in allowed
-        elif resource == "feedback":
-            needs = body.get("decision", "pending") != "pending" or (not creating and "reason" in body)
-        else:
-            return
-        coordinator = self.project["owners"].get(self.project["default_section"], "coordinator")
-        if needs and self.actor() not in (coordinator, "user"):
-            raise PermissionError(f"tuto zmenu smi udelat jen koordinator ({coordinator}) nebo uzivatel")
-
     def reference_check(self, resource, body):
-        """Projektovy rezim: module_id musi byt v architekture a feature_id v katalogu funkci (jinak 400).
+        """module_id musi byt v architekture a feature_id v katalogu funkci (jinak 400).
 
         Kontrola probehne jen kdyz je s cim porovnat (architektura ma moduly, katalog je nastaven a cte se).
         """
-        if not self.project or not isinstance(body, dict):
+        if not isinstance(body, dict):
             return
         module_id = body.get("module_id")
         if module_id and "module_id" in db.RESOURCES[resource]["fields"]:
@@ -837,22 +1006,6 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             if feature_id not in {f["id"] for f in items}:
                 raise db.ValidationError(f"feature_id '{feature_id}' neni v katalogu funkci ({self.project['features'].name})")
 
-    def owner_warning(self, conn, resource, section):
-        """Varovani do deniku: vlastnik jineho useku zapisuje do ciziho useku (neodmita - koordinator smi vse)."""
-        if not self.project or resource == "journal" or not section:
-            return
-        actor = self.actor()
-        owners = self.project["owners"]
-        owner = owners.get(section)
-        coordinator = owners.get(self.project["default_section"])
-        # Jen znamy agent (vlastnik nektereho useku) mimo svuj usek; generatory a uzivatel se nehlasi.
-        if not owner or actor == owner or actor in (coordinator, "user") or actor not in owners.values():
-            return
-        text = f"{actor} zapsal do '{resource}' v useku {section}, jehoz vlastnik je {owner}"
-        self.log_message("varovani: %s", text)
-        db.create_row(conn, "journal", {"agent": "orchestrator", "section": section, "task": "vlastnik-useku",
-                                        "status": "info", "text": "VAROVANI: " + text}, "orchestrator")
-
     def module_section(self, module):
         """Usek modulu: vyslovne pole 'section', jinak id, pokud je to usek projektu."""
         if module["section"] in db.SECTIONS:
@@ -869,8 +1022,9 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         return None
 
     def create_preview(self, conn):
-        """Novy nahled: overi obrazek na disku, zapise zaznam a obrazek si zkopiruje."""
+        """Novy nahled: overi pravo zapisu a obrazek na disku, zapise zaznam a obrazek si zkopiruje."""
         body = self.read_json_body()
+        body = self.authorize("POST", "previews", body)
         source = Path(str(body.get("path", ""))) if isinstance(body, dict) else Path("")
         if not source.is_absolute() or not source.is_file():
             raise db.ValidationError("pole 'path' musi byt absolutni cesta k existujicimu obrazku")
@@ -907,21 +1061,21 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             except ValueError:
                 raise db.ValidationError("id musi byt cislo")
             return
+        actor = self.actor()
         if not rest:
             if method == "GET":
                 since_id = int(query.pop("since_id", 0))
                 limit = int(query.pop("limit", 200))
                 order = query.pop("order", "desc")
                 self.send_json(200, db.list_rows(conn, resource, query, since_id, limit, order))
-            elif method == "POST" and resource == "screen-reviews" and self.project:
-                self.send_json(201, self.create_screen_review(conn, self.read_json_body()))
             elif method == "POST":
                 body = self.read_json_body()
-                self.coordinator_check(resource, body, creating=True)
+                body = self.authorize("POST", resource, body)
+                if resource == "screen-reviews":
+                    self.send_json(201, self.create_screen_review(conn, body))
+                    return
                 self.reference_check(resource, body)
-                row = db.create_row(conn, resource, body, self.actor())
-                self.owner_warning(conn, resource, row.get("section"))
-                self.send_json(201, row)
+                self.send_json(201, db.create_row(conn, resource, body, actor))
             else:
                 self.send_error_json(405, "metoda neni povolena")
             return
@@ -929,15 +1083,23 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             row_id = int(rest[0])
         except ValueError:
             raise db.ValidationError("id musi byt cislo")
+        if method == "GET" and rest[1:] == ["history"]:
+            # Historie zmen zaznamu (kdo, kdy, ktere pole, z ceho na co), od nejstarsi.
+            if db.get_row(conn, resource, row_id) is None:
+                self.send_error_json(404, "zaznam neexistuje")
+            else:
+                self.send_json(200, db.list_changes(conn, resource, row_id))
+            return
+        if len(rest) != 1:
+            self.send_error_json(404, "neznama cesta API")
+            return
         if method == "GET":
             row = db.get_row(conn, resource, row_id)
         elif method == "PATCH":
             body = self.read_json_body()
-            self.coordinator_check(resource, body, creating=False)
+            body = self.authorize("PATCH", resource, body, db.get_row(conn, resource, row_id))
             self.reference_check(resource, body)
-            row = db.update_row(conn, resource, row_id, body, self.actor())
-            if row is not None:
-                self.owner_warning(conn, resource, row.get("section"))
+            row = db.update_row(conn, resource, row_id, body, actor)
         else:
             self.send_error_json(405, "metoda neni povolena")
             return
@@ -1001,17 +1163,16 @@ def html_title(target):
     return " ".join(match.group(1).split()) if match and match.group(1).strip() else target.name
 
 
-def make_server(data_dir, port, project_config=None):
+def make_server(data_dir, port, project_config):
     """Pripravi databazi a vrati HTTP server (port 0 = volny port, pro testy).
 
-    project_config: vysledek project.load_project(), nebo None = vychozi chovani (Ithaca).
+    project_config: vysledek project.load_project(); bez projektu server nebezi.
     """
+    if not project_config:
+        raise ValueError("server potrebuje projektovou konfiguraci (project.load_project)")
     data_dir = Path(data_dir)
     db_path = data_dir / "orchestrator.db"
-    if project_config:
-        db.configure(project_config["sections"], True, project_config["default_section"])
-    else:
-        db.configure()
+    db.configure(project_config["sections"], project_config["default_section"])
     db.init_db(db_path)
     conn = db.connect(db_path)
     try:
@@ -1019,47 +1180,36 @@ def make_server(data_dir, port, project_config=None):
         conn.commit()
     finally:
         conn.close()
-    attributes = {"db_path": db_path}
-    if project_config:
-        attributes["project"] = project_config
-        attributes["codemap_roots"] = project_config["codemap_roots"]
+    attributes = {"db_path": db_path, "project": project_config, "codemap_roots": project_config["codemap_roots"]}
     handler = type("Handler", (OrchestratorHandler,), attributes)
     return ThreadingHTTPServer(("127.0.0.1", port), handler), db_path
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Centralni orchestrator projektu Ithaca")
-    parser.add_argument("--port", type=int, default=None, help="vychozi 7277, nebo 'port' z --project")
-    parser.add_argument("--data-dir", default=str(HERE.parent / "orchestrator_data"))
-    parser.add_argument("--project", default=None, help="projektova konfigurace project.json (volitelne)")
+    parser = argparse.ArgumentParser(description="Projektovy portal (orchestrator)")
+    parser.add_argument("--project", required=True, help="projektova konfigurace project.json")
+    parser.add_argument("--data-dir", required=True, help="datova slozka (databaze, nahledy, plachty)")
+    parser.add_argument("--port", type=int, default=None, help="vychozi je 'port' z project.json")
     args = parser.parse_args()
 
-    project_config = None
-    if args.project:
-        try:
-            project_config = project.load_project(args.project)
-        except project.ProjectError as exc:
-            parser.error(str(exc))
-    port = args.port
-    if port is None:
-        port = project_config["port"] if project_config and project_config["port"] else 7277
+    try:
+        project_config = project.load_project(args.project)
+    except project.ProjectError as exc:
+        parser.error(str(exc))
+    port = args.port if args.port is not None else project_config["port"]
+    if not port:
+        parser.error("chybi port: dopln 'port' do project.json, nebo zadej --port")
 
     server, db_path = make_server(args.data_dir, port, project_config)
     port = server.server_address[1]
 
-    # Skutecne pouzity port do stavu i deniku (zadani: zalozni port se musi zapsat).
+    # Skutecne pouzity port a cas startu jen do stavu; denik je pro praci agentu, ne pro provoz serveru.
     conn = db.connect(db_path)
     try:
         db.set_state(conn, "port", port)
         db.set_state(conn, "url", f"http://127.0.0.1:{port}")
         db.set_state(conn, "started_at", db.now_iso())
         db.set_state(conn, "pid", os.getpid())
-        db.create_row(
-            conn,
-            "journal",
-            {"agent": "orchestrator", "status": "started", "task": "server", "text": f"Server bezi na portu {port}."},
-            "orchestrator",
-        )
     finally:
         conn.close()
     (Path(args.data_dir) / "port").write_text(str(port), encoding="utf-8")

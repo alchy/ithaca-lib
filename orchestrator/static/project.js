@@ -1,9 +1,9 @@
 // @component orchestrator/gui
-// @purpose Projektove zalozky webGUI: moduly, nalezy, testy, dokumentace (Markdown) a plachty (SVG).
+// @purpose Zalozky projektu ve webGUI: moduly, nalezy, testy, dokumentace (Markdown) a plachty (SVG).
 // @depends -
 //
 // Nacita se pred app.js a pouziva jeho pomocne funkce ($, el, api, loadMermaid, TABS).
-// Zalozky se zapnou jen tehdy, kdyz server bezi s projektovou konfiguraci (meta.project).
+// Server bezi vzdy s konfiguraci projektu (meta.project); applyProject podle ni slozi navigaci.
 // Markdown se sklada z DOM uzlu pres textContent: zadne surove HTML, zadne vzdalene zdroje.
 
 "use strict";
@@ -14,11 +14,9 @@ const PROJECT_TABS = {
     label: "Nálezy", resource: "findings", title: "title", extraFilter: "status", order: "asc", limit: 1000,
     add: ["code", "section", "module_id", "priority", "status", "title", "location", "text"],
   },
-  "test-results": {
-    label: "Testy", resource: "test-results", title: "target", extraFilter: "status", limit: 1000,
-    add: ["run", "section", "target", "status", "command", "text"],
-  },
-  // Brany maji vlastni pohled (semafor); resource jen kvuli filtru useku a formulari.
+  // Vysledky testu a brany zapisuji jen generatory, proto nemaji formular (add je prazdne).
+  "test-results": { label: "Testy", resource: "test-results", title: "target", extraFilter: "status", limit: 1000, add: [] },
+  // Brany maji vlastni pohled (semafor); resource jen kvuli filtru useku.
   gates: { label: "Brány", resource: "gates", title: "gate", extraFilter: null, add: [] },
   contracts: {
     label: "Kontrakty", resource: "contracts", title: "title", extraFilter: "status", limit: 1000,
@@ -60,22 +58,18 @@ const PROJECT_LABELS = {
   progress: "Postup (%)", scope: "Rozsah", gate: "Brána",
 };
 
-// Zapne projektove zalozky a nazev projektu; bez meta.project nedela nic.
+// Nastavi nazev projektu a slozi zalozky a globalni navigaci podle project.json.
 function applyProject(meta) {
-  if (!meta.project) return;
   document.title = meta.project.title;
   document.querySelector("header h1").textContent = meta.project.title;
   Object.assign(LABELS, PROJECT_LABELS);
-  TABS.streams.label = "Roadmapa";
-  TABS.backlog.label = "Úkoly a otázky";
   // Zalozka GUI design jen kdyz je v project.json klic gui.
   state.nav = meta.project.gui ? GLOBAL_NAV : GLOBAL_NAV.filter((key) => key !== "gui");
   // Vlastni stranky (project.json pages) jako globalni zalozky za "Pravidla".
   const pageTabs = (meta.project.pages || []).map((page) => "page-" + page.key);
   for (const page of meta.project.pages || []) PROJECT_TABS["page-" + page.key] = { label: page.label, page: page.key };
   if (pageTabs.length) state.nav = state.nav.flatMap((key) => (key === "rules" ? [key].concat(pageTabs) : [key]));
-  TABS.streams.add = TABS.streams.add.concat(["progress"]);
-  // Projektove zalozky pred "Mapa kodu" a "Dokumentace API".
+  // Zalozky z tohoto souboru pred "Mapa kodu" a "Dokumentace API".
   const tail = { codemap: TABS.codemap, docs: TABS.docs };
   delete TABS.codemap;
   delete TABS.docs;
@@ -115,7 +109,7 @@ function openModule(id, section) {
 // Lista stranky useku (nad nastrojovou listou); bez useku skryta.
 function renderSectionBar() {
   const bar = $("section-bar");
-  if (!state.meta.project || !state.pageSection) { bar.hidden = true; return; }
+  if (!state.pageSection) { bar.hidden = true; return; }
   bar.hidden = false;
   bar.replaceChildren();
   const owner = state.meta.project.owners[state.pageSection];
@@ -134,8 +128,8 @@ function renderSectionBar() {
 async function renderSections() {
   const content = $("content");
   content.replaceChildren();
-  const [moduleData, findings, journal] = await Promise.all([
-    api("GET", "modules"), api("GET", "findings?limit=1000"), api("GET", "journal?limit=300"),
+  const [moduleData, findings, journal, backlog] = await Promise.all([
+    api("GET", "modules"), api("GET", "findings?limit=1000"), api("GET", "journal?limit=300"), api("GET", "backlog?limit=1000"),
   ]);
   const grid = el("div", "section-grid");
   for (const section of state.meta.sections) {
@@ -148,8 +142,12 @@ async function renderSections() {
     card.append(head);
     const open = findings.filter((f) => f.section === section && ["open", "in_progress", "partial", "regressed"].includes(f.status));
     const last = journal.find((j) => j.section === section);
+    // Otevrena prace useku: open, in_progress i handed_over (predane cekaji na prijeti).
+    const work = backlog.filter((b) => b.section === section && RefreshLogic.isOpenWork(b.status));
+    const handed = work.filter((b) => b.status === "handed_over").length;
     card.append(el("div", "source", moduleData.modules.filter((m) => m.section === section).length + " modulů · " +
-      open.length + " otevřených nálezů · poslední deník: " + (last ? last.created_at + " " + last.agent : "–")));
+      open.length + " otevřených nálezů · " + work.length + " otevřených úkolů a otázek" + (handed ? " (" + handed + " předáno)" : "") +
+      " · poslední deník: " + (last ? last.created_at + " " + last.agent : "–")));
     card.onclick = () => { modules.id = ""; openSection(section); };
     if ((state.meta.project.mockup_sections || []).includes(section)) {
       const link = el("a", "", "Mockupy GUI →");
@@ -164,6 +162,7 @@ async function renderSections() {
 
 // --- Karty nalezu a vysledku testu -------------------------------------------
 
+// Stav "duplicate" tlacitko nema: server k nemu vyzaduje replaced_by (cislo nahrazujiciho nalezu).
 const FINDING_ACTIONS = [
   ["in_progress", "V práci"], ["fixed", "Opraveno"], ["verified", "Ověřeno"],
   ["regressed", "Regrese"], ["wontfix", "Neopravovat"], ["open", "Znovu otevřít"],
@@ -188,7 +187,9 @@ function projectCardDetails(resource, row, card, head) {
     if (row.evidence) card.append(labeledBlock("Důkaz", row.evidence));
     if (row.remaining) card.append(labeledBlock("Zbývá", row.remaining));
     if (row.source) card.append(el("div", "source", "Zdroj: " + row.source));
-    return FINDING_ACTIONS.filter(([status]) => status !== row.status).map(([status, label]) => [label, { status }]);
+    // Duplicitni nalez jde jen znovu otevrit; dalsi prace patri k nalezu, ktery ho nahradil.
+    return FINDING_ACTIONS.filter(([status]) => status !== row.status && (row.status !== "duplicate" || status === "open"))
+      .map(([status, label]) => [label, { status }]);
   }
   if (resource === "test-results") {
     head.insertBefore(el("span", "tag", row.run), head.children[1] || null);
@@ -198,7 +199,7 @@ function projectCardDetails(resource, row, card, head) {
   }
   if (resource === "gates") {
     head.insertBefore(el("span", "tag", row.module_id || "project"), head.children[1] || null);
-    card.append(el("div", "source", "Zdroj: " + (row.source || "neuveden – ruční zápis není zdroj pravdy")));
+    card.append(el("div", "source", "Zdroj: " + (row.source || "neuveden")));
   }
   if (resource === "contracts") {
     if (row.module_id) head.insertBefore(el("span", "tag", row.module_id), head.children[1] || null);
@@ -256,20 +257,24 @@ function progressBar(percent) {
   return bar;
 }
 
+// Vraci radky backlogu, aby je prehled nemusel nacitat znovu (seznam otevrenych ukolu).
 async function renderProjectStatus(content) {
   const main = state.meta.project.default_section;
-  const [phases, journal, feedback, contracts, questions] = await Promise.all([
+  const [phases, journal, feedback, contracts, backlog] = await Promise.all([
     api("GET", "streams?order=asc&limit=1000&section=" + encodeURIComponent(main)),
     api("GET", "journal?limit=300"),
     api("GET", "feedback?decision=pending&limit=1000"),
     api("GET", "contracts?status=change_requested&limit=1000"),
-    api("GET", "backlog?kind=question&limit=1000"),
+    api("GET", "backlog?limit=1000"),
   ]);
-  const open = questions.filter((q) => ["open", "in_progress"].includes(q.status));
+  const open = backlog.filter((q) => q.kind === "question" && RefreshLogic.isOpenWork(q.status));
   if (open.length) {
     const banner = el("div", "attention", "Otázky na uživatele: " + open.length + " (" + open.filter((q) => q.blocking).length + " blokujících) – viz níže");
     content.append(banner);
   }
+  // Predane ukoly cekaji na prijeti (koordinator nebo uzivatel); zustavaji mezi otevrenymi ukoly nize.
+  const handed = backlog.filter((b) => b.kind !== "question" && b.status === "handed_over");
+  if (handed.length) content.append(el("div", "attention soft", "Čeká na přijetí: " + handed.length + " předaných úkolů – viz Otevřené úkoly níže"));
   if (feedback.length || contracts.length) {
     content.append(el("div", "attention soft", "Čeká na koordinátora: " + feedback.length + " zpětných vazeb, " + contracts.length + " žádostí o změnu kontraktu"));
   }
@@ -297,6 +302,7 @@ async function renderProjectStatus(content) {
   content.append(el("h2", "", "Běžící agenti (" + running.length + ")"));
   if (!running.length) content.append(el("div", "empty", "Nikdo nehlásí rozpracovanou práci."));
   for (const entry of running) content.append(renderCard("journal", entry));
+  return backlog;
 }
 
 function labeledBlock(label, text) {
@@ -538,7 +544,7 @@ function sourceBadges(present) {
 }
 
 function sectionTag(section) {
-  const owner = state.meta.project && state.meta.project.owners[section];
+  const owner = state.meta.project.owners[section];
   return el("span", "tag section", section + (owner ? " · " + owner : ""));
 }
 

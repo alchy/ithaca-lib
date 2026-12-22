@@ -1,22 +1,25 @@
 """Klient orchestratoru pro prikazovou radku (jen standardni knihovna).
 
-Pouzivaji ho agenti i koordinator misto curl:
+Pouzivaji ho agenti i koordinator misto curl; v repozitari projektu se vola pres project-web/run.sh client:
     python3 orchestrator/client.py summary
-    python3 orchestrator/client.py list backlog status=open section=legacy
-    python3 orchestrator/client.py post journal agent=legacy section=legacy status=done text="Pruzkum hotov"
-    python3 orchestrator/client.py post api-items section=legacy kind=risk title="..." text=@soubor.md
-    python3 orchestrator/client.py patch backlog 3 status=done
+    python3 orchestrator/client.py list backlog status=open section=core
+    python3 orchestrator/client.py post journal section=core status=done text="Pruzkum hotov" commit=0123abc
+    python3 orchestrator/client.py post api-items section=core kind=risk title="..." text=@soubor.md
+    python3 orchestrator/client.py patch backlog 3 status=handed_over commit=0123abc
+    python3 orchestrator/client.py get backlog 3
+    python3 orchestrator/client.py history backlog 3            # kdo, kdy a co na zaznamu zmenil
     python3 orchestrator/client.py state [key value]
     python3 orchestrator/client.py meta                          # zdroje, pole, povolene hodnoty, projekt
     python3 orchestrator/client.py wait --since-id 12 --timeout 600   # ceka na zapis uzivatele z webGUI
 
-Hodnota "@cesta" se nacte ze souboru (dlouhe texty). Adresa: promenna ITHACA_ORCH_URL,
-jinak soubor orchestrator_data/port, jinak se zkusi 7277 a 7278.
-Ochrana pred zapisem do ciziho projektu: je-li nastavena ITHACA_ORCH_PROJECT (nazev projektu),
-klient pred kazdym zapisem overi meta.project.title serveru a pri neshode skonci chybou.
-Projekt s konfiguraci nastavi ITHACA_ORCH_CONFIG=<cesta k project.json>: adresa je pak
-http://127.0.0.1:<port z konfigurace> a nazev projektu se bere z konfigurace; zadne porty se nezkousi.
-ITHACA_ORCH_URL a ITHACA_ORCH_PROJECT maji prednost, jsou-li nastavene.
+Hodnota "@cesta" se nacte ze souboru (dlouhe texty).
+Adresa: ITHACA_ORCH_CONFIG=<cesta k project.json> (adresa http://127.0.0.1:<port z konfigurace>, nazev
+projektu z konfigurace), nebo ITHACA_ORCH_URL. Bez jedne z nich klient skonci chybou; zadne porty nezkousi.
+Ochrana pred zapisem do ciziho projektu: pred kazdym zapisem klient overi meta.project.title serveru proti
+nazvu z konfigurace nebo z ITHACA_ORCH_PROJECT a pri neshode skonci chybou.
+ITHACA_ORCH_URL a ITHACA_ORCH_PROJECT maji prednost pred konfiguraci, jsou-li nastavene.
+Jmeno zapisujiciho: ITHACA_ORCH_ACTOR (hlavicka X-Actor). Bez nej server zapis odmitne (403); pole author,
+agent a reviewer doplni server sam podle tohoto jmena.
 
 @component orchestrator
 @purpose Klient REST API pro prikazovou radku (agenti a koordinator).
@@ -32,8 +35,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-INT_FIELDS = {"blocking", "priority", "source_post_id", "stream", "position", "progress"}
+INT_FIELDS = {"blocking", "priority", "source_post_id", "stream", "position", "progress", "pinned", "replaced_by",
+              "supersedes", "finding_id"}
 
 
 def http(method, url, payload=None, actor="agent"):
@@ -71,7 +74,7 @@ def project_config():
 
 
 def base_url():
-    """Najde bezici orchestrator."""
+    """Adresa portalu projektu z ITHACA_ORCH_URL nebo z konfigurace; jine porty se nikdy nezkousi."""
     env = os.environ.get("ITHACA_ORCH_URL")
     if env:
         return env.rstrip("/")
@@ -83,17 +86,8 @@ def base_url():
         if status == 200 and "port" in data:
             return url
         sys.exit(f"CHYBA: portal projektu '{config['title']}' na {url} nebezi. Spust ho skriptem projektu (run.sh start).")
-    candidates = []
-    port_file = ROOT / "orchestrator_data" / "port"
-    if port_file.exists():
-        candidates.append(port_file.read_text(encoding="utf-8").strip())
-    candidates += ["7277", "7278"]
-    for port in candidates:
-        url = f"http://127.0.0.1:{port}"
-        status, data = http("GET", url + "/api/state")
-        if status == 200 and "port" in data:
-            return url
-    sys.exit("CHYBA: orchestrator nebezi. Spust: ./orchestrator-run.sh start")
+    sys.exit("CHYBA: neni zadan portal projektu. Pouzij skript projektu (project-web/run.sh client <prikaz>), "
+             "nebo nastav ITHACA_ORCH_CONFIG=<cesta k project.json> (pripadne ITHACA_ORCH_URL=<adresa>).")
 
 
 def parse_pairs(pairs):
@@ -125,13 +119,18 @@ def verify_project(url):
         sys.exit(f"CHYBA: nelze overit projekt na {url}: {status} {meta}")
     actual = (meta.get("project") or {}).get("title")
     if actual != expected:
-        sys.exit(f"CHYBA: {url} patri projektu '{actual or 'bez projektove konfigurace'}', "
+        sys.exit(f"CHYBA: {url} patri projektu '{actual or 'neznamemu'}', "
                  f"ne '{expected}' (ITHACA_ORCH_PROJECT); zapis odmitnut")
 
 
 def finish(status, data):
+    """Vypise odpoved serveru jako JSON; chybu (napr. 403 s navodem, co udelat) zopakuje i na chybovy vystup."""
     print(json.dumps(data, ensure_ascii=False, indent=2))
-    sys.exit(0 if 200 <= status < 300 else 1)
+    if not 200 <= status < 300:
+        message = data.get("error") if isinstance(data, dict) else None
+        print(f"CHYBA {status}: {message or 'zapis ani cteni neprobehlo'}", file=sys.stderr)
+        sys.exit(1)
+    sys.exit(0)
 
 
 def command_wait(url, args):
@@ -185,6 +184,8 @@ def main():
         finish(*http("GET", f"{url}/api/{rest[0]}?{query}"))
     elif command == "get" and len(rest) == 2:
         finish(*http("GET", f"{url}/api/{rest[0]}/{rest[1]}"))
+    elif command == "history" and len(rest) == 2:
+        finish(*http("GET", f"{url}/api/{rest[0]}/{rest[1]}/history"))
     elif command == "post" and rest:
         verify_project(url)
         finish(*http("POST", f"{url}/api/{rest[0]}", parse_pairs(rest[1:]), actor))

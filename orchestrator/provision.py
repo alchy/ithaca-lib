@@ -2,6 +2,7 @@
 
     python3 orchestrator/provision.py init --target <repo> --title "<nazev>" --port <port> [--sections a,b,c]
     python3 orchestrator/provision.py check --project <repo>/project-web/project.json
+    python3 orchestrator/provision.py layers --project <repo>/project-web/project.json
     python3 orchestrator/provision.py import --project <...>/project.json --data-dir <data> [--library <ithaca-lib>]
     python3 orchestrator/provision.py backup --project <...>/project.json --data-dir <data> [cil]
     python3 orchestrator/provision.py junit --project <...>/project.json --run "<beh>" --section <usek> <xml nebo slozka>
@@ -12,11 +13,14 @@ init   zalozi konfiguraci portalu a kostru rizeni projektu ze sablon (templates/
 check  nacte konfiguraci a vsechny dokumenty kostry stejnymi parsery jako server; kazde varovani
        je chyba (navratovy kod 1). Pouzitelne jako brana pred commitem. Radky "DOPLNIT" jen pripominaji
        mista, ktera v sablonach zustala nevyplnena; navratovy kod nemeni.
+layers vygeneruje docs/layers.json (mapa povolenych zavislosti pro lint kodu) z navrhu architektury:
+       kazdy modul -> jeho depends_on; komponenty mimo navrh (testy, skripty) z klice "lint_extra".
 import nahraje navrh architektury z repa do datove slozky, vygeneruje architekturu z kodu, pouziti
        knihovny a plachty a zapise faze z docs/roadmap.json. Kazdy krok hlasi ok / vynechano / CHYBA.
 backup konzistentni kopie databaze (sqlite backup + integrity_check) a nahledu.
 junit  generator vysledku testu: z JUnit XML zapise do portalu test-results a branu "tests". Nula
        vykonanych testu neni uspech (fail), preskocene testy davaji partial.
+       Generatory (import fazi, junit) zapisuji vzdy pod jmenem "generator", at je ITHACA_ORCH_ACTOR jakkoli.
 doctor vypise, ktere nastroje na stroji chybi.
 
 Po zalozeni se portal ovlada skriptem <repo>/project-web/run.sh, ktery tyto prikazy vola.
@@ -29,7 +33,6 @@ Po zalozeni se portal ovlada skriptem <repo>/project-web/run.sh, ktery tyto prik
 import argparse
 import datetime
 import json
-import os
 import re
 import shutil
 import sqlite3
@@ -56,6 +59,10 @@ LAYERS_FILE = Path("docs") / "layers.json"
 LIBRARIES_FILE = Path("docs") / "libraries.md"
 ROADMAP_FILE = Path("docs") / "roadmap.json"
 STREAM_STATUSES = ("planned", "active", "waiting", "done")
+# Generatory zapisuji pod vestavenym jmenem s roli generator; jmeno z prostredi (agenta, ktery je spustil) se nepouziva.
+GENERATOR_ACTOR = project.GENERATOR_ACTOR
+# Klic souboru navrhu s komponentami mimo moduly (testy, skripty): komponenta -> povolene zavislosti.
+LINT_EXTRA_KEY = "lint_extra"
 # Slozky, ktere se pri lintu a cteni architektury z kodu preskakuji (jmeno kterekoli casti cesty):
 # cizi kod, vystupy sestaveni, dokumentace; k nim slozka portalu a deps (knihovna jako submodul).
 CODE_EXCLUDE = ["3rd-party", "vendor", ".git", ".venv", "logs", "node_modules", "__pycache__", "docs", "deps"]
@@ -126,6 +133,7 @@ def project_config(title, sections, port, web_dir):
         "sections": sections,
         "default_section": sections[0],
         "owners": owners,
+        "actors": {},
         "port": port,
         "repository_root": up,
         "data_dir": ".data",
@@ -176,7 +184,8 @@ def init(target, title, sections, port, web_dir="project-web", layers=()):
     design = {"layers": list(layers), "modules": []}
     for section in sections:
         planned.append((DESIGN_DIR / f"{section}.json", json.dumps(design, ensure_ascii=False, indent=2) + "\n"))
-    planned.append((LAYERS_FILE, "{}\n"))
+    # Mapa pro lint odpovida prazdnemu navrhu; po zmene navrhu ji prepise prikaz layers.
+    planned.append((LAYERS_FILE, layers_text({})))
     # Mistni cesta ke knihovne pro run.sh (neni v gitu); zbytecna, kdyz je knihovna submodulem projektu.
     library = HERE.parent
     if library != target / "deps" / "ithaca-lib":
@@ -254,6 +263,90 @@ def design_problems(config, root):
             else:
                 problems.append(f"modul '{module['id']}': neznama zavislost '{dependency}'")
     return problems, files
+
+
+def lint_extra(files):
+    """Komponenty mimo navrh modulu z klice 'lint_extra' vsech souboru navrhu: ({komponenta: zavislosti}, problemy)."""
+    merged, problems, origin = {}, [], {}
+    for path in files:
+        try:
+            raw = architecture.read_raw(path)
+        except architecture.ArchitectureError:
+            continue  # necitelny soubor hlasi kontrola navrhu
+        extra = raw.get(LINT_EXTRA_KEY, {}) if isinstance(raw, dict) else {}
+        if not isinstance(extra, dict):
+            problems.append(f"{path}: '{LINT_EXTRA_KEY}' musi byt objekt komponenta -> seznam povolenych zavislosti")
+            continue
+        for name, allowed in extra.items():
+            if not isinstance(allowed, list) or not all(isinstance(item, str) and item for item in allowed):
+                problems.append(f"{path}: '{LINT_EXTRA_KEY}.{name}' musi byt seznam jmen komponent")
+            elif name in merged:
+                problems.append(f"{path}: komponenta '{name}' v '{LINT_EXTRA_KEY}' uz je v {origin[name].name}")
+            else:
+                merged[name], origin[name] = sorted(set(allowed)), path
+    return merged, problems
+
+
+def layers_map(config, root):
+    """Mapa pro lint z navrhu: (mapa, problemy). Mapa je None, kdyz navrh nejde nacist.
+
+    Kazdy modul -> serazene depends_on presne tak, jak je v navrhu (externi 'knihovna:cast' doslova);
+    k tomu komponenty z 'lint_extra' (testy, skripty), ktere moduly navrhu nejsou.
+    """
+    folder = root / DESIGN_DIR
+    files = sorted(folder.glob("*.json")) if folder.is_dir() else []
+    merged, errors = architecture.merge_files(files, config["sections"]) if files else ({"modules": []}, [])
+    if merged is None or errors:
+        return None, list(errors)
+    extra, problems = lint_extra(files)
+    result = {module["id"]: sorted(set(module.get("depends_on", []))) for module in merged["modules"]}
+    for name, allowed in extra.items():
+        if name in result:
+            problems.append(f"komponenta '{name}' v '{LINT_EXTRA_KEY}' je modul navrhu; jeho zavislosti patri do 'depends_on'")
+        else:
+            result[name] = allowed
+    return result, problems
+
+
+def layers_text(mapping):
+    """Obsah docs/layers.json: jedna komponenta na radek, serazeno; prazdna mapa je presne '{}'."""
+    if not mapping:
+        return "{}\n"
+    lines = [f"  {json.dumps(name, ensure_ascii=False)}: {json.dumps(mapping[name], ensure_ascii=False)}" for name in sorted(mapping)]
+    return "{\n" + ",\n".join(lines) + "\n}\n"
+
+
+def layers_problems(config, root, web_name="project-web"):
+    """Rozdil mezi docs/layers.json a mapou vygenerovanou z navrhu (prazdny seznam = shoda)."""
+    wanted, problems = layers_map(config, root)
+    if wanted is None:
+        return []  # chyby navrhu hlasi kontrola navrhu; bez nej neni s cim porovnat
+    path = root / LAYERS_FILE
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except (OSError, json.JSONDecodeError) as exc:
+        return problems + [f"{LAYERS_FILE}: nelze precist: {exc}; vygeneruj ho znovu: {web_name}/run.sh layers"]
+    if stored != wanted:
+        problems.append(f"{LAYERS_FILE} neodpovida navrhu architektury; vygeneruj ho znovu: {web_name}/run.sh layers")
+    return problems
+
+
+def write_layers(project_path):
+    """Prikaz layers: zapise docs/layers.json z navrhu; vraci (cesta, pocet komponent, zmeneno)."""
+    config = project.load_project(project_path)
+    root = repository_root(config)
+    design, _files = design_problems(config, root)
+    wanted, problems = layers_map(config, root)
+    if wanted is None or design or problems:
+        found = list(dict.fromkeys(design + problems))  # tataz chyba navrhu z obou kontrol jen jednou
+        raise ProvisionError("navrh architektury ma chyby, mapa pro lint se nezapsala: " + "; ".join(found)
+                             + f" (oprav navrh, kontrola: {config['path'].parent.name}/run.sh check)")
+    path, text = root / LAYERS_FILE, layers_text(wanted)
+    changed = not path.is_file() or path.read_text(encoding="utf-8") != text
+    if changed:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return path, len(wanted), changed
 
 
 def roadmap_phases(path):
@@ -352,6 +445,8 @@ def check(project_path):
             problems.append(f"koren dokumentace '{name}' neexistuje: {path}")
     design, _files = design_problems(config, root)
     problems += design
+    # Mapa pro lint se generuje z navrhu; rozdil znamena, ze po zmene navrhu nikdo nespustil prikaz layers.
+    problems += layers_problems(config, root, config["path"].parent.name)
     if (root / ROADMAP_FILE).is_file():
         try:
             roadmap_phases(root / ROADMAP_FILE)
@@ -393,7 +488,7 @@ def import_code(root, data_dir, library, web_name="project-web"):
     except json.JSONDecodeError as exc:
         return "CHYBA", f"{layers}: {exc}"
     if not has_layers:
-        return "vynechano", f"{LAYERS_FILE} je prazdny (kod jeste nema hlavicky a mapu vrstev)"
+        return "vynechano", f"{LAYERS_FILE} je prazdny (navrh jeste nema moduly; mapu generuje prikaz layers)"
     tool = Path(library or "") / "tools" / "codemap.py"
     if not library or not tool.is_file():
         return "vynechano", "neni zadana knihovna s nastrojem mapy kodu (--library)"
@@ -401,7 +496,18 @@ def import_code(root, data_dir, library, web_name="project-web"):
     output.parent.mkdir(parents=True, exist_ok=True)
     ok, line = run_tool([tool, "--root", root, "--emit-architecture", output, "--layers", layers,
                          "--exclude", code_exclude(web_name)])
-    return ("ok" if ok else "CHYBA"), line
+    if not ok:
+        return "CHYBA", line
+    # Mapa vrstev vznika uz s navrhem, kod az pozdeji: prazdna architektura z kodu by v portalu
+    # zastinila navrh (plachty berou kod, je-li k dispozici), proto se bez zdrojovych souboru neuklada.
+    try:
+        empty = not json.loads(output.read_text(encoding="utf-8")).get("modules")
+    except (OSError, json.JSONDecodeError, AttributeError) as exc:
+        return "CHYBA", f"{output}: {exc}"
+    if empty:
+        output.unlink()
+        return "vynechano", "v repozitari zatim neni zadny zdrojovy soubor s hlavickou"
+    return "ok", line
 
 
 def import_library(root, data_dir, library):
@@ -422,8 +528,12 @@ def import_sails(config, data_dir):
     return ("ok" if ok else "CHYBA"), line
 
 
-def import_roadmap(config, root, actor):
-    """Zapise faze z roadmap.json jako streamy vychoziho useku (shoda podle predpony '<key> · ')."""
+def import_roadmap(config, root):
+    """Zapise faze z roadmap.json jako streamy vychoziho useku (shoda podle predpony '<key> · ').
+
+    Zapisuje generator (vestavene jmeno), ne ten, kdo import spustil.
+    """
+    actor = GENERATOR_ACTOR
     path = root / ROADMAP_FILE
     if not path.is_file():
         return "vynechano", f"{ROADMAP_FILE} neexistuje"
@@ -461,7 +571,7 @@ def import_roadmap(config, root, actor):
     return "ok", f"{len(phases)} fazi (novych {created}, zmenenych {changed})"
 
 
-def import_all(project_path, data_dir, library=None, actor="generator"):
+def import_all(project_path, data_dir, library=None):
     """Vsechny kroky importu; vraci [(krok, stav, podrobnost)]. Stav: ok, vynechano, CHYBA."""
     config = project.load_project(project_path)
     root = repository_root(config)
@@ -472,7 +582,7 @@ def import_all(project_path, data_dir, library=None, actor="generator"):
         ("architektura z kodu", *import_code(root, data_dir, library, config["path"].parent.name)),
         ("pouziti knihovny", *import_library(root, data_dir, library)),
         ("plachty", *import_sails(config, data_dir)),
-        ("faze", *import_roadmap(config, root, actor)),
+        ("faze", *import_roadmap(config, root)),
     ]
 
 
@@ -512,8 +622,12 @@ def suite_status(suite):
     return "partial" if suite["skipped"] else "pass"
 
 
-def import_junit(project_path, run, section, path, feature_id="", platform="", command="", actor="generator"):
-    """Zapise vysledky testu a branu 'tests' do portalu projektu; vraci (stav brany, pocet sad)."""
+def import_junit(project_path, run, section, path, feature_id="", platform="", command=""):
+    """Zapise vysledky testu a branu 'tests' do portalu projektu; vraci (stav brany, pocet sad).
+
+    Zapisuje generator (vestavene jmeno), ne ten, kdo prikaz spustil: vysledky testu rucne zapsat nejde.
+    """
+    actor = GENERATOR_ACTOR
     config = project.load_project(project_path)
     if section not in config["sections"]:
         raise ProvisionError(f"usek '{section}' neni v project.json")
@@ -536,13 +650,13 @@ def import_junit(project_path, run, section, path, feature_id="", platform="", c
         row = {"run": run, "section": section, "target": suite["name"], "command": command, "status": state,
                "metrics": f"testu {suite['tests']}, vykonano {max(executed, 0)}, selhalo {suite['failures']}, "
                           f"chyb {suite['errors']}, preskoceno {suite['skipped']}",
-               "text": f"{note}commit {commit}", "source": f"{suite['file'].name} @ {changed}", "author": "generator"}
+               "text": f"{note}commit {commit}", "source": f"{suite['file'].name} @ {changed}", "author": actor}
         if feature_id:
             row.update(feature_id=feature_id, platform=platform)
         status, answer = client.http("POST", url + "/api/test-results", row, actor)
         if status != 201:
             raise ProvisionError(f"sada '{suite['name']}': {answer}")
-    gate = {"section": section, "scope": "project", "gate": "tests", "status": worst, "author": "generator",
+    gate = {"section": section, "scope": "project", "gate": "tests", "status": worst, "author": actor,
             "text": f"{run}: {len(suites)} sad, commit {commit}", "source": f"{Path(path).name} (junit)"}
     if feature_id:
         gate.update(feature_id=feature_id, platform=platform)
@@ -610,10 +724,10 @@ def main(argv=None):
     one.add_argument("--sections", default="main", help="useky oddelene carkou; prvni patri koordinatorovi")
     one.add_argument("--layers", default="", help="vrstvy od nejnizsi, oddelene carkou (lze doplnit pozdeji)")
     one.add_argument("--web-dir", default="project-web", help="slozka portalu v repozitari")
-    for name in ("check", "import", "backup"):
+    for name in ("check", "layers", "import", "backup"):
         sub = commands.add_parser(name)
         sub.add_argument("--project", required=True, help="cesta k project.json")
-        if name != "check":
+        if name in ("import", "backup"):
             sub.add_argument("--data-dir", required=True, help="datova slozka portalu")
         if name == "import":
             sub.add_argument("--library", default=None, help="koren ithaca-lib (mapa kodu, pouziti knihovny)")
@@ -649,8 +763,12 @@ def main(argv=None):
                 log(f"DOPLNIT: {name}: {count} nevyplnenych mist")
             log("kontrola kostry: " + ("OK" if not problems else f"{len(problems)} problemu"))
             return 1 if problems else 0
+        if args.command == "layers":
+            path, count, changed = write_layers(args.project)
+            log(f"mapa pro lint: {path.name}, {count} komponent ({'zapsano' if changed else 'beze zmeny'})")
+            return 0
         if args.command == "import":
-            steps = import_all(args.project, args.data_dir, args.library, os.environ.get("ITHACA_ORCH_ACTOR", "generator"))
+            steps = import_all(args.project, args.data_dir, args.library)
             for name, state, detail in steps:
                 log(f"{state:10} {name}: {detail}")
             return 1 if any(state == "CHYBA" for _name, state, _detail in steps) else 0
@@ -659,7 +777,7 @@ def main(argv=None):
             return 0
         if args.command == "junit":
             state, count = import_junit(args.project, args.run, args.section, args.path, args.feature, args.platform,
-                                        getattr(args, "command_line", "") or "", os.environ.get("ITHACA_ORCH_ACTOR", "generator"))
+                                        getattr(args, "command_line", "") or "")
             log(f"vysledky testu: {count} sad zapsano, brana tests: {state}")
             return 0 if state != "fail" else 1
         rows = doctor()

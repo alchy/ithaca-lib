@@ -3,50 +3,49 @@
 # @purpose Spoustec orchestratoru: .venv, port, start/stop/test/clean, logy.
 # @depends orchestrator, tools
 #
-# Spoustec centralniho orchestratoru projektu Ithaca (REST API + webGUI nad SQLite).
+# Spoustec projektoveho portalu (orchestrator: REST API + webGUI nad SQLite).
 #
-# Pouziti: ./orchestrator-run.sh [--project <project.json>] [prikaz]
-#   (projekt lze zadat i promennou ORCH_PROJECT=<project.json>)
+# Pouziti: ./orchestrator-run.sh --project <project.json> [prikaz]
+#   (projekt lze zadat i promennou ORCH_PROJECT=<project.json>; bez projektu sluzba nebezi)
 #   start     (vychozi) pripravi .venv a spusti server na pozadi; vypise adresu
 #   run       spusti server v popredi (Ctrl+C ukonci)
 #   stop      zastavi bezici server
 #   restart   stop + start
 #   status    vypise, zda server bezi, port a cesty k logum
 #   open      otevre webGUI v prohlizeci (pripadne server nejdriv spusti)
-#   test      spusti testy orchestratoru
-#   clean     zastavi server, smaze .venv a cache a vse postavi znovu (data v orchestrator_data/ NEMAZE)
-#   help      tato napoveda
+#   clean     zastavi server, smaze .venv a cache a vse postavi znovu (data projektu NEMAZE)
+#   test      spusti testy orchestratoru (projekt nepotrebuje)
+#   help      tato napoveda (projekt nepotrebuje)
 #
-# Port: 7277; kdyz ho drzi cizi proces, pouzije se zalozni 7278 (skutecny port je ve stavu i deniku).
-# S projektem (projektovy web jineho repozitare): port jen z project.json (bez zalozniho), data
-# z project.json "data_dir" (vychozi slozka .orchestrator vedle project.json), logy a pid v datove slozce.
-# Promenna ORCH_DATA_DIR (jen s projektem) urci datovou slozku primo a ma prednost pred "data_dir":
-# tak sdili vsechny worktree jednoho repozitare jednu databazi (nastavuje ji project-web/run.sh).
-# Logy: ./logs/orchestrator-build.log (priprava prostredi), ./logs/orchestrator-run.log (beh serveru).
+# Port: jen "port" z project.json; kdyz ho drzi cizi proces, start skonci chybou (zadny zalozni port).
+# Data: "data_dir" z project.json (vychozi slozka .orchestrator vedle project.json); logy a pid v datove slozce.
+# Promenna ORCH_DATA_DIR urci datovou slozku primo a ma prednost pred "data_dir": tak sdili vsechny
+# worktree jednoho repozitare jednu databazi (nastavuje ji project-web/run.sh).
+# Logy: <data>/logs/orchestrator-build.log (priprava prostredi), <data>/logs/orchestrator-run.log (beh serveru);
+# prikaz test bez projektu pise do ./logs/orchestrator-build.log.
 # Pozn.: skript musi bezet i ve starem bash 3.2 na macOS (zadna asociativni pole apod.).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENV="$ROOT/.venv"
 PY="$VENV/bin/python"
-DATA="$ROOT/orchestrator_data"
-LOGS="$ROOT/logs"
-PID_FILE="$DATA/orchestrator.pid"
-BUILD_LOG="$LOGS/orchestrator-build.log"
-RUN_LOG="$LOGS/orchestrator-run.log"
 REQ="$ROOT/orchestrator/requirements.txt"
-PORT_MAIN=7277
-PORT_BACKUP=7278
 SELF="./orchestrator-run.sh"
+# Bez projektu (jen prikazy test a help) se pise do logu knihovny; data ani port neexistuji.
+DATA=""
+PORT=""
+LOGS="$ROOT/logs"
+PID_FILE=""
+BUILD_LOG="$LOGS/orchestrator-build.log"
+RUN_LOG=""
 
-# Volitelny projekt: --project <soubor> pred prikazem, nebo ORCH_PROJECT.
+# Projekt: --project <soubor> pred prikazem, nebo ORCH_PROJECT.
 PROJECT="${ORCH_PROJECT:-}"
 if [ "${1:-}" = "--project" ]; then
   [ -n "${2:-}" ] || { echo "CHYBA: --project bez souboru" >&2; exit 1; }
   PROJECT="$2"
   shift 2
 fi
-SERVER_ARGS=""
 if [ -n "$PROJECT" ]; then
   [ -f "$PROJECT" ] || { echo "CHYBA: projekt $PROJECT neexistuje" >&2; exit 1; }
   PROJECT="$(cd "$(dirname "$PROJECT")" && pwd)/$(basename "$PROJECT")"
@@ -60,9 +59,8 @@ data = (path.parent / raw.get("data_dir", ".orchestrator")).resolve()
 print(raw.get("port", ""))
 print(data)
 ' "$PROJECT")" || { echo "CHYBA: project.json nelze precist: $PROJECT" >&2; exit 1; }
-  PORT_MAIN="$(echo "$PROJECT_INFO" | sed -n 1p)"
-  [ -n "$PORT_MAIN" ] || { echo "CHYBA: project.json nema port" >&2; exit 1; }
-  PORT_BACKUP=""
+  PORT="$(echo "$PROJECT_INFO" | sed -n 1p)"
+  [ -n "$PORT" ] || { echo "CHYBA: project.json nema port" >&2; exit 1; }
   DATA="$(echo "$PROJECT_INFO" | sed -n 2p)"
   if [ -n "${ORCH_DATA_DIR:-}" ]; then
     mkdir -p "$ORCH_DATA_DIR"
@@ -72,13 +70,18 @@ print(data)
   PID_FILE="$DATA/orchestrator.pid"
   BUILD_LOG="$LOGS/orchestrator-build.log"
   RUN_LOG="$LOGS/orchestrator-run.log"
-  SERVER_ARGS="--project"
   SELF="$SELF --project $PROJECT"
 fi
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 fail() { echo "CHYBA: $1" >&2; [ -n "${2:-}" ] && echo "  Reseni: $2" >&2; exit 1; }
+
+# Sluzba bezi jen nad projektem; bez nej prikaz skonci chybou s navodem.
+need_project() {
+  [ -n "$PROJECT" ] || fail "chybi projekt: portal bezi jen s konfiguraci project.json" \
+    "./orchestrator-run.sh --project <cesta>/project.json $1 (nebo promenna ORCH_PROJECT); v repozitari projektu project-web/run.sh $1"
+}
 stamp() { date "+%Y-%m-%d %H:%M:%S"; }
 
 # PID bezici instance z naseho pid souboru; prazdne, kdyz nebezi.
@@ -98,7 +101,8 @@ running_port() { [ -f "$DATA/port" ] && cat "$DATA/port" || echo "?"; }
 
 # Kontrola zavislosti a priprava .venv. Prestavi se, kdyz chybi nebo se zmenil requirements.txt.
 prepare_env() {
-  mkdir -p "$LOGS" "$DATA"
+  mkdir -p "$LOGS"
+  [ -z "$DATA" ] || mkdir -p "$DATA"
   command -v python3 >/dev/null 2>&1 || fail "chybi python3" "brew install python"
   command -v lsof >/dev/null 2>&1 || fail "chybi lsof (kontrola portu)" "na macOS je soucasti systemu; zkontroluj PATH"
   local marker="$VENV/.requirements.stamp"
@@ -116,16 +120,12 @@ prepare_env() {
   fi
 }
 
-# Vybere port: hlavni, a kdyz ho drzi cizi proces, zalozni (projekt zalozni nema).
+# Port z project.json musi byt volny; zalozni port neni (klienti by ho nenasli).
 choose_port() {
   local owner
-  owner="$(port_owner "$PORT_MAIN")"
-  if [ -z "$owner" ]; then echo "$PORT_MAIN"; return; fi
-  [ -n "$PORT_BACKUP" ] || fail "port $PORT_MAIN (z project.json) drzi cizi proces (pid $owner)" "uvolni port nebo zmen port v $PROJECT"
-  echo "$(stamp) port $PORT_MAIN drzi cizi proces (pid $owner), zkousim $PORT_BACKUP" >>"$BUILD_LOG"
-  owner="$(port_owner "$PORT_BACKUP")"
-  [ -z "$owner" ] || fail "porty $PORT_MAIN i $PORT_BACKUP jsou obsazene (pid $owner)" "ukonci proces: lsof -nP -iTCP:$PORT_MAIN -sTCP:LISTEN"
-  echo "$PORT_BACKUP"
+  owner="$(port_owner "$PORT")"
+  [ -z "$owner" ] || fail "port $PORT (z project.json) drzi cizi proces (pid $owner)" "uvolni port nebo zmen port v $PROJECT"
+  echo "$PORT"
 }
 
 cmd_start() {
@@ -139,11 +139,7 @@ cmd_start() {
   local port
   port="$(choose_port)"
   echo "$(stamp) === start, port $port ===" >>"$RUN_LOG"
-  if [ -n "$SERVER_ARGS" ]; then
-    nohup "$PY" "$ROOT/orchestrator/server.py" --port "$port" --data-dir "$DATA" --project "$PROJECT" >>"$RUN_LOG" 2>&1 &
-  else
-    nohup "$PY" "$ROOT/orchestrator/server.py" --port "$port" --data-dir "$DATA" >>"$RUN_LOG" 2>&1 &
-  fi
+  nohup "$PY" "$ROOT/orchestrator/server.py" --port "$port" --data-dir "$DATA" --project "$PROJECT" >>"$RUN_LOG" 2>&1 &
   pid=$!
   echo "$pid" >"$PID_FILE"
   # Pockat, az server zacne naslouchat (nejvys 5 s).
@@ -151,7 +147,6 @@ cmd_start() {
   while [ "$tries" -lt 25 ]; do
     if [ -n "$(port_owner "$port")" ]; then
       echo "orchestrator bezi (pid $pid): http://127.0.0.1:$port"
-      [ "$port" = "$PORT_MAIN" ] || echo "POZOR: port $PORT_MAIN byl obsazeny, pouzit zalozni $port."
       return 0
     fi
     kill -0 "$pid" 2>/dev/null || break
@@ -168,11 +163,7 @@ cmd_run() {
   local port
   port="$(choose_port)"
   echo "$(stamp) === run (popredi), port $port ===" >>"$RUN_LOG"
-  if [ -n "$SERVER_ARGS" ]; then
-    "$PY" "$ROOT/orchestrator/server.py" --port "$port" --data-dir "$DATA" --project "$PROJECT" 2>&1 | tee -a "$RUN_LOG"
-  else
-    "$PY" "$ROOT/orchestrator/server.py" --port "$port" --data-dir "$DATA" 2>&1 | tee -a "$RUN_LOG"
-  fi
+  "$PY" "$ROOT/orchestrator/server.py" --port "$port" --data-dir "$DATA" --project "$PROJECT" 2>&1 | tee -a "$RUN_LOG"
 }
 
 cmd_stop() {
@@ -196,7 +187,7 @@ cmd_status() {
   else
     echo "nebezi"
   fi
-  [ -z "$PROJECT" ] || echo "projekt: $PROJECT"
+  echo "projekt: $PROJECT"
   echo "data: $DATA"
   echo "logy: $BUILD_LOG, $RUN_LOG"
 }
@@ -208,7 +199,7 @@ cmd_test() {
   "$PY" -m unittest discover -s "$ROOT/orchestrator/tests" -v 2>&1 | tee -a "$BUILD_LOG"
   "$PY" -m unittest discover -s "$ROOT/tools/tests" -v 2>&1 | tee -a "$BUILD_LOG"
   # Hlavicky souboru a zavislosti (lint) a shoda ulozene mapy kodu s kodem.
-  "$PY" "$ROOT/tools/codemap.py" --root "$ROOT" --lint 2>&1 | tee -a "$BUILD_LOG"
+  "$PY" "$ROOT/tools/codemap.py" --root "$ROOT" --lint --layers "$ROOT/docs/layers.json" 2>&1 | tee -a "$BUILD_LOG"
   "$PY" "$ROOT/tools/codemap.py" --root "$ROOT" --title ithaca-lib --check 2>&1 | tee -a "$BUILD_LOG"
 }
 
@@ -221,7 +212,11 @@ cmd_clean() {
   cmd_start
 }
 
-case "${1:-start}" in
+command="${1:-start}"
+case "$command" in
+  start|run|stop|restart|status|open|clean) need_project "$command" ;;
+esac
+case "$command" in
   start) cmd_start ;;
   run) cmd_run ;;
   stop) cmd_stop ;;
@@ -231,5 +226,5 @@ case "${1:-start}" in
   test) cmd_test ;;
   clean) cmd_clean ;;
   help|-h|--help) sed -n '/^# Spoustec/,/^set -euo/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' ;;
-  *) fail "neznamy prikaz: $1" "$SELF help" ;;
+  *) fail "neznamy prikaz: $command" "$SELF help" ;;
 esac

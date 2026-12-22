@@ -125,7 +125,8 @@ class SummaryWorkplaceTest(unittest.TestCase):
         (self.repo / "project-web").mkdir(parents=True)
         make_repo(self.repo, url="https://example.org/team/demo-app.git", branch="work")
         config = self.repo / "project-web" / "project.json"
-        config.write_text(json.dumps({"title": "demo", "sections": ["main"], "default_section": "main",
+        config.write_text(json.dumps({"title": "demo", "sections": ["main", "side"], "default_section": "main",
+                                      "owners": {"main": "koordinator", "side": "agent-main"},
                                       "repository_root": ".."}), encoding="utf-8")
         self.httpd, _db = server.make_server(base / "data", 0, server.project.load_project(config))
         self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
@@ -136,12 +137,12 @@ class SummaryWorkplaceTest(unittest.TestCase):
         self.httpd.shutdown()
         self.httpd.server_close()
         self.thread.join()
-        server.db.configure()  # vratit vychozi useky pro dalsi testy
         self.tmp.cleanup()
 
     def call(self, method, path, body=None):
         data = json.dumps(body).encode("utf-8") if body is not None else None
         request = urllib.request.Request(self.url + path, data=data, method=method)
+        request.add_header("X-Actor", "agent-main")  # vlastnik useku: porty aplikaci smi zapsat kazdy znamy zapisujici
         with urllib.request.urlopen(request, timeout=5) as response:
             return json.loads(response.read().decode("utf-8"))
 
