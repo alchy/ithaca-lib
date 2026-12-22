@@ -35,8 +35,11 @@ a nikdy nepiš do portálu, u kterého sis v záhlaví neověřil jméno repozit
 2. **Nejdřív commit, potom zápis.** Záznam o práci nese commit a větev, které odpovídají tomu, co popisuje.
 3. **„Hotovo“ nepíšeš ty.** Práci předáš (`handed_over`), přijme ji koordinátor po ověření a sloučení.
    Výsledky testů a brány zapisuje jen generátor z výstupu nástrojů.
-4. **Co má rozhodnout uživatel, je otázka v portálu**, ne domněnka. Jedna otázka na záznam, s variantami
-   a výchozí volbou. Mlčení není souhlas.
+4. **Když ti chybí informace od uživatele, doptej se. Nehádej.** Platí to pro všechno, co nemáš v zadání
+   ani v repu: port, jméno a úsek, rozsah, priority, cíl úkolu, přístupy. Je-li uživatel v rozhovoru, zeptej
+   se ho přímo; jinak založ otázku v portálu. Jedna otázka na záznam, s variantami a výchozí volbou, podle
+   které budeš pokračovat. Mezitím dělej práci, která na odpovědi nezávisí. Mlčení není souhlas a domněnku
+   nikdy nezapisuj jako rozhodnutí uživatele.
 5. **Žádná tajemství**: hesla, klíče, tokeny, osobní údaje ani skutečná jména serverů do portálu ani do repa.
    Záznamy se nemažou.
 

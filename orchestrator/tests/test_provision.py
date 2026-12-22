@@ -1,7 +1,7 @@
 """Testy zalozeni portalu: kostra ze sablon projde vsemi parsery, nic neprepise a jde naimportovat.
 
 @component orchestrator/tests
-@purpose Testy provision.py (init, check, layers, import, junit, backup, doctor) a klienta s ITHACA_ORCH_CONFIG.
+@purpose Testy zalozeni kostry (init, check, layers, lint, import, junit, backup, doctor), obalu run.sh a klienta.
 @depends orchestrator
 """
 
@@ -14,16 +14,19 @@ import tempfile
 import threading
 import unittest
 import urllib.request
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import architecture  # noqa: E402
+import orchestrator as entry  # noqa: E402
 import project  # noqa: E402
 import provision  # noqa: E402
 import server  # noqa: E402
 
 CLIENT = HERE.parent / "client.py"
+LIBRARY = HERE.parent.parent  # koren knihovny, ve ktere nastroj lezi
 
 
 class ProvisionCase(unittest.TestCase):
@@ -170,11 +173,11 @@ class CheckTest(ProvisionCase):
         outdated = "docs/layers.json neodpovida navrhu architektury; vygeneruj ho znovu: project-web/run.sh layers"
         self.assertEqual(provision.check(self.config), ["modul 'store': knihovna 'sqlite' neni v docs/libraries.md", outdated])
         # Mapa pro lint se z chybneho navrhu nezapise.
-        self.assertEqual(provision.main(["layers", "--project", str(self.config)]), 1)
+        self.assertEqual(entry.main(["layers", "--project", str(self.config)]), 1)
         libraries = self.repo / "docs" / "libraries.md"
         libraries.write_text(libraries.read_text(encoding="utf-8") + "| `sqlite` | SQLite | 3 | public domain | úložiště | store | store |\n", encoding="utf-8")
         self.assertEqual(provision.check(self.config), [outdated])
-        self.assertEqual(provision.main(["layers", "--project", str(self.config)]), 0)
+        self.assertEqual(entry.main(["layers", "--project", str(self.config)]), 0)
         self.assertEqual(provision.check(self.config), [])
         self.assertEqual(provision.import_all(self.config, self.data)[0][1], "ok")
         # Druhy priklad v dokumentu je mapa pro lint presne tak, jak ji z prvniho prikladu vygeneruje prikaz layers.
@@ -243,7 +246,7 @@ class LayersTest(ProvisionCase):
         self.write_design("core", [{"id": "store", "layer": "core"}])
         provision.write_layers(self.config)
         steps = {name: (state, detail) for name, state, detail in
-                 provision.import_all(self.config, self.data, library=HERE.parent.parent)}
+                 provision.import_all(self.config, self.data, library=LIBRARY)}
         self.assertEqual(steps["architektura z kodu"][0], "vynechano", steps)
         self.assertIn("zadny zdrojovy soubor", steps["architektura z kodu"][1])
         self.assertEqual(architecture.source_files(self.data, "code"), [])
@@ -257,7 +260,7 @@ class LayersTest(ProvisionCase):
         for fragment in ("'lint_extra.tests' musi byt seznam", "'lint_extra' musi byt objekt",
                          "komponenta 'store' v 'lint_extra' je modul navrhu"):
             self.assertIn(fragment, problems)
-        self.assertEqual(provision.main(["layers", "--project", str(self.config)]), 1)
+        self.assertEqual(entry.main(["layers", "--project", str(self.config)]), 1)
         self.assertEqual((self.repo / "docs" / "layers.json").read_text(encoding="utf-8"), "{}\n")
         # Stejna komponenta ve dvou souborech.
         self.write_design("core", [], lint_extra={"tests": []})
@@ -269,7 +272,7 @@ class LayersTest(ProvisionCase):
         problems = provision.check(self.config)
         self.assertEqual(len(problems), 1, problems)
         self.assertNotIn("layers.json", problems[0])
-        self.assertEqual(provision.main(["layers", "--project", str(self.config)]), 1)
+        self.assertEqual(entry.main(["layers", "--project", str(self.config)]), 1)
 
 
 class ServerOverSkeletonTest(ProvisionCase):
@@ -377,9 +380,9 @@ class GeneratorActorTest(ProvisionCase):
         before = os.environ.get("ITHACA_ORCH_ACTOR")
         os.environ["ITHACA_ORCH_ACTOR"] = "agent-core"
         try:
-            self.assertEqual(provision.main(["import", "--project", str(self.config), "--data-dir", str(self.data)]), 0)
-            self.assertEqual(provision.main(["junit", "--project", str(self.config), "--run", "beh", "--section", "core",
-                                             str(report)]), 0)
+            with mock.patch.dict(os.environ, {"ORCH_DATA_DIR": str(self.data)}):
+                self.assertEqual(entry.main(["--project", str(self.config), "import"]), 0)
+            self.assertEqual(entry.main(["--project", str(self.config), "junit", "beh", "core", str(report)]), 0)
         finally:
             if before is None:
                 del os.environ["ITHACA_ORCH_ACTOR"]
@@ -391,7 +394,7 @@ class GeneratorActorTest(ProvisionCase):
         self.assertEqual(self.get("/api/test-results")[0]["author"], "generator")
         # Totez pres obalovy skript projektu: agent spusti run.sh junit a zapis presto patri generatoru.
         if shutil.which("bash"):
-            env = dict(os.environ, ITHACA_LIB=str(HERE.parent.parent), ITHACA_ORCH_ACTOR="agent-core", ORCH_DATA_DIR=str(self.data))
+            env = dict(os.environ, ITHACA_LIB=str(LIBRARY), ITHACA_ORCH_ACTOR="agent-core", ORCH_DATA_DIR=str(self.data))
             done = subprocess.run(["bash", str(self.repo / "project-web" / "run.sh"), "junit", "beh 2", "core", str(report)],
                                   capture_output=True, text=True, env=env)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -446,7 +449,7 @@ class JunitTest(ProvisionCase):
         self.init()
         self.start()
         empty = self.xml("prazdne.xml", '<testsuite name="nic" tests="0"/>')
-        code = provision.main(["junit", "--project", str(self.config), "--run", "beh", "--section", "core", str(empty)])
+        code = entry.main(["junit", "--project", str(self.config), "beh", "core", str(empty)])
         self.assertEqual(code, 1)
         row = self.get("/api/test-results")[0]
         self.assertEqual(row["status"], "fail")
@@ -489,13 +492,16 @@ class BackupDoctorTest(ProvisionCase):
         self.assertEqual(rows["python"], (True, True))
         self.assertEqual(rows["git"][1], True)
         self.assertEqual(rows["dot"][1], False)
+        # Obsazeny port zjistuje spoustec sam (socket); zadny vnejsi nastroj k tomu neni potreba.
+        self.assertNotIn("lsof", rows)
+        self.assertEqual({tool for tool, (_found, required) in rows.items() if required}, {"python", "git"})
 
     def test_command_line_returns_error_code_on_problem(self):
-        self.assertEqual(provision.main(["init", "--target", str(self.repo), "--title", "Ukázka", "--port", "18000"]), 0)
-        self.assertEqual(provision.main(["check", "--project", str(self.config)]), 0)
+        self.assertEqual(entry.main(["init", "--target", str(self.repo), "--title", "Ukázka", "--port", "18000"]), 0)
+        self.assertEqual(entry.main(["check", "--project", str(self.config)]), 0)
         (self.repo / "docs" / "wip.md").unlink()
-        self.assertEqual(provision.main(["check", "--project", str(self.config)]), 1)
-        self.assertEqual(provision.main(["init", "--target", str(self.repo / "neni"), "--title", "x", "--port", "18000"]), 1)
+        self.assertEqual(entry.main(["check", "--project", str(self.config)]), 1)
+        self.assertEqual(entry.main(["init", "--target", str(self.repo / "neni"), "--title", "x", "--port", "18000"]), 1)
 
 
 class ClientConfigTest(ProvisionCase):
@@ -603,16 +609,29 @@ class WrapperWorktreeTest(ProvisionCase):
         main, other = self.help_lines(self.repo), self.help_lines(linked)
         self.assertEqual(main["data"], str(self.repo / "project-web" / ".data"))
         self.assertEqual(other["data"], main["data"])
-        self.assertEqual(main["knihovna"], str(HERE.parent.parent))
+        self.assertEqual(main["knihovna"], str(LIBRARY))
         # Datova slozka je v .gitignore slozky portalu.
         ignored = (self.repo / "project-web" / ".gitignore").read_text(encoding="utf-8")
         self.assertIn(".data/", ignored)
         self.assertIn(".ithaca-lib", ignored)
         self.assertFalse((linked / "project-web" / ".ithaca-lib").exists())  # worktree ho nema, cte hlavni checkout
+        # Obal jen predava prikazy vstupnimu bodu: napoveda je jeho (i bez prikazu), status z worktree
+        # ukazuje tutez datovou slozku a konfiguraci sveho checkoutu.
+        env = {key: value for key, value in os.environ.items() if key not in ("ORCH_DATA_DIR", "ITHACA_ORCH_CONFIG", "ITHACA_LIB")}
+        for arguments in (["help"], []):
+            done = subprocess.run(["bash", str(linked / "project-web" / "run.sh"), *arguments], capture_output=True, text=True, env=env)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            for command in entry.COMMANDS:
+                self.assertRegex(done.stdout, r"(?m)^  %s +\S" % command)
+        for checkout in (self.repo, linked):
+            done = subprocess.run(["bash", str(checkout / "project-web" / "run.sh"), "status"], capture_output=True, text=True, env=env)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("data: " + main["data"], done.stdout)
+            self.assertIn(f"projekt: {checkout / 'project-web' / 'project.json'}", done.stdout)
 
     def test_check_and_doctor_run_through_wrapper(self):
         self.init()
-        env = dict(os.environ, ITHACA_LIB=str(HERE.parent.parent))
+        env = dict(os.environ, ITHACA_LIB=str(LIBRARY))
         done = subprocess.run(["bash", str(self.repo / "project-web" / "run.sh"), "check"], capture_output=True, text=True, env=env)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("kontrola kostry: OK", done.stdout)
@@ -665,7 +684,7 @@ class WrapperWorktreeTest(ProvisionCase):
         subprocess.run(["bash", run, "layers"], capture_output=True, text=True, env=env, check=True)
         # Architektura z kodu: jen komponenty projektu (ne skript portalu ani deps), nacte ji server bez chyb.
         steps = {name: (state, detail) for name, state, detail in
-                 provision.import_all(self.config, self.data, library=HERE.parent.parent)}
+                 provision.import_all(self.config, self.data, library=LIBRARY)}
         self.assertEqual(steps["architektura z kodu"][0], "ok", steps)
         code, errors = architecture.merge_files(architecture.source_files(self.data, "code"), [])
         self.assertEqual(errors, [])

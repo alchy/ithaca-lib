@@ -381,7 +381,11 @@ async function renderDocs() {
   const data = await api("GET", "docs");
   const content = $("content");
   content.replaceChildren();
-  content.append(el("pre", "docs", data.markdown || "Dokumentace chybí (docs/orchestrator-api.md)."));
+  // Prirucka ma dva dokumenty (REST API a webGUI); starsi server vraci jen "markdown".
+  const documents = (data.documents && data.documents.length) ? data.documents : [{ markdown: data.markdown }];
+  for (const item of documents) {
+    content.append(el("pre", "docs", item.markdown || "Dokumentace chybí (orchestrator/docs/api.md, web.md)."));
+  }
 }
 
 // --- Streamy: pracovni proudy ve sloupcich podle useku --------------------
@@ -510,7 +514,7 @@ async function renderCodemap() {
   content.replaceChildren();
   codemap.list = await api("GET", "codemaps");
   if (!codemap.list.length) {
-    content.append(el("div", "empty", "Žádná mapa kódu. Vygeneruj ji: python3 tools/codemap.py --root <repozitář>"));
+    content.append(el("div", "empty", "Žádná mapa kódu. Vygeneruj ji: python3 orchestrator/codemap.py --root <repozitář>"));
     return;
   }
   const bar = el("div", "codemap-bar");

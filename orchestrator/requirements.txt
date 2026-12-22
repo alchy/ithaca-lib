@@ -1,2 +1,0 @@
-# Orchestrator pouziva jen standardni knihovnu Pythonu (http.server, sqlite3).
-# Pripadne balicky pridavej sem; orchestrator-run.sh je nainstaluje do .venv.

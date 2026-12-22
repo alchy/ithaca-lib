@@ -2,7 +2,7 @@
 
 Soubory lezi v <data-dir>/architecture/<zdroj>/<jmeno>.json (a pro zpetnou kompatibilitu
 <data-dir>/architecture/<zdroj>.json); zdroj "design" = navrh architektury, "code" = stejny tvar
-vygenerovany z kodu (tools/codemap.py --emit-architecture). Obe verze lze porovnat.
+vygenerovany z kodu (codemap.py --emit-architecture). Obe verze lze porovnat.
 Soubory jednoho zdroje se sloucí. Je-li jmeno souboru usek projektu, patri vsechny jeho moduly a
 adresare do tohoto useku: chybejici "section" se doplni, cizi usek je chyba (agent meni jen svuj usek).
 

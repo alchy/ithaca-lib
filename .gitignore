@@ -5,7 +5,8 @@ run_orchestrator.sh
 # Stary zdrojovy kod k migraci (jen ke cteni, nikdy do Gitu)
 2refactor/
 
-# Python
+# Python: .venv je prostredi pro testy knihovny v Pythonu (python/requirements.txt); orchestrator zadne nema.
+# __pycache__ je i cache nastroje orchestrator/.
 .venv/
 __pycache__/
 *.pyc
@@ -22,7 +23,10 @@ CMakeUserPresets.json
 logs/
 *.log
 
-# Runtime data orchestratoru (posty, pripominky, backlog, deniky jsou v databazi)
+# Data portalu (orchestrator): vychozi datova slozka vedle project.json; databaze, pid, log.
+.orchestrator/
+# Starsi datova slozka v koreni knihovny: nastroj ji uz nepouziva, ale na disku v hlavnim checkoutu
+# zustava (predavaci zpravy, na ktere odkazuje HANDOVER.md), proto je dal ignorovana.
 orchestrator_data/
 *.db
 *.sqlite*

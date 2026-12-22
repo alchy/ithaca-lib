@@ -69,7 +69,7 @@ Co jsem z připomínek **nepřijal**:
 
 ### 0.2 Zásady
 
-1. **Jeden směr závislostí.** Vrstva smí vkládat jen vrstvy pod sebou podle tabulky v kap. 1.3. Hlídá to lint `tools/codemap.py` nad `docs/layers.json` (kap. 1.4).
+1. **Jeden směr závislostí.** Vrstva smí vkládat jen vrstvy pod sebou podle tabulky v kap. 1.3. Hlídá to lint `orchestrator/codemap.py` nad `docs/layers.json` (kap. 1.4).
 2. **Kontrakt odděleně od implementace.** Vše, co potřebuje modul nebo stránka aplikace k překladu
    (plátno, widgety, hooky, porty), jsou čisté hlavičky bez třetích stran. Okno, zvuková karta a
    podprocesy jsou implementace, které linkuje až spustitelný program.
@@ -119,8 +119,9 @@ ithaca-lib/
   examples/                      hello-cli, hello-gui, hello-viewport, hello-audio, hello-process
   3rd-party/                     cizi kod beze zmen (jen cteni)
   docs/                          README.md (rozcestnik), architecture.md, layers.json, api/<vrstva>.md, protocols/, guides/, code-map/
-  tools/                         codemap.py (lint hlavicek a vrstev + mapa kodu; pise koordinator), check-docs.cmake
-  orchestrator/ ...              orchestrator (mimo knihovnu, nelinkuje se)
+  tools/                         doc_examples.py (kontrola prikladu v dokumentaci), ap/ (referencni generator formatu), check-docs.cmake
+  orchestrator/ ...              orchestrator: samostatny nastroj (mimo knihovnu, nelinkuje se); projektovy portal
+                                 a codemap.py (lint hlavicek a vrstev + mapa kodu; pise koordinator)
 ```
 
 Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkládací cestě aplikací.
@@ -220,7 +221,7 @@ z `hooks` (`JobInfo`, `LockInfo`), seznam portů dodá hook vrstva aplikace; `ta
 
 ### 1.4 Komponenty, `docs/layers.json` a hlídání vrstev
 
-Vrstvy hlídá **společný nástroj** `tools/codemap.py --lint --layers docs/layers.json` (popis v
+Vrstvy hlídá **společný nástroj** `orchestrator/codemap.py --lint --layers docs/layers.json` (popis v
 `docs/guides/file-header.md`), spouštěný z CTestu jako `test_layers`. Vlastní `check-layers.cmake` knihovna
 nemá. Každý zdrojový soubor knihovny proto začíná hlavičkou:
 
@@ -346,8 +347,7 @@ docs/
   api/<vrstva>.md      jedna stranka na cil CMake
   protocols/           formaty na drate a na disku, kazdy s cislem verze
   guides/              postupy (novy widget, nova sluzba, pripojeni knihovny, golden testy)
-  code-map/            mapa kodu generovana nastrojem tools/codemap.py (Mermaid; pise koordinator)
-  orchestrator-api.md  REST API orchestratoru (uz existuje)
+  code-map/            mapa kodu generovana nastrojem orchestrator/codemap.py (Mermaid; pise koordinator)
 ```
 
 **Hlavičky jsou referenční pravda.** Nad každou veřejnou funkcí je krátký komentář (česky bez diakritiky):
@@ -394,7 +394,7 @@ běh bez obsluhy). `docs/guides/`: `connect-library.md`, `new-widget.md`, `new-s
 | `test_docs_examples` | příklad stránky je skutečný soubor `tests/docs/example_<vrstva>.cpp` (přeloží se a spustí jako test); blok kódu ve stránce se musí shodovat se souborem mezi značkami, jinak test selže |
 | `test_docs_comments` | nad každou veřejnou deklarací funkce v hlavičce je komentář a obsahuje značku vlákna (jednoduchá kontrola skriptem, ne úplný rozbor C++) |
 | `test_docs_protocols` | číslo verze protokolu ve stránce `docs/protocols/*.md` se shoduje s konstantou v kódu (např. `kJobEventsProtocol`) |
-| `test_docs_codemap` | `tools/codemap.py --check`: mapa v `docs/code-map/` odpovídá aktuálním souborům (jinak „spusť generátor“) |
+| `test_docs_codemap` | `orchestrator/codemap.py --check`: mapa v `docs/code-map/` odpovídá aktuálním souborům (jinak „spusť generátor“) |
 | `test_layers`, `test_public_headers`, `test_headers` | hlavičky souborů (`@component`, `@purpose`, `@depends`), vrstvy podle `docs/layers.json`, cizí kód jen v adaptérech, samostatnost hlaviček (kap. 1.4) |
 
 Stránka vrstvy vzniká **ve stejném milníku jako vrstva** (ne na konci) a je podmínkou „hotovo“. Orchestrátor

@@ -3,7 +3,8 @@
 Jen standardni knihovna Pythonu (http.server + sqlite3), zadny Node build.
 Server sam nic nespousti - agenty ridi koordinator; tady se jen cte a zapisuje.
 
-Spusteni (bezne pres ../orchestrator-run.sh --project, v projektu pres project-web/run.sh):
+Spusteni: orchestrator.py --project cesta/project.json start | serve (v projektu project-web/run.sh).
+Tento soubor spousti spoustec (launcher.py) jako proces serveru:
     python3 orchestrator/server.py --project cesta/project.json --data-dir cesta/data [--port N]
 Bez projektove konfigurace (project.json) server nebezi.
 
@@ -43,8 +44,11 @@ import workplace  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
-API_DOC = HERE.parent / "docs" / "orchestrator-api.md"
-MERMAID_JS = HERE.parent / "3rd-party" / "mermaid" / "mermaid.min.js"
+# Prirucka portalu: reference REST API a popis webGUI; obe jsou v zalozce Dokumentace pod korenem "orchestrator".
+DOCS_DIR = HERE / "docs"
+API_DOC = DOCS_DIR / "api.md"
+PORTAL_DOCS = (API_DOC, DOCS_DIR / "web.md")
+MERMAID_JS = STATIC_DIR / "vendor" / "mermaid" / "mermaid.min.js"
 MAX_BODY = 2 * 1024 * 1024  # 2 MB staci na text; chrani pred omylem poslanym souborem
 MAX_PREVIEW = 64 * 1024 * 1024  # nejvetsi obrazek nahledu
 IMAGE_TYPES = {
@@ -386,8 +390,11 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             )
             self.send_json(200, rows)
         elif name == "docs" and method == "GET":
-            text = API_DOC.read_text(encoding="utf-8") if API_DOC.exists() else ""
-            self.send_json(200, {"markdown": text})
+            # "markdown" = reference API (jako driv); "documents" = cela prirucka (API a webGUI).
+            documents = [{"path": path.name, "title": markdown_title(path), "markdown": path.read_text(encoding="utf-8")}
+                         for path in PORTAL_DOCS if path.is_file()]
+            text = next((item["markdown"] for item in documents if item["path"] == API_DOC.name), "")
+            self.send_json(200, {"markdown": text, "documents": documents})
         elif name == "meta" and method == "GET":
             # Popis zdroju pro GUI a klienty: pole, vyctove hodnoty, menitelna pole a pole jen pro zalozeni.
             meta = {
@@ -512,10 +519,12 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 title = html_title(target) if kind == "html" else markdown_title(target)
                 listing.append({"root": root_name, "path": relative, "title": title, "kind": kind})
                 files[(root_name, relative)] = (root, target)
-        # Popis API orchestratoru patri k dokumentaci kazdeho projektu.
-        if API_DOC.is_file() and "orchestrator" not in self.project["document_roots"]:
-            listing.append({"root": "orchestrator", "path": API_DOC.name, "title": markdown_title(API_DOC), "kind": "markdown"})
-            files[("orchestrator", API_DOC.name)] = (API_DOC, API_DOC)
+        # Prirucka portalu (API a webGUI) patri k dokumentaci kazdeho projektu.
+        if "orchestrator" not in self.project["document_roots"]:
+            for path in PORTAL_DOCS:
+                if path.is_file():
+                    listing.append({"root": "orchestrator", "path": path.name, "title": markdown_title(path), "kind": "markdown"})
+                    files[("orchestrator", path.name)] = (path, path)
         return listing, files
 
     def route_documents(self, rest, query):
@@ -1185,12 +1194,12 @@ def make_server(data_dir, port, project_config):
     return ThreadingHTTPServer(("127.0.0.1", port), handler), db_path
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Projektovy portal (orchestrator)")
     parser.add_argument("--project", required=True, help="projektova konfigurace project.json")
     parser.add_argument("--data-dir", required=True, help="datova slozka (databaze, nahledy, plachty)")
     parser.add_argument("--port", type=int, default=None, help="vychozi je 'port' z project.json")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     try:
         project_config = project.load_project(args.project)

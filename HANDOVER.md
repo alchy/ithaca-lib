@@ -26,8 +26,9 @@ místy překonané – při rozporu platí oddíl 9.
   nezastavovat služby na portech 7288 a 8775. V repozitáři editoru pracovat ve worktree, stage jen
   jmenované soubory.
 - Identifikátory anglicky; komentáře v kódu česky bez diakritiky; dokumentace česky s diakritikou;
-  hlavička souboru `@component`, `@purpose`, `@depends`; lint `python3 tools/codemap.py --root . --lint`.
-- Orchestrátor: `./orchestrator-run.sh start|status|test`; klient `python3 orchestrator/client.py post …`.
+  hlavička souboru `@component`, `@purpose`, `@depends`; lint `python3 orchestrator/codemap.py --root . --lint`.
+- Orchestrátor: `python3 orchestrator/orchestrator.py --project <project.json> start|status` (testy nástroje
+  `python3 orchestrator/orchestrator.py test`); klient `… --project <project.json> client post …`.
   Pozor: `api-items` nemá pole `stream`; `journal.status` přijímá `done`, `blocked` (ne `paused`);
   u `previews` dávat absolutní cestu a `stream`.
 
@@ -131,7 +132,7 @@ buildu a testů.
 
 ## 6. Jak navázat
 
-1. `./orchestrator-run.sh status` (případně `start`); přečíst poslední záznamy deníku (proud 20 = avatar,
+1. `python3 orchestrator/orchestrator.py --project <project.json> status` (případně `start`); přečíst poslední záznamy deníku (proud 20 = avatar,
    10 = legacy) a rozhodnutí M17–M25.
 2. Zkontrolovat větve `mouth`, `canvas`, `deform2`: `git log --oneline -5`, `git status --short`, pustit testy
    (příkazy v doplňku níže), prohlédnout náhledy, teprve pak slučovat.
@@ -271,7 +272,7 @@ založí si přesně uvedenou větev a worktree a nesahá na nic mimo sloupec �
   tam, kde je to v tabulce). GPU nepoužívat.
 - Náhledy jen na disk do `out/…` ve vlastním worktree; do galerie orchestrátoru nic.
 - Identifikátory anglicky; komentáře česky bez diakritiky; dokumentace česky s diakritikou; hlavička souboru
-  `@component`, `@purpose`, `@depends`; lint `python3 ~/Projects/ithaca-lib/tools/codemap.py --root . --lint` = 0 chyb.
+  `@component`, `@purpose`, `@depends`; lint `python3 ~/Projects/ithaca-lib/orchestrator/codemap.py --root . --lint` = 0 chyb.
 - Chyby ve vlastním rozsahu opravit rovnou; chyby mimo rozsah jen popsat ve zprávě.
 - Na konci zapsat zprávu (česky, do 300 slov) do `~/Projects/ithaca-lib/orchestrator_data/handover/<jméno úkolu>.md`:
   větev a commity, co je hotové a ověřené (skutečné počty testů), co je rozdělané, příkazy ke spuštění, cesty
@@ -308,7 +309,7 @@ Repozitář avatar editoru = `~/Projects/ithaca-avatar-editor-wlib` (zkráceně 
 | `deform-tools` | `deform2` → `deform-tools` | `E/.worktrees/deform-tools` | `modules/deform/tests/**`, `modules/deform/cli/**`, v `core/contact.py` JEN přidání výstupních polí (posun vrcholů proti řízenému tvaru `delta`, příznak `had_contact`), `docs/api/deform.md` | měnit výpočet odezvy, detekci, pojistku, parametry kontaktu | test souměrnosti (zrcadlený vstup → zrcadlený výstup do 0,01 mm; podklady `/private/tmp/claude-501/s/225955776011/scratchpad/symrun.py`, může chybět); výstup `delta` + `had_contact` s testem; měření chyby lineární interpolace pro řízený pohyb 0–9 mm po 0,5 mm (tabulka + graf v `out/deform/`); obnovené náhledy 5 mm; 47 původních testů dál prochází |
 | `canvas-mask` | `canvas` → `canvas-mask` | `E/.worktrees/canvas-mask` | `modules/texture/**`, `modules/canvas/**` (jen úkoly vpravo), `docs/modules/texture.md`, `canvas.md` | dočasný adaptér spouštět proti cizím složkám v bance; měnit rozbalení ostrova obličeje | maska vlasů a pozadí pro uši a krk (bez nových modelů; barva + obrys hlavy), časový rozestup ve výběru snímků, `polygon_uv` do přílohy (hlavička < 64 kB), test adaptéru, míra `holdout_lab_error`; nové rendery 113 a 011 ze tří úhlů v `out/texture/` před/po; testy a lint prochází. Pozn.: textura se promítá na STARÝ fit hlavy – tvar lebky neřešit |
 | `mouth-runs` | `mouth` → `mouth-runs` | `E/.worktrees/mouth-runs` | `modules/mouth/cli/**` (nový podpříkaz pro video, zprávy), `docs/modules/mouth-image-fit.md`, výstupy v `out/` | `modules/mouth/core/**` a `io/**` (logika fitu, póza, formáty) | běh `image-fit` na úsecích 4800–6600 a 12450–12840 a na celém klipu (`--write`) se stavem kódu z `mouth`; tabulky 3a × 3c do dokumentace; podpříkaz pro video křivek přes obraz; kontaktní list 16 snímků vyloučených dráhou; počet zlomů po fitu (ve 3a 147). Jen měřit a hlásit, nic neladit |
-| `docs-editor` | `main` → `docs-editor` | `E/.worktrees/docs-editor` | `README.md`, `docs/modules/README.md`, `docs/README.md`, mapa kódu `docs/code-map/**` | `docs/protocols/**`, kód modulů | README repozitáře s přehledem modulů (`extract`, `deform`, na větvích `mouth`, `canvas`), příkazy pro testy každého modulu ověřené spuštěním, vygenerovaná mapa kódu (`tools/codemap.py`), lint 0 |
+| `docs-editor` | `main` → `docs-editor` | `E/.worktrees/docs-editor` | `README.md`, `docs/modules/README.md`, `docs/README.md`, mapa kódu `docs/code-map/**` | `docs/protocols/**`, kód modulů | README repozitáře s přehledem modulů (`extract`, `deform`, na větvích `mouth`, `canvas`), příkazy pro testy každého modulu ověřené spuštěním, vygenerovaná mapa kódu (`orchestrator/codemap.py` z ithaca-lib), lint 0 |
 | `legacy-l4` – JEN když uživatel výslovně uvolní prioritu legacy | `main` → `l4` v `~/Projects/ithaca-legacy-wlib` | `~/Projects/ithaca-legacy-wlib/.worktrees/l4` | `docs/**`, `tests/**`, `tools/**`, nové `*.ps1` | enginy (`plugins/**`, `host/**`, `sdk/**`, `effects/**`) kromě testů | soupis vrstev starých vlastních formátů (soubor, co čte, kdo volá, návrh odstranění) v `docs/`; dohledaná čtečka E-MU a ověření, že `test_sampler_emu_e5b0` ji kryje; referenční fráze sampleru, ve které znějí všechny noty (nový test vedle stávajícího, stávající otisk neměnit); `.ps1` protějšky wrapperů (neověřené, označit); build `ITHACA_JOBS=2 ./ithaca-legacy-run.sh clean`, 73 testů dál prochází |
 
 Souběh: nejvýš tolik agentů, aby součet vláken všech běžících prací nepřekročil 7 (běžící `lib-m8` má 2,

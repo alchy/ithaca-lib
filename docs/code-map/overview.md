@@ -82,10 +82,10 @@ flowchart LR
     n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c75
     n_net["<b>net</b><br/>8 souboru"]:::c76
     n_net_tests["<b>net-tests</b><br/>5 souboru"]:::c77
-    n_orchestrator["<b>orchestrator</b><br/>29 souboru"]:::c78
+    n_orchestrator["<b>orchestrator</b><br/>32 souboru"]:::c78
     n_orchestrator_gui["<b>orchestrator/gui</b><br/>2 souboru"]:::c79
     n_orchestrator_gui3d["<b>orchestrator/gui3d</b><br/>1 souboru"]:::c80
-    n_orchestrator_tests["<b>orchestrator/tests</b><br/>8 souboru"]:::c81
+    n_orchestrator_tests["<b>orchestrator/tests</b><br/>11 souboru"]:::c81
     n_process["<b>process</b><br/>16 souboru"]:::c82
     n_process_tests["<b>process-tests</b><br/>10 souboru"]:::c83
     n_render["<b>render</b><br/>8 souboru"]:::c84
@@ -96,8 +96,8 @@ flowchart LR
     n_testkit["<b>testkit</b><br/>8 souboru"]:::c89
     n_testkit_tests["<b>testkit-tests</b><br/>5 souboru"]:::c90
     n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c91
-    n_tools["<b>tools</b><br/>12 souboru"]:::c92
-    n_tools_tests["<b>tools/tests</b><br/>3 souboru"]:::c93
+    n_tools["<b>tools</b><br/>11 souboru"]:::c92
+    n_tools_tests["<b>tools/tests</b><br/>2 souboru"]:::c93
     n_util["<b>util</b><br/>21 souboru"]:::c94
     n_util_tests["<b>util-tests</b><br/>9 souboru"]:::c95
     n_view["<b>view</b><br/>15 souboru"]:::c96
@@ -108,7 +108,7 @@ flowchart LR
     n_view3d_core_tests["<b>view3d_core-tests</b><br/>5 souboru"]:::c101
     n_workflow["<b>workflow</b><br/>10 souboru"]:::c102
     n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c103
-    n_wrappers["<b>wrappers</b><br/>3 souboru"]:::c104
+    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c104
     n_ap_python_tests -->|27| n_ap_python
     n_ap_python_tests -->|2| n_ap_transport_tests
     n_ap_tests -->|1| n_ap_codec
@@ -348,7 +348,7 @@ flowchart LR
     n_net -->|7| n_core
     n_net_tests -->|3| n_core
     n_net_tests -->|5| n_net
-    n_orchestrator_tests -->|29| n_orchestrator
+    n_orchestrator_tests -->|33| n_orchestrator
     n_process -->|5| n_core
     n_process -->|4| n_log
     n_process -->|2| n_tasks
@@ -385,7 +385,7 @@ flowchart LR
     n_testkit_tests -->|1| n_render_api
     n_testkit_tests -->|7| n_testkit
     n_testkit_tests -->|3| n_view
-    n_tools_tests -->|2| n_tools
+    n_tools_tests -->|1| n_tools
     n_util -->|2| n_core
     n_util_tests -->|1| n_core
     n_util_tests -->|16| n_util
@@ -420,8 +420,6 @@ flowchart LR
     n_workflow_tests -->|5| n_tasks
     n_workflow_tests -->|1| n_testkit
     n_workflow_tests -->|16| n_workflow
-    n_wrappers -->|1| n_orchestrator
-    n_wrappers -->|1| n_tools
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -610,10 +608,10 @@ flowchart LR
 | `midi_port-tests` | 3 | [midi_port-tests.md](midi_port-tests.md) |
 | `net` | 8 | [net.md](net.md) |
 | `net-tests` | 5 | [net-tests.md](net-tests.md) |
-| `orchestrator` | 29 | [orchestrator.md](orchestrator.md) |
+| `orchestrator` | 32 | [orchestrator.md](orchestrator.md) |
 | `orchestrator/gui` | 2 | [orchestrator-gui.md](orchestrator-gui.md) |
 | `orchestrator/gui3d` | 1 | [orchestrator-gui3d.md](orchestrator-gui3d.md) |
-| `orchestrator/tests` | 8 | [orchestrator-tests.md](orchestrator-tests.md) |
+| `orchestrator/tests` | 11 | [orchestrator-tests.md](orchestrator-tests.md) |
 | `process` | 16 | [process.md](process.md) |
 | `process-tests` | 10 | [process-tests.md](process-tests.md) |
 | `render` | 8 | [render.md](render.md) |
@@ -624,8 +622,8 @@ flowchart LR
 | `testkit` | 8 | [testkit.md](testkit.md) |
 | `testkit-tests` | 5 | [testkit-tests.md](testkit-tests.md) |
 | `third_party-tests` | 7 | [third_party-tests.md](third_party-tests.md) |
-| `tools` | 12 | [tools.md](tools.md) |
-| `tools/tests` | 3 | [tools-tests.md](tools-tests.md) |
+| `tools` | 11 | [tools.md](tools.md) |
+| `tools/tests` | 2 | [tools-tests.md](tools-tests.md) |
 | `util` | 21 | [util.md](util.md) |
 | `util-tests` | 9 | [util-tests.md](util-tests.md) |
 | `view` | 15 | [view.md](view.md) |
@@ -636,4 +634,4 @@ flowchart LR
 | `view3d_core-tests` | 5 | [view3d_core-tests.md](view3d_core-tests.md) |
 | `workflow` | 10 | [workflow.md](workflow.md) |
 | `workflow-tests` | 8 | [workflow-tests.md](workflow-tests.md) |
-| `wrappers` | 3 | [wrappers.md](wrappers.md) |
+| `wrappers` | 2 | [wrappers.md](wrappers.md) |

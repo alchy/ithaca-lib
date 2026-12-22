@@ -8,16 +8,7 @@ flowchart LR
     subgraph n_sg_wrappers["wrappers"]
         n_ithaca_lib_run_ps1["<b>ithaca-lib-run.ps1</b>"]:::c104
         n_ithaca_lib_run_sh["<b>ithaca-lib-run.sh</b><br/>install_hint()<br/>fail()<br/>stamp()<br/>check_tools()<br/>configure_if_needed()<br/>cmd_build()<br/>cmd_test()<br/>cmd_clean()"]:::c104
-        n_orchestrator_run_sh["<b>orchestrator-run.sh</b><br/>fail()<br/>need_project()<br/>stamp()<br/>running_pid()<br/>port_owner()<br/>running_port()<br/>prepare_env()<br/>choose_port()<br/>… +6"]:::c104
     end
-    subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_server_py["server.py"]:::c78
-    end
-    subgraph n_sg_tools["tools"]
-        n_tools_codemap_py["codemap.py"]:::c92
-    end
-    n_orchestrator_run_sh --> n_orchestrator_server_py
-    n_orchestrator_run_sh --> n_tools_codemap_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -130,4 +121,3 @@ flowchart LR
 |---|---|---|---|---|
 | `ithaca-lib-run.ps1` | Spoustec knihovny ithaca-lib na Windows: prostredi MSVC, konfigurace, preklad, testy, logy. | – | – | – |
 | `ithaca-lib-run.sh` | Spoustec knihovny ithaca-lib: kontrola nastroju, konfigurace, preklad, testy, logy. | – | – | `install_hint()`, `fail()`, `stamp()`, `check_tools()`, `configure_if_needed()`, `cmd_build()`, `cmd_test()`, `cmd_clean()` |
-| `orchestrator-run.sh` | Spoustec orchestratoru: .venv, port, start/stop/test/clean, logy. | orchestrator, tools | – | `fail()`, `need_project()`, `stamp()`, `running_pid()`, `port_owner()`, `running_port()`, `prepare_env()`, `choose_port()`, `cmd_start()`, `cmd_run()`, `cmd_stop()`, `cmd_status()`, `cmd_test()`, `cmd_clean()` |

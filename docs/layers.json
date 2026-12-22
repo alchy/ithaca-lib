@@ -108,5 +108,5 @@
   "orchestrator/tests": ["orchestrator"],
   "tools":              [],
   "tools/tests":        ["tools"],
-  "wrappers":           ["orchestrator", "tools"]
+  "wrappers":           []
 }

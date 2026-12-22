@@ -60,7 +60,7 @@ add_subdirectory(cb11)
 # --- pomocne funkce CMake pro aplikace (registr, spustitelny program, kontrola verze) ----------
 add_subdirectory(cmake)
 
-# --- test_layers: hlavicky souboru a pravidla vrstev (tools/codemap.py) ------------------------
+# --- test_layers: hlavicky souboru a pravidla vrstev (orchestrator/codemap.py) ------------------------
 # Python z lokalniho .venv, kdyz existuje; jinak systemovy python3.
 if(WIN32)
     set(_venv_python "${ITHACA_LIB_SOURCE_DIR}/.venv/Scripts/python.exe")
@@ -75,12 +75,12 @@ else()
 endif()
 if(_lint_python)
     add_test(NAME test_layers
-        COMMAND "${_lint_python}" "${ITHACA_LIB_SOURCE_DIR}/tools/codemap.py"
+        COMMAND "${_lint_python}" "${ITHACA_LIB_SOURCE_DIR}/orchestrator/codemap.py"
                 --root "${ITHACA_LIB_SOURCE_DIR}" --lint --layers "${ITHACA_LIB_SOURCE_DIR}/docs/layers.json")
     set_tests_properties(test_layers PROPERTIES TIMEOUT 120)
     # Testy samotneho nastroje (poradi nezavisle na systemu, kontrola bez ohledu na konce radku).
     add_test(NAME test_codemap
-        COMMAND "${_lint_python}" "${ITHACA_LIB_SOURCE_DIR}/tools/tests/test_codemap.py")
+        COMMAND "${_lint_python}" "${ITHACA_LIB_SOURCE_DIR}/orchestrator/tests/test_codemap.py")
     set_tests_properties(test_codemap PROPERTIES TIMEOUT 120)
     # Priklady kodu v docs/api a docs/ap: ```cpp / ```c preklad -fsyntax-only, ```python syntaxe.
     # Jen prekladace s -fsyntax-only (Clang, GCC); MSVC ho nema.

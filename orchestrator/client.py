@@ -1,16 +1,17 @@
 """Klient orchestratoru pro prikazovou radku (jen standardni knihovna).
 
-Pouzivaji ho agenti i koordinator misto curl; v repozitari projektu se vola pres project-web/run.sh client:
-    python3 orchestrator/client.py summary
-    python3 orchestrator/client.py list backlog status=open section=core
-    python3 orchestrator/client.py post journal section=core status=done text="Pruzkum hotov" commit=0123abc
-    python3 orchestrator/client.py post api-items section=core kind=risk title="..." text=@soubor.md
-    python3 orchestrator/client.py patch backlog 3 status=handed_over commit=0123abc
-    python3 orchestrator/client.py get backlog 3
-    python3 orchestrator/client.py history backlog 3            # kdo, kdy a co na zaznamu zmenil
-    python3 orchestrator/client.py state [key value]
-    python3 orchestrator/client.py meta                          # zdroje, pole, povolene hodnoty, projekt
-    python3 orchestrator/client.py wait --since-id 12 --timeout 600   # ceka na zapis uzivatele z webGUI
+Pouzivaji ho agenti i koordinator misto curl. Vola se pres vstupni bod orchestrator.py, v repozitari
+projektu pres project-web/run.sh client:
+    python3 orchestrator/orchestrator.py --project <project.json> client summary
+    project-web/run.sh client list backlog status=open section=core
+    project-web/run.sh client post journal section=core status=done text="Pruzkum hotov" commit=0123abc
+    project-web/run.sh client post api-items section=core kind=risk title="..." text=@soubor.md
+    project-web/run.sh client patch backlog 3 status=handed_over commit=0123abc
+    project-web/run.sh client get backlog 3
+    project-web/run.sh client history backlog 3            # kdo, kdy a co na zaznamu zmenil
+    project-web/run.sh client state [key value]
+    project-web/run.sh client meta                          # zdroje, pole, povolene hodnoty, projekt
+    project-web/run.sh client wait --since-id 12 --timeout 600   # ceka na zapis uzivatele z webGUI
 
 Hodnota "@cesta" se nacte ze souboru (dlouhe texty).
 Adresa: ITHACA_ORCH_CONFIG=<cesta k project.json> (adresa http://127.0.0.1:<port z konfigurace>, nazev
@@ -161,8 +162,8 @@ def command_wait(url, args):
     sys.exit(2)
 
 
-def main():
-    args = sys.argv[1:]
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else list(argv)
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         sys.exit(0)

@@ -3,7 +3,7 @@
 Zahlavi ma vzdy rict, ke kteremu repozitari a slozce portal patri, aby si ho nikdo nespletl
 s portalem jineho projektu. Vedle toho ukazuje dalsi bezici aplikace projektu (napr. vyvojovy
 server): agent je zapise do stavu klicem "app:<jmeno>" s hodnotou port nebo adresa
-    python3 orchestrator/client.py state app:relay 8080
+    project-web/run.sh client state app:relay 8080
 a prazdnou hodnotou je zase odebere. U kazde aplikace se zkusi, zda na portu neco nasloucha.
 
 Git se nespousti; cte se slozka .git (stejne jako v checkmeta).

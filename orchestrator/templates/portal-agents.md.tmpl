@@ -114,9 +114,10 @@ C() { {{WEB_DIR}}/run.sh client "$@"; }
 
 ## 1. Co portál je
 
-- Portál je sdílená komponenta z ithaca-lib: složka `orchestrator/` (server, klient `client.py`, generátory,
-  webové rozhraní), spouštěč `orchestrator-run.sh` a příručka `docs/orchestrator-api.md`. Stejnou příručku
-  vrací každý běžící portál na `/api/docs` a v záložce Dokumentace.
+- Portál je sdílený nástroj z ithaca-lib: složka `orchestrator/` s jediným vstupním bodem `orchestrator.py`
+  (služba, klient, generátory, lint, webové rozhraní) a příručkou `orchestrator/docs/api.md` (REST API)
+  a `orchestrator/docs/web.md` (webové rozhraní). Stejnou příručku vrací každý běžící portál na `/api/docs`
+  a v záložce Dokumentace. V repozitáři projektu se vše volá skriptem `{{WEB_DIR}}/run.sh`.
 - Projekt si portál nastaví souborem `{{WEB_DIR}}/project.json`: název, úseky a jejich vlastníci, port, kořeny
   dokumentace, soubory pravidel, slovníčku, katalogu funkcí a obrazovek, mockupy, vlastní stránky.
 - Záhlaví portálu vždy ukazuje jméno repozitáře, pracovní složku, větev s commitem a porty dalších běžících
@@ -427,7 +428,7 @@ do zdroje si ho přečti, protože se mezi instalacemi portálu liší.
 
 ## 19. Zavedení portálu na novém projektu
 
-Kostru zakládá `orchestrator/provision.py init` z ithaca-lib (návod v `orchestrator/README.md` knihovny).
+Kostru zakládá `orchestrator/orchestrator.py init` z ithaca-lib (návod v `orchestrator/README.md` knihovny).
 Další postup od cílů ke kódu je v `bootstrap.md`.
 
 ## 20. Zvláštnosti konkrétní instalace (ověř a doplň)

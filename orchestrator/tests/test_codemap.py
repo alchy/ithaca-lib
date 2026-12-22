@@ -1,8 +1,8 @@
 """Testy generatoru mapy kodu a lintu hlavicek.
 
-@component tools/tests
+@component orchestrator/tests
 @purpose Testy generatoru mapy kodu a lintu hlavicek a zavislosti.
-@depends tools
+@depends orchestrator
 """
 
 import sys

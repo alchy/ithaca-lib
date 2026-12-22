@@ -53,8 +53,8 @@ je v kořenovém [`../README.md`](../README.md).
 | [guides/m3b-trial-port.md](guides/m3b-trial-port.md) | brána M3b: zkušební přepis stránky legacy a panelu editoru, kritéria zmrazení kontraktu |
 | [guides/cmake-helpers.md](guides/cmake-helpers.md) | funkce CMake pro aplikace: `ithaca_add_executable` (manifest UTF-8), `ithaca_lib_require`, `ithaca_generate_registry` |
 | [guides/file-header.md](guides/file-header.md) | povinná hlavička zdrojového souboru (`@component`, `@purpose`, `@depends`) a lint |
-| [code-map/](code-map/README.md) | mapa kódu generovaná nástrojem `tools/codemap.py` |
-| [orchestrator-api.md](orchestrator-api.md) | REST API orchestrátoru (není součástí knihovny) |
+| [code-map/](code-map/README.md) | mapa kódu generovaná nástrojem `orchestrator/codemap.py` |
+| [../orchestrator/README.md](../orchestrator/README.md) | orchestrátor: projektový portál pro vývoj s AI agenty (samostatný nástroj, není součástí knihovny); příručka [REST API](../orchestrator/docs/api.md) a [webového rozhraní](../orchestrator/docs/web.md) |
 | [`../3rd-party/VERSIONS.md`](../3rd-party/VERSIONS.md) | verze, původ a licence zkopírovaných cizích knihoven |
 
 Stránky jednotlivých vrstev (`api/<vrstva>.md`) vznikají vždy ve stejném milníku jako vrstva.
@@ -243,9 +243,9 @@ co který ověřuje, říká stránka komponenty v `api/`. Výběr:
 | `test_ap_local_ui_*` | místní webové rozhraní: rozbor HTTP a meze, pomalý klient, mez spojení, proud událostí, ochrana (token, Origin) nad vlastní službou, výjimka služby, spouštěč prohlížeče |
 | `test_ap_c_api` | ploché C API proti sdílené knihovně `ap`: hlavička v čistém C, chyby místo výjimek, NULL, paměť, viz [api/ap_c.md](api/ap_c.md) |
 | `test_ap_python` | balíček Pythonu `ithaca.ap` (potřebuje `cffi`, jinak se přeskočí): toky registrace, přidání zařízení a spojení přes API Pythonu proti vektorům, shoda seznamu funkcí C API a Pythonu, události logu, viz [api/ap_python.md](api/ap_python.md) |
-| `test_codemap` | generátor mapy kódu a lint (`tools/tests/test_codemap.py`): stejné pořadí a oddělovače cest na všech systémech, kontrola `--check` nezávislá na koncích řádků a jménu složky |
+| `test_codemap` | generátor mapy kódu a lint (`orchestrator/tests/test_codemap.py`): stejné pořadí a oddělovače cest na všech systémech, kontrola `--check` nezávislá na koncích řádků a jménu složky |
 | `test_ap_events_catalog_generated` | generovaný katalog událostí v knihovně odpovídá `log-events.json` (`tools/ap/generate_event_catalog.py --check`) |
-| `test_layers` | hlavičky souborů a pravidla vrstev (`tools/codemap.py --lint --layers docs/layers.json`) |
+| `test_layers` | hlavičky souborů a pravidla vrstev (`orchestrator/codemap.py --lint --layers docs/layers.json`) |
 | `test_doc_examples` | příklady kódu v `docs/api` a `docs/ap` (`tools/doc_examples.py`, jen Clang/GCC): bloky ` ```cpp ` / ` ```c ` se přeloží `-fsyntax-only` proti `include/`, ` ```python ` projde rozborem syntaxe. Úryvek se zkusí jako celý soubor i jako tělo funkce. Deklarace, které úryvek předpokládá (dodává je aplikace), stojí v komentáři `<!-- doc-check … -->` těsně před blokem; výpis podpisů nebo kostru s `...` vyřadí `<!-- doc-check: skip - důvod -->`. `test_doc_examples_tool` testuje samotný nástroj |
 
 ## Jak knihovnu připojit z aplikace

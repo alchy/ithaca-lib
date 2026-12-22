@@ -1,4 +1,4 @@
-"""Testy projektove konfigurace: useky, nalezy, testy, dokumentace, plachty a spoustec.
+"""Testy projektove konfigurace: useky, nalezy, testy, dokumentace, plachty a proces serveru.
 
 @component orchestrator/tests
 @purpose Testy projektove konfigurace orchestratoru (project.json).
@@ -366,10 +366,33 @@ class ProjectTest(ServerCase):
         self.assertEqual(self.raw("/api/documents/docs/raw?path=index.md")[0], 404)
         self.assertEqual(self.raw("/api/documents/docs/raw?path=../outside.md")[0], 404)
 
-    def test_orchestrator_api_document_listed(self):
+    def test_orchestrator_manual_documents_listed(self):
+        """Prirucka portalu ma dva dokumenty (REST API a webGUI); koren "orchestrator" nabizi oba."""
         _status, listing = self.call("GET", "/api/documents")
-        self.assertIn(("orchestrator", "orchestrator-api.md"), {(d["root"], d["path"]) for d in listing})
-        self.assertEqual(self.call("GET", "/api/documents/orchestrator?path=orchestrator-api.md")[0], 200)
+        own = {d["path"]: d["title"] for d in listing if d["root"] == "orchestrator"}
+        self.assertEqual(sorted(own), ["api.md", "web.md"])
+        self.assertIn("REST API", own["api.md"])
+        self.assertIn("webové rozhraní", own["web.md"])
+        for name in own:
+            status, document = self.call("GET", f"/api/documents/orchestrator?path={name}")
+            self.assertEqual(status, 200)
+            self.assertTrue(document["markdown"].startswith("# Orchestrátor"))
+        self.assertEqual(self.call("GET", "/api/documents/orchestrator?path=../README.md")[0], 404)
+        status, docs = self.call("GET", "/api/docs")
+        self.assertEqual(status, 200)
+        self.assertEqual([item["path"] for item in docs["documents"]], ["api.md", "web.md"])
+        self.assertEqual(docs["markdown"], docs["documents"][0]["markdown"])
+        self.assertIn("## Zdroje", docs["markdown"])
+        self.assertIn("## Poznámky", docs["documents"][1]["markdown"])
+
+    def test_mermaid_is_served_from_the_tool_folder(self):
+        """Knihovna diagramu lezi u nastroje (static/vendor/mermaid), ne v 3rd-party knihovny."""
+        source = Path(server.MERMAID_JS)
+        self.assertEqual(source.parent, Path(server.STATIC_DIR) / "vendor" / "mermaid")
+        self.assertTrue((source.parent / "LICENSE").is_file())
+        status, headers, body = self.raw("/vendor/mermaid.min.js")
+        self.assertEqual((status, headers["Content-Type"]), (200, "application/javascript; charset=utf-8"))
+        self.assertEqual(len(body), source.stat().st_size)
 
     def test_architecture_per_section_files(self):
         folder = self.root / "data" / "architecture" / "design"
@@ -832,39 +855,8 @@ class GuiConfigTest(unittest.TestCase):
         self.assertEqual(mockups.mockup_csp(""), mockups.MOCKUP_CSP)
 
 
-class LauncherProjectTest(unittest.TestCase):
-    """orchestrator-run.sh: data, logy a pid z project.json; bez projektu sluzbu nespusti."""
-
-    def test_status_paths(self):
-        import subprocess
-        launcher = Path(__file__).resolve().parent.parent.parent / "orchestrator-run.sh"
-        with tempfile.TemporaryDirectory() as folder:
-            config = Path(folder) / "project.json"
-            config.write_text(json.dumps({"title": "T", "sections": ["main"], "default_section": "main", "port": 7995,
-                                          "data_dir": "web-data"}), encoding="utf-8")
-            result = subprocess.run(["bash", str(launcher), "--project", str(config), "status"], capture_output=True, text=True, timeout=30)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            data = str((Path(folder) / "web-data").resolve())
-            self.assertIn("data: " + data, result.stdout)
-            self.assertIn(data + "/logs/orchestrator-run.log", result.stdout)
-            env = dict(os.environ, ORCH_PROJECT=str(config))
-            result = subprocess.run(["bash", str(launcher), "status"], capture_output=True, text=True, timeout=30, env=env)
-            self.assertIn("data: " + data, result.stdout)
-            missing = subprocess.run(["bash", str(launcher), "--project", str(Path(folder) / "neni.json"), "status"],
-                                     capture_output=True, text=True, timeout=30)
-            self.assertNotEqual(missing.returncode, 0)
-        # Bez projektu sluzba nebezi: chyba rekne, co zadat; napoveda funguje i bez projektu.
-        env = {k: v for k, v in os.environ.items() if k not in ("ORCH_PROJECT", "ORCH_DATA_DIR")}
-        for command in ("status", "start", "run", "stop"):
-            result = subprocess.run(["bash", str(launcher), command], capture_output=True, text=True, timeout=30, env=env)
-            self.assertEqual(result.returncode, 1, command)
-            self.assertIn("--project", result.stderr)
-            self.assertNotIn("orchestrator_data", result.stdout + result.stderr)
-        result = subprocess.run(["bash", str(launcher), "help"], capture_output=True, text=True, timeout=30, env=env)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("--project <project.json>", result.stdout)
-        text = launcher.read_text(encoding="utf-8")
-        self.assertEqual([removed for removed in ("7277", "7278", "PORT_BACKUP", "orchestrator_data") if removed in text], [])
+class ServerCommandLineTest(unittest.TestCase):
+    """Proces serveru (pousti ho spoustec): bez projektu, datove slozky a portu se nespusti."""
 
     def test_server_command_line_needs_project_data_dir_and_port(self):
         import subprocess

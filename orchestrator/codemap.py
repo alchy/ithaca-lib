@@ -1,6 +1,6 @@
 """Generator mapy kodu: soubory, jejich funkce a vztahy mezi nimi jako diagramy Mermaid.
 
-@component tools
+@component orchestrator
 @purpose Generator mapy kodu (Mermaid) a lint hlavicek souboru a zavislosti.
 @depends -
 
@@ -11,9 +11,9 @@ Mapa se generuje z kodu, aby dokumentace nezastarala. Vystup (docs/code-map/):
     README.md          rozcestnik
 
 Pouziti:
-    python3 tools/codemap.py --root . --title "ithaca-lib"
-    python3 tools/codemap.py --root ~/Projects/ithaca-legacy-wlib --title "ithaca-legacy-wlib"
-    python3 tools/codemap.py --root . --check      # jen overi, ze ulozena mapa odpovida kodu (pro testy)
+    python3 orchestrator/codemap.py --root . --title "ithaca-lib"
+    python3 orchestrator/codemap.py --root ~/Projects/ithaca-legacy-wlib --title "ithaca-legacy-wlib"
+    python3 orchestrator/codemap.py --root . --check      # jen overi, ze ulozena mapa odpovida kodu (pro testy)
 
 Standardizovana hlavicka souboru (v uvodnim komentari, v libovolnem jazyce):
     @component gui                 komponenta, do ktere soubor patri
@@ -21,8 +21,8 @@ Standardizovana hlavicka souboru (v uvodnim komentari, v libovolnem jazyce):
     @depends   core, log           komponenty, ktere soubor smi pouzivat ("-" = zadne)
     @thread    gui                 nepovinne: z jakeho vlakna se kod vola (gui, audio, worker, any)
 
-    python3 tools/codemap.py --root . --lint       # kontrola hlavicek a zavislosti (pro testy)
-    python3 tools/codemap.py --root . --emit-architecture code.json [--layers layers.json]
+    python3 orchestrator/codemap.py --root . --lint       # kontrola hlavicek a zavislosti (pro testy)
+    python3 orchestrator/codemap.py --root . --emit-architecture code.json [--layers layers.json]
                                                    # architektura z kodu pro projektovy web (orchestrator)
 
 Lint hlasi chybu, kdyz hlavicka chybi, kdyz soubor pouziva komponentu, kterou nema v @depends,
@@ -43,7 +43,7 @@ from pathlib import Path
 
 CODE_SUFFIXES = {".h", ".hpp", ".c", ".cc", ".cpp", ".mm", ".m", ".py", ".js", ".sh", ".ps1"}
 DEFAULT_EXCLUDE = [
-    "3rd-party", "vendor", "2refactor", ".git", ".venv", "logs", "orchestrator_data", "node_modules",
+    "3rd-party", "vendor", "2refactor", ".git", ".venv", "logs", "node_modules",
     "__pycache__", "docs", "proposal-eye", "proposal-asset-models", ".claude",
 ]
 # Barvy komponent: (vypln, obrys). Stridaji se podle poradi komponent.
@@ -369,7 +369,7 @@ def generate(root, title, depth, exclude):
         outputs[filename] = render_component(title, name, components, files_by_component, parsed, edges, component)
         index.append({"name": slug(name), "title": name, "file": filename})
     outputs["index.json"] = json.dumps({"title": title, "maps": index}, ensure_ascii=False, indent=2) + "\n"
-    readme = [f"# Mapa kódu – {title}", "", "Generováno nástrojem `tools/codemap.py` z `ithaca-lib`; ručně neupravovat.", ""]
+    readme = [f"# Mapa kódu – {title}", "", "Generováno nástrojem `orchestrator/codemap.py` z `ithaca-lib`; ručně neupravovat.", ""]
     readme.append("Diagramy jsou v Mermaidu. Velké plátno s posunem a přiblížením nabízí orchestrátor (záložka Mapa kódu).")
     readme += ["", f"Souborů: {len(files)}, komponent: {len(components)}, vazeb: {len(edges)}.", ""]
     readme += [f"- [{item['title']}]({item['file']})" for item in index]
@@ -531,7 +531,7 @@ def emit_architecture(root, depth, exclude, layers):
         module["depends_on"] = [d for d in module["depends_on"] if d in known or d in layers or is_external(d)]
     ordered = sorted(modules.values(), key=lambda m: (m["layer"], m["id"]))
     layer_names = sorted({m["layer"] for m in ordered}, key=lambda name: (not name.startswith("L"), len(name), name))
-    return {"generated_by": "tools/codemap.py --emit-architecture", "layers": layer_names, "modules": ordered}
+    return {"generated_by": "orchestrator/codemap.py --emit-architecture", "layers": layer_names, "modules": ordered}
 
 
 def read_normalized(path):
@@ -557,7 +557,7 @@ def stale_outputs(out, outputs):
     return stale + extra
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Generator mapy kodu (Mermaid)")
     parser.add_argument("--root", default=".")
     parser.add_argument("--out", default=None, help="vystupni slozka (vychozi <root>/docs/code-map)")
@@ -569,7 +569,7 @@ def main():
     parser.add_argument("--layers", default=None, help="JSON: komponenta -> seznam povolenych zavislosti")
     parser.add_argument("--emit-architecture", default=None, metavar="SOUBOR",
                         help="zapsat architekturu z kodu (moduly, typy, verejne metody) jako JSON pro projektovy web")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     root = Path(args.root).expanduser().resolve()
     out = Path(args.out).expanduser().resolve() if args.out else root / "docs" / "code-map"
@@ -600,7 +600,7 @@ def main():
         stale = stale_outputs(out, outputs)
         if stale:
             print("Mapa kodu je zastarala:", ", ".join(stale))
-            print("Oprava: python3 tools/codemap.py --root", root)
+            print("Oprava: python3 orchestrator/codemap.py --root", root)
             sys.exit(1)
         print("Mapa kodu odpovida kodu.")
         return

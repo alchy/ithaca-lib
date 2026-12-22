@@ -1,21 +1,12 @@
 #!/usr/bin/env bash
 # @component project-web
-# @purpose Ovladani portalu projektu: sluzba, klient, import navrhu a kontrola kostry.
+# @purpose Ovladani portalu projektu: najde knihovnu a preda prikaz vstupnimu bodu orchestratoru.
 # @depends -
 #
-# Pouziti: {{WEB_DIR}}/run.sh <prikaz>
-#   start | stop | restart | status | open | run   sluzba portalu
-#   client <prikaz klienta>     zapis a cteni (summary, list, get, history, post, patch, state, meta, wait)
-#   import                      nahraje navrh architektury a faze z repa, pregeneruje plachty
-#   check                       zkontroluje konfiguraci a dokumenty kostry; chyba = nenulovy kod
-#   layers                      vygeneruje docs/layers.json (mapa pro lint) z navrhu architektury
-#   lint                        zkontroluje hlavicky zdrojovych souboru a zavislosti podle docs/layers.json
-#   junit "<beh>" <usek> <xml|slozka> [--feature ID --platform P --command "…"]
-#                               generator: zapise vysledky testu z JUnit XML a branu tests
-#                               (zapisuje pod jmenem generator, ne pod ITHACA_ORCH_ACTOR)
-#   backup [cil]                konzistentni kopie dat portalu
-#   doctor                      vypise, co na stroji chybi
-#   help                        tato napoveda
+# Pouziti: {{WEB_DIR}}/run.sh <prikaz> [argumenty]
+#   Prikazy jsou prikazy vstupniho bodu orchestrator/orchestrator.py (start, stop, status, client, import,
+#   check, layers, lint, junit, backup, doctor, ...); uplny seznam vypise {{WEB_DIR}}/run.sh help.
+#   Tento skript jen najde knihovnu, nastavi datovou slozku a konfiguraci a prikaz preda dal.
 #
 # Knihovna ithaca-lib se hleda v tomto poradi: promenna ITHACA_LIB, cesta v souboru {{WEB_DIR}}/.ithaca-lib
 # (v teto pracovni slozce, pak v hlavnim checkoutu; soubor zapise init a neni v gitu), deps/ithaca-lib
@@ -44,7 +35,7 @@ saved_library() { [ -f "$1" ] && head -n 1 "$1" || true; }
 LIB=""
 for candidate in "${ITHACA_LIB:-}" "$(saved_library "$HERE/.ithaca-lib")" "$(saved_library "$MAIN/{{WEB_DIR}}/.ithaca-lib")" \
                  "$REPO/deps/ithaca-lib" "$MAIN/deps/ithaca-lib" "$MAIN/../ithaca-lib"; do
-  if [ -n "$candidate" ] && [ -f "$candidate/orchestrator/server.py" ]; then
+  if [ -n "$candidate" ] && [ -f "$candidate/orchestrator/orchestrator.py" ]; then
     LIB="$(cd "$candidate" && pwd)"
     break
   fi
@@ -53,41 +44,4 @@ done
 
 export ORCH_DATA_DIR="${ORCH_DATA_DIR:-$MAIN/{{WEB_DIR}}/.data}"
 export ITHACA_ORCH_CONFIG="$CONFIG"
-PROVISION="$LIB/orchestrator/provision.py"
-
-command="${1:-help}"
-[ "$#" -gt 0 ] && shift
-case "$command" in
-  start|stop|restart|status|open|run)
-    exec "$LIB/orchestrator-run.sh" --project "$CONFIG" "$command" ;;
-  client)
-    exec python3 "$LIB/orchestrator/client.py" "$@" ;;
-  import)
-    exec python3 "$PROVISION" import --project "$CONFIG" --data-dir "$ORCH_DATA_DIR" --library "$LIB" "$@" ;;
-  check)
-    exec python3 "$PROVISION" check --project "$CONFIG" "$@" ;;
-  layers)
-    exec python3 "$PROVISION" layers --project "$CONFIG" "$@" ;;
-  lint)
-    # Bez mapy vrstev se kontroluji jen hlavicky; s ni i povolene zavislosti. Slozka portalu, deps,
-    # docs a cizi kod se nekontroluji (jmeno kterekoli casti cesty).
-    EXCLUDE="{{LINT_EXCLUDE}}"
-    if [ "$(tr -d ' \n\t' < "$REPO/docs/layers.json" 2>/dev/null)" = "{}" ] || [ ! -f "$REPO/docs/layers.json" ]; then
-      exec python3 "$LIB/tools/codemap.py" --root "$REPO" --lint --exclude "$EXCLUDE" "$@"
-    fi
-    exec python3 "$LIB/tools/codemap.py" --root "$REPO" --lint --layers "$REPO/docs/layers.json" --exclude "$EXCLUDE" "$@" ;;
-  junit)
-    [ "$#" -ge 3 ] || fail "junit potrebuje: \"<beh>\" <usek> <soubor.xml nebo slozka>" "{{WEB_DIR}}/run.sh help"
-    run_name="$1"; section_name="$2"; shift 2
-    exec python3 "$PROVISION" junit --project "$CONFIG" --run "$run_name" --section "$section_name" "$@" ;;
-  backup)
-    exec python3 "$PROVISION" backup --project "$CONFIG" --data-dir "$ORCH_DATA_DIR" "$@" ;;
-  doctor)
-    exec python3 "$PROVISION" doctor ;;
-  help|-h|--help)
-    sed -n '/^# Pouziti/,/^set -euo/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//'
-    echo "knihovna: $LIB"
-    echo "data: $ORCH_DATA_DIR" ;;
-  *)
-    fail "neznamy prikaz: $command" "{{WEB_DIR}}/run.sh help" ;;
-esac
+exec python3 "$LIB/orchestrator/orchestrator.py" --project "$CONFIG" "$@"

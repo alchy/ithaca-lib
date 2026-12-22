@@ -1,0 +1,9 @@
+{
+  "orchestrator":       [],
+  "orchestrator/gui":   [],
+  "orchestrator/gui3d": [],
+  "hud3d/holo-chat":    [],
+  "hud3d/holo-primitives": [],
+  "hud3d/sbs-stereo-stage": [],
+  "orchestrator/tests": ["orchestrator"]
+}

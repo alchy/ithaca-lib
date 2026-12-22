@@ -1,20 +1,14 @@
 """Zalozeni a udrzba projektoveho portalu v cizim repozitari (jen standardni knihovna).
 
-    python3 orchestrator/provision.py init --target <repo> --title "<nazev>" --port <port> [--sections a,b,c]
-    python3 orchestrator/provision.py check --project <repo>/project-web/project.json
-    python3 orchestrator/provision.py layers --project <repo>/project-web/project.json
-    python3 orchestrator/provision.py import --project <...>/project.json --data-dir <data> [--library <ithaca-lib>]
-    python3 orchestrator/provision.py backup --project <...>/project.json --data-dir <data> [cil]
-    python3 orchestrator/provision.py junit --project <...>/project.json --run "<beh>" --section <usek> <xml nebo slozka>
-    python3 orchestrator/provision.py doctor
+Funkce tohoto modulu vola vstupni bod orchestrator.py (v repozitari projektu project-web/run.sh):
 
 init   zalozi konfiguraci portalu a kostru rizeni projektu ze sablon (templates/*.tmpl). Existujici
-       soubor nikdy neprepise; vypise, co vytvoril a co ponechal.
+       soubor nikdy neprepise; vraci, co vytvoril a co ponechal.
 check  nacte konfiguraci a vsechny dokumenty kostry stejnymi parsery jako server; kazde varovani
-       je chyba (navratovy kod 1). Pouzitelne jako brana pred commitem. Radky "DOPLNIT" jen pripominaji
-       mista, ktera v sablonach zustala nevyplnena; navratovy kod nemeni.
+       je chyba. Pouzitelne jako brana pred commitem. Nevyplnena mista sablon (unfilled) jen pripomina.
 layers vygeneruje docs/layers.json (mapa povolenych zavislosti pro lint kodu) z navrhu architektury:
        kazdy modul -> jeho depends_on; komponenty mimo navrh (testy, skripty) z klice "lint_extra".
+lint   sestavi argumenty pro codemap.py: hlavicky zdrojovych souboru a zavislosti podle docs/layers.json.
 import nahraje navrh architektury z repa do datove slozky, vygeneruje architekturu z kodu, pouziti
        knihovny a plachty a zapise faze z docs/roadmap.json. Kazdy krok hlasi ok / vynechano / CHYBA.
 backup konzistentni kopie databaze (sqlite backup + integrity_check) a nahledu.
@@ -23,14 +17,11 @@ junit  generator vysledku testu: z JUnit XML zapise do portalu test-results a br
        Generatory (import fazi, junit) zapisuji vzdy pod jmenem "generator", at je ITHACA_ORCH_ACTOR jakkoli.
 doctor vypise, ktere nastroje na stroji chybi.
 
-Po zalozeni se portal ovlada skriptem <repo>/project-web/run.sh, ktery tyto prikazy vola.
-
 @component orchestrator
 @purpose Zalozeni portalu a kostry projektu ze sablon, kontrola kostry, import navrhu a zaloha dat.
 @depends -
 """
 
-import argparse
 import datetime
 import json
 import re
@@ -53,6 +44,7 @@ import project  # noqa: E402
 import rules  # noqa: E402
 
 TEMPLATES = HERE / "templates"
+CODEMAP = HERE / "codemap.py"
 MIN_PYTHON = (3, 9)
 DESIGN_DIR = Path("docs") / "architecture" / "design"
 LAYERS_FILE = Path("docs") / "layers.json"
@@ -69,8 +61,10 @@ CODE_EXCLUDE = ["3rd-party", "vendor", ".git", ".venv", "logs", "node_modules", 
 
 
 def code_exclude(web_name):
-    """Seznam pro tools/codemap.py --exclude: spolecne slozky a slozka portalu projektu."""
+    """Seznam pro codemap.py --exclude: spolecne slozky a slozka portalu projektu."""
     return ",".join(CODE_EXCLUDE + [web_name])
+
+
 # Sablona -> cilova cesta v repozitari ("WEB" = slozka portalu, vychozi project-web).
 DOCUMENTS = [
     ("features.md.tmpl", "docs/features.md"),
@@ -175,7 +169,6 @@ def init(target, title, sections, port, web_dir="project-web", layers=()):
         "DEFAULT_SECTION": sections[0],
         "COORDINATOR": config["owners"][sections[0]],
         "OWNERS": ", ".join(f"`{section}` → `{owner}`" for section, owner in config["owners"].items()),
-        "LINT_EXCLUDE": code_exclude(web.name),
     }
     planned = [(web / "project.json", json.dumps(config, ensure_ascii=False, indent=2) + "\n")]
     for template, destination in DOCUMENTS:
@@ -481,17 +474,35 @@ def import_design(config, root, data_dir):
     return "ok", f"{len(files)} souboru"
 
 
-def import_code(root, data_dir, library, web_name="project-web"):
+def has_layers(root):
+    """Ma docs/layers.json aspon jednu komponentu? Chybejici soubor = ne; necitelny = JSONDecodeError."""
+    layers = root / LAYERS_FILE
+    return bool(json.loads(layers.read_text(encoding="utf-8"))) if layers.is_file() else False
+
+
+def lint_arguments(project_path):
+    """Argumenty pro codemap.py: lint hlavicek v repozitari projektu; s neprazdnou mapou vrstev i zavislosti.
+
+    Slozka portalu, deps, docs a cizi kod se nekontroluji (jmeno kterekoli casti cesty).
+    """
+    config = project.load_project(project_path)
+    root = repository_root(config)
+    arguments = ["--root", str(root), "--lint", "--exclude", code_exclude(config["path"].parent.name)]
+    try:
+        with_layers = has_layers(root)
+    except json.JSONDecodeError as exc:
+        raise ProvisionError(f"{root / LAYERS_FILE}: {exc}")
+    return arguments + (["--layers", str(root / LAYERS_FILE)] if with_layers else [])
+
+
+def import_code(root, data_dir, web_name="project-web"):
     layers = root / LAYERS_FILE
     try:
-        has_layers = bool(json.loads(layers.read_text(encoding="utf-8"))) if layers.is_file() else False
+        if not has_layers(root):
+            return "vynechano", f"{LAYERS_FILE} je prazdny (navrh jeste nema moduly; mapu generuje prikaz layers)"
     except json.JSONDecodeError as exc:
         return "CHYBA", f"{layers}: {exc}"
-    if not has_layers:
-        return "vynechano", f"{LAYERS_FILE} je prazdny (navrh jeste nema moduly; mapu generuje prikaz layers)"
-    tool = Path(library or "") / "tools" / "codemap.py"
-    if not library or not tool.is_file():
-        return "vynechano", "neni zadana knihovna s nastrojem mapy kodu (--library)"
+    tool = CODEMAP
     output = Path(data_dir) / architecture.DIRECTORY_NAME / "code" / "code.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     ok, line = run_tool([tool, "--root", root, "--emit-architecture", output, "--layers", layers,
@@ -579,7 +590,7 @@ def import_all(project_path, data_dir, library=None):
     data_dir.mkdir(parents=True, exist_ok=True)
     return [
         ("navrh architektury", *import_design(config, root, data_dir)),
-        ("architektura z kodu", *import_code(root, data_dir, library, config["path"].parent.name)),
+        ("architektura z kodu", *import_code(root, data_dir, config["path"].parent.name)),
         ("pouziti knihovny", *import_library(root, data_dir, library)),
         ("plachty", *import_sails(config, data_dir)),
         ("faze", *import_roadmap(config, root)),
@@ -704,90 +715,9 @@ def doctor():
              version_ok, True, "server, klient a generatory; zadne balicky navic")]
     for tool, required, purpose in (
         ("git", True, "jmeno repozitare, vetev a spolecna datova slozka pro worktree"),
-        ("lsof", True, "spoustec: kontrola, kdo drzi port"),
+        ("bash", False, "obalovy skript project-web/run.sh; bez nej se vola orchestrator.py primo"),
         ("dot", False, "plachty (graphviz); bez nej se mapy zavislosti negeneruji"),
         ("node", False, "jen testy webGUI samotneho orchestratoru"),
     ):
         rows.append((tool, shutil.which(tool) is not None, required, purpose))
     return rows
-
-
-# --- prikazova radka ------------------------------------------------------
-
-def main(argv=None):
-    parser = argparse.ArgumentParser(description="Zalozeni a udrzba projektoveho portalu")
-    commands = parser.add_subparsers(dest="command", required=True)
-    one = commands.add_parser("init", help="zalozi konfiguraci portalu a kostru projektu")
-    one.add_argument("--target", required=True, help="koren repozitare projektu")
-    one.add_argument("--title", required=True, help="nazev projektu v zahlavi portalu")
-    one.add_argument("--port", required=True, type=int, help="volny port portalu (kazdy projekt jiny)")
-    one.add_argument("--sections", default="main", help="useky oddelene carkou; prvni patri koordinatorovi")
-    one.add_argument("--layers", default="", help="vrstvy od nejnizsi, oddelene carkou (lze doplnit pozdeji)")
-    one.add_argument("--web-dir", default="project-web", help="slozka portalu v repozitari")
-    for name in ("check", "layers", "import", "backup"):
-        sub = commands.add_parser(name)
-        sub.add_argument("--project", required=True, help="cesta k project.json")
-        if name in ("import", "backup"):
-            sub.add_argument("--data-dir", required=True, help="datova slozka portalu")
-        if name == "import":
-            sub.add_argument("--library", default=None, help="koren ithaca-lib (mapa kodu, pouziti knihovny)")
-        if name == "backup":
-            sub.add_argument("destination", nargs="?", default=None, help="cilova slozka (vychozi ~/Backups/…)")
-    commands.add_parser("doctor")
-    unit = commands.add_parser("junit", help="zapise vysledky testu z JUnit XML a branu tests")
-    unit.add_argument("--project", required=True, help="cesta k project.json")
-    unit.add_argument("--run", required=True, help="jmeno behu, napr. 'pred slouceni 2026-01-05'")
-    unit.add_argument("--section", required=True, help="usek, ke kteremu testy patri")
-    unit.add_argument("--feature", default="", help="id funkce z katalogu, ke ktere se vysledek vaze")
-    unit.add_argument("--platform", default="", help="platforma (jen s --feature)")
-    unit.add_argument("--command", dest="command_line", default="", help="prikaz, kterym testy bezely")
-    unit.add_argument("path", help="soubor JUnit XML nebo slozka se soubory *.xml")
-    args = parser.parse_args(argv)
-
-    try:
-        if args.command == "init":
-            split = lambda text: [part.strip() for part in text.split(",") if part.strip()]  # noqa: E731
-            created, kept = init(args.target, args.title, split(args.sections), args.port, args.web_dir, split(args.layers))
-            for path in created:
-                log(f"vytvoreno  {path}")
-            for path in kept:
-                log(f"ponechano  {path} (uz existuje)")
-            log(f"hotovo: {len(created)} vytvoreno, {len(kept)} ponechano. Dal: {args.web_dir}/run.sh doctor, "
-                f"start, import, check; postup je v docs/bootstrap.md")
-            return 0
-        if args.command == "check":
-            problems = check(args.project)
-            for problem in problems:
-                log(f"VAROVANI: {problem}")
-            for name, count in unfilled(args.project):
-                log(f"DOPLNIT: {name}: {count} nevyplnenych mist")
-            log("kontrola kostry: " + ("OK" if not problems else f"{len(problems)} problemu"))
-            return 1 if problems else 0
-        if args.command == "layers":
-            path, count, changed = write_layers(args.project)
-            log(f"mapa pro lint: {path.name}, {count} komponent ({'zapsano' if changed else 'beze zmeny'})")
-            return 0
-        if args.command == "import":
-            steps = import_all(args.project, args.data_dir, args.library)
-            for name, state, detail in steps:
-                log(f"{state:10} {name}: {detail}")
-            return 1 if any(state == "CHYBA" for _name, state, _detail in steps) else 0
-        if args.command == "backup":
-            log(f"zaloha: {backup(args.project, args.data_dir, args.destination)}")
-            return 0
-        if args.command == "junit":
-            state, count = import_junit(args.project, args.run, args.section, args.path, args.feature, args.platform,
-                                        getattr(args, "command_line", "") or "")
-            log(f"vysledky testu: {count} sad zapsano, brana tests: {state}")
-            return 0 if state != "fail" else 1
-        rows = doctor()
-        for tool, found, required, purpose in rows:
-            log(f"{'ok' if found else ('CHYBI' if required else 'chybi (volitelne)'):18} {tool}: {purpose}")
-        return 1 if any(required and not found for _tool, found, required, _purpose in rows) else 0
-    except (ProvisionError, project.ProjectError) as exc:
-        log(f"CHYBA: {exc}")
-        return 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())

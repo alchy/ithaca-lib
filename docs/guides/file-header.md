@@ -36,8 +36,8 @@ souboru. U skriptů následuje hlavička hned po řádku `#!`.
 ## Kontrola (lint)
 
 ```
-python3 tools/codemap.py --root . --lint
-python3 tools/codemap.py --root . --lint --layers docs/layers.json
+python3 orchestrator/codemap.py --root . --lint
+python3 orchestrator/codemap.py --root . --lint --layers docs/layers.json
 ```
 
 Chyba (návratový kód 1):
@@ -51,8 +51,8 @@ Varování: v `@depends` je komponenta, kterou soubor nepoužívá.
 ## Mapa kódu
 
 ```
-python3 tools/codemap.py --root . --title ithaca-lib      # zapíše docs/code-map/
-python3 tools/codemap.py --root . --title ithaca-lib --check   # ověří, že uložená mapa odpovídá kódu
+python3 orchestrator/codemap.py --root . --title ithaca-lib      # zapíše docs/code-map/
+python3 orchestrator/codemap.py --root . --title ithaca-lib --check   # ověří, že uložená mapa odpovídá kódu
 ```
 
 Vznikne přehled komponent (`overview.md`) a jedna mapa na komponentu: uzel je soubor s výčtem
@@ -61,7 +61,8 @@ je tabulka souborů (účel, závislosti, vlákno, funkce). Diagramy jsou v Merm
 zobrazí i na GitHubu; velké posuvné plátno s přiblížením nabízí orchestrátor na záložce
 **Mapa kódu**.
 
-Lint i `--check` běží jako součást testů (`./orchestrator-run.sh test`, později i wrappery
-ostatních repozitářů), takže změna kódu bez obnovení mapy nebo bez vedené závislosti neprojde.
+Lint běží jako součást testů knihovny (`test_layers` v CTestu), takže změna kódu bez vedené závislosti
+neprojde. Kontrolu `--check` pouští ten, kdo mapu vede, příkazem výše; v repozitáři s projektovým portálem
+dělá lint `project-web/run.sh lint`.
 
 Rozbor je záměrně jednoduchý (regulární výrazy, ne překladač): výčet funkcí je orientační.

@@ -1348,7 +1348,7 @@ async function renderMockups() {
   content.append(bar);
   const current = items.find((m) => m.variant === mockupState.variant && m.page === mockupState.page);
   if (!current.copied) {
-    content.append(el("div", "empty", "Mockup ještě není zkopírován do datové složky (run.sh mockups)."));
+    content.append(el("div", "empty", "Mockup ještě není zkopírován do datové složky (spusť generátor orchestrator/mockups.py)."));
     return;
   }
   if (!current.binding) content.append(el("div", "attention", "Archivní varianta – nezávazná. Závazná specifikace GUI je označena „závazná“."));
@@ -1752,7 +1752,7 @@ function guiShowcase(app) {
   block.open = true;
   block.append(el("summary", "", "Design systém " + app.title + " – živá ukázka (" + (app.design.source || "–") + ")"));
   if (!app.design.tokens) {
-    block.append(el("div", "empty", "design-tokens.css ve složce závazného mockupu " + (app.mockup || "–") + " není zkopírován (run.sh mockups)."));
+    block.append(el("div", "empty", "design-tokens.css ve složce závazného mockupu " + (app.mockup || "–") + " není zkopírován (spusť generátor orchestrator/mockups.py)."));
     return block;
   }
   const frame = el("iframe", "gui-showcase-frame");
@@ -1840,7 +1840,7 @@ async function renderGui() {
     mockupState.frame = mockupFrame(variant, file, app.section);
     left.append(mockupState.frame);
   } else {
-    left.append(el("div", "empty", "Mockup " + (app.mockup || "–") + " není zkopírován (run.sh mockups)."));
+    left.append(el("div", "empty", "Mockup " + (app.mockup || "–") + " není zkopírován (spusť generátor orchestrator/mockups.py)."));
   }
   const right = el("div", "gui-screens");
   right.append(el("h2", "", "Obrazovky (" + screens.length + ")"));

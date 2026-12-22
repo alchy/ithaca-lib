@@ -163,16 +163,16 @@ Pomocné funkce CMake pro aplikace popisuje
 | `3rd-party/` | zkopírované cizí knihovny; verze a licence ve [`3rd-party/VERSIONS.md`](3rd-party/VERSIONS.md) |
 | `cmake/` | volby, cíle cizích knihoven, pomocné funkce |
 | `docs/` | návrh, stránky API, závazné formáty a protokoly, mapa kódu |
-| `tools/` | mapa kódu a lint vrstev (`codemap.py`), referenční generátor formátů ap (`tools/ap/`) |
-| `python/`, `orchestrator/`, `examples/` | moduly Pythonu (`ithaca_artifact` pro artefakty, `ap` nad C API protokolu), orchestrátor agentů (není součástí knihovny; zprovoznění v jiném repozitáři: [orchestrator/README.md](orchestrator/README.md)), ukázky |
+| `tools/` | kontrola příkladů v dokumentaci (`doc_examples.py`), referenční generátor formátů ap (`tools/ap/`) |
+| `python/`, `orchestrator/`, `examples/` | moduly Pythonu (`ithaca_artifact` pro artefakty, `ap` nad C API protokolu), orchestrátor – samostatný nástroj: pasivní projektový portál pro vývoj s AI agenty, jeden vstupní bod `orchestrator/orchestrator.py`, k němu mapa kódu a lint hlaviček a vrstev `orchestrator/codemap.py` (není součástí knihovny, potřebuje jen Python 3.9+; zprovoznění v jiném repozitáři: [orchestrator/README.md](orchestrator/README.md)), ukázky |
 
 ## Pro toho, kdo knihovnu mění
 
 - Změna jde vždy spolu s testem a dokumentací (stránka v `docs/api/`, `docs/architecture.md`,
   `docs/layers.json`, tento soubor).
 - Před odevzdáním: `./ithaca-lib-run.sh test` (nebo `.\ithaca-lib-run.ps1 test`) a
-  `python tools/codemap.py --root . --lint --layers docs/layers.json` bez chyb.
-- Mapa kódu v `docs/code-map/` se generuje: `python tools/codemap.py --root .`
+  `python3 orchestrator/codemap.py --root . --lint --layers docs/layers.json` bez chyb.
+- Mapa kódu v `docs/code-map/` se generuje: `python3 orchestrator/codemap.py --root .`
   (kontrola `--check`).
 - Formáty ap: `tools/ap/generate.py --check` (zlaté vektory) a
   `tools/ap/generate_event_catalog.py --check` (katalog událostí v C++).
