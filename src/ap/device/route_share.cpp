@@ -5,7 +5,7 @@
 #include <ithaca/ap/device/route_share.h>
 
 #include "frame.h"
-#include "route_retry.h"
+#include "connect_retry.h"
 
 #include <ithaca/ap/codec/cbor.h>
 #include <ithaca/ap/transport/relay_address.h>
@@ -272,7 +272,7 @@ struct RouteShare::Impl {
                 if (stopping.load()) break;
                 if (record.this_device || !record.online || record.device_class != control::DeviceClass::Computer) continue;
                 if (Clock::now() < next_exchange[record.device_id]) continue;
-                // Po nezdaru brzy znovu (route_retry.h): cerstve pripojeny protejsek jinak ceka cely interval.
+                // Po nezdaru brzy znovu (connect_retry.h): cerstve pripojeny protejsek jinak ceka cely interval.
                 int delay_ms = options.interval_ms;
                 if (exchange(record.device_id)) {
                     exchange_failures.erase(record.device_id);

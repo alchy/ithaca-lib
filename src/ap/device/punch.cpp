@@ -5,6 +5,7 @@
 #include <ithaca/ap/device/punch.h>
 
 #include "candidates.h"
+#include "connect_retry.h"
 #include "frame.h"
 
 #include <ithaca/ap/codec/cbor.h>
@@ -16,7 +17,6 @@
 #include <algorithm>
 #include <chrono>
 #include <optional>
-#include <thread>
 
 namespace ithaca::ap::device {
 namespace {
@@ -82,17 +82,12 @@ PunchReport punchDevice(Device& device, const control::DeviceId& peer) {
     offer.candidates = report.mine;
 
     // Bezi-li k protejsku jiny pokus o spojeni (napr. vymena `route` na pozadi), pockat a zkusit znovu
-    // v mezi kOpenMs (25 ms, zdvojnasobovat do 400 ms) - jinak by zkouska skoncila hned chybou Busy.
-    const auto       deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kOpenMs);
-    ConnectFailure   failure = ConnectFailure::None;
-    Result<std::unique_ptr<Session>> opened = device.connectTo(peer, kPunchApplication, kOpenMs, failure);
-    for (int delay_ms = 25; !opened.ok() && failure == ConnectFailure::InProgress; delay_ms = std::min(delay_ms * 2, 400)) {
-        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now()).count();
-        if (left <= delay_ms) break;
-        std::this_thread::sleep_for(std::chrono::milliseconds(delay_ms));
-        failure = ConnectFailure::None;
-        opened = device.connectTo(peer, kPunchApplication, static_cast<int>(left - delay_ms), failure);
-    }
+    // v mezi kOpenMs - jinak by zkouska skoncila hned chybou Busy.
+    ConnectFailure                   failure = ConnectFailure::None;
+    Result<std::unique_ptr<Session>> opened = connectWaitingInProgress(
+        kOpenMs, failure,
+        [&](int timeout_ms, ConnectFailure& why) { return device.connectTo(peer, kPunchApplication, timeout_ms, why); },
+        sleepMs);
     if (!opened.ok()) {
         report.error = opened.error().message;
         return report;
