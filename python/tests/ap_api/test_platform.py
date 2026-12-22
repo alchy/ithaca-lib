@@ -104,6 +104,11 @@ class SecretStoreTests(unittest.TestCase):
         self.dir = Path(self.root.name) / "profile"
 
     def test_backend_name_matches_platform(self):
+        if LINUX:
+            # Linux: trezor Secret Service, nebo bez nej souborova zaloha; bez sbernice vzdy soubor.
+            expected_linux = {"linux_file"} if no_session_bus() else {"linux_keyring", "linux_file"}
+            self.assertIn(platform.secret_backend(), expected_linux)
+            return
         expected = {"darwin": "macos_keychain", "win32": "windows_dpapi"}.get(sys.platform, "unsupported")
         self.assertEqual(platform.secret_backend(), expected)
 
