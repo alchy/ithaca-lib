@@ -392,6 +392,8 @@ class DeviceRelay:
                            "application": command.application, "session_token": os.urandom(32), "leg_node": leg_node})
             return None
         if name == "group_edges_sync":
+            if command.group_id.startswith("refused-"):   # test: relay pozadavek odmitne
+                return done("not_allowed")
             key = (command.user_id, command.group_id)
             if command.remove:
                 self.group_edges.pop(key, None)

@@ -89,9 +89,10 @@ extern "C" {
 // ap_device_status nese "pairing_id" (B) a nastaveni
 // "connection.user_disconnected" (true | false, meni se i za spojeni).
 // 10500 (jen pridava; ridici zpravy verze 3, options "protocol_versions":[1,2,3]):
-// ap_device_invite_done_box; udalosti invite_result(_received) a invite_status(_received) nesou
+// ap_device_invite_done_box; udalosti invite_result_received a invite_status_received nesou
 // "box" (hex, jen u outcome done, kdyz ho tvurce poslal); nova udalost contact_account_reset
-// (ap_device) / contact_account_reset_received (automat) s "user_id".
+// (ap_device) / contact_account_reset_received (automat) s "user_id"; operation_failed u
+// group_edges_sync nese "remove" (priznak odmitnuteho pozadavku).
 #define AP_API_VERSION 10500
 
 // Kody chyb (shodne s ithaca::ErrorCode).

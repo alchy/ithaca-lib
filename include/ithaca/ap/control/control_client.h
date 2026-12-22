@@ -82,6 +82,9 @@ struct OperationFailed {
     MessageType          operation = MessageType::Hello;
     ErrorInfo            error;
     std::vector<uint8_t> id;
+    // Jen group_edges_sync: priznak `remove` odmitnuteho pozadavku (rozliseni zruseni / odchodu od
+    // nahrady clenu, kdyz cekaji oba pozadavky se stejnym group_id). Jinak false.
+    bool                 remove = false;
 };
 struct RegistrationCreated {
     Id16        registration_id{};

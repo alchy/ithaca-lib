@@ -750,6 +750,21 @@ TEST_CASE("ap_control client: syncGroupEdges emits GroupEdgesSynced and validate
     REQUIRE(synced_rm != nullptr);
     CHECK(synced_rm->group_id == "grp-1");
     CHECK(synced_rm->remove);
+
+    // Odmitnuti nese id (group_id) i priznak remove odmitnuteho pozadavku.
+    s.relay.group_edges_status = CommandStatus::NotAllowed;
+    REQUIRE(pc.client->syncGroupEdges("grp-2", {u1}, false, s.relay.now_ms).ok());
+    s.relay.pump();
+    const OperationFailed* failed_add = pc.last<OperationFailed>();
+    REQUIRE(failed_add != nullptr);
+    CHECK(failed_add->operation == MessageType::GroupEdgesSync);
+    CHECK(failed_add->id == std::vector<uint8_t>{'g', 'r', 'p', '-', '2'});
+    CHECK_FALSE(failed_add->remove);
+    REQUIRE(pc.client->syncGroupEdges("grp-2", {}, true, s.relay.now_ms).ok());
+    s.relay.pump();
+    const OperationFailed* failed_rm = pc.last<OperationFailed>();
+    REQUIRE(failed_rm != nullptr);
+    CHECK(failed_rm->remove);
 }
 
 TEST_CASE("ap_control client GD1-3: relay smi vyjednat jen verzi z nabidky klienta") {

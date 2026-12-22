@@ -618,6 +618,12 @@ class DeviceFlow(unittest.TestCase):
             synced_rm = pc_watch.wait("group_edges_synced")
             self.assertTrue(synced_rm.remove)
             self.assertNotIn((reg_done.user_id, "team-alpha"), RELAY.group_edges)
+            # Odmitnuti nese priznak remove odmitnuteho pozadavku (od 10500).
+            for remove in (False, True):
+                pc.group_edges_sync("refused-team", [] if remove else [peer_uid], remove=remove)
+                refused = pc_watch.wait("operation_failed")
+                self.assertEqual((refused.operation, refused.error, refused.remove), ("group_edges_sync", "not_allowed", remove))
+                self.assertEqual(refused.request_ref, b"refused-team")
 
             # Pridani druheho zarizeni (mac) a aktivni relace s with blokem + okamzite odriznuti pri revoke!
             with ap.Device(profile=mac_dir, log=False, transport=TRANSPORT, reconnect=RECONNECT,

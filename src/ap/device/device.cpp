@@ -652,7 +652,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 }
                 if (failed.operation == control::MessageType::DeviceAddRequest) pairing_id.reset();
                 push(OperationFailed{control::messageTypeName(failed.operation), control::protocolErrorName(failed.error.code),
-                                     failed.error.retry_after, target, application, failed.id});
+                                     failed.error.retry_after, target, application, failed.id, failed.remove});
             },
             [&](const control::RegistrationCreated& created) {
                 pending = PendingOperation::RegistrationWaitingEmail;

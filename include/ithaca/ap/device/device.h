@@ -165,6 +165,8 @@ struct OperationFailed {
     // textu group_id (group_edges_sync) a peer_user_id (contact_remove). Prazdne, kdyz pozadavek id
     // nema (register, device_add_request, hello, mailbox_fetch, push_*).
     std::vector<uint8_t> id;
+    // Jen group_edges_sync: priznak `remove` odmitnuteho pozadavku (control::OperationFailed::remove).
+    bool remove = false;
 };
 // Zmenu se nepodarilo zapsat do profilu nebo ji profil odmitl (napr. rozdvojeny seznam).
 struct StorageFailed {

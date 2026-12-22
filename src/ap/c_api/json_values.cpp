@@ -321,6 +321,7 @@ Json clientEventJson(const ClientEvent& event) {
         value["error_code"] = protocolErrorName(failed->error.code);
         value["retry_after"] = failed->error.retry_after;
         value["id"] = hexOf(failed->id);
+        if (failed->operation == MessageType::GroupEdgesSync) value["remove"] = failed->remove;   // od 10500
     } else if (const auto* created = std::get_if<RegistrationCreated>(&event)) {
         value["registration_id"] = hexOf(created->registration_id);
         value["registration_code"] = created->registration_code;

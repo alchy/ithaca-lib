@@ -639,7 +639,7 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
         default:
             return;   // ping
     }
-    emit(OperationFailed{request.type, error, std::move(id)});
+    emit(OperationFailed{request.type, error, std::move(id), request.type == MessageType::GroupEdgesSync && request.remove});
 }
 
 void ControlClient::handleHelloResult(const HelloResult& result, uint64_t now_ms) {

@@ -146,6 +146,7 @@ Json eventJson(const device::Event& event) {
                     value["application"] = failed.application;
                 }
                 value["request_ref"] = hexOf(failed.id);   // od 10400; "" = pozadavek id nema
+                if (failed.operation == "group_edges_sync") value["remove"] = failed.remove;   // od 10500
                 return value;
             },
             [](const device::StorageFailed& failed) { return Json{{"what", failed.what}, {"detail", failed.detail}}; },

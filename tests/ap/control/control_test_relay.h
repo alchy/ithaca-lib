@@ -687,7 +687,9 @@ private:
         }
         if (handleVersion2(connection, command, device_id)) return;
         if (std::holds_alternative<GroupEdgesSyncCmd>(command.body)) {
-            REQUIRE(connection.server->complete(command.id, CommandResult{}, now_ms).ok());
+            CommandResult result;
+            result.status = group_edges_status;
+            REQUIRE(connection.server->complete(command.id, result, now_ms).ok());
             return;
         }
         // Pozvanky (jen invite_done a invite_status; verze 3 = box vysledku): relay si box zapamatuje.
@@ -827,7 +829,8 @@ private:
 
 public:
     // Verze 2 (stav relay pro testy).
-    std::vector<std::optional<std::vector<uint8_t>>> invite_done_boxes;   // box kazdeho invite_done v poradi
+    std::vector<std::optional<std::vector<uint8_t>>> invite_done_boxes;
+    CommandStatus                            group_edges_status = CommandStatus::Ok;   // odpoved na group_edges_sync   // box kazdeho invite_done v poradi
     size_t                                   pending_delivered = 0;   // device_add_pending dorucene schvalovatelum
     std::optional<secure::PairingNonce>      reveal_override;
     std::map<DeviceId, std::string>          push_tokens;
