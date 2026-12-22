@@ -1,6 +1,6 @@
 // @component ap_device-tests
 // @purpose   Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu, chovani operaci bez spojeni, zapeceteni boxu schranky a klic uctu se zalozenim profilu.
-// @depends   ap_device, ap_profile, ap_identity, ap_secure, crypto
+// @depends   ap_device, ap_profile, ap_identity, ap_secure, crypto, io, util
 //
 // Cely prubeh dvou zarizeni proti relay (registrace, pridani, relace, odvolani) zkousi test
 // balicku Pythonu python/tests/ap_api/test_device.py nad stejnou fasadou pres C API.
@@ -143,6 +143,10 @@ TEST_CASE("device: releaseProfileFiles zavre soubor logu, zamek drzi (druhe otev
         CHECK(io::shredFile(util::u8str(file)).ok());
         CHECK_FALSE(std::filesystem::exists(file));
     }
+    // Dalsi operace (a jeji log) po skartaci soubor logu ani zamku znovu nezalozi.
+    CHECK_FALSE(first->setSetting("name", "PC-po-smazani").ok());
+    CHECK_FALSE(std::filesystem::exists(dir.path / "ap.log"));
+    CHECK_FALSE(std::filesystem::exists(dir.path / "ap.lock"));
     first.reset();
 }
 

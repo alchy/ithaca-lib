@@ -550,3 +550,23 @@ TEST_CASE("profile: injektovane HW DeviceKeys nevytvari ap.device_keys a overuji
         CHECK(wrong.error().code == ErrorCode::Format);
     }
 }
+
+TEST_CASE("profile: po releaseFiles kazdy zapis vrati InvalidArgument a nic se nezapise; zamek drzi") {
+    test_support::TempDir dir("ap-profile-released");
+    const std::unique_ptr<profile::Profile> opened = openProfile(dir.str());
+    const TestAccount test(*opened);
+    opened->releaseFiles();
+    CHECK(opened->filesReleased());
+    auto released = [](const Status& status) {
+        return status.code == ErrorCode::InvalidArgument && status.message.find("released") != std::string::npos;
+    };
+    CHECK(released(opened->setSetting("name", "PC-po")));
+    CHECK(released(opened->storeAccount(test.account, test.realm)));
+    CHECK(released(opened->storeDeviceList(test.account.signed_device_list)));
+    CHECK(released(opened->setAccountLost(true)));
+    CHECK(released(opened->clearAccount()));
+    CHECK(released(opened->pinServiceKey(relay("relay.example.org"), serviceKey(1))));
+    CHECK(released(opened->forgetServicePin()));
+    CHECK(opened->registrationState() == profile::RegistrationState::Unregistered);   // ucet se neulozil
+    CHECK(openError(dir.str()).code == ErrorCode::Busy);   // zamek profilu drzi dal
+}

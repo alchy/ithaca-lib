@@ -1510,6 +1510,9 @@ Status Device::connect() {
     if (!opened.ok()) return opened.error();
 
     const std::lock_guard<std::mutex> lock(core.mutex);
+    // releaseProfileFiles mohl probehnout mezi kontrolou na zacatku a timto mistem: spojeni nad
+    // uvolnenym profilem se neinstaluje (opened se zavre se svym unique_ptr).
+    if (core.profile->filesReleased()) return makeError(ErrorCode::InvalidArgument, "the profile files were released");
     core.pin_mismatch_mitm = false;
     core.primary_pin_mismatch = false;
     core.connection = std::shared_ptr<connection::ControlConnection>(opened.take());

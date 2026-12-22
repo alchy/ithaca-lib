@@ -408,7 +408,7 @@ bool deleteName(const std::wstring& wide, DWORD& code) {
     return deleted;
 }
 
-// Velikost souboru bez otevreni (FILE_ATTRIBUTE_* a velikost z adresare); nullopt = nejde zjistit.
+// Velikost souboru bez otevreni handle (GetFileAttributesExW, zaznam souboru); nullopt = nejde zjistit.
 std::optional<uint64_t> sizeByPath(const std::wstring& wide) {
     WIN32_FILE_ATTRIBUTE_DATA data{};
     if (!GetFileAttributesExW(wide.c_str(), GetFileExInfoStandard, &data)) return std::nullopt;
