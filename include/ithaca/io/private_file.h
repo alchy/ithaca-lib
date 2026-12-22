@@ -31,8 +31,8 @@ namespace ithaca::io {
 Status writePrivateFile(const std::string& path, std::span<const uint8_t> data);
 
 // Je soubor pristupny jen uzivateli procesu? POSIX: zadna prava pro skupinu a ostatni a vlastnik
-// je uzivatel procesu; Windows: vlastnik je uzivatel procesu (nebo skupina Administrators u spravce
-// se zvysenymi pravy) a chraneny ACL, jehoz povolujici zaznamy patri jen uzivateli procesu.
+// je uzivatel procesu; Windows: vlastnik je uzivatel procesu nebo skupina Administrators (tak zaklada
+// soubory spravce se zvysenymi pravy; spravce ACL obejde tak jako tak) a chraneny ACL, jehoz povolujici zaznamy patri jen uzivateli procesu.
 // Vlakno: libovolne mimo audio a GUI. Chyba: NotFound (soubor neni), Io (prava nejdou precist).
 Result<bool> isPrivateFile(const std::string& path);
 
@@ -105,7 +105,11 @@ private:
 //            slozka musi patrit uzivateli procesu.
 //   Windows  chraneny ACL (dedeni z nadrazene slozky vypnute) s jedinym zaznamem: plny pristup pro
 //            uzivatele procesu, dedeny do vnorenych souboru a slozek. Existujici slozka s volnejsimi
-//            pravy: vnorene soubory a slozky dostanou zpet zdedena prava (vlastni ACL se zrusi).
+//            pravy: kazdy vnoreny soubor a slozka dostane chraneny ACL jen pro uzivatele (jako od
+//            writePrivateFile; soubory pak projdou readPrivateFile); pruchod jde pres popisovace, ne
+//            podle jmen. Odkaz nebo reparse point, soubor s vice jmeny nebo cizi vlastnik ve strome =
+//            Io a slozka sama se nezprisni (opakovane volani to zkusi znovu). Uz soukroma slozka
+//            (vcetne dedeni zaznamu do souboru a slozek) se neprochazi.
 // Idempotentni: opakovane volani na soukromou slozku nic nemeni (ACL se neprepisuje).
 // Vlakno: libovolne mimo audio a GUI. Chyba: InvalidArgument (prazdna cesta), Io (cesta je soubor
 // nebo symlink, slozka patri jinemu uzivateli, zalozeni nebo nastaveni prav selhalo).

@@ -75,8 +75,14 @@ int  lastError() noexcept { return errno; }
 bool wouldBlock(int code) noexcept { return code == EAGAIN || code == EWOULDBLOCK || code == EINPROGRESS; }
 bool interrupted(int code) noexcept { return code == EINTR; }
 void closeNative(NativeSocket socket) noexcept { ::close(socket); }
-// Novy soket; FD_CLOEXEC nastavi setNonBlocking (kazdy soket jim projde pred pouzitim).
-NativeSocket openSocket(int family, int type, int protocol) noexcept { return ::socket(family, type, protocol); }
+// Novy soket, ktery se nededi do podprocesu: SOCK_CLOEXEC kde je, jinak FD_CLOEXEC v setNonBlocking.
+NativeSocket openSocket(int family, int type, int protocol) noexcept {
+#  if defined(SOCK_CLOEXEC)
+    return ::socket(family, type | SOCK_CLOEXEC, protocol);   // atomicky (Linux): zadne okno pro fork
+#  else
+    return ::socket(family, type, protocol);
+#  endif
+}
 bool setNonBlocking(NativeSocket socket) noexcept {
     const int flags = fcntl(socket, F_GETFL, 0);
     if (flags < 0 || fcntl(socket, F_SETFL, flags | O_NONBLOCK) != 0) return false;

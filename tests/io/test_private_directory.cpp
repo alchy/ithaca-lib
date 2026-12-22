@@ -1,5 +1,5 @@
 // @component io-tests
-// @purpose   Test soukrome slozky (doplnek S19 bod 19): zalozeni 0700, zprisneni 0755, odmitnuti symlinku, souboru a prazdne cesty.
+// @purpose   Test soukrome slozky (doplnek S19 bod 19): zalozeni 0700, zprisneni 0755 i se soukromymi soubory uvnitr, odmitnuti symlinku, souboru a prazdne cesty.
 // @depends   io
 #include <doctest.h>
 
@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 #if !defined(_WIN32)
 #  include <sys/stat.h>
@@ -114,3 +115,32 @@ TEST_CASE("private_directory: odkaz na soubor i visici odkaz -> false (ne NotFou
     std::filesystem::remove_all(root);
 }
 #endif
+
+TEST_CASE("private_directory: zprisneni existujici slozky necha soukrome soubory v ni citelne") {
+    // Regrese: zprisneni slozky s volnejsimi pravy nesmi soukromym souborum v ni vzit chraneny ACL
+    // (readPrivateFile by je pak odmitl). Na Windows dostanou i bezne soubory a podslozky chraneny
+    // ACL jen pro uzivatele.
+    test_support::TempDir dir("private-dir-existing");
+    const std::filesystem::path target = dir.path / "profile";
+    std::filesystem::create_directories(target / "sub");
+    const std::string secret = (target / "secret.bin").string();
+    const uint8_t     bytes[] = {1, 2, 3};
+    REQUIRE(io::writePrivateFile(secret, bytes).ok());
+    std::ofstream(target / "sub" / "plain.txt") << "x";
+    REQUIRE(io::ensurePrivateDirectory(target.string()).ok());
+    const Result<bool> is_private = io::isPrivateDirectory(target.string());
+    REQUIRE(is_private.ok());
+    CHECK(is_private.value());
+    const Result<std::vector<uint8_t>> read = io::readPrivateFile(secret, 16);
+    REQUIRE(read.ok());
+    CHECK(read.value() == std::vector<uint8_t>{1, 2, 3});
+#if defined(_WIN32)
+    const Result<bool> plain = io::isPrivateFile((target / "sub" / "plain.txt").string());
+    REQUIRE(plain.ok());
+    CHECK(plain.value());
+    const Result<bool> sub = io::isPrivateDirectory((target / "sub").string());
+    REQUIRE(sub.ok());
+    CHECK(sub.value());
+#endif
+    CHECK(io::ensurePrivateDirectory(target.string()).ok());   // idempotentni
+}

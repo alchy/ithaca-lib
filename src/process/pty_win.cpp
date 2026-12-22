@@ -177,8 +177,7 @@ Status PtyProcess::start(const PtySpec& spec) {
     // Proces mimo Job Object by prezil ukonceni stromu: radsi ho (jeste uspany) ukoncit a vratit chybu.
     if (!AssignProcessToJobObject(impl.job, info.hProcess)) {
         const Status failed = makeError(ErrorCode::Io, "cannot assign '" + spec.args[0] + "' to the job object: " + win::lastErrorText());
-        TerminateProcess(info.hProcess, 1);
-        WaitForSingleObject(info.hProcess, INFINITE);
+        if (TerminateProcess(info.hProcess, 1)) WaitForSingleObject(info.hProcess, win::kTerminateWaitMs);
         CloseHandle(info.hThread);
         CloseHandle(info.hProcess);
         cleanup();

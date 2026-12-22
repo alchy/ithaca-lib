@@ -62,8 +62,8 @@ PSID currentUserSid(std::vector<uint8_t>& storage) {
 }
 
 // Smi soubor nebo slozka s vlastnikem `owner` patrit uzivateli procesu `user`? Uzivatel sam, nebo
-// skupina Administrators (spravce se zvysenymi pravy zaklada soubory s ni jako vlastnikem; stejne
-// pravidlo jako ensurePrivateDirectory). Cizi vlastnik muze ACL kdykoli zmenit (WRITE_DAC vlastnika).
+// skupina Administrators (tak zaklada soubory spravce se zvysenymi pravy; prijima se v kazdem procesu -
+// spravce ACL obejde tak jako tak). Cizi vlastnik muze ACL kdykoli zmenit (WRITE_DAC vlastnika).
 bool ownerIsUser(PSID owner, PSID user) {
     if (owner == nullptr) return false;
     if (EqualSid(owner, user)) return true;
@@ -630,26 +630,38 @@ Status buildUserOnlyDirectoryAcl(std::vector<uint8_t>& sid_storage, std::vector<
     return okStatus();
 }
 
-// Stejna kontrola jako v isPrivateFile (vlastnik a chraneny ACL jen pro uzivatele procesu).
-Result<bool> hasUserOnlyProtectedAcl(const std::wstring& wide, const std::string& path) {
-    std::vector<uint8_t> sid_storage;
-    const PSID user = currentUserSid(sid_storage);
-    if (user == nullptr) return ioError("cannot read the user of the process: " + systemError(GetLastError()));
+// ACL jen pro uzivatele procesu, bez dedeni: pro soubory pri zprisnovani existujici slozky (stejna
+// prava jako writePrivateFile).
+Status buildUserOnlyFileAcl(PSID user, std::vector<uint8_t>& acl_storage, PACL& acl) {
+    const DWORD acl_size = sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + GetLengthSid(user);
+    acl_storage.assign(acl_size, 0);
+    acl = reinterpret_cast<PACL>(acl_storage.data());
+    if (!InitializeAcl(acl, acl_size, ACL_REVISION) || !AddAccessAllowedAce(acl, ACL_REVISION, FILE_ALL_ACCESS, user)) {
+        return ioError("cannot build the access list: " + systemError(GetLastError()));
+    }
+    return okStatus();
+}
+
+// Je objekt (otevreny handle) soukromy: vlastnik je uzivatel (ownerIsUser), ACL je chraneny a jeho
+// povolujici zaznamy patri jen uzivateli? require_inherit (slozka): zaznam uzivatele se navic dedi
+// do souboru i slozek (OI|CI, ne jen dedici) - jinak by nove soubory dostaly vychozi DACL z tokenu.
+// Chyba cteni = Io s kodem systemu (ne tiche false).
+Result<bool> handleHasUserOnlyAcl(HANDLE handle, const std::string& path, PSID user, bool require_inherit) {
     PACL                 acl = nullptr;
+    PSID                 owner = nullptr;
     PSECURITY_DESCRIPTOR descriptor = nullptr;
-    PSID        owner = nullptr;
-    const DWORD status = GetNamedSecurityInfoW(wide.c_str(), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
-                                               &owner, nullptr, &acl, nullptr, &descriptor);
+    const DWORD status = GetSecurityInfo(handle, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner,
+                                         nullptr, &acl, nullptr, &descriptor);
     if (status != ERROR_SUCCESS) return ioError("cannot read the access list of " + path + ": " + systemError(status));
     SECURITY_DESCRIPTOR_CONTROL control = 0;
     DWORD                       revision = 0;
-    // Selhani cteni ACL je Io s kodem systemu (ne tiche false), at volajici vidi proc.
     if (acl != nullptr && !GetSecurityDescriptorControl(descriptor, &control, &revision)) {
         const DWORD code = GetLastError();
         LocalFree(descriptor);
         return ioError("cannot read the access list of " + path + ": " + systemError(code));
     }
     bool is_private = acl != nullptr && (control & SE_DACL_PROTECTED) != 0 && ownerIsUser(owner, user);
+    bool inherits = !require_inherit;
     for (DWORD index = 0; is_private && index < acl->AceCount; ++index) {
         void* ace = nullptr;
         if (!GetAce(acl, index, &ace)) {
@@ -665,9 +677,82 @@ Result<bool> hasUserOnlyProtectedAcl(const std::wstring& wide, const std::string
         }
         const ACCESS_ALLOWED_ACE* allowed = static_cast<const ACCESS_ALLOWED_ACE*>(ace);
         is_private = EqualSid(const_cast<PSID>(static_cast<const void*>(&allowed->SidStart)), user) != 0;
+        constexpr BYTE kInheritBoth = OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE;
+        if (is_private && (header->AceFlags & kInheritBoth) == kInheritBoth && (header->AceFlags & INHERIT_ONLY_ACE) == 0) {
+            inherits = true;
+        }
     }
     LocalFree(descriptor);
-    return is_private;
+    return is_private && inherits;
+}
+
+// Zprisni vse pod slozkou `dir` (otevreny handle s FILE_LIST_DIRECTORY): kazdy potomek se otevre
+// podle id souboru vuci tomuto handle (OpenFileById, bez nasledovani reparse pointu) a dostane chraneny
+// ACL jen pro uzivatele (slozky dedici dir_acl, soubory file_acl) - jako by ho zalozil writePrivateFile.
+// Nic se neprochazi podle jmena, takze zamena cesty behem pruchodu nic nezmeni mimo strom.
+// FAIL-CLOSED: odkaz nebo jiny reparse point, soubor s vice jmeny (hardlink) nebo cizi vlastnik = Io
+// (volajici slozku samotnou zprisni az po uspechu - opakovani potomky projde znovu).
+Status tightenChildren(HANDLE dir, const std::string& path, PSID user, PACL dir_acl, PACL file_acl, int depth) {
+    if (depth > 64) return ioError("directory tree is too deep: " + path);
+    std::vector<uint8_t> buffer(64 * 1024);
+    bool                 first = true;
+    for (;;) {
+        const FILE_INFO_BY_HANDLE_CLASS kind = first ? FileIdBothDirectoryRestartInfo : FileIdBothDirectoryInfo;
+        first = false;
+        if (!GetFileInformationByHandleEx(dir, kind, buffer.data(), static_cast<DWORD>(buffer.size()))) {
+            const DWORD code = GetLastError();
+            if (code == ERROR_NO_MORE_FILES) return okStatus();
+            return ioError("cannot list " + path + ": " + systemError(code));
+        }
+        size_t offset = 0;
+        for (;;) {
+            const auto* entry = reinterpret_cast<const FILE_ID_BOTH_DIR_INFO*>(buffer.data() + offset);
+            const std::wstring name(entry->FileName, entry->FileNameLength / sizeof(wchar_t));
+            if (name != L"." && name != L"..") {
+                const std::string child_path = path + "\\" + util::u8str(std::filesystem::path(name));
+                const bool        listed_dir = (entry->FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+                FILE_ID_DESCRIPTOR id{};
+                id.dwSize = sizeof(id);
+                id.Type = FileIdType;
+                id.FileId = entry->FileId;
+                const DWORD  access = READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES | (listed_dir ? FILE_LIST_DIRECTORY : 0);
+                const HANDLE child = OpenFileById(dir, &id, access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                                  FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
+                if (child == INVALID_HANDLE_VALUE) return ioError("cannot open " + child_path + ": " + systemError(GetLastError()));
+                Status                     result = okStatus();
+                BY_HANDLE_FILE_INFORMATION info{};
+                PSID                       owner = nullptr;
+                PSECURITY_DESCRIPTOR       owner_descriptor = nullptr;
+                const bool                 have_info = GetFileInformationByHandle(child, &info) != 0;
+                const bool                 child_dir = have_info && (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+                if (!have_info) {
+                    result = ioError("cannot read the type of " + child_path + ": " + systemError(GetLastError()));
+                } else if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 || child_dir != listed_dir) {
+                    result = ioError("private directory contains a link or reparse point: " + child_path);
+                } else if (!child_dir && info.nNumberOfLinks > 1) {
+                    result = ioError("private directory contains a file with several names: " + child_path);
+                } else if (const DWORD read = GetSecurityInfo(child, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &owner, nullptr,
+                                                              nullptr, nullptr, &owner_descriptor);
+                           read != ERROR_SUCCESS) {
+                    result = ioError("cannot read the owner of " + child_path + ": " + systemError(read));
+                } else if (!ownerIsUser(owner, user)) {
+                    result = ioError("private directory contains an object of another user: " + child_path);
+                } else {
+                    if (child_dir) result = tightenChildren(child, child_path, user, dir_acl, file_acl, depth + 1);
+                    if (result.ok()) {
+                        const DWORD set = SetSecurityInfo(child, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                                                          nullptr, nullptr, child_dir ? dir_acl : file_acl, nullptr);
+                        if (set != ERROR_SUCCESS) result = ioError("cannot set the access list of " + child_path + ": " + systemError(set));
+                    }
+                }
+                if (owner_descriptor != nullptr) LocalFree(owner_descriptor);
+                CloseHandle(child);
+                if (!result.ok()) return result;
+            }
+            if (entry->NextEntryOffset == 0) break;
+            offset += entry->NextEntryOffset;
+        }
+    }
 }
 
 #endif
@@ -718,7 +803,8 @@ Status ensurePrivateDirectory(const std::string& path) {
     }
     // Prava se meni pres popisovac otevreny bez nasledovani reparse pointu (junction, symlink): mezi
     // kontrolou typu a zmenou ACL nikdo nepodstrci jinou slozku (obdoba O_NOFOLLOW na POSIX).
-    const HANDLE handle = CreateFileW(wide.c_str(), READ_CONTROL | WRITE_DAC, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+    const HANDLE handle = CreateFileW(wide.c_str(), READ_CONTROL | WRITE_DAC | FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                       nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (handle == INVALID_HANDLE_VALUE) return ioError("cannot open the directory " + path + ": " + systemError(GetLastError()));
     Status                     result = okStatus();
@@ -736,27 +822,25 @@ Status ensurePrivateDirectory(const std::string& path) {
     } else {
         // Vlastnik musi byt uzivatel procesu; u spravce se zvysenymi pravy zaklada Windows slozky se
         // skupinou Administrators jako vlastnikem - i ta se prijme (ownerIsUser).
-        const PSID user = reinterpret_cast<TOKEN_USER*>(sid_storage.data())->User.Sid;
-        const Result<bool> already = ownerIsUser(owner, user) ? hasUserOnlyProtectedAcl(wide, path) : Result<bool>(false);
+        const PSID           user = reinterpret_cast<TOKEN_USER*>(sid_storage.data())->User.Sid;
+        const Result<bool>   already = ownerIsUser(owner, user) ? handleHasUserOnlyAcl(handle, path, user, true) : Result<bool>(false);
+        std::vector<uint8_t> file_acl_storage;
+        PACL                 file_acl = nullptr;
         if (!ownerIsUser(owner, user)) {
             result = ioError("directory belongs to another user: " + path);
         } else if (!already.ok()) {
             result = already.error();
         } else if (already.value()) {
-            // Uz soukroma: ACL se neprepisuje (idempotentni, zadny zapis pri kazdem otevreni).
+            // Uz soukroma: ACL se neprepisuje (idempotentni, zadny zapis pri kazdem otevreni). Potomky
+            // s vlastnim ACL v ni muze zalozit jen tentyz uzivatel (nebo spravce) - neprochazi se.
+        } else if (Status built_file = buildUserOnlyFileAcl(user, file_acl_storage, file_acl); !built_file.ok()) {
+            result = built_file;
+        } else if (Status children = tightenChildren(handle, path, user, acl, file_acl, 0); !children.ok()) {
+            result = children;   // slozka sama zustava nezprisnena: dalsi volani projde potomky znovu
         } else if (const DWORD set = SetSecurityInfo(handle, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
                                                      nullptr, nullptr, acl, nullptr);
                    set != ERROR_SUCCESS) {
             result = ioError("cannot set the access list of " + path + ": " + systemError(set));
-        } else {
-            // Slozka existovala s volnejsimi pravy: vnorene soubory a slozky mohou mit vlastni (explicitni
-            // nebo chranene) ACL, ktere nove zdedene pravo neprepise. Obnovi se na zdedene (KeepExplicit
-            // FALSE). Meni jen objekty, u kterych ma uzivatel WRITE_DAC.
-            std::wstring tree = wide;
-            const DWORD reset = TreeResetNamedSecurityInfoW(tree.data(), SE_FILE_OBJECT,
-                                                            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr,
-                                                            nullptr, acl, nullptr, FALSE, nullptr, ProgressInvokeNever, nullptr);
-            if (reset != ERROR_SUCCESS) result = ioError("cannot reset the access lists under " + path + ": " + systemError(reset));
         }
     }
     if (owner_descriptor != nullptr) LocalFree(owner_descriptor);
@@ -808,10 +892,18 @@ Result<bool> isPrivateDirectory(const std::string& path) {
     const DWORD attributes = GetFileAttributesW(fs_path.c_str());
     if (attributes == INVALID_FILE_ATTRIBUTES) return ioError("cannot read the attributes of " + path + ": " + systemError(GetLastError()));
     if ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) return false;
-    // Predpoklad: ACL se cte podle cesty; zamenit cestu mezi kontrolou typu a ctenim zvladne jen ten,
-    // kdo smi psat do nadrazene slozky. Funkce jen kontroluje, zakladani resi ensurePrivateDirectory
-    // nad popisovacem.
-    return hasUserOnlyProtectedAcl(fs_path.wstring(), path);
+    // ACL se cte z popisovace otevreneho bez nasledovani reparse pointu.
+    const HANDLE handle = CreateFileW(fs_path.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) return ioError("cannot open the directory " + path + ": " + systemError(GetLastError()));
+    std::vector<uint8_t> sid_storage;
+    const PSID           user = currentUserSid(sid_storage);
+    const Result<bool>   result = user == nullptr
+                                      ? Result<bool>(ioError("cannot read the user of the process: " + systemError(GetLastError())))
+                                      : handleHasUserOnlyAcl(handle, path, user, true);
+    CloseHandle(handle);
+    return result;
 #else
     struct stat info {};
     if (::lstat(clean.c_str(), &info) != 0) {

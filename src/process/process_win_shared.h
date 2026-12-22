@@ -36,6 +36,9 @@ inline std::string narrow(const std::wstring& wide) {
     return utf8;
 }
 
+// Jak dlouho cekat na ukonceni uspaneho ditete, ktere neslo zaradit do Job Objectu (nikdy nevisi).
+inline constexpr DWORD kTerminateWaitMs = 5000;
+
 // Seznam handlu, ktere smi dite zdedit (PROC_THREAD_ATTRIBUTE_HANDLE_LIST). Pouziti: prepare(), pak
 // STARTUPINFOEXW::lpAttributeList = list() a CreateProcessW s EXTENDED_STARTUPINFO_PRESENT; objekt
 // musi zit do navratu CreateProcessW. Handly musi byt dedicne, bez duplicit a jine nez nullptr.

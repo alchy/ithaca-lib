@@ -34,6 +34,7 @@ using win::appendQuoted;
 using win::buildEnvironmentBlock;
 using win::closeHandle;
 using win::InheritedHandleList;
+using win::kTerminateWaitMs;
 using win::lastErrorText;
 using win::nowMs;
 using win::widen;
@@ -172,6 +173,10 @@ Status Process::start(const ProcessSpec& spec) {
         }
     } else if (ok) {
         in_read = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable, OPEN_EXISTING, 0, nullptr);
+        if (in_read == INVALID_HANDLE_VALUE) {
+            in_read = nullptr;
+            ok = false;
+        }
     }
     if (ok) {
         impl.job = CreateJobObjectW(nullptr, nullptr);
@@ -233,8 +238,7 @@ Status Process::start(const ProcessSpec& spec) {
     // Proces mimo Job Object by prezil ukonceni stromu: radsi ho (jeste uspany) ukoncit a vratit chybu.
     if (!AssignProcessToJobObject(impl.job, info.hProcess)) {
         const std::string reason = lastErrorText();
-        TerminateProcess(info.hProcess, 1);
-        WaitForSingleObject(info.hProcess, INFINITE);
+        if (TerminateProcess(info.hProcess, 1)) WaitForSingleObject(info.hProcess, kTerminateWaitMs);
         CloseHandle(info.hThread);
         CloseHandle(info.hProcess);
         impl.finish(nullptr);
