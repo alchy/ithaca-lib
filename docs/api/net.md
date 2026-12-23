@@ -85,14 +85,19 @@ která není rozhraním počítače), volá `TcpListener::listen` se čtyřmi ar
 - **Soket:** Linux a macOS `SO_REUSEADDR` (port jde po zavřeném spojení hned znovu použít; dva
   naslouchající sokety na stejné adrese a portu dál nejdou), Windows `SO_EXCLUSIVEADDRUSE` (port
   nepřevezme jiný proces; po zavření naslouchání s otevřenými spojeními může nové `listen` na
-  týž port chvíli vracet `AddressInUse`). U adresy IPv6 `IPV6_V6ONLY = 0` s `dual_stack`, jinak `1`;
-  když systém volbu nedovolí (dual-stack ani jen IPv6), `listen` selže (`Io`, `Other`) – nenaslouchá potichu jinak, než se chtělo.
-  Totéž platí, když na Windows nejde nastavit `SO_EXCLUSIVEADDRUSE`.
-  Rozdíl platforem: na macOS / BSD se překrývající naslouchání (stejný port, jedna adresa obecná,
-  druhá konkrétní) navážou bez chyby **oběma směry**: jiný soket se `SO_REUSEADDR` smí navázat
-  `127.0.0.1:P` vedle našeho `0.0.0.0:P` / `::` a převzít místní provoz, a naše `listen` na
-  `0.0.0.0:P` / `::` uspěje i vedle cizího `127.0.0.1:P` (spojení na `127.0.0.1` pak dostane on).
-  `AddressInUse` tam hlásí jen stejná adresa a port. Stejně se chová OpenSSH (`ssh -L`).
+  týž port chvíli vracet `AddressInUse`, typicky do 2–4 minut; pomůže zkusit později nebo jiný port).
+  U adresy IPv6 `IPV6_V6ONLY = 0` s `dual_stack` (soket přijme IPv4 i IPv6), jinak `1` (jen IPv6).
+- **Volba soketu nejde nastavit:** když systém nedovolí `IPV6_V6ONLY` nebo (Windows) `SO_EXCLUSIVEADDRUSE`,
+  `listen` selže s kódem `Io` a druhem `Other` (ne `PermissionDenied`: to je jen chyba `bind`, viz
+  tabulka). Neslouchá se tedy nikdy se slabší ochranou nebo jinou rodinou adres, než volby slibují.
+- **Překrývající se naslouchání na macOS / BSD:** stejný port, jedna adresa obecná (`0.0.0.0` nebo
+  `::`, i s `dual_stack`), druhá konkrétní (`127.0.0.1`). Obě navázání projdou bez chyby **oběma směry**:
+  1. cizí soket, který má sám `SO_REUSEADDR`, smí navázat `127.0.0.1:P` vedle našeho `0.0.0.0:P` / `::`;
+  2. naše `listen` na `0.0.0.0:P` / `::` uspěje i vedle cizího `127.0.0.1:P`.
+  V obou případech spojení na `127.0.0.1:P` dostane soket s konkrétní adresou `127.0.0.1` (ten cizí),
+  na ostatní adresy ten náš. `AddressInUse` tam vznikne jen u stejné adresy a portu, takže port
+  „obsazený“ jinou adresou chybu nehlásí. Linux v obou případech vrátí `AddressInUse`, Windows
+  (`SO_EXCLUSIVEADDRUSE`) taky. Stejně se chová OpenSSH (`ssh -L`).
 - **Rozhraní:** `"::"` a `"0.0.0.0"` = **všechna** rozhraní, port je vidět ze sítě. Jen pro tento
   počítač: `"127.0.0.1"` nebo `"::1"` (obojí najednou = dva objekty `TcpListener`).
 - **Chyby:**
@@ -102,7 +107,7 @@ která není rozhraním počítače), volá `TcpListener::listen` se čtyřmi ar
   | `InvalidArgument` | `AddressUnavailable` | prázdná adresa; jméno bez `resolve_name` |
   | `NotFound` | `AddressUnavailable` | jméno nejde přeložit (`resolve_name`); patří sem i dočasně nedostupné DNS – nerozlišuje se |
   | `Io` | `AddressInUse` | port drží jiný soket (`EADDRINUSE` / `WSAEADDRINUSE`) |
-  | `Io` | `PermissionDenied` | bez oprávnění (`EACCES`, `EPERM` / `WSAEACCES`): nízký port na Linuxu, sandbox, vyhrazený port Windows. Na Windows `WSAEACCES` znamená i port, který jiný proces drží výhradně (`SO_EXCLUSIVEADDRUSE`), nebo port z rozsahu vyhrazeného systémem (např. Hyper-V, `netsh int ipv4 show excludedportrange`) – rozlišit to nejde |
+  | `Io` | `PermissionDenied` | `bind` bez oprávnění (`EACCES`, `EPERM` / `WSAEACCES`): port pod 1024 na Linuxu bez root (macOS od 10.14 nízké porty dovolí), sandbox, vyhrazený port Windows. Na Windows `WSAEACCES` znamená i port, který jiný proces drží výhradně (`SO_EXCLUSIVEADDRUSE`), nebo port z rozsahu vyhrazeného systémem (např. Hyper-V; seznam ukáže `netsh int ipv4 show excludedportrange protocol=tcp`). Z chyby se to rozlišit nedá; uživateli poradit jiný port |
   | `Io` | `AddressUnavailable` | adresa není rozhraním počítače nebo rodina není k dispozici (`EADDRNOTAVAIL`, `EAFNOSUPPORT` / `WSAEADDRNOTAVAIL`, `WSAEAFNOSUPPORT`); neplatná adresa pro `bind` (`EINVAL` / `WSAEINVAL`, např. link-local IPv6 bez scope) |
   | `Io` | `Other` | jiná chyba systému |
 
@@ -154,7 +159,7 @@ tuto funkci.
 
 | Kód | Kdy |
 |---|---|
-| `InvalidArgument` | prázdné jméno, port 0, nečíselná adresa pro naslouchání (bez `resolve_name`) |
+| `InvalidArgument` | prázdné jméno, port 0 u `connect` (u `listen` port 0 = port vybere systém), nečíselná adresa pro naslouchání (bez `resolve_name`) |
 | `NotFound` | jméno nejde přeložit |
 | `Timeout` | vypršela mez spojení nebo přijetí |
 | `Io` | žádná adresa spojení nepřijala (text nese poslední chybu systému), chyba soketu |
@@ -189,11 +194,12 @@ if (ready.readable) {
 naslouchání s volbami (`AddressInUse` u druhého naslouchání na týž port, `AddressUnavailable` u
 `192.0.2.1`, prázdné adresy a jména, `resolve_name` s `localhost`, `::` s `dual_stack` přijme i
 `127.0.0.1` a bez něj ne, na Linuxu bez root nízký port = `PermissionDenied`) a převod
-`listenErrorFromSystem`; přenos oběma směry
-a řádný konec (`Closed`), pár spojených soketů (`pair`, `release`), port, na kterém nikdo neposlouchá (`Io`), špatné parametry, budík při
-čekání na soket i při spojování (`Cancelled`). Meze otevření a jméno s více adresami (`localhost`)
-zkoušejí testy transportu (`test_ap_network_websocket_link`). Nepřeložitelné jméno test nemá –
-dotaz na DNS by šel mimo `127.0.0.1`.
+`listenErrorFromSystem`; přenos oběma směry a řádný konec (`Closed`), pár spojených soketů
+(`pair`, `release`), port, na kterém nikdo neposlouchá (`Io`), špatné parametry, budík při čekání
+na soket i při spojování (`Cancelled`). Časové limity spojování a jméno s více adresami
+(`localhost`) zkoušejí testy transportu (`test_ap_network_websocket_link`).
+Netestuje se: nepřeložitelné jméno (dotaz na DNS by šel mimo počítač), `PermissionDenied` a
+selhání `SO_EXCLUSIVEADDRUSE` na Windows (nejde vyvolat bez zásahu do systému).
 
 ## Přenositelnost
 
