@@ -142,7 +142,8 @@ private:
 enum class ListenError : uint8_t {
     None,                // naslouchani se podarilo
     AddressInUse,        // port uz drzi jiny soket (EADDRINUSE, Windows WSAEADDRINUSE)
-    PermissionDenied,    // bez opravneni: nizky port, sandbox, vyhrazeny port (EACCES, EPERM, WSAEACCES)
+    PermissionDenied,    // bez opravneni: nizky port, sandbox, vyhrazeny port (EACCES, EPERM, WSAEACCES; na Windows
+                         // i port, ktery jiny proces drzi vyhradne)
     AddressUnavailable,  // adresa neni rozhrani tohoto pocitace, neplatna nebo jmeno nejde prelozit
                          // (EADDRNOTAVAIL, EAFNOSUPPORT, WSAEADDRNOTAVAIL, WSAEAFNOSUPPORT; EINVAL / WSAEINVAL
                          // jen z bind - to rozhodne listen, listenErrorFromSystem(EINVAL) vrati Other)
@@ -180,7 +181,7 @@ public:
     // znovu), Windows SO_EXCLUSIVEADDRUSE (port nikdo neprevezme). error (smi byt nullptr) dostane
     // None pri uspechu, jinak druh chyby. Chyba: InvalidArgument (prazdna adresa; jmeno bez
     // resolve_name - error AddressUnavailable), NotFound (jmeno nejde prelozit - AddressUnavailable),
-    // Io (bind / listen; error podle listenErrorFromSystem, EINVAL / WSAEINVAL z bind = AddressUnavailable;
+    // Io (bind / listen; error podle listenErrorFromSystem, navic listen sam: EINVAL / WSAEINVAL z bind = AddressUnavailable;
     // nejde-li nastavit IPV6_V6ONLY podle dual_stack nebo na Windows SO_EXCLUSIVEADDRUSE = Other).
     // Text chyby nese cislo chyby systemu, ne adresu. Prekryvajici se naslouchani na macOS: docs/api/net.md.
     // "::" a "0.0.0.0" = vsechna rozhrani (port je videt ze site); jen mistni = "127.0.0.1" / "::1".

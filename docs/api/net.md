@@ -91,17 +91,20 @@ která není rozhraním počítače), volá `TcpListener::listen` se čtyřmi ar
   `listen` selže s kódem `Io` a druhem `Other` (ne `PermissionDenied`: to je jen chyba `bind`, viz
   tabulka). Neslouchá se tedy nikdy se slabší ochranou nebo jinou rodinou adres, než volby slibují.
   `Other` záměrně nerozlišuje, která volba selhala (volající to nemá jak opravit); číslo chyby
-  systému je v textu chyby.
+  systému je v textu chyby (`error.message` z `Result`, např. „setsockopt failed (system error 10022)“).
 - **Překrývající se naslouchání** = stejný port, jedna adresa obecná (`0.0.0.0`, nebo `::` s
   `dual_stack`), druhá konkrétní IPv4 (`127.0.0.1`). Pro `::` bez `dual_stack` platí totéž jen
   s konkrétní adresou IPv6 (`::1`). Chování podle systému:
 
-  | Systém | cizí `127.0.0.1:P`, pak naše `0.0.0.0:P` / `::` | naše `0.0.0.0:P` / `::`, pak cizí `127.0.0.1:P` |
-  |---|---|---|
-  | Linux | `AddressInUse` | cizí `bind` selže |
-  | Windows | `AddressInUse` (případně `PermissionDenied`, viz tabulka chyb) | cizí `bind` selže (náš `SO_EXCLUSIVEADDRUSE`) |
-  | macOS / BSD | **uspěje** (náš soket má `SO_REUSEADDR`) | cizí `bind` **uspěje**, když cizí soket má `SO_REUSEADDR` |
+  „Druhý soket“ = jakýkoli jiný soket na týž port: jiný proces, nebo i další `listen` téhož programu.
 
+  | Systém | druhý soket na `127.0.0.1:P`, pak naše `0.0.0.0:P` / `::` | naše `0.0.0.0:P` / `::`, pak druhý soket na `127.0.0.1:P` |
+  |---|---|---|
+  | Linux | `AddressInUse` | druhý `bind` selže (přes `listen` této knihovny: `AddressInUse`) |
+  | Windows | selže: `AddressInUse`, nebo `PermissionDenied`, drží-li druhý soket port výhradně (`SO_EXCLUSIVEADDRUSE`) | druhý `bind` selže (náš `SO_EXCLUSIVEADDRUSE`); `AddressInUse` nebo `PermissionDenied` |
+  | macOS / BSD | **uspěje** (náš soket má `SO_REUSEADDR`) | druhý `bind` **uspěje**, když druhý soket má `SO_REUSEADDR` (`listen` této knihovny ho má vždy) |
+
+  Na Windows proto pro překryv kontrolujte obě hodnoty (který kód Winsock vrátí, testy neověřují).
   Na macOS tedy port „obsazený“ jinou adresou chybu nehlásí (`AddressInUse` jen u stejné adresy
   a portu) a spojení na `127.0.0.1:P` dostane soket s konkrétní adresou (ten cizí), ostatní ten
   náš. Stejně se na macOS chová i `ssh -L` z OpenSSH.
@@ -201,7 +204,7 @@ if (ready.readable) {
 ## Testy
 
 `tests/net/` (`test_net_socket`, `test_net_listen_error`, `test_net_example`), vše na smyčce:
-naslouchání s volbami (`AddressInUse` u druhého naslouchání na týž port, `AddressUnavailable` u
+naslouchání s volbami (`AddressInUse` u druhého naslouchání na stejnou adresu a port, `AddressUnavailable` u
 `192.0.2.1`, prázdné adresy a jména, `resolve_name` s `localhost`, `::` s `dual_stack` přijme i
 `127.0.0.1` a bez něj ne, na Linuxu bez root nízký port = `PermissionDenied`) a převod
 `listenErrorFromSystem`; přenos oběma směry a řádný konec (`Closed`), pár spojených soketů
