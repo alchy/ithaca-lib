@@ -6,9 +6,9 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_codec["ap_codec"]
-        n_include_ithaca_ap_codec_cbor_h["<b>cbor.h</b><br/>CborValue<br/>unsignedInteger()<br/>bytes()<br/>text()<br/>boolean()<br/>array()<br/>map()<br/>asText()<br/>… +8"]:::c5
+        n_include_ithaca_ap_codec_cbor_h["<b>cbor.h</b><br/>CborValue<br/>unsignedInteger()<br/>bytes()<br/>text()<br/>boolean()<br/>array()<br/>map()<br/>asText()<br/>… +10"]:::c5
         n_include_ithaca_ap_codec_text_h["<b>text.h</b><br/>toHexLower()<br/>toHexUpper()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c5
-        n_src_ap_codec_cbor_cpp["<b>cbor.cpp</b><br/>CborAccess<br/>appendEntry()<br/>writeHead()<br/>encodeText()<br/>encodeItem()<br/>Reader<br/>fail()<br/>take()<br/>… +19"]:::c5
+        n_src_ap_codec_cbor_cpp["<b>cbor.cpp</b><br/>CborAccess<br/>appendEntry()<br/>writeHead()<br/>encodeText()<br/>encodeItem()<br/>Reader<br/>fail()<br/>take()<br/>… +21"]:::c5
         n_src_ap_codec_text_cpp["<b>text.cpp</b><br/>toHex()<br/>hexDigit()<br/>utf8CharSize()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c5
     end
     subgraph n_sg_ap_tests["ap-tests"]
@@ -205,7 +205,7 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/ap/codec/cbor.h` | Deterministicke CBOR protokolu ap (RFC 8949, 4.2.1): hodnota, koder a prisny dekoder. | core | any | `CborValue`, `unsignedInteger()`, `bytes()`, `text()`, `boolean()`, `array()`, `map()`, `asText()`, `at()`, `keyAt()`, `append()`, `set()`, `find()`, `hasExactKeys()`, `encodeCbor()`, `decodeCbor()` |
+| `include/ithaca/ap/codec/cbor.h` | Deterministicke CBOR protokolu ap (RFC 8949, 4.2.1): hodnota, koder a prisny dekoder. | core | any | `CborValue`, `unsignedInteger()`, `bytes()`, `text()`, `boolean()`, `array()`, `map()`, `asText()`, `at()`, `keyAt()`, `append()`, `set()`, `find()`, `hasExactKeys()`, `wipe()`, `CborWipeGuard`, `encodeCbor()`, `decodeCbor()` |
 | `include/ithaca/ap/codec/text.h` | Drobne prevody textu pro protokol ap: hex <-> bajty a kontrola a kraceni UTF-8. | core | any | `toHexLower()`, `toHexUpper()`, `fromHex()`, `isValidUtf8()`, `utf8PrefixSize()` |
-| `src/ap/codec/cbor.cpp` | Implementace deterministickeho koderu CBOR a prisneho dekoderu pro protokol ap. | – | any | `CborAccess`, `appendEntry()`, `writeHead()`, `encodeText()`, `encodeItem()`, `Reader`, `fail()`, `take()`, `head()`, `item()`, `CborValue::unsignedInteger()`, `CborValue::bytes()`, `CborValue::text()`, `CborValue::boolean()`, `CborValue::array()`, `CborValue::map()`, `CborValue::asText()`, `std::string_view()`, `CborValue::at()`, `CborValue::keyAt()`, `CborValue::append()`, `CborValue::set()`, `CborValue::find()`, `CborValue::hasExactKeys()`, `encodeCbor()`, `decodeCbor()`, `reader()` |
+| `src/ap/codec/cbor.cpp` | Implementace deterministickeho koderu CBOR a prisneho dekoderu pro protokol ap. | – | any | `CborAccess`, `appendEntry()`, `writeHead()`, `encodeText()`, `encodeItem()`, `Reader`, `fail()`, `take()`, `head()`, `item()`, `CborValue::unsignedInteger()`, `CborValue::bytes()`, `CborValue::text()`, `CborValue::boolean()`, `CborValue::array()`, `CborValue::map()`, `CborValue::asText()`, `std::string_view()`, `CborValue::at()`, `CborValue::keyAt()`, `CborValue::append()`, `CborValue::set()`, `CborValue::find()`, `CborValue::hasExactKeys()`, `zeroMemory()`, `CborValue::wipe()`, `encodeCbor()`, `decodeCbor()`, `reader()` |
 | `src/ap/codec/text.cpp` | Implementace prevodu hex <-> bajty a kontroly a kraceni UTF-8. | – | any | `toHex()`, `hexDigit()`, `utf8CharSize()`, `fromHex()`, `isValidUtf8()`, `utf8PrefixSize()` |

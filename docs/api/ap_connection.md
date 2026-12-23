@@ -230,7 +230,7 @@ Funkce:
 |---|---|
 | `parseDnsTxtPinRecord(text)` | rozbor jednoho záznamu (holý text, v uvozovkách i více segmentů). `Ok(nullopt)` = cizí záznam; porušený `v=ap1` = `Format`; `fp` nesedí = `VerificationFailed` |
 | `isPublicDnsHostname(jméno)` | `false` pro IP literály, jména bez tečky, `localhost` a `.localhost`, `.local`, `.test`, `.invalid`, `.example`, jméno s portem nebo chybným tvarem |
-| `parseDohPinResponse(json, fqdn, zdroj)` | rozbor odpovědi DoH (`Status`, `AD`, `Answer`) → `DnsPinLookup`; `zdroj` se jen zkopíruje do `source` |
+| `parseDohPinResponse(json, fqdn, zdroj)` | rozbor odpovědi DoH (`Status`, `TC`, `AD`, `Answer`) → `DnsPinLookup`; `zdroj` se jen zkopíruje do `source`. Uříznutá odpověď (`TC`) a záznam bez `name` nebo číselného `type` = `Unavailable` (lookup zkusí další resolver). TXT se bere jen od jména `fqdn` nebo cíle řetězu CNAME od `fqdn` (bez ohledu na velikost písmen a koncovou tečku); TXT cizího jména se ignoruje. |
 | `lookupDnsServiceKeyPin(jméno, volby)` | dotaz přes DoH (Cloudflare, při nedostupnosti Google); z `volby` (`TransportOptions`) bere proxy, User-Agent a meze času, důvěra TLS je vždy systémová. Blokuje nejvýš 2 × 5 s (`open_timeout_ms` se ořízne na 5 s na resolver) plus překlad jmen resolverů – volat z pracovního vlákna, nikdy z GUI. Chybu nehází: vše je ve `status` a `detail` (důvod nedostupného resolveru je v `detail` i tehdy, když záložní odpověděl; u selhání spojení s druhem v hranatých závorkách, např. `cloudflare-dns.com [tls]: …`, hodnoty jako `connectFailureName`) |
 
 `DnsPinLookup::status`: `Found` (klíč a otisk vyplněné; `dnssec_authenticated` = DoH vrátil `AD`),

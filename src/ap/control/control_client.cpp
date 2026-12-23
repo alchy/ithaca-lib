@@ -301,7 +301,12 @@ void ControlClient::tick(uint64_t now_ms) {
     }
     if (now_ms >= last_ping_ms_ && now_ms - last_ping_ms_ >= config_.timing.ping_interval_ms) {
         last_ping_ms_ = now_ms;
-        (void)sendRequest(Ping{}, {}, now_ms);
+        // Dalsi ping jen kdyz predchozi ma odpoved: relay, ktery na pingy neodpovida, jinak nafukuje
+        // requests_ (NEON-15). Mrtve spojeni ukonci keepalive_timeout_ms.
+        const bool ping_outstanding = std::any_of(requests_.begin(), requests_.end(),
+                                                  [](const auto& entry) { return entry.second.type == MessageType::Ping; });
+        // Neodeslany ping (obal uz neni otevreny) nema co hlasit: spojeni ukonci keepalive_timeout_ms.
+        if (!ping_outstanding) (void)sendRequest(Ping{}, {}, now_ms);
     }
 }
 
@@ -834,8 +839,19 @@ void ControlClient::handleListUpdate(const std::vector<uint8_t>& signed_device_l
     if (!registered_ || keeper_ == nullptr) return;
     if (!adoptList(signed_device_list, source)) return;
     emit(DeviceListChanged{keeper_->signedList(), keeper_->list().version});
-    for (auto& [pairing_id, approval] : approvals_) {
-        if (approval.resign_on_update) (void)signAndSendApproval(approval, now_ms);
+    // Znovupodepsani schvaleni po StaleList. Selhani (napr. strop zarizeni, klic uzivatele nedostupny) se
+    // nezahodi: schvaleni skonci jako po odmitnuti relay - log, OperationFailed a konec zadosti (NEON-29).
+    for (auto it = approvals_.begin(); it != approvals_.end();) {
+        Approval& approval = it->second;
+        if (!approval.resign_on_update || signAndSendApproval(approval, now_ms).ok()) {
+            ++it;
+            continue;
+        }
+        const Id16 pairing_id = it->first;
+        log(EventId::DeviceAddApproveFailed, {Field::bytes(pairing_id), Field::text(protocolErrorName(ProtocolError::StaleList))});
+        it = approvals_.erase(it);
+        finishApproval(pairing_id);
+        emit(OperationFailed{MessageType::DeviceAddApprove, ErrorInfo{ProtocolError::StaleList, 0}, idBytes(pairing_id)});
     }
 }
 

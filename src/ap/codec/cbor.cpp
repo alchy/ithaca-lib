@@ -7,6 +7,7 @@
 #include <ithaca/ap/codec/text.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <utility>
 
@@ -324,6 +325,30 @@ bool CborValue::hasExactKeys(std::initializer_list<std::string_view> keys) const
         if (find(key) == nullptr) return false;
     }
     return true;
+}
+
+namespace {
+
+// Nulovani, ktere prekladac nevynecha (volatile zapis + bariera); ap_codec nezavisi na crypto.
+void zeroMemory(void* data, size_t size) noexcept {
+    volatile unsigned char* out = static_cast<volatile unsigned char*>(data);
+    for (size_t index = 0; index < size; ++index) out[index] = 0;
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+}
+
+}  // namespace
+
+void CborValue::wipe() noexcept {
+    if (!bytes_.empty()) zeroMemory(bytes_.data(), bytes_.size());
+    for (std::string& key : keys_) {
+        if (!key.empty()) zeroMemory(key.data(), key.size());
+    }
+    for (CborValue& item : items_) item.wipe();
+    bytes_.clear();
+    keys_.clear();
+    items_.clear();
+    number_ = 0;
+    type_ = Type::Unsigned;
 }
 
 std::vector<uint8_t> encodeCbor(const CborValue& value) {

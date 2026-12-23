@@ -283,3 +283,41 @@ TEST_CASE("zlate vektory: nekanonicke tvary z fixtures dekoder odmitne") {
     }
     CHECK(rejected == 4);
 }
+
+TEST_CASE("cbor: wipe vynuluje bajty, text a klice cele hodnoty; CborWipeGuard i na chybove ceste") {
+    using ithaca::ap::codec::CborValue;
+    using ithaca::ap::codec::CborWipeGuard;
+    const std::vector<uint8_t> seed(40, 0xA5);
+
+    // Bajty na vrchu: buffer (kapacita se pri clear nemeni) obsahuje po wipe nuly.
+    CborValue top = CborValue::bytes(seed);
+    const uint8_t* data = top.asBytes().data();
+    top.wipe();
+    CHECK(top.isUnsigned());
+    CHECK(top.asUnsigned() == 0);
+    for (size_t index = 0; index < seed.size(); ++index) CHECK(data[index] == 0);
+
+    // Strom: mapa s polem map, text a bajty se vyprazdni rekurzivne.
+    CborValue entry = CborValue::map();
+    entry.set("seed", CborValue::bytes(seed)).set("label", CborValue::text("tajny ucet"));
+    CborValue list = CborValue::array();
+    list.append(entry).append(entry);
+    CborValue root = CborValue::map();
+    root.set("entries", list).set("version", CborValue::unsignedInteger(3));
+    const std::vector<uint8_t> encoded = ithaca::ap::codec::encodeCbor(root);
+    Result<CborValue> decoded = ithaca::ap::codec::decodeCbor(encoded);
+    REQUIRE(decoded.ok());
+    const auto use = [&]() -> bool {
+        CborWipeGuard guard(decoded.value());
+        const CborValue* entries = decoded.value().find("entries");
+        if (entries == nullptr || entries->size() != 2) return false;
+        return false;   // "chybova cesta": predcasny navrat, strazce presto nuluje
+    };
+    CHECK_FALSE(use());
+    CHECK(decoded.value().isUnsigned());
+    CHECK(decoded.value().size() == 0);
+    root.wipe();
+    CHECK(root.size() == 0);
+    CHECK(root.find("entries") == nullptr);
+    CHECK(ithaca::ap::codec::encodeCbor(root) == std::vector<uint8_t>{0x00});   // cislo 0
+}

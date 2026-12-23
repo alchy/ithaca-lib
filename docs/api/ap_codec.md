@@ -58,6 +58,12 @@ hodnotu přepíše). Čtení: `isMap()`, `asUnsigned()`, `asText()`, `asBytes()`
 Kontrolu schématu dělá volající; pomáhá mu `hasExactKeys({...})` – mapa má právě tyto klíče a žádný
 jiný. Neznámé pole ve zprávě je v ap chyba, ne rozšíření.
 
+**Tajemství ve stromu** (např. seedy TOTP v zakódovaném trezoru): `value.wipe()` přepíše nulami
+bajty, texty a klíče celé hodnoty (rekurzivně) a hodnotu vyprázdní na číslo 0. `CborWipeGuard
+guard(value);` zavolá `wipe()` při zániku – i na chybových cestách. Nuluje se jen paměť, kterou
+hodnota drží teď: kopie vzniklé realokací vektorů při skládání (`append`, `set`) ani kopie hodnoty
+jinde se nenulují (strom s tajemstvím skládat bez kopií, výsledek `encodeCbor` nulovat zvlášť).
+
 Pořadí vkládání do mapy nehraje roli: `encodeCbor` klíče seřadí. `decodeCbor` vrací mapu v pořadí
 na drátě (které je po kontrole totožné s kanonickým).
 

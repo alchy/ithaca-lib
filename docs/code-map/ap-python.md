@@ -33,6 +33,7 @@ flowchart LR
     n_python_ithaca_ap___init___py --> n_python_ithaca_ap_device_py
     n_python_ithaca_ap___init___py --> n_python_ithaca_ap_errors_py
     n_python_ithaca_ap__native_py --> n_python_ithaca_ap_errors_py
+    n_python_ithaca_ap_core_py --> n_python_ithaca_ap___init___py
     n_python_ithaca_ap_core_py --> n_python_ithaca_ap__native_py
     n_python_ithaca_ap_device_py --> n_python_ithaca___init___py
     n_python_ithaca_ap_device_py --> n_python_ithaca_ap___init___py

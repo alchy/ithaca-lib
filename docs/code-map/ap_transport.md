@@ -12,7 +12,7 @@ flowchart LR
         n_include_ithaca_ap_transport_memory_link_h["<b>memory_link.h</b><br/>createMemoryLinkPair()"]:::c24
         n_include_ithaca_ap_transport_noise_datagram_link_h["<b>noise_datagram_link.h</b><br/>DatagramKeys<br/>wipe()<br/>deriveDatagramKeys()<br/>DatagramStats<br/>DecryptedDatagram<br/>DatagramCipherConfig<br/>DatagramCipher<br/>create()<br/>… +16"]:::c24
         n_include_ithaca_ap_transport_relay_address_h["<b>relay_address.h</b><br/>RelayAddress<br/>parse()<br/>hostHeader()<br/>display()<br/>sameEndpoint()<br/>legPath()"]:::c24
-        n_include_ithaca_ap_transport_transport_options_h["<b>transport_options.h</b><br/>TransportOptions"]:::c24
+        n_include_ithaca_ap_transport_transport_options_h["<b>transport_options.h</b><br/>TransportOptions<br/>wipeProxyPassword()<br/>copyFields()<br/>moveFields()"]:::c24
         n_include_ithaca_ap_transport_udp_link_h["<b>udp_link.h</b><br/>UdpLinkOptions<br/>UdpLink<br/>ready()<br/>dropNextMessage()<br/>createUdpLink()"]:::c24
         n_include_ithaca_ap_transport_websocket_codec_h["<b>websocket_codec.h</b><br/>webSocketKey()<br/>webSocketAccept()<br/>webSocketClosePayload()<br/>WebSocketEvent<br/>Kind<br/>WebSocketParser<br/>feed()<br/>next()<br/>… +7"]:::c24
         n_include_ithaca_ap_transport_websocket_link_h["<b>websocket_link.h</b><br/>webSocketOpener()"]:::c24
@@ -71,6 +71,7 @@ flowchart LR
         n_tests_ap_transport_test_link_runner_cpp["test_link_runner.cpp"]:::c25
         n_tests_ap_transport_test_noise_datagram_link_cpp["test_noise_datagram_link.cpp"]:::c25
         n_tests_ap_transport_test_relay_address_cpp["test_relay_address.cpp"]:::c25
+        n_tests_ap_transport_test_transport_options_cpp["test_transport_options.cpp"]:::c25
         n_tests_ap_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c25
         n_tests_ap_transport_test_websocket_codec_cpp["test_websocket_codec.cpp"]:::c25
     end
@@ -125,6 +126,7 @@ flowchart LR
     n_include_ithaca_ap_transport_noise_datagram_link_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_ap_transport_noise_datagram_link_h --> n_include_ithaca_net_punch_h
     n_include_ithaca_ap_transport_relay_address_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_transport_transport_options_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_ap_transport_transport_options_h --> n_include_ithaca_crypto_tls_h
     n_include_ithaca_ap_transport_udp_link_h --> n_include_ithaca_ap_transport_link_h
     n_include_ithaca_ap_transport_udp_link_h --> n_include_ithaca_core_result_h
@@ -210,6 +212,7 @@ flowchart LR
     n_tests_ap_transport_test_noise_datagram_link_cpp --> n_include_ithaca_ap_transport_noise_datagram_link_h
     n_tests_ap_transport_test_relay_address_cpp --> n_include_ithaca_ap_transport_link_h
     n_tests_ap_transport_test_relay_address_cpp --> n_include_ithaca_ap_transport_relay_address_h
+    n_tests_ap_transport_test_transport_options_cpp --> n_include_ithaca_ap_transport_transport_options_h
     n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_ap_transport_udp_link_h
     n_tests_ap_transport_test_websocket_codec_cpp --> n_include_ithaca_ap_transport_link_h
     n_tests_ap_transport_test_websocket_codec_cpp --> n_include_ithaca_ap_transport_websocket_codec_h
@@ -329,7 +332,7 @@ flowchart LR
 | `include/ithaca/ap/transport/memory_link.h` | Adapter portu Link v pameti: dvojice spojenych koncu pro testy celeho spojeni v procesu bez site. | – | any | `createMemoryLinkPair()` |
 | `include/ithaca/ap/transport/noise_datagram_link.h` | Nizkolatencni nespolehlive sifrovane UDP datagramy (AEAD, 64paketove anti-replay okno, 0-RTT odvozeni klicu) bez KCP. | core, crypto, net | any | `DatagramKeys`, `wipe()`, `deriveDatagramKeys()`, `DatagramStats`, `DecryptedDatagram`, `DatagramCipherConfig`, `DatagramCipher`, `create()`, `seal()`, `open()`, `close()`, `canAcceptSequence()`, `commitSequence()`, `NoiseDatagramLinkOptions`, `ReceivedDatagram`, `NoiseDatagramLink`, `send()`, `receive()`, `wake()`, `isClosed()`, `peer()`, `stats()`, `description()`, `createNoiseDatagramLink()` |
 | `include/ithaca/ap/transport/relay_address.h` | Adresa relay (jmeno nebo adresa IP a port) a cesty sluzby, ktere si zarizeni sklada samo. | core | any | `RelayAddress`, `parse()`, `hostHeader()`, `display()`, `sameEndpoint()`, `legPath()` |
-| `include/ithaca/ap/transport/transport_options.h` | Volby spojeni k relay spolecne pro WebSocket i HTTP: duvera TLS, casove meze, meze velikosti, keepalive. | crypto | any | `TransportOptions` |
+| `include/ithaca/ap/transport/transport_options.h` | Volby spojeni k relay spolecne pro WebSocket i HTTP: duvera TLS, casove meze, meze velikosti, keepalive. | crypto | any | `TransportOptions`, `wipeProxyPassword()`, `copyFields()`, `moveFields()` |
 | `include/ithaca/ap/transport/udp_link.h` | Link po prime ceste UDP: nalezeni cesty, KCP pro spolehlivost, kazdy datagram se znackou HMAC. | core, crypto, net | any | `UdpLinkOptions`, `UdpLink`, `ready()`, `dropNextMessage()`, `createUdpLink()` |
 | `include/ithaca/ap/transport/websocket_codec.h` | Kodek WebSocketu (RFC 6455) pro klienta bez I/O: klic a odpoved handshaku, skladani maskovanych ramcu, prisny rozbor prijatych ramcu. | core | any | `webSocketKey()`, `webSocketAccept()`, `webSocketClosePayload()`, `WebSocketEvent`, `Kind`, `WebSocketParser`, `feed()`, `next()`, `violation()`, `HttpHead`, `header()`, `has()`, `parseHttpHead()`, `httpListHasToken()`, `checkWebSocketResponse()` |
 | `include/ithaca/ap/transport/websocket_link.h` | Adapter portu Link: klient WebSocketu (RFC 6455) pres TLS k relay - vlastni zasobnik nad sokety, bez proxy. | – | any | `webSocketOpener()` |

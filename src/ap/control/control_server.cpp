@@ -125,14 +125,15 @@ Result<std::unique_ptr<ControlServer>> ControlServer::create(const Config& confi
     server->allow_phone_user_key_ = config.allow_phone_user_key;
     server->max_devices_ = config.max_devices;
     server->cross_account_applications_ = config.cross_account_applications;
-    server->service_private_key_.assign(config.service_private_key.begin(), config.service_private_key.end());
-    server->config_.service_private_key = server->service_private_key_;
+    // Klic sluzby si kopiruje jen handshake (SecretBytes, smaze se po handshaku); ControlServer zadnou kopii
+    // nedrzi a pohled v config_ se zahodi - ukazoval by do pameti volajiciho (NEON-12).
+    server->config_.service_private_key = {};
     server->opened_ms_ = now_ms;
     server->last_received_ms_ = now_ms;
     server->last_ping_ms_ = now_ms;
 
     secure::RelayChannelServer::Config channel;
-    channel.service_private_key = server->service_private_key_;
+    channel.service_private_key = config.service_private_key;
     channel.random = config.random;
     channel.handshake_timeout_ms = config.timing.handshake_timeout_ms;
     Result<std::unique_ptr<secure::RelayChannelServer>> created = secure::RelayChannelServer::create(channel, now_ms);
@@ -292,6 +293,9 @@ void ControlServer::tick(uint64_t now_ms) {
         return finishConnection(CloseReason::ByeExpired, ByeReason::Expired);
     }
     if (now_ms >= last_ping_ms_ && now_ms - last_ping_ms_ >= config_.timing.ping_interval_ms) {
+        // Klient, ktery posila jiny provoz, ale na pingy neodpovida: po timing.max_unanswered_pings konec
+        // (KeepaliveTimeout), jinak by open_pings_ rostla bez meze (NEON-15).
+        if (open_pings_.size() >= config_.timing.max_unanswered_pings) return finishConnection(CloseReason::KeepaliveTimeout, std::nullopt);
         last_ping_ms_ = now_ms;
         Request ping;
         ping.request_id = next_request_id_++;
@@ -1528,7 +1532,8 @@ Status ControlServer::notify(const Notification& notification) {
         if (!new_device_id.ok()) return badCall("signing_key of device_add_pending is not a valid key");
         KnownPairing known{new_device_id.value(), pending->device_class, pending->expires_at, false};
         known.commitment = pending->commit.has_value();
-        known_pairings_[pending->pairing_id] = known;
+        // Opakovane doruceni teze zadosti zaznam neprepise (nevynuluje claimed/revealed/resolved; NEON-15).
+        known_pairings_.try_emplace(pending->pairing_id, known);
     } else if (const auto* challenged = std::get_if<DeviceAddChallenged>(&notification)) {
         // Novemu zarizeni jen jednou a jen k jeho zadosti (druhy nonce_a by dovolil kod prepocitat).
         if (!pairing_.active || pairing_.id != challenged->pairing_id || pairing_.challenged) {

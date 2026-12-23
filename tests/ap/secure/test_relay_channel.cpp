@@ -190,6 +190,13 @@ TEST_CASE("uplny handshake v pameti s nahodnymi klici a proud po bajtech") {
     CHECK(messages[0] == small);
     CHECK(messages[1] == large);
     CHECK(messages[2] == small);
+    // Vstup mnohem vetsi nez mez skladani (FrameAssembler::kPendingMax) v jednom volani: automat ho
+    // zpracuje po kusech, nic se neztrati (NEON-32).
+    for (int index = 0; index < 40; ++index) REQUIRE(client->sendMessage(large).ok());
+    const std::vector<uint8_t> big_input = client->takeOutput();
+    REQUIRE(big_input.size() > 10 * FrameAssembler::kPendingMax);
+    REQUIRE(server->receive(big_input, 20).ok());
+    CHECK(server->takeMessages().size() == 40);
     CHECK(client->sendMessage({}).code == ErrorCode::InvalidArgument);
     CHECK(client->sendMessage(std::vector<uint8_t>(kFramePlaintextMax + 1, 0)).code == ErrorCode::InvalidArgument);
     CHECK(client->state() == ChannelState::Open);   // odmitnuta zprava obal nezavre

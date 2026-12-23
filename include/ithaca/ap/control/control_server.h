@@ -367,7 +367,7 @@ struct CommandResult {
 class ControlServer {
 public:
     struct Config {
-        ByteView              service_private_key;      // soukromy klic sluzby X25519 (32 B); zkopiruje se
+        ByteView              service_private_key;      // soukromy klic sluzby X25519 (32 B); cte se jen v create() (kopie v handshaku, smaze se po nem); ControlServer zadnou kopii nedrzi
         secure::RandomSource* random = nullptr;         // nullptr = system
         log::Logger*          logger = nullptr;         // nullptr = nelogovat
         std::string           node;                     // uzel relay (pole `node` logu)
@@ -526,7 +526,6 @@ private:
     bool   notificationFits(const Notification& notification) const noexcept;
 
     Config                                      config_;
-    std::vector<uint8_t>                        service_private_key_;
     std::unique_ptr<secure::RelayChannelServer> channel_;
     std::vector<uint8_t>                        output_;
     std::vector<ServerCommand>                  commands_;

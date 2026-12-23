@@ -263,6 +263,42 @@ TEST_CASE("ap_control flow: two computers, stale_list and signing again") {
     checkFlow(s.fixture, "device_add_two_computers_stale_list", relay.snapshot());
 }
 
+TEST_CASE("ap_control flow: stale_list and signing again fails -> OperationFailed, not silence (NEON-29)") {
+    Scenario s;
+    TestRelay& relay = s.relay;
+    relay.addAccount(relay.bytes("signed_list_2"));
+    relay.at(86000);
+    Connection& pc = s.openRegistered("pc", "signed_list_2", "wrapped_for_pc");
+    Connection& mac = s.openRegistered("mac", "signed_list_2", "wrapped_for_mac");
+    relay.at(86340);
+    s.startDeviceAdd("notebook");
+    relay.at(86350);
+    s.startDeviceAdd("phone");
+
+    relay.hold = true;
+    relay.at(86400);
+    REQUIRE(pc.client->approveDeviceAdd(relay.id16("pairing_id_2"), relay.now_ms).ok());   // telefon: bez obaleni
+    relay.pump();
+    relay.at(86410);
+    // Mac schvaluje pocitac: obaleni klice spotrebuje jediny pripraveny skalar. Znovupodepsani po
+    // stale_list uz zadny nema - podpis selze.
+    mac.random.push(relay.bytes("notebook_wrap_ephemeral_scalar"));
+    REQUIRE(mac.client->approveDeviceAdd(relay.id16("pairing_id"), relay.now_ms).ok());
+    relay.pump();
+    CHECK(mac.last<OperationFailed>() == nullptr);   // stale_list: zatim ceka na device_list_update
+
+    relay.at(86420);
+    relay.release();
+    const OperationFailed* failed = mac.last<OperationFailed>();
+    REQUIRE(failed != nullptr);
+    CHECK(failed->operation == MessageType::DeviceAddApprove);
+    CHECK(failed->error.code == ProtocolError::StaleList);
+    const auto pairing_id = relay.id16("pairing_id");
+    CHECK(failed->id == std::vector<uint8_t>(pairing_id.begin(), pairing_id.end()));
+    // Zadost je ukoncena: dalsi schvaleni teze zadosti automat odmitne.
+    CHECK_FALSE(mac.client->approveDeviceAdd(relay.id16("pairing_id"), relay.now_ms).ok());
+}
+
 TEST_CASE("ap_control flow: connect and incoming_session, then peer_offline") {
     Scenario s;
     TestRelay& relay = s.relay;

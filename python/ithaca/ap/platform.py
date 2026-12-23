@@ -134,7 +134,10 @@ def is_public_dns_hostname(host: str) -> bool:
 
 
 def parse_doh_pin_response(body: bytes, fqdn: str, source: str) -> Record:
-    """Rozbor JSON odpovedi DoH: status, fqdn, service_key, fingerprint, dnssec_authenticated, source, detail."""
+    """Rozbor JSON odpovedi DoH: status, fqdn, service_key, fingerprint, dnssec_authenticated, source, detail.
+
+    TC (uriznuta odpoved) a zaznam bez name/type = 'unavailable'; TXT jen od jmena fqdn nebo cile retezu CNAME.
+    """
     return call_json(lib.ap_dns_pin_parse_doh, *data(body), text(fqdn), text(source))
 
 

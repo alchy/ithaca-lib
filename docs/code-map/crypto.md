@@ -223,6 +223,7 @@ flowchart LR
     n_include_ithaca_ap_transport_link_runner_h --> n_include_ithaca_crypto_x25519_h
     n_include_ithaca_ap_transport_noise_datagram_link_h --> n_include_ithaca_crypto_aead_h
     n_include_ithaca_ap_transport_noise_datagram_link_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_ap_transport_transport_options_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_ap_transport_transport_options_h --> n_include_ithaca_crypto_tls_h
     n_include_ithaca_ap_transport_udp_link_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_aead_h --> n_include_ithaca_core_result_h

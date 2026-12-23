@@ -209,29 +209,43 @@ Status NoiseHandshake::mixDh(bool static_exchange) {
 }
 
 Result<std::vector<uint8_t>> NoiseHandshake::writeMessage(ByteView payload) {
+    if (failed_) return makeError(ErrorCode::InvalidArgument, "Noise handshake already failed; discard the object");
     if (!isMyTurn()) return makeError(ErrorCode::InvalidArgument, "Noise handshake: not this side's turn to write");
     std::vector<uint8_t> message(ephemeral_.public_key.begin(), ephemeral_.public_key.end());
     Status status = mixHash(ephemeral_.public_key);   // token "e"
     if (status.ok() && step_ == 0 && pattern_ == NoisePattern::NK) status = mixDh(true);    // "es"
     if (status.ok() && step_ == 1) status = mixDh(false);                                   // "ee"
-    if (!status.ok()) return status;
+    if (!status.ok()) {
+        failed_ = true;   // hash a klice uz jsou zmenene
+        return status;
+    }
     Result<std::vector<uint8_t>> sealed = encryptAndHash(payload);
-    if (!sealed.ok()) return sealed;
+    if (!sealed.ok()) {
+        failed_ = true;
+        return sealed;
+    }
     message.insert(message.end(), sealed.value().begin(), sealed.value().end());
     ++step_;
     return message;
 }
 
 Result<std::vector<uint8_t>> NoiseHandshake::readMessage(ByteView message) {
+    if (failed_) return makeError(ErrorCode::InvalidArgument, "Noise handshake already failed; discard the object");
     if (finished() || isMyTurn()) return makeError(ErrorCode::InvalidArgument, "Noise handshake: not this side's turn to read");
     if (message.size() < kDhSize) return makeError(ErrorCode::Format, "Noise handshake message is too short");
     std::memcpy(remote_ephemeral_.data(), message.data(), kDhSize);
     Status status = mixHash(remote_ephemeral_);   // token "e"
     if (status.ok() && step_ == 0 && pattern_ == NoisePattern::NK) status = mixDh(true);    // "es"
     if (status.ok() && step_ == 1) status = mixDh(false);                                   // "ee"
-    if (!status.ok()) return status;
+    if (!status.ok()) {
+        failed_ = true;   // hash a klice uz jsou zmenene: opakovane cteni by michalo do poruseneho prepisu
+        return status;
+    }
     Result<std::vector<uint8_t>> payload = decryptAndHash(message.subspan(kDhSize));
-    if (!payload.ok()) return payload;
+    if (!payload.ok()) {
+        failed_ = true;
+        return payload;
+    }
     ++step_;
     return payload;
 }

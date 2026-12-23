@@ -276,7 +276,9 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
 
     const auto restore = [&] {
         writeText(state_path, state_text);
-        writeText(keys_path, std::string(keys_bytes.begin(), keys_bytes.end()));
+        // Klice jako soukromy soubor (writePrivateFile): smazany a znovu zapsany soubor by mel prava umask.
+        std::filesystem::remove(keys_path);
+        REQUIRE(io::writePrivateFile(keys_path, crypto::ByteView(keys_bytes.data(), keys_bytes.size())).ok());
         writeText(settings_path, settings_text);
     };
 
@@ -314,6 +316,24 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
         writeText(keys_path, "not a key file at all");
         CHECK(openError(dir.str()).code == ErrorCode::Format);
     }
+#ifndef _WIN32
+    // Klice se ctou fail-closed jako protejsek writePrivateFile (NEON-03): siroka prava ani odkaz se neprijmou.
+    SUBCASE("soubor klicu citelny pro ostatni je chyba") {
+        std::filesystem::permissions(keys_path, std::filesystem::perms::others_read, std::filesystem::perm_options::add);
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::Format);
+        CHECK(error.message.find("ap.device_keys") != std::string::npos);
+        std::filesystem::permissions(keys_path, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+    }
+    SUBCASE("soubor klicu jako symbolicky odkaz je chyba") {
+        const std::string target = dir.file("keys-elsewhere");
+        std::filesystem::rename(keys_path, target);
+        std::filesystem::create_symlink(target, keys_path);
+        CHECK(openError(dir.str()).code == ErrorCode::Format);
+        std::filesystem::remove(keys_path);
+        std::filesystem::rename(target, keys_path);
+    }
+#endif
     SUBCASE("soubor klicu chybi: profil se nezalozi znovu") {
         std::filesystem::remove(keys_path);
         const Error error = openError(dir.str());
@@ -428,6 +448,15 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
         writeText(dir.file("ap.user_key.wrapped"), "short");
         CHECK(openError(dir.str()).code == ErrorCode::Format);
     }
+#ifndef _WIN32
+    SUBCASE("obaleny klic citelny pro ostatni je chyba") {
+        std::filesystem::permissions(dir.path / "ap.user_key.wrapped", std::filesystem::perms::others_read,
+                                     std::filesystem::perm_options::add);
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::Format);
+        CHECK(error.message.find("ap.user_key.wrapped") != std::string::npos);
+    }
+#endif
     SUBCASE("smazani uctu necha identitu a pripnuty klic") {
         const std::unique_ptr<profile::Profile> opened = openProfile(dir.str());
         const control::DeviceId device_id = opened->deviceId();

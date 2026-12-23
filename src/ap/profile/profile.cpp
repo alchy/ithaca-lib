@@ -97,19 +97,20 @@ Status writeKeys(const std::string& path, const crypto::SoftwareDeviceKeys& keys
 }
 
 Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> readKeys(const std::string& path) {
-    Result<std::vector<uint8_t>> content = io::readAll(io::nativeVfs(), path, 4096);
-    if (!content.ok()) return fail(ErrorCode::Format, "profile is damaged: cannot read " + path + " (" + content.error().message + ")");
-    std::vector<uint8_t>& bytes = content.value();
-    const auto wipe = [&] { crypto::secureZero(bytes.data(), bytes.size()); };
+    // readPrivateFileInto: fail-closed na odkaz, cizi soubor a siroka prava (protejsek writePrivateFile).
+    // Buffer 4096 B (jako drive): soubor novejsiho formatu jine velikosti se pak hlasi jako Unsupported.
+    // SecretBytes buffer vynuluje pri kazdem navratu, i po chybe cteni s castecne prepsanym obsahem.
+    crypto::SecretBytes buffer(4096);
+    Result<size_t> read = io::readPrivateFileInto(path, buffer.mutableView());
+    if (!read.ok()) return fail(ErrorCode::Format, "profile is damaged: cannot read " + path + " (" + read.error().message + ")");
+    const std::span<uint8_t> bytes = buffer.mutableView().first(read.value());
     const auto damaged = [&](const char* what) {
-        wipe();
         return fail(ErrorCode::Format, "profile is damaged: " + path + " " + what);
     };
     if (bytes.size() < kKeysMagic.size() + 1 || !std::equal(kKeysMagic.begin(), kKeysMagic.end(), bytes.begin())) {
         return damaged("is not a device key file");
     }
     if (bytes[kKeysMagic.size()] != kKeysVersion) {
-        wipe();
         return fail(ErrorCode::Unsupported, "device key file " + path + " has a newer format than this library reads");
     }
     if (bytes.size() != kKeysFileSize) return damaged("has a wrong size");
@@ -118,7 +119,6 @@ Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> readKeys(const std::string& 
     if (stored != util::crc32(bytes.data(), kKeysFileSize - 4)) return damaged("has a wrong checksum");
     Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> keys = crypto::SoftwareDeviceKeys::fromSerialized(
         crypto::ByteView(bytes.data() + kKeysMagic.size() + 1, crypto::kSoftwareDeviceKeysSerializedSize));
-    wipe();
     if (!keys.ok()) return fail(ErrorCode::Format, "profile is damaged: " + path + " does not hold valid keys");
     return keys;
 }
@@ -443,7 +443,8 @@ Status Profile::loadAccount() {
     account_->signed_device_list = list.take();
     const std::string key_path = file(kUserKeySuffix);
     if (fileExists(key_path)) {
-        Result<std::vector<uint8_t>> wrapped = io::readAll(io::nativeVfs(), key_path, 4096);
+        // Obaleny klic neni tajemstvi, ale zapisuje ho writePrivateFile: cteni stejne fail-closed (odkaz, prava).
+        Result<std::vector<uint8_t>> wrapped = io::readPrivateFile(key_path, 4096);
         if (!wrapped.ok() || wrapped.value().size() != kWrappedUserKeySize) {
             return fail(ErrorCode::Format, "profile is damaged: " + key_path + " is not a wrapped user key (113 bytes)");
         }

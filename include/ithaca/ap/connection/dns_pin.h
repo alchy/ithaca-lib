@@ -71,8 +71,13 @@ struct DnsPinLookup {
 // Vymenitelny dotaz (testy, vlastni resolver aplikace). Volat se smi z libovolneho vlakna.
 using DnsPinResolver = std::function<DnsPinLookup(std::string_view host)>;
 
-// Rozebere JSON odpoved DoH (pole `Status`, `AD`, `Answer` se zaznamy `type` 16). Chybu nehlasi:
-// vysledek je ve `status` (vadny JSON = Unavailable, poruseny nebo rozporny v=ap1 = InvalidRecord).
+// Rozebere JSON odpoved DoH (pole `Status`, `TC`, `AD`, `Answer` se zaznamy `name`, `type`, `data`).
+// Chybu nehlasi: vysledek je ve `status`:
+//   Unavailable   vadny JSON, zaznam bez ciselneho `type` nebo textoveho `name`, uriznuta odpoved
+//                 (`TC` true nebo nenulove - lookupDnsServiceKeyPin pak zkusi dalsi resolver)
+//   InvalidRecord poruseny nebo rozporny v=ap1
+// TXT (typ 16) se bere jen od vlastnika `fqdn` nebo cile retezu CNAME (typ 5) od `fqdn`; jmena se
+// porovnavaji bez velikosti pismen a koncove tecky. TXT ciziho jmena se ignoruje.
 DnsPinLookup parseDohPinResponse(std::string_view json_body, std::string_view fqdn, std::string_view source);
 
 // Dotaz na TXT `_ap.<host>` pres DoH. Z `options` pouzije proxy, User-Agent a casove meze (nejvys 4 s

@@ -79,12 +79,16 @@ public:
     bool isMyTurn() const noexcept;
     // Probehly obe zpravy handshaku?
     bool finished() const noexcept { return step_ == 2; }
+    // Selhalo uz writeMessage/readMessage po zmene stavu (napr. neplatna znacka)? Takovy objekt je
+    // poskozeny: kazde dalsi writeMessage/readMessage vrati InvalidArgument. Po chybe objekt zahodit.
+    bool failed() const noexcept { return failed_; }
 
     // Dalsi zprava handshaku s danym payloadem (v ap prazdny).
-    // Chyba: InvalidArgument (neni na rade nebo handshake skoncil), Internal.
+    // Chyba: InvalidArgument (neni na rade, handshake skoncil nebo uz selhal - failed()), Internal.
     Result<std::vector<uint8_t>> writeMessage(ByteView payload);
     // Precte zpravu protejsku a vrati payload. Chyba: VerificationFailed (neplatna znacka nebo
-    // klic protejsku maleho radu), Format (zprava kratsi nez klic), InvalidArgument (neni na rade), Internal.
+    // klic protejsku maleho radu), Format (zprava kratsi nez klic), InvalidArgument (neni na rade nebo
+    // handshake uz selhal - failed()), Internal. Chyba VerificationFailed/Internal nastavi failed().
     Result<std::vector<uint8_t>> readMessage(ByteView message);
 
     // Hash handshaku h; konecny je po posledni zprave (finished()).
@@ -105,6 +109,7 @@ private:
     NoisePattern            pattern_ = NoisePattern::NN;
     bool                    initiator_ = true;
     int                     step_ = 0;   // pocet zprav, ktere uz probehly
+    bool                    failed_ = false;   // chyba po zmene stavu: dalsi zpravy se odmitnou
     HandshakeHash           hash_{};
     crypto::SecretBytes     chaining_key_;
     NoiseCipher             cipher_;

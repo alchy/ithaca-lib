@@ -70,6 +70,20 @@ TEST_CASE("FrameAssembler: ramce z proudu po libovolnych kouscich") {
     CHECK(message->empty());
 }
 
+TEST_CASE("FrameAssembler::appendChecked: nejvys dva ramce cekajicich bajtu (NEON-32)") {
+    FrameAssembler assembler;
+    const std::vector<uint8_t> chunk(FrameAssembler::kFrameChunkMax, 0xFF);   // delka 0xFFFF: ramec se nedoplni
+    REQUIRE(assembler.appendChecked(chunk).ok());
+    REQUIRE(assembler.appendChecked(chunk).ok());
+    CHECK(assembler.pendingSize() == FrameAssembler::kPendingMax);
+    const std::vector<uint8_t> one = {0x00};
+    CHECK(assembler.appendChecked(one).code == ErrorCode::Format);
+    CHECK(assembler.pendingSize() == FrameAssembler::kPendingMax);   // odmitnuty vstup se neprida
+    assembler.clear();
+    CHECK(assembler.appendChecked(std::vector<uint8_t>(FrameAssembler::kPendingMax + 1, 0)).code == ErrorCode::Format);
+    CHECK(assembler.pendingSize() == 0);
+}
+
 TEST_CASE("FrameCipher: meze otevreneho textu 1 .. 65 519 B") {
     FrameCipher sender = cipherWithKey(7);
     FrameCipher receiver = cipherWithKey(7);

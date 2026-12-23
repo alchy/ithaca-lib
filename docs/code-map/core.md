@@ -176,6 +176,7 @@ flowchart LR
         n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c53
         n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c53
         n_tests_crypto_test_sha256_stream_cpp["test_sha256_stream.cpp"]:::c53
+        n_tests_crypto_test_system_trust_cpp["test_system_trust.cpp"]:::c53
         n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c53
     end
     subgraph n_sg_crypto_platform["crypto_platform"]
@@ -472,6 +473,7 @@ flowchart LR
     n_tests_crypto_test_p256_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_sha256_stream_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_system_trust_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_x25519_cpp --> n_include_ithaca_core_result_h
     n_tests_hooks_test_service_state_cpp --> n_include_ithaca_core_result_h
     n_tests_io_example_io_cpp --> n_include_ithaca_core_result_h

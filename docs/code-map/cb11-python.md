@@ -9,6 +9,7 @@ flowchart LR
         n_python_ithaca_cb11___init___py["<b>__init__.py</b><br/>_default_lib()<br/>info()<br/>load_reader()<br/>load_searchview()<br/>extract_span()<br/>metrics()<br/>reset_metrics()<br/>log()<br/>… +4"]:::c34
         n_python_ithaca_cb11__native_py["<b>_native.py</b><br/>LibraryInfo<br/>Kg2Batch<br/>SearchViewQBatch<br/>SearchViewSBatch<br/>SentView<br/>CB11Status<br/>CB11FragmentId<br/>CB11LogLevel<br/>… +46"]:::c34
     end
+    n_python_ithaca_cb11___init___py --> n_python_ithaca_cb11__native_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;

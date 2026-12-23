@@ -307,20 +307,27 @@ class DnsPinTests(unittest.TestCase):
         key1, key2 = sample_key(0x10), sample_key(0x90)
         fqdn = "_ap.relay.example.org"
         found = platform.parse_doh_pin_response(
-            ('{"Status":0,"AD":true,"Answer":[{"type":16,"data":"\\"v=spf1 -all\\""},'
-             '{"type":16,"data":"\\"v=ap1; \\" \\"key=%s\\""}]}' % key1.hex()).encode(), fqdn, "cloudflare-dns.com")
+            ('{"Status":0,"AD":true,"Answer":[{"name":"_ap.relay.example.org","type":16,"data":"\\"v=spf1 -all\\""},'
+             '{"name":"_ap.relay.example.org.","type":16,"data":"\\"v=ap1; \\" \\"key=%s\\""}]}' % key1.hex()).encode(), fqdn, "cloudflare-dns.com")
         self.assertEqual(found.status, "found")
         self.assertTrue(found.dnssec_authenticated)
         self.assertEqual(found.service_key, key1)
         self.assertEqual(found.fingerprint, service_fingerprint(key1))
         conflict = platform.parse_doh_pin_response(
-            ('{"Status":0,"Answer":[{"type":16,"data":"v=ap1; key=%s"},{"type":16,"data":"v=ap1; key=%s"}]}'
+            ('{"Status":0,"Answer":[{"name":"_ap.relay.example.org","type":16,"data":"v=ap1; key=%s"},'
+             '{"name":"_ap.relay.example.org","type":16,"data":"v=ap1; key=%s"}]}'
              % (key1.hex(), key2.hex())).encode(), fqdn, "dns.google")
         self.assertEqual(conflict.status, "invalid_record")
         self.assertIsNone(conflict.service_key)
         self.assertEqual(platform.parse_doh_pin_response(b'{"Status":3}', fqdn, "x").status, "not_found")
         self.assertEqual(platform.parse_doh_pin_response(b'{"Status":2}', fqdn, "x").status, "unavailable")
         self.assertEqual(platform.parse_doh_pin_response(b"not json", fqdn, "x").status, "unavailable")
+        truncated = ('{"Status":0,"TC":true,"Answer":[{"name":"%s","type":16,"data":"v=ap1; key=%s"}]}'
+                     % (fqdn, key1.hex())).encode()
+        self.assertEqual(platform.parse_doh_pin_response(truncated, fqdn, "x").status, "unavailable")
+        foreign = ('{"Status":0,"Answer":[{"name":"_ap.evil.example.org","type":16,"data":"v=ap1; key=%s"}]}'
+                   % key1.hex()).encode()
+        self.assertEqual(platform.parse_doh_pin_response(foreign, fqdn, "x").status, "not_found")
 
     def test_lookup_skips_local_names_without_network(self):
         local = platform.lookup_dns_pin("Relay.Example.Test")

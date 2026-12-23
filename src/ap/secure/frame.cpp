@@ -29,6 +29,14 @@ void FrameAssembler::append(ByteView bytes) {
     buffer_.insert(buffer_.end(), bytes.begin(), bytes.end());
 }
 
+Status FrameAssembler::appendChecked(ByteView bytes) {
+    if (bytes.size() > kPendingMax - pendingSize()) {
+        return makeError(ErrorCode::Format, "frame assembler would hold more than two frames");
+    }
+    append(bytes);
+    return okStatus();
+}
+
 std::optional<std::vector<uint8_t>> FrameAssembler::next() {
     const size_t available = buffer_.size() - position_;
     if (available < kFrameLengthSize) return std::nullopt;

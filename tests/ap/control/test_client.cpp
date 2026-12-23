@@ -559,6 +559,13 @@ TEST_CASE("ap_control client: ends of the connection") {
         CHECK(relay.presence_refreshes >= 8);
         CHECK(pc.client->nextWakeMs() == relay.now_ms + 25000);
     }
+    SUBCASE("no second ping while the first one is unanswered (NEON-15)") {
+        pc.client->tick(relay.now_ms + 25000);
+        CHECK_FALSE(pc.client->takeOutput().empty());   // ping, ktery relay nedostane
+        pc.client->tick(relay.now_ms + 50000);
+        CHECK(pc.client->takeOutput().empty());          // predchozi ping je bez odpovedi
+        CHECK(pc.client->state() == ControlClient::State::Ready);
+    }
     SUBCASE("60 s of silence") {
         pc.client->tick(relay.now_ms + 59999);
         (void)pc.client->takeOutput();   // ping, ktery nikam nedojde

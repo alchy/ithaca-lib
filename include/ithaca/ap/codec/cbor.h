@@ -89,6 +89,12 @@ public:
     // Mapa ma prave tyto klice (zadny navic, zadny nechybi)? U jineho typu false.
     bool hasExactKeys(std::initializer_list<std::string_view> keys) const noexcept;
 
+    // Prepise nulami obsah bajtu, textu a klicu cele hodnoty (rekurzivne pole a mapy) a hodnotu
+    // vyprazdni na cislo 0. Pro stromy s tajemstvim (napr. seedy) pred zanikem - viz CborWipeGuard.
+    // Nuluje jen pamet, kterou hodnota drzi ted: kopie po realokaci vektoru (append, set) ani kopie
+    // hodnoty jinde nenuluje. Vlakno: vlastnik hodnoty. Chybu nehlasi.
+    void wipe() noexcept;
+
 private:
     friend struct CborAccess;   // dekoder sklada mapu bez hledani opakovanych klicu (uz je overil)
 
@@ -97,6 +103,22 @@ private:
     std::vector<uint8_t>     bytes_;    // Bytes; u Text bajty UTF-8
     std::vector<std::string> keys_;     // Map
     std::vector<CborValue>   items_;    // Array, Map
+};
+
+// RAII: pri zaniku zavola wipe() na hlidane hodnote - i na chybovych cestach (predcasny return,
+// vyjimka). Hodnota musi zit dele nez strazce. Nekopirovatelny. Priklad:
+//   Result<CborValue> decoded = decodeCbor(plaintext);
+//   if (!decoded.ok()) return decoded.error();
+//   CborWipeGuard wipe_decoded(decoded.value());   // seedy ve stromu se vynuluji pri kazdem navratu
+class CborWipeGuard {
+public:
+    explicit CborWipeGuard(CborValue& value) noexcept : value_(value) {}
+    ~CborWipeGuard() { value_.wipe(); }
+    CborWipeGuard(const CborWipeGuard&) = delete;
+    CborWipeGuard& operator=(const CborWipeGuard&) = delete;
+
+private:
+    CborValue& value_;
 };
 
 // Zakoduje hodnotu deterministicky. Chybu nehlasi.

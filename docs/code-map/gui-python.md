@@ -12,6 +12,7 @@ flowchart LR
     subgraph n_sg_gui_python_tests["gui-python-tests"]
         n_python_tests_test_gui_py["test_gui.py"]:::c59
     end
+    n_python_ithaca_gui___init___py --> n_python_ithaca_gui__native_py
     n_python_tests_test_gui_py --> n_python_ithaca_gui___init___py
     n_python_tests_test_gui_py --> n_python_ithaca_gui__native_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;

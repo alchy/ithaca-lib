@@ -132,6 +132,13 @@ Stav je `Closed`, **nic dalšího se neposílá** (fronta výstupu se zahodí �
 protějšku, ani už připravený rámec), klíče směrů se zahodí a každé další volání vrací chybu.
 Protějšek se o důvodu nedozví; uvidí jen zavření transportu.
 
+Stavební kameny samostatně: `NoiseHandshake` po chybě `writeMessage` / `readMessage`, která už
+změnila hash nebo klíče (neplatná značka, klíč malého řádu), hlásí `failed() == true` a každé další
+`writeMessage` / `readMessage` vrátí `InvalidArgument` – objekt zahodit. `FrameAssembler::append`
+mez nemá; `appendChecked` odmítne vstup (`Format`), po kterém by čekalo víc než
+`FrameAssembler::kPendingMax` (dva celé rámce) – velký vstup se proto přidává po kusech nejvýš
+`kFrameChunkMax` a po každém kusu se vyberou rámce (`next`). Automaty obalů to tak dělají samy.
+
 ### Obalení tajemství
 
 `wrapUserKey` obaluje jen na dohodový klíč, jehož `key_agreement_signature` platí (ověří sám).
