@@ -52,6 +52,67 @@ transport::LinkOpener laterOpener(std::unique_ptr<transport::Link> link, std::sh
     };
 }
 
+// Otevreni linky: pokusy vydavaji pripravene konce trubek po rade (dalsi selzou).
+transport::LinkOpener queueOpener(std::vector<std::unique_ptr<transport::Link>> links) {
+    auto shared = std::make_shared<std::vector<std::unique_ptr<transport::Link>>>(std::move(links));
+    auto mutex = std::make_shared<std::mutex>();
+    return [shared, mutex](net::Waker*) {
+        const std::lock_guard<std::mutex> lock(*mutex);
+        transport::LinkOpenResult result;
+        if (!shared->empty()) {
+            result.link = std::move(shared->front());
+            shared->erase(shared->begin());
+        } else {
+            result.failure = transport::ConnectFailure::Tcp;
+            result.error = makeError(ErrorCode::Io, "no more test links");
+        }
+        return result;
+    };
+}
+
+// Relay v pameti na jednom konci trubky; vede ho vlakno testu.
+struct MemoryRelay {
+    std::vector<uint8_t>                       service_private_key;
+    ap_test::EventLog                          log;
+    std::unique_ptr<control::ControlServer>    server;
+    std::unique_ptr<transport::Link>           end;
+
+    MemoryRelay(const io::Json& world, std::unique_ptr<transport::Link> link) : end(std::move(link)) {
+        service_private_key = hexBytes(world.at("service_private_key"));
+        control::ControlServer::Config config;
+        config.service_private_key = service_private_key;
+        config.logger = &log.logger;
+        config.node = "1";
+        config.client_address = "127.0.0.1";
+        Result<std::unique_ptr<control::ControlServer>> created = control::ControlServer::create(config, transport::systemNowMs());
+        REQUIRE(created.ok());
+        server = std::move(created.value());
+    }
+    void step() {
+        const transport::LinkEvent event = end->poll(2);
+        const uint64_t now = transport::systemNowMs();
+        if (event.kind == transport::LinkEvent::Kind::Message) (void)server->receive(event.message, now);
+        for (const control::ServerCommand& command : server->takeCommands()) {
+            if (command.awaits_result) REQUIRE(server->complete(command.id, control::CommandResult{}, now).ok());
+        }
+        const std::vector<uint8_t> output = server->takeOutput();
+        if (!output.empty()) REQUIRE(end->send(output).ok());
+    }
+};
+
+// Vede relay, dokud spojeni nehlasi HelloCompleted.
+bool helloThrough(ControlConnection& connection, MemoryRelay& relay) {
+    const Clock::time_point deadline = Clock::now() + std::chrono::milliseconds(kLimitMs);
+    while (Clock::now() < deadline) {
+        relay.step();
+        for (const ControlConnectionEvent& got : connection.waitEvents(0)) {
+            const auto* client = std::get_if<control::ClientEvent>(&got);
+            if (client != nullptr && std::holds_alternative<control::HelloCompleted>(*client)) return true;
+        }
+    }
+    return false;
+}
+
 control::DeviceInfo infoOf(const io::Json& world, const char* name) {
     const io::Json& described = world.at("devices").at(name).at("device_info");
     control::DeviceInfo info;
@@ -165,4 +226,48 @@ TEST_CASE("control_connection: own device name is refused with an account even w
     REQUIRE(waitUntil([&] { return attempts->load() >= 1; }));
     CHECK(opened.value()->setOwnDeviceName("PC-nove").code == ErrorCode::InvalidArgument);
     opened.value()->close();
+}
+
+TEST_CASE("control_connection: own device name set after the link closed goes in the hello of the next link") {
+    const io::Json  fixture = ap_test::loadFixture("control-flows.json");
+    const io::Json& world = fixture.at("world");
+    auto first = transport::createMemoryLinkPair();
+    auto second = transport::createMemoryLinkPair();
+    MemoryRelay relay_a(world, std::move(first.second));
+    MemoryRelay relay_b(world, std::move(second.second));
+    std::vector<std::unique_ptr<transport::Link>> links;
+    links.push_back(std::move(first.first));
+    links.push_back(std::move(second.first));
+    const std::unique_ptr<crypto::SoftwareDeviceKeys> keys = ap_test::deviceKeys(world.at("devices").at("pc"));
+
+    ControlConnection::Config config;
+    config.relay.host = "relay.example.org";
+    config.client.service_key = hexArray<32>(world.at("service_key"));
+    config.client.device_keys = keys.get();
+    config.client.realm = "ap";
+    config.client.device_info = infoOf(world, "pc");
+    config.opener = queueOpener(std::move(links));
+    config.reconnect.enabled = true;
+    config.reconnect.first_delay_ms = 300;
+    config.reconnect.max_delay_ms = 300;
+    config.reconnect.jitter = 0.0;
+    Result<std::unique_ptr<ControlConnection>> opened = ControlConnection::open(std::move(config));
+    REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
+    ControlConnection& connection = *opened.value();
+    REQUIRE(helloThrough(connection, relay_a));
+    const std::string original = relay_a.server->deviceInfo().device_name;
+
+    // Prvni relay zavre linku; jmeno zadane po konci (automat zavreny nebo uz zadny) ponese dalsi linka.
+    relay_a.end->close(transport::kCloseNormal);
+    REQUIRE(waitUntil([&] {
+        for (const ControlConnectionEvent& got : connection.waitEvents(0)) {
+            if (std::holds_alternative<connection::LinkDisconnected>(got)) return true;
+        }
+        return false;
+    }));
+    REQUIRE(connection.setOwnDeviceName("PC-po-vypadku").ok());
+    REQUIRE(helloThrough(connection, relay_b));
+    CHECK(original != "PC-po-vypadku");
+    CHECK(relay_b.server->deviceInfo().device_name == "PC-po-vypadku");
+    connection.close();
 }

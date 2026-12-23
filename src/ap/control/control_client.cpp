@@ -225,7 +225,6 @@ Status ControlClient::sendHello(uint64_t now_ms) {
 }
 
 Status ControlClient::setOwnDeviceName(std::string_view name, uint64_t now_ms) {
-    if (state_ == State::Closed) return makeError(ErrorCode::Io, "connection is closed");
     // Drzeny ucet (i kdyz ho relay uz nezna - registration_lost: novy ucet az po resetu a novem spojeni).
     if (registered_ || keeper_ != nullptr) return wrongState("device has an account: use renameDevice");
     if (registration_step_ != RegistrationStep::None || device_add_step_ != DeviceAddStep::None) {
@@ -234,20 +233,20 @@ Status ControlClient::setOwnDeviceName(std::string_view name, uint64_t now_ms) {
     DeviceInfo info = config_.device_info;
     info.device_name = std::string(name);
     if (!validDeviceInfo(info)) return wrongState("device name is outside the schema");
-    if (info.device_name == config_.device_info.device_name) return okStatus();
+    // Zavreny automat: jmeno jen pro konfiguraci dalsiho spojeni (ControlConnection ho prevezme).
+    if (state_ == State::Closed) {
+        config_.device_info.device_name = std::move(info.device_name);
+        return okStatus();
+    }
+    // Stejne jmeno = nic; jen kdyz ho relay jeste nepotvrdila (hello skoncilo chybou), posle se znovu.
+    if (info.device_name == config_.device_info.device_name && !own_name_unconfirmed_) return okStatus();
     if (hello_outstanding_) return wrongState("hello is already on its way");
-    std::string previous = std::move(config_.device_info.device_name);
     config_.device_info.device_name = std::move(info.device_name);
     if (state_ != State::Ready) return okStatus();   // v handshaku ho ponese prvni `hello`
-    const Status sent = doSendHello(now_ms);
-    if (!sent.ok()) {
-        config_.device_info.device_name = std::move(previous);
-        return sent;
-    }
-    // Jmeno, ktere relay drzi, dokud toto `hello` neprojde: chyba odpovedi ho vrati (jinak by se dalsi
-    // `register` / `device_add_request` s relay neshodl).
-    own_name_previous_ = std::move(previous);
-    return okStatus();
+    // Jmeno plati i kdyz `hello` neprojde (profil vrstvy nad nim ho uz drzi); do potvrzeni relay se ale
+    // registrace / pridani odmitne - jinak by se `register` s relay neshodl.
+    own_name_unconfirmed_ = true;
+    return doSendHello(now_ms);
 }
 
 // ---- Zmena seznamu zarizeni --------------------------------------------------------------------------
@@ -649,8 +648,6 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
         case MessageType::Hello:
             log(EventId::HelloFailed, {Field::text(config_.realm), code});
             (void)dropPendingList();   // OperationFailed{hello} nize nese chybu relay
-            if (own_name_previous_.has_value()) config_.device_info.device_name = std::move(*own_name_previous_);
-            own_name_previous_.reset();
             break;
         case MessageType::Register:
             log(EventId::RegistrationFailed, {emptyId(), Field::text("register"), code, retry});
@@ -760,7 +757,7 @@ void ControlClient::handleHelloResult(const HelloResult& result, uint64_t now_ms
     }
     registered_ = result.device_state == DeviceState::Registered;
     protocol_version_ = result.protocol_version;
-    own_name_previous_.reset();   // relay jmeno z tohoto `hello` prevzala
+    own_name_unconfirmed_ = false;   // relay jmeno z tohoto `hello` prevzala
     if (registered_) user_id_ = result.user_id;
     const bool approved_pending = result.pending.has_value() && result.pending->kind == PendingKind::DeviceAdd &&
                                   result.pending->state == PendingState::Approved;
@@ -1034,6 +1031,7 @@ Result<std::unique_ptr<DeviceSession>> ControlClient::openSession(const Incoming
 Status ControlClient::startRegistration(std::string_view email, uint64_t now_ms) {
     const Status ready = requireReady(false);
     if (!ready.ok()) return ready;
+    if (own_name_unconfirmed_ && !hello_outstanding_) return wrongState("device name is not confirmed by the relay: call setOwnDeviceName again");
     if (registration_step_ != RegistrationStep::None && registration_step_ != RegistrationStep::WaitingEmail &&
         registration_step_ != RegistrationStep::WaitingCode) {
         return wrongState("registration request is in progress");
@@ -1152,6 +1150,7 @@ void ControlClient::completeRegistration() {
 Status ControlClient::startDeviceAdd(std::string_view email, uint64_t now_ms) {
     const Status ready = requireReady(false);
     if (!ready.ok()) return ready;
+    if (own_name_unconfirmed_ && !hello_outstanding_) return wrongState("device name is not confirmed by the relay: call setOwnDeviceName again");
     if (device_add_step_ == DeviceAddStep::Requested || device_add_step_ == DeviceAddStep::CodeSent) {
         return wrongState("device add request is in progress");
     }

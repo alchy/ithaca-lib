@@ -1044,7 +1044,7 @@ TEST_CASE("ap_control client: own device name before registration") {
         REQUIRE(pc.last<RegistrationCreated>() != nullptr);
         CHECK(pc.client->deviceInfo().device_name == "Pracovna 2");
     }
-    SUBCASE("an error answer to the new hello restores the name the relay holds") {
+    SUBCASE("after an error answer to the new hello registration waits until the name is sent again") {
         CommandResult unavailable;
         unavailable.status = CommandStatus::Unavailable;
         unavailable.retry_after = 5;
@@ -1053,12 +1053,16 @@ TEST_CASE("ap_control client: own device name before registration") {
         s.relay.pump();
         REQUIRE(pc.last<OperationFailed>() != nullptr);
         CHECK(pc.last<OperationFailed>()->operation == MessageType::Hello);
-        CHECK(pc.client->deviceInfo().device_name == original);
+        CHECK(pc.client->deviceInfo().device_name == "Pracovna 2");   // jmeno zustava (profil ho drzi)
+        CHECK(pc.client->startRegistration(s.relay.text("email"), s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        CHECK(pc.client->startDeviceAdd(s.relay.text("email"), s.relay.now_ms).code == ErrorCode::InvalidArgument);
         // Opakovani stejneho jmena neni "stejne jmeno = nic": posle nove hello a projde.
         REQUIRE(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).ok());
         s.relay.pump();
         CHECK(pc.count<HelloCompleted>() == 2);
-        CHECK(pc.client->deviceInfo().device_name == "Pracovna 2");
+        REQUIRE(pc.client->startRegistration(s.relay.text("email"), s.relay.now_ms).ok());
+        s.relay.pump();
+        CHECK(pc.count<OperationFailed>() == 1);
     }
     SUBCASE("device add in progress") {
         REQUIRE(pc.client->startDeviceAdd(s.relay.text("email"), s.relay.now_ms).ok());
@@ -1067,7 +1071,10 @@ TEST_CASE("ap_control client: own device name before registration") {
     }
     SUBCASE("closed connection") {
         s.relay.drop(pc);
-        CHECK(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).code == ErrorCode::Io);
+        // Jen zapis pro dalsi spojeni (ControlConnection ho prevezme), zadne hello.
+        CHECK(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).ok());
+        CHECK(pc.client->deviceInfo().device_name == "Pracovna 2");
+        CHECK(pc.client->setOwnDeviceName("", s.relay.now_ms).code == ErrorCode::InvalidArgument);
     }
 }
 

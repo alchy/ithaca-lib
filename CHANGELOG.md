@@ -14,11 +14,12 @@ Behaviour changes of the public API that callers should know about. Newest first
   registration or device add, also while connected (`setSetting("name")`
   still refuses that). Only without an account; with an account use
   `renameDevice` / `rename`. In an open connection a new `hello` carries the
-  name, so the next `register` / `device_add_request` matches it; an error
-  answer to that `hello` restores the previous name. Errors:
-  `InvalidArgument` (account held, registration or device add in progress,
-  `hello` on its way, invalid name), `Io` (closed or stopped connection,
-  profile write). `Device` restores the profile setting when the connection
+  name, so the next `register` / `device_add_request` matches it; after an
+  error answer to that `hello`, `startRegistration` / `startDeviceAdd` fail
+  with `InvalidArgument` until `setOwnDeviceName` is called again (the same
+  name re-sends `hello`). Errors: `InvalidArgument` (account held,
+  registration or device add in progress, `hello` on its way, invalid name),
+  `Io` (stopped connection, profile write). `Device` restores the profile setting when the connection
   refuses the name and keeps it when the connection has ended.
 
 ### ap (device list changes wait for the relay)

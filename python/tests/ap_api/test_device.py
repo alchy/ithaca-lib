@@ -482,7 +482,7 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(device.status().settings.name, "PC-novy")
         device.register_account(EMAIL)
         watch.wait("registration_email_confirmed")
-        # Registrace bezi: spojeni jmeno odmitne a nastaveni profilu se vrati.
+        # Registrace bezi: jmeno se odmitne a nastaveni profilu zustava.
         with self.assertRaises(ap.InvalidArgumentError):
             device.set_own_device_name("PC-pozde")
         self.assertEqual(device.status().settings.name, "PC-novy")
@@ -677,6 +677,8 @@ class DeviceFlow(unittest.TestCase):
                 pc.approve_device_add(req.pairing_id)
                 mac_watch.wait("device_add_completed")
                 mac_id = mac.status().device_id
+                # pc prevezme seznam az z vysledku device_add_approve (muze prijit po udalosti na mac).
+                wait_until(lambda: mac_id in [record.device_id for record in pc.devices()], "mac in the list of pc")
 
                 # 1. Context manager `with pc.connect_to(...) as caller:`
                 with pc.connect_to(mac_id, "notes", 20000) as caller:

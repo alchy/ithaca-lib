@@ -519,9 +519,9 @@ AP_API int32_t ap_connection_rename_device(ap_connection* connection, const uint
                                                  const char* name);
 // Od AP_API_VERSION 10500: jmeno tohoto zarizeni pred registraci / pridanim do uctu (jen bez uctu; s uctem
 // rename_device). Ponese ho pristi registrace / zadost o pridani; v otevrenem spojeni se posle nove hello.
-// Chyba odpovedi na nove hello -> "operation_failed" (hello) a jmeno se vrati.
-// Chyby: INVALID_ARGUMENT (ucet, registrace nebo pridani uz bezi, hello na ceste, neplatne jmeno),
-// IO (spojeni je zavrene / zastavene).
+// Chyba odpovedi na nove hello -> "operation_failed" (hello); registrace / pridani se pak odmitne, dokud
+// se jmeno nezada znovu (posle nove hello). Chyby: INVALID_ARGUMENT (ucet, registrace nebo pridani uz
+// bezi, hello na ceste, neplatne jmeno), IO (spojeni je zastavene).
 AP_API int32_t ap_client_set_own_device_name(ap_client* client, const char* name, uint64_t now_ms);
 AP_API int32_t ap_connection_set_own_device_name(ap_connection* connection, const char* name);
 
