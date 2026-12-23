@@ -74,6 +74,7 @@ TEST_CASE("transport options: kopie, presun a prirazeni zachovaji vsechna pole")
     checkSame(moved);
     TransportOptions assigned;
     assigned.proxy_password = "stare";
+    assigned.wipeProxyPassword();   // pred prirazenim pres ulozene heslo (stary buffer se jinak nenuluje)
     assigned = original;
     checkSame(assigned);
     TransportOptions move_assigned;

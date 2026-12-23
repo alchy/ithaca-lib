@@ -234,7 +234,7 @@ flowchart LR
     n_ap_testkit -->|1| n_core
     n_ap_testkit -->|4| n_crypto
     n_ap_transport -->|13| n_core
-    n_ap_transport -->|13| n_crypto
+    n_ap_transport -->|14| n_crypto
     n_ap_transport -->|12| n_net
     n_ap_transport_tests -->|9| n_ap_transport
     n_ap_transport_tests -->|3| n_core

@@ -137,6 +137,7 @@ flowchart LR
         n_src_ap_transport_link_runner_cpp["link_runner.cpp"]:::c24
         n_src_ap_transport_noise_datagram_link_cpp["noise_datagram_link.cpp"]:::c24
         n_src_ap_transport_proxy_tunnel_cpp["proxy_tunnel.cpp"]:::c24
+        n_src_ap_transport_proxy_tunnel_h["proxy_tunnel.h"]:::c24
         n_src_ap_transport_secure_socket_h["secure_socket.h"]:::c24
         n_src_ap_transport_udp_link_cpp["udp_link.cpp"]:::c24
         n_src_ap_transport_websocket_link_cpp["websocket_link.cpp"]:::c24
@@ -286,6 +287,7 @@ flowchart LR
     n_src_ap_transport_link_runner_cpp --> n_include_ithaca_crypto_random_h
     n_src_ap_transport_noise_datagram_link_cpp --> n_include_ithaca_crypto_hash_h
     n_src_ap_transport_proxy_tunnel_cpp --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_ap_transport_proxy_tunnel_h --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_transport_secure_socket_h --> n_include_ithaca_crypto_tls_h
     n_src_ap_transport_udp_link_cpp --> n_include_ithaca_crypto_hash_h
     n_src_ap_transport_udp_link_cpp --> n_include_ithaca_crypto_secret_bytes_h

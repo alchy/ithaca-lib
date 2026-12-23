@@ -172,6 +172,7 @@ flowchart LR
     n_src_ap_transport_proxy_tunnel_cpp --> n_src_ap_transport_proxy_auth_h
     n_src_ap_transport_proxy_tunnel_cpp --> n_src_ap_transport_proxy_tunnel_h
     n_src_ap_transport_proxy_tunnel_h --> n_include_ithaca_core_result_h
+    n_src_ap_transport_proxy_tunnel_h --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_transport_proxy_tunnel_h --> n_include_ithaca_net_socket_h
     n_src_ap_transport_proxy_tunnel_h --> n_include_ithaca_net_system_proxy_h
     n_src_ap_transport_relay_address_cpp --> n_include_ithaca_ap_transport_link_h
@@ -343,7 +344,7 @@ flowchart LR
 | `src/ap/transport/proxy_auth.cpp` | Negotiate / NTLM pres SSPI s uctem prihlaseneho uzivatele Windows; bez delegovani. | core | any | `SspiAuth`, `start()`, `next()`, `createSystemProxyAuth()` |
 | `src/ap/transport/proxy_auth.h` | Jedno ověření u proxy uctem prihlaseneho uzivatele (Negotiate, NTLM) po kolech. | core | any | `ProxyAuth`, `next()`, `createSystemProxyAuth()` |
 | `src/ap/transport/proxy_tunnel.cpp` | CONNECT pres HTTP proxy: zadost, cteni hlavicek s mezi, dopiti tela 407 a overovaci kola. | core, crypto, net | any | `left()`, `encode()`, `decode()`, `lower()`, `result()`, `Head`, `parseHead()`, `offered()`, `Stream`, `send()`, `more()`, `wait()`, `drain()`, `skip()`, `WipeGuard`, `denied()` |
-| `src/ap/transport/proxy_tunnel.h` | Tunel pres HTTP proxy: CONNECT a overeni po 407 (Basic, Negotiate, NTLM). | core, net | any | `TunnelTarget` |
+| `src/ap/transport/proxy_tunnel.h` | Tunel pres HTTP proxy: CONNECT a overeni po 407 (Basic, Negotiate, NTLM). | core, net, crypto | any | `TunnelTarget` |
 | `src/ap/transport/relay_address.cpp` | Rozbor adresy relay, hlavicka Host, cesta datove nohy a jmena vyctu transportu. | – | any | `invalidAddress()`, `makeError()`, `hostCharacter()`, `parsePort()`, `connectFailureName()`, `linkCloseCauseName()`, `RelayAddress::parse()`, `RelayAddress::hostHeader()`, `RelayAddress::display()`, `RelayAddress::sameEndpoint()`, `legPath()` |
 | `src/ap/transport/secure_socket.cpp` | Implementace SecureSocket: spojeni TCP, handshake TLS s mezi, prevod chyb na duvod selhani spojeni. | core, net | any | `millisecondsUntil()`, `userAgentOf()`, `std::string()`, `streamResult()`, `waitFor()`, `okStatus()`, `secure()`, `SecureSocket::writeAll()`, `SecureSocket::readSome()`, `SecureSocket::shutdown()`, `SecureSocket::description()` |
 | `src/ap/transport/secure_socket.h` | Soket TCP s klientem TLS: otevreni s casovou mezi a rozlisenim duvodu selhani, neblokujici cteni a zapis, pomocne blokujici operace. | net, crypto | any | `millisecondsUntil()`, `userAgentOf()`, `SecureSocket`, `OpenResult`, `wait()`, `writeAll()`, `readSome()`, `shutdown()`, `description()`, `send()`, `receive()` |

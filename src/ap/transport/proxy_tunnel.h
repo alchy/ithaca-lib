@@ -1,12 +1,13 @@
 // @component ap_transport
 // @purpose   Tunel pres HTTP proxy: CONNECT a overeni po 407 (Basic, Negotiate, NTLM).
-// @depends   core, net
+// @depends   core, net, crypto
 // @thread    any
 //
 // Vnitrni hlavicka transportu. Vysledkem je soket, ktery uz vede k cili; TLS zacina volajici.
 #pragma once
 
 #include <ithaca/core/result.h>
+#include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/net/socket.h>
 #include <ithaca/net/system_proxy.h>
 
@@ -15,7 +16,13 @@
 
 namespace ithaca::ap::transport {
 
+// Agregat; jen destruktor: kopie hesla se pri zaniku vynuluje (cely buffer, jako TransportOptions).
 struct TunnelTarget {
+    ~TunnelTarget() {
+        password.resize(password.capacity());
+        crypto::secureZero(password.data(), password.size());
+    }
+
     std::string host;
     uint16_t    port = 443;
     std::string user_agent;
