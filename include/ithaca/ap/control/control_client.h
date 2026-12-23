@@ -409,7 +409,8 @@ public:
     const DeviceInfo& deviceInfo() const noexcept { return config_.device_info; }
 
     // ---- Registrace (R1; jen neregistrovane zarizeni ve stavu Ready) ----
-    // Posle `register`. E-mail se prevede na mala pismena. Vysledek: RegistrationCreated.
+    // Posle `register`. E-mail se prevede na mala pismena. Vysledek: RegistrationCreated. InvalidArgument
+    // i kdyz hello s novym jmenem (setOwnDeviceName) skoncilo chybou - jmeno zadat znovu.
     Status startRegistration(std::string_view email, uint64_t now_ms);
     // Posle `register_confirm` s kodem z telefonu. Po prijeti automat sam vytvori uzivatelsky klic
     // a prvni seznam a posle `account_init`. Vysledek: RegistrationCompleted.
@@ -418,7 +419,8 @@ public:
     Status cancelRegistration(uint64_t now_ms);
 
     // ---- Pridani zarizeni: nove zarizeni (R2) ----
-    // Posle `device_add_request` s podepsanym dohodovym klicem. Vysledek: DeviceAddCreated.
+    // Posle `device_add_request` s podepsanym dohodovym klicem. Vysledek: DeviceAddCreated. InvalidArgument
+    // i kdyz hello s novym jmenem (setOwnDeviceName) skoncilo chybou - jmeno zadat znovu.
     Status startDeviceAdd(std::string_view email, uint64_t now_ms);
     // Posle `device_add_confirm`. Vysledek: DeviceAddCodeReady (parovaci kod k porovnani).
     Status confirmDeviceAdd(std::string_view totp_code, uint64_t now_ms);

@@ -553,7 +553,9 @@ public:
     // Ulozi nastaveni profilu "name" a pri bezicim spojeni ho preda automatu
     // (ControlClient::setOwnDeviceName), takze ho ponese pristi registerAccount / requestDeviceAdd.
     // Odmitne-li ho spojeni, nastaveni se vrati (skoncilo-li spojeni, jmeno zustava pro pristi connect).
-    // Uspesna zmena za spojeni posle nove hello -> udalost Connected znovu. Chyby: InvalidArgument (ucet
+    // Uspesna zmena za spojeni posle nove hello -> udalost Connected znovu; skonci-li to hello chybou
+    // (OperationFailed "hello"), registerAccount / requestDeviceAdd vrati InvalidArgument, dokud se
+    // setOwnDeviceName nezavola znovu (i se stejnym jmenem). Chyby: InvalidArgument (ucet
     // existuje, neplatne jmeno, registrace nebo pridani uz bezi i pres vypadek spojeni, hello je na
     // ceste), Io (profil).
     Status setOwnDeviceName(std::string_view name);

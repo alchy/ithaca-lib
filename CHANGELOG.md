@@ -19,7 +19,8 @@ Behaviour changes of the public API that callers should know about. Newest first
   with `InvalidArgument` until `setOwnDeviceName` is called again (the same
   name re-sends `hello`). Errors: `InvalidArgument` (account held,
   registration or device add in progress, `hello` on its way, invalid name),
-  `Io` (stopped connection, profile write). `Device` restores the profile setting when the connection
+  `Io` (`ControlConnection`: stopped connection; `Device`: profile write -
+  a connection that has just ended keeps the name for the next one). `Device` restores the profile setting when the connection
   refuses the name and keeps it when the connection has ended.
 
 ### ap (device list changes wait for the relay)

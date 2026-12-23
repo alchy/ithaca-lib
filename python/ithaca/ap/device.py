@@ -352,8 +352,10 @@ class Device(_Handle):
     def set_own_device_name(self, name: str) -> None:
         """Jmeno tohoto zarizeni pred registraci / pridanim do uctu (jen profil bez uctu; s uctem rename).
         Ulozi nastaveni "name" a bezicimu spojeni ho preda, takze ho ponese pristi register_account /
-        request_device_add (za spojeni nove hello -> udalost connected znovu). InvalidArgumentError: ucet
-        existuje, registrace nebo pridani uz bezi, hello je na ceste, neplatne jmeno."""
+        request_device_add (za spojeni nove hello -> udalost connected znovu). Skonci-li to hello chybou
+        (operation_failed "hello"), register_account / request_device_add vyhodi InvalidArgumentError,
+        dokud se jmeno nezada znovu (i stejne). InvalidArgumentError: ucet existuje, registrace nebo
+        pridani uz bezi, hello je na ceste, neplatne jmeno."""
         check(lib.ap_device_set_own_device_name(self.pointer, text(name)))
 
     def rename(self, device_id: bytes, name: str) -> None:
