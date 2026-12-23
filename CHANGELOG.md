@@ -61,7 +61,8 @@ Behaviour changes of the public API that callers should know about. Newest first
   still owns the handle. Add-only; nothing else changes.
 - `TcpListener::accept` skips a pending connection that vanished before it was
   taken (`ECONNABORTED`, Linux `EPROTO`/`ENETDOWN`/... per accept(2), Windows
-  `WSAECONNRESET`) instead of failing with `Io`; with `accept(0)` the result is
+  `WSAECONNRESET`/`WSAENETDOWN`) instead of failing with `Io` (a lasting such error
+  ends in `Timeout` once the deadline passes or after 64 tries); with `accept(0)` the result is
   then `Timeout`. `Io` is left for lasting problems such as `EMFILE`.
 - New `TcpListener::listen(address, port, ListenOptions, ListenError*)` (the
   two-argument `listen` is unchanged). It reports why listening failed

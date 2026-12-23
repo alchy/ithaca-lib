@@ -54,6 +54,7 @@ bool wouldBlock(int code) noexcept { return code == WSAEWOULDBLOCK || code == WS
 bool interrupted(int code) noexcept { return code == WSAEINTR; }
 // accept: cekajici spojeni zaniklo driv, nez se prevzalo (protejsek poslal RST) - zkusit dalsi, ne chyba.
 bool acceptRetry(int code) noexcept { return code == WSAECONNRESET || code == WSAENETDOWN; }
+constexpr int kAcceptRetries = 64;
 void closeNative(NativeSocket socket) noexcept { closesocket(socket); }
 bool setNonBlocking(NativeSocket socket) noexcept {
     u_long enabled = 1;
@@ -96,6 +97,7 @@ bool acceptRetry(int code) noexcept {
         return false;
     }
 }
+constexpr int kAcceptRetries = 64;
 void closeNative(NativeSocket socket) noexcept { ::close(socket); }
 // Novy soket, ktery se nededi do podprocesu: SOCK_CLOEXEC kde je, jinak FD_CLOEXEC v setNonBlocking.
 NativeSocket openSocket(int family, int type, int protocol) noexcept {
@@ -704,6 +706,7 @@ Result<TcpListener> TcpListener::listen(const std::string& address, uint16_t por
 Result<TcpSocket> TcpListener::accept(int timeout_ms, Waker* waker) {
     if (handle_ == kNoSocket) return makeError(ErrorCode::InvalidArgument, "listener is closed");
     const Clock::time_point deadline = Clock::now() + std::chrono::milliseconds(std::max(timeout_ms, 0));
+    int retries = 0;   // preskocena zanikla spojeni; trvala chyba (napr. Windows WSAENETDOWN) nesmi tocit navzdy
     for (;;) {
         const WaitResult waited = waitOn(nativeOf(handle_), true, false, remainingMs(deadline), waker);
         if (waited.woken) return makeError(ErrorCode::Cancelled, "accept was cancelled");
@@ -719,7 +722,14 @@ Result<TcpSocket> TcpListener::accept(int timeout_ms, Waker* waker) {
 #endif
         if (accepted == kInvalid) {
             const int code = lastError();
-            if (wouldBlock(code) || interrupted(code) || acceptRetry(code)) continue;
+            if (wouldBlock(code) || interrupted(code)) continue;
+            if (acceptRetry(code)) {
+                // Po mezi nebo po kAcceptRetries pokusech = Timeout: volajici zkusi znovu pozdeji.
+                if (++retries >= kAcceptRetries || Clock::now() >= deadline) {
+                    return makeError(ErrorCode::Timeout, "no usable connection arrived in time");
+                }
+                continue;
+            }
             return makeError(ErrorCode::Io, errorNumberText("accept", code));
         }
         if (!setNonBlocking(accepted)) {

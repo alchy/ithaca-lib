@@ -259,8 +259,9 @@ naslouchání; smyčka ho sleduje na čtení a po probuzení zavolá `accept(0)`
 - Soket naslouchání je neblokující; `handle()` jen čte hodnotu (libovolné vlákno, které neběží souběžně
   s `close()`).
 - Spojení, které zaniklo dřív, než se převzalo (protějšek poslal RST: `ECONNABORTED`, na Linuxu i `EPROTO`,
-  `ENETDOWN` a další podle accept(2), na Windows `WSAECONNRESET`), `accept` přeskočí – výsledek je pak
-  `Timeout`, ne `Io`. `Io` znamená trvalejší potíž (např. `EMFILE`, došly popisovače).
+  `ENETDOWN` a další podle accept(2), na Windows `WSAECONNRESET` a `WSAENETDOWN`), `accept` přeskočí – výsledek je pak
+  `Timeout`, ne `Io` (po uplynutí `timeout_ms` nebo po 64 takových pokusech vrátí `accept`
+  `Timeout`, netočí se donekonečna). `Io` znamená trvalejší potíž (např. `EMFILE`, došly popisovače).
 - Typ: `net::SocketHandle` (`intptr_t`); zavřené naslouchání = `net::kNoSocket` (obojí v `ithaca/net/socket.h`).
 
 Příklad je pro Linux a macOS (`poll`); na Windows totéž dělá `WSAPoll` s `SOCKET`.
