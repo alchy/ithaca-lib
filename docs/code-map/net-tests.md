@@ -141,7 +141,7 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/net/example_net.cpp` | Prekladany priklad ze stranky docs/api/net.md: naslouchani na 127.0.0.1, spojeni, neblokujici odeslani a prijem s cekanim. | net | – | – |
+| `tests/net/example_net.cpp` | Prekladany priklad ze stranky docs/api/net.md: naslouchani na 127.0.0.1, spojeni, neblokujici odeslani a prijem s cekanim; naslouchani s druhem chyby (ListenOptions, ListenError). | net | – | – |
 | `tests/net/test_listen_error.cpp` | Test naslouchani s volbami (TcpListener::listen + ListenOptions): druh chyby obsazeneho portu, neplatne a cizi adresy, jmena, dual-stack "::" a cista funkce listenErrorFromSystem. | net | – | `connectsAndAccepts()` |
 | `tests/net/test_punch.cpp` | Zkouska prime cesty UDP na vlastnim pocitaci: dve strany se najdou; cizi token neodpovida. | net, core | test | `meet()` |
 | `tests/net/test_route.cpp` | Mereni cesty: meze voleb, neprelozitelne jmeno, zpetna smycka (IPv4 i IPv6), zruseni a text adresy. | net, core | test | – |

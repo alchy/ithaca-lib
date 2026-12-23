@@ -86,7 +86,7 @@ která není rozhraním počítače), volá `TcpListener::listen` se čtyřmi ar
   naslouchající sokety na stejné adrese a portu dál nejdou), Windows `SO_EXCLUSIVEADDRUSE` (port
   nepřevezme jiný proces; po zavření naslouchání s otevřenými spojeními může nové `listen` na
   týž port chvíli vracet `AddressInUse`). U adresy IPv6 `IPV6_V6ONLY = 0` s `dual_stack`, jinak `1`;
-  když systém dual-stack nedovolí, `listen` selže (`Io`, `Other`) – nenaslouchá potichu jen na IPv6.
+  když systém volbu nedovolí (dual-stack ani jen IPv6), `listen` selže (`Io`, `Other`) – nenaslouchá potichu jinak, než se chtělo.
   Rozdíl platforem: na macOS / BSD smí jiný soket se `SO_REUSEADDR` navázat konkrétnější adresu
   (`127.0.0.1:P`) vedle našeho naslouchání na `0.0.0.0:P` / `::` a převzít místní provoz.
 - **Rozhraní:** `"::"` a `"0.0.0.0"` = **všechna** rozhraní, port je vidět ze sítě. Jen pro tento
@@ -158,7 +158,7 @@ tuto funkci.
 
 ## Příklad
 
-Přeložený příklad (spojení na `127.0.0.1` a jedna zpráva) je `tests/net/example_net.cpp`
+Přeložený příklad (spojení na `127.0.0.1` a jedna zpráva; naslouchání s druhem chyby) je `tests/net/example_net.cpp`
 (test `test_net_example`); zkráceně:
 
 ```cpp
@@ -193,9 +193,9 @@ dotaz na DNS by šel mimo `127.0.0.1`.
 
 ## Přenositelnost
 
-Ověřeno překladem a testy na Windows 11 (MSVC). Větev pro BSD sokety (Linux, macOS) je napsaná
-podle stejného rozhraní a **zatím ověřená jen čtením kódu** – na Linuxu a macOS je třeba pustit
-`test_net_socket`.
+Ověřeno překladem a testy na Windows 11 (MSVC). Na macOS procházejí `test_net_socket`,
+`test_net_listen_error` a `test_net_example`; naslouchání s druhem chyby (`ListenOptions`) je na
+Windows zatím ověřené jen překladem (mingw, `-fsyntax-only`).
 
 ## Hooky
 

@@ -1,5 +1,5 @@
 // @component net-tests
-// @purpose   Prekladany priklad ze stranky docs/api/net.md: naslouchani na 127.0.0.1, spojeni, neblokujici odeslani a prijem s cekanim.
+// @purpose   Prekladany priklad ze stranky docs/api/net.md: naslouchani na 127.0.0.1, spojeni, neblokujici odeslani a prijem s cekanim; naslouchani s druhem chyby (ListenOptions, ListenError).
 // @depends   net
 #include <doctest.h>
 
@@ -41,4 +41,27 @@ TEST_CASE("priklad net: spojeni na 127.0.0.1 a jedna zprava") {
         }
     }
     CHECK(received == text);
+}
+
+TEST_CASE("priklad net: naslouchani s druhem chyby (docs/api/net.md, Naslouchani s druhem chyby)") {
+    net::ListenOptions options;                 // dual_stack = true: "::" prijme i IPv4
+    net::ListenError   why = net::ListenError::None;
+    // Priklad na strance pouziva "::" (vsechna rozhrani); test drzi port jen na smycce.
+    auto listener = net::TcpListener::listen("127.0.0.1", 0, options, &why);
+    REQUIRE(listener.ok());
+    CHECK(why == net::ListenError::None);
+    const uint16_t port = listener.value().port();
+    CHECK(port != 0);
+    auto client = listener.value().accept(100);   // nikdo se nespojil
+    REQUIRE_FALSE(client.ok());
+    CHECK(client.error().code == ErrorCode::Timeout);
+
+    net::ListenOptions by_name;
+    by_name.resolve_name = true;                  // "localhost": jedna adresa, prvni z resolveru
+    auto local = net::TcpListener::listen("localhost", 0, by_name, &why);
+    CHECK(local.ok());
+
+    auto taken = net::TcpListener::listen("127.0.0.1", port, options, &why);
+    CHECK_FALSE(taken.ok());
+    CHECK(why == net::ListenError::AddressInUse);
 }

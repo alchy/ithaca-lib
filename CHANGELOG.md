@@ -12,7 +12,10 @@ Behaviour changes of the public API that callers should know about. Newest first
   `Other`), supports dual-stack IPv6 (`::` also accepts IPv4, on by default)
   and, with `resolve_name`, a host name. Sockets use `SO_REUSEADDR` on Linux
   and macOS and `SO_EXCLUSIVEADDRUSE` on Windows. `listenErrorFromSystem`
-  maps a system error code to `ListenError`. See docs/api/net.md.
+  maps a system error code to `ListenError`; `bind` failing with `EINVAL` /
+  `WSAEINVAL` (e.g. link-local IPv6 without scope) is `AddressUnavailable`.
+  When the `IPV6_V6ONLY` option cannot be set, `listen` fails (`Io`, `Other`)
+  instead of listening on a different family set. See docs/api/net.md.
 
 ### crypto
 

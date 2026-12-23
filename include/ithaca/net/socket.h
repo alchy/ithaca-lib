@@ -179,7 +179,7 @@ public:
     // None pri uspechu, jinak druh chyby. Chyba: InvalidArgument (prazdna adresa; jmeno bez
     // resolve_name - error AddressUnavailable), NotFound (jmeno nejde prelozit - AddressUnavailable),
     // Io (bind / listen; error podle listenErrorFromSystem, EINVAL / WSAEINVAL z bind = AddressUnavailable;
-    // nejde-li nastavit dual_stack = Other). Text chyby nese cislo chyby systemu, ne adresu.
+    // nejde-li nastavit IPV6_V6ONLY podle dual_stack = Other). Text chyby nese cislo chyby systemu, ne adresu.
     // "::" a "0.0.0.0" = vsechna rozhrani (port je videt ze site); jen mistni = "127.0.0.1" / "::1".
     //   net::ListenError why = net::ListenError::None;
     //   auto listener = net::TcpListener::listen("::", 0, net::ListenOptions{}, &why);
