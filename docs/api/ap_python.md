@@ -301,7 +301,7 @@ Pozor: pole `items` čtěte `event["items"]` – `event.items` je metoda slovní
 
 ### 4.3 Seznam zařízení, přejmenování a okamžité odvolání (`revoke`)
 
-- `dev.devices()` vrátí seznam zařízení z podepsaného seznamu účtu (kryptograficky ověřeno)
+- `dev.devices()` vrátí seznam zařízení z podepsaného seznamu účtu (kryptograficky ověřeno; záznam má pole jako `DeviceRecord` v [ap_device](ap_device.md), mj. `device_id`, `name`, `this_device`, `online`)
   doplněný o stav `online` z brány (informativní, nedůvěryhodný údaj).
 - `dev.rename(peer_device_id, "Novy-nazev")` vydá novou verzi seznamu s novým jménem.
 - `dev.revoke(peer_device_id)` vydá novou verzi seznamu bez daného zařízení a **okamžitě uzavře
@@ -311,7 +311,7 @@ Pozor: pole `items` čtěte `event["items"]` – `event.items` je metoda slovní
   neplatné nebo obsazené jméno; `ap.NotFoundError`: neznámé zařízení). Výsledek přijde událostí: potvrzení = `devices_changed` a `dev.devices()` změnu obsahuje;
   odmítnutí = `operation_failed` s `operation == "hello"` a `error == "stale_list"` (zopakovat hned)
   nebo jiným kódem relay; `error == "unavailable"` = bez verdiktu (rozhodne další `devices_changed`,
-  opakovat po dalším `connected`; prošlo-li odvolání mezitím, `revoke` vyhodí `ap.NotFoundError` = hotovo,
+  při konci spojení přijde před `connection_changed`; opakovat po dalším `connected`; prošlo-li odvolání mezitím, `revoke` vyhodí `ap.NotFoundError` = hotovo,
   u `rename` už `dev.devices()` nese nové jméno; pozdě došlý seznam relay dá `stale_list`). Podrobně
   [ap_device](ap_device.md#přejmenování-a-odvolání).
 
