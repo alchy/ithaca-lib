@@ -312,8 +312,8 @@ Pozor: pole `items` čtěte `event["items"]` – `event.items` je metoda slovní
   odmítnutí = `operation_failed` s `operation == "hello"` a `error == "stale_list"` (zopakovat hned)
   nebo jiným kódem relay; `error == "unavailable"` = bez verdiktu (rozhodne další `devices_changed`,
   při konci spojení přijde před `connection_changed`; opakovat hned, když `dev.status().connected` (vypršela
-  mez 30 s), jinak po dalším `connected`; prošlo-li odvolání mezitím, `revoke` vyhodí `ap.NotFoundError` = hotovo,
-  u `rename` už `dev.devices()` nese nové jméno; pozdě došlý seznam relay dá `stale_list`). Podrobně
+  mez 30 s), jinak po dalším `connected`; před tím se podívej do `dev.devices()`: zařízení tam už není,
+  resp. nese nové jméno = změna prošla, nic neopakovat; pozdě došlý seznam relay dá `stale_list`). Podrobně
   [ap_device](ap_device.md#přejmenování-a-odvolání).
 
 ---
