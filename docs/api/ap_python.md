@@ -311,8 +311,8 @@ Pozor: pole `items` čtěte `event["items"]` – `event.items` je metoda slovní
   neplatné nebo obsazené jméno; `ap.NotFoundError`: neznámé zařízení). Výsledek přijde událostí: potvrzení = `devices_changed` a `dev.devices()` změnu obsahuje;
   odmítnutí = `operation_failed` s `operation == "hello"` a `error == "stale_list"` (zopakovat hned)
   nebo jiným kódem relay; `error == "unavailable"` = bez verdiktu (rozhodne další `devices_changed`,
-  opakovat až po dalším `connected`, jen když změna v `dev.devices()` chybí – u `revoke` zařízení
-  v seznamu zůstává, u `rename` nemá nové jméno). Podrobně
+  opakovat po dalším `connected`; prošlo-li odvolání mezitím, `revoke` vyhodí `ap.NotFoundError` = hotovo,
+  u `rename` už `dev.devices()` nese nové jméno; pozdě došlý seznam relay dá `stale_list`). Podrobně
   [ap_device](ap_device.md#přejmenování-a-odvolání).
 
 ---
