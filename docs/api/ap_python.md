@@ -307,11 +307,12 @@ Pozor: pole `items` čtěte `event["items"]` – `event.items` je metoda slovní
 - `dev.revoke(peer_device_id)` vydá novou verzi seznamu bez daného zařízení a **okamžitě uzavře
   všechny aktivní relace `Session` (včetně přímých P2P UDP/KCP spojení)** s odvolaným zařízením.
 - Obě volání jen odešlou změnu; výjimka znamená chybu hned (`ap.InvalidArgumentError`: předchozí
-  změna čeká na verdikt, bez uživatelského klíče, cíl je toto zařízení; `ap.NotFoundError`: neznámé
-  zařízení). Výsledek přijde událostí: potvrzení = `devices_changed` a `dev.devices()` změnu obsahuje;
+  změna čeká na verdikt, bez uživatelského klíče, `revoke` sebe – přejmenovat sebe `rename` smí –,
+  neplatné nebo obsazené jméno; `ap.NotFoundError`: neznámé zařízení). Výsledek přijde událostí: potvrzení = `devices_changed` a `dev.devices()` změnu obsahuje;
   odmítnutí = `operation_failed` s `operation == "hello"` a `error == "stale_list"` (zopakovat hned)
   nebo jiným kódem relay; `error == "unavailable"` = bez verdiktu (rozhodne další `devices_changed`,
-  opakovat až po dalším `connected`, jen když změna v `dev.devices()` chybí). Podrobně
+  opakovat až po dalším `connected`, jen když změna v `dev.devices()` chybí – u `revoke` zařízení
+  v seznamu zůstává, u `rename` nemá nové jméno). Podrobně
   [ap_device](ap_device.md#přejmenování-a-odvolání).
 
 ---
