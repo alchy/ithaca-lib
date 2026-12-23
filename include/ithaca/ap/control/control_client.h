@@ -516,17 +516,25 @@ public:
     Status sendHello(uint64_t now_ms);
 
     // ---- Zmena seznamu zarizeni (jen pocitac, ktery drzi uzivatelsky klic) ----
-    // Podepise novou verzi seznamu bez zarizeni `device_id` (odvolani), prijme ji jako drzenou
-    // (DeviceListChanged) a posle ji relay v novem `hello` (HelloCompleted); relay ji rozesle
-    // ostatnim zarizenim a spojeni odvolaneho ukonci `bye` s duvodem `revoked`.
-    // POZOR: odvolany pocitac dal zna uzivatelsky klic (docs/ap/design.md, R3); soubezna zmena
-    // seznamu ze dvou pocitacu skonci rozdvojenim (relay prevezme jen prvni).
-    // Chyba: InvalidArgument (stav automatu, `hello` je na ceste, zarizeni nedrzi uzivatelsky
-    // klic, cil je toto zarizeni), NotFound (zarizeni v seznamu neni), Device / Internal.
+    // Podepise novou verzi seznamu bez zarizeni `device_id` (odvolani) a posle ji relay v novem
+    // `hello` (HelloCompleted). Zdrojem pravdy o seznamu uctu je relay: nova verze se stane drzenou
+    // (DeviceListChanged) az po jeho potvrzeni - prvni device_list_update po vysledku `hello` nese
+    // prave ji. Relay ji pak rozesle ostatnim zarizenim a spojeni odvolaneho ukonci `bye` `revoked`.
+    // Kdyz relay drzi jiny seznam (mezitim zmena z jineho pocitace), verze se zahodi a prijde
+    // OperationFailed{Hello, stale_list}; drzeny zustane seznam od relay (pravidla prijeti beze
+    // zmeny). Bez verdiktu (chyba `hello`, konec spojeni, `timing.list_confirm_timeout_ms`)
+    // OperationFailed{Hello, <chyba relay> | unavailable}: vysledek neni jisty, rozhoduje pristi
+    // device_list_update. Neregistrovane zarizeni po `hello`: OperationFailed{Hello, not_allowed}.
+    // Po OperationFailed jde zmenu zavolat znovu (nad seznamem, ktery zarizeni prave drzi).
+    // Odvolani tedy plati az po potvrzeni relay; relay ho muze odmitnout.
+    // POZOR: odvolany pocitac dal zna uzivatelsky klic (docs/ap/design.md, R3).
+    // Chyba: InvalidArgument (stav automatu, `hello` je na ceste, predchozi zmena seznamu ceka na
+    // verdikt relay, zarizeni nedrzi uzivatelsky klic, cil je toto zarizeni), NotFound (zarizeni
+    // v seznamu neni), Device / Internal.
     Status revokeDevice(const DeviceId& device_id, uint64_t now_ms);
     // Totez pro nove jmeno zarizeni `device_id` v seznamu. Je-li to toto zarizeni, nese nove jmeno
-    // i `device_info` dalsich `hello`. Chyby jako revokeDevice, navic InvalidArgument (jmeno
-    // nesplnuje format, je stejne, nebo ho nese jine zarizeni).
+    // i `device_info` dalsich `hello`; kdyz relay zmenu nepotvrdi, vrati se jmeno puvodni. Chyby jako
+    // revokeDevice, navic InvalidArgument (jmeno nesplnuje format, je stejne, nebo ho nese jine zarizeni).
     Status renameDevice(const DeviceId& device_id, std::string_view name, uint64_t now_ms);
 
 private:
@@ -611,6 +619,9 @@ private:
     Result<crypto::SecretBytes> userPrivateKey();
     Status publishList(const Result<identity::SignedListResult>& list, uint64_t now_ms);
     bool   adoptList(const std::vector<uint8_t>& signed_device_list, identity::ListSource source);
+    void   resolvePendingList(const std::vector<uint8_t>& relay_signed_list);
+    bool   dropPendingList();
+    void   failPendingList(ProtocolError code);
 
     const ContactPeer* findContactPeer(const DeviceId& device_id) const noexcept;
     bool               isContactApplication(std::string_view application) const noexcept;
@@ -630,6 +641,18 @@ private:
     uint64_t                                created_ms_ = 0;
     bool                                    hello_outstanding_ = false;
     uint16_t                                protocol_version_ = 0;
+
+    // Nova verze seznamu z revokeDevice / renameDevice, kterou relay jeste nepotvrdil. Drzenym
+    // seznamem (keeper_) se stane az po verdiktu relay: prvni device_list_update po vysledku
+    // `hello`, ktere ji neslo. Do te doby ji nese jen makeHello.
+    struct PendingList {
+        std::vector<uint8_t>       signed_list;
+        uint32_t                   version = 0;
+        uint64_t                   deadline_ms = 0;
+        bool                       answered = false;   // vysledek `hello` prisel; verdikt nese pristi device_list_update
+        std::optional<std::string> previous_name;      // renameDevice tohoto zarizeni: jmeno pred zmenou
+    };
+    std::optional<PendingList> pending_list_;
 
     bool                  had_account_ = false;        // zarizeni prislo s uctem z disku
     bool                  registered_ = false;

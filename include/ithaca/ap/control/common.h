@@ -43,6 +43,9 @@ struct ControlTiming {
     // Jen relay: tolik nezodpovezenych `ping` a dalsi uz se neposle - spojeni skonci KeepaliveTimeout (klient,
     // ktery posila jiny provoz, ale na ping neodpovida); 0 = bez meze. Klient posila dalsi `ping` az po odpovedi na predchozi.
     uint32_t max_unanswered_pings = 4;
+    // Jen klient: tak dlouho od revokeDevice / renameDevice ceka nova verze seznamu na verdikt relay
+    // (prvni device_list_update po vysledku `hello`); pak OperationFailed{hello, unavailable}.
+    uint64_t list_confirm_timeout_ms = 30000;
 };
 
 // Zaznam jedne ridici zpravy v otevrenem tvaru (jen kdyz je zapnuty Config::record_messages).

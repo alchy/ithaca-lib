@@ -482,7 +482,12 @@ stejné `nonce_a`) – kromě `already_resolved` a `expired`, kdy žádost skon�
 
 `rename` a `revoke` smí jen počítač, který drží uživatelský klíč: podepíše novou verzi seznamu a
 pošle ji relay v novém `hello` (`ControlClient::renameDevice` / `revokeDevice`). Relay seznam
-uloží, rozešle ostatním a odvolanému zařízení zavře spojení důvodem `revoked`. Odvolané zařízení
+uloží, rozešle ostatním a odvolanému zařízení zavře spojení důvodem `revoked`. **Zdrojem pravdy
+je relay:** nový seznam se uloží do profilu a ohlásí (`DevicesChanged`) až po potvrzení relay.
+Když ho relay nepřevezme (mezitím změna z jiného počítače), přijde `operation_failed` s
+`operation = "hello"` a `error_code = "stale_list"`; bez odpovědi (konec spojení, 30 s) `unavailable`.
+Odvolání tedy platí až po potvrzení; po `operation_failed` ho aplikace nabídne zopakovat (`revoke`
+znovu nad aktuálním seznamem). `revoke` sám hned zavře relace s odvolávaným zařízením. Odvolané zařízení
 dostane událost `AccountLost`, profil přejde do stavu `lost` a relace s ním už neprojdou ověřením
 protějšku. **Odvolaný počítač dál zná uživatelský klíč** (design R3) – po odvolání kompromitovaného
 počítače je na místě nový účet.

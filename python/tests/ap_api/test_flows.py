@@ -397,6 +397,45 @@ class FlowTests(unittest.TestCase):
         self.assertEqual([device.device_id for device in described.devices], [pc.peer.device_id])
         self.assertEqual(relay.accounts[self.world["user_id"]]["devices"], [pc.peer.device_id])
 
+    def test_device_list_change_waits_for_the_relay(self):
+        """Seznam po zmene plati az po potvrzeni relay; soubezna zmena dostane stale_list a lze ji zopakovat."""
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_2"))
+        pc = self.open_registered("pc", "signed_list_2", "wrapped_for_pc")
+        mac = self.open_registered("mac", "signed_list_2", "wrapped_for_mac")
+        version = pc.client.state().device_list_version
+        pc.client.rename_device(mac.peer.device_id, "Mac-od-pc", relay.now_ms)
+        self.assertEqual(pc.client.state().device_list_version, version)        # jeste neplati
+        with self.assertRaises(ap.InvalidArgumentError):
+            pc.client.rename_device(mac.peer.device_id, "Mac-jine", relay.now_ms)   # ceka na verdikt
+        mac.client.rename_device(mac.peer.device_id, "Mac-sam", relay.now_ms)
+        relay.pump()
+        self.assertIsNone(pc.last("operation_failed"))
+        self.assertEqual(pc.last("device_list_changed").version, version + 1)
+        failed = mac.last("operation_failed")
+        self.assertEqual((failed.operation, failed.error_code), ("hello", "stale_list"))
+        self.assertEqual(mac.client.state().device_list_version, version + 1)
+        held = relay.accounts[self.world["user_id"]]["signed_list"]
+        self.assertEqual(mac.last("device_list_changed").signed_device_list, held)
+        mac.client.rename_device(mac.peer.device_id, "Mac-sam", relay.now_ms)   # znovu nad drzenym seznamem
+        relay.pump()
+        self.assertEqual(mac.client.state().device_list_version, version + 2)
+
+    def test_device_list_change_without_verdict(self):
+        """Bez verdiktu relay (konec spojeni) prijde operation_failed unavailable a drzeny seznam zustava."""
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_2"))
+        pc = self.open_registered("pc", "signed_list_2", "wrapped_for_pc")
+        mac = self.open_registered("mac", "signed_list_2", "wrapped_for_mac")
+        version = pc.client.state().device_list_version
+        pc.client.revoke_device(mac.peer.device_id, relay.now_ms)
+        relay.drop(pc)
+        failed = pc.last("operation_failed")
+        self.assertEqual((failed.operation, failed.error_code), ("hello", "unavailable"))
+        self.assertEqual(pc.events[-1].event, "connection_closed")
+        self.assertEqual(pc.client.state().device_list_version, version)
+        self.assertIsNone(pc.last("device_list_changed"))
+
     def test_offer_notification_returns_whether_it_was_sent(self):
         relay = self.relay
         pc = relay.open("pc", "pc")

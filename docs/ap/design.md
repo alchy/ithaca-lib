@@ -720,7 +720,9 @@ zařízení, podpis seznamu, výběr tajemství · L2 obálky a obalení tajemst
   zařízení (`identity::removeDeviceFromList`, `ControlClient::revokeDevice`, fasáda
   `Device::revoke`) i s novým jménem (`rename`). Seznam jde relay
   v novém `hello`; relay ho uloží, rozešle a odvolanému zařízení zavře spojení důvodem
-  `revoked`. Ostatní zařízení pak odvolané neověří (`peer_unknown`). Platí ale stejné „pozor“
+  `revoked`. Zdrojem pravdy o seznamu účtu je relay: zařízení novou verzi převezme až po jeho
+  potvrzení (`device_list_update` po `hello`); odmítnutou (`stale_list`) zahodí a ohlásí
+  `OperationFailed`, odvolání je pak potřeba zopakovat. Ostatní zařízení pak odvolané neověří (`peer_unknown`). Platí ale stejné „pozor“
   jako výše: **odvolaný počítač dál zná uživatelský klíč** a uměl by podepsat vlastní vyšší
   verzi seznamu – odvolání chrání před ztraceným telefonem a před zařízením, které klíč nikdy
   nedrželo, ne před kompromitovaným počítačem (to řeší až rotace uživatelského klíče).

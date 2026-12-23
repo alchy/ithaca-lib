@@ -879,6 +879,7 @@ Status timingFromJson(const Json& value, ControlTiming& timing) {
     timing.keepalive_timeout_ms = reader.numberOr("keepalive_timeout_ms", timing.keepalive_timeout_ms);
     timing.unregistered_limit_ms = reader.numberOr("unregistered_limit_ms", timing.unregistered_limit_ms);
     timing.handshake_timeout_ms = reader.numberOr("handshake_timeout_ms", timing.handshake_timeout_ms);
+    timing.list_confirm_timeout_ms = reader.numberOr("list_confirm_timeout_ms", timing.list_confirm_timeout_ms);
     timing.max_unanswered_pings =
         static_cast<uint32_t>(std::min<uint64_t>(reader.numberOr("max_unanswered_pings", timing.max_unanswered_pings), UINT32_MAX));
     return reader.finish();

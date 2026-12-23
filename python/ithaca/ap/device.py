@@ -350,9 +350,12 @@ class Device(_Handle):
         return call_json(lib.ap_device_devices, self.pointer)
 
     def rename(self, device_id: bytes, name: str) -> None:
+        """Nove jmeno zarizeni v seznamu; plati az po potvrzeni relay (devices_changed), jinak operation_failed "hello"."""
         check(lib.ap_device_rename(self.pointer, *data(device_id), text(name)))
 
     def revoke(self, device_id: bytes) -> None:
+        """Odvola zarizeni uctu; plati az po potvrzeni relay (devices_changed). Odmitnuti relay nebo
+        chybejici verdikt = operation_failed s operation "hello" (stale_list / unavailable): zopakovat."""
         check(lib.ap_device_revoke(self.pointer, *data(device_id)))
 
     def reset_account(self) -> None:

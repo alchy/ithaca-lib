@@ -4,6 +4,28 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ## Unreleased
 
+### ap (device list changes wait for the relay)
+
+- `ControlClient::revokeDevice` / `renameDevice` no longer make the new device
+  list version held at once. The relay is the source of truth: the version is
+  held (and `DeviceListChanged` is emitted, so the profile stores it) only when
+  the first `device_list_update` after the result of the carrying `hello` is
+  exactly that version. Before, a list the relay did not take (`stale_list`,
+  e.g. a concurrent change from another computer) stayed held locally and the
+  relay list was then refused as older or forked.
+- A refused version is dropped and reported as `OperationFailed{Hello,
+  StaleList}`; the held list becomes the relay list by the usual acceptance
+  rules (signature and rollback checks unchanged). A `hello` error reports the
+  relay code; a closed connection or no verdict within the new
+  `ControlTiming::list_confirm_timeout_ms` (30 s, C/Python `timing`
+  key `list_confirm_timeout_ms`) reports `Unavailable`, and a device that is
+  not registered after `hello` reports `NotAllowed`. The caller may retry the
+  call. A revocation is therefore effective only after relay confirmation.
+- While a change waits for the verdict, another `revokeDevice` /
+  `renameDevice` fails with `InvalidArgument`. A refused rename of this device
+  restores its previous `device_info.device_name` (also in
+  `ControlConnection`).
+
 ### net
 
 - New `TcpListener::listen(address, port, ListenOptions, ListenError*)` (the

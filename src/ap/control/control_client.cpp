@@ -171,6 +171,7 @@ void ControlClient::finish(CloseReason reason, std::optional<ByeReason> bye) {
     state_ = State::Closed;
     close_reason_ = reason;
     requests_.clear();
+    failPendingList(ProtocolError::Unavailable);   // verdikt uz neprijde; pred ConnectionClosed
     emit(ConnectionClosed{reason});
 }
 
@@ -200,7 +201,11 @@ Hello ControlClient::makeHello() const {
     hello.realm = config_.realm;
     hello.protocol_versions = config_.protocol_versions;
     hello.device_info = config_.device_info;
-    if (keeper_ != nullptr && keeper_->hasList()) hello.device_list = keeper_->signedList();
+    if (pending_list_.has_value()) {
+        hello.device_list = pending_list_->signed_list;   // nova verze ceka na verdikt relay
+    } else if (keeper_ != nullptr && keeper_->hasList()) {
+        hello.device_list = keeper_->signedList();
+    }
     return hello;
 }
 
@@ -220,20 +225,59 @@ Status ControlClient::sendHello(uint64_t now_ms) {
 
 // ---- Zmena seznamu zarizeni --------------------------------------------------------------------------
 
-// Novou verzi seznamu prijme jako drzenou a posle ji relay v `hello`.
+// Novou verzi seznamu posle relay v `hello`; drzenou se stane az po verdiktu relay (resolvePendingList).
+// Pravidla prijeti se na ni pouziji uz ted (bez prevzeti), aby relay nesel seznam, ktery by zarizeni
+// samo odmitlo.
 Status ControlClient::publishList(const Result<identity::SignedListResult>& list, uint64_t now_ms) {
     if (!list.ok()) return list.error();
-    if (!adoptList(list.value().signed_device_list, identity::ListSource::Local)) {
+    if (keeper_ == nullptr) return makeError(ErrorCode::Internal, "device holds no device list");
+    const std::vector<uint8_t>&                signed_list = list.value().signed_device_list;
+    const Result<identity::ListDecision> decision = identity::acceptDeviceList(signed_list, keeper_->account(), keeper_->listBytes());
+    if (!decision.ok() || decision.value().verdict != identity::ListVerdict::Accepted) {
         return makeError(ErrorCode::Internal, "the newly signed device list was not accepted");
     }
-    emit(DeviceListChanged{keeper_->signedList(), keeper_->list().version});
-    return doSendHello(now_ms);
+    PendingList pending;
+    pending.signed_list = signed_list;
+    pending.version = decision.value().list.version;
+    pending.deadline_ms = now_ms + config_.timing.list_confirm_timeout_ms;
+    pending_list_ = std::move(pending);
+    const Status sent = doSendHello(now_ms);
+    if (!sent.ok()) pending_list_.reset();
+    return sent;
+}
+
+// Verdikt relay: prvni device_list_update po vysledku `hello`, ktere neslo cekajici verzi (relay ho
+// posila hned za vysledkem). Shoda = relay verzi prevzal, prevezme ji i handleListUpdate (pravidla
+// prijeti beze zmeny). Jiny seznam = relay ji odmitl (stale_list, not_allowed, rozdvojeni).
+void ControlClient::resolvePendingList(const std::vector<uint8_t>& relay_signed_list) {
+    if (!pending_list_.has_value() || !pending_list_->answered) return;
+    if (relay_signed_list == pending_list_->signed_list) {
+        pending_list_.reset();   // potvrzeno: DeviceListChanged posle handleListUpdate
+        return;
+    }
+    failPendingList(ProtocolError::StaleList);
+}
+
+// Zahodi cekajici verzi a vrati jmeno zarizeni pred renameDevice. Vraci, zda nejaka cekala.
+bool ControlClient::dropPendingList() {
+    if (!pending_list_.has_value()) return false;
+    if (pending_list_->previous_name.has_value()) config_.device_info.device_name = *pending_list_->previous_name;
+    pending_list_.reset();
+    return true;
+}
+
+// Cekajici verze neprosla: log jen kodem (bez seznamu a jmen) a OperationFailed{hello, code}.
+void ControlClient::failPendingList(ProtocolError code) {
+    if (!dropPendingList()) return;
+    log(EventId::HelloFailed, {Field::text(config_.realm), Field::text(protocolErrorName(code))});
+    emit(OperationFailed{MessageType::Hello, ErrorInfo{code, 0}, {}});
 }
 
 Status ControlClient::revokeDevice(const DeviceId& device_id, uint64_t now_ms) {
     const Status ready = requireReady(true);
     if (!ready.ok()) return ready;
     if (hello_outstanding_) return wrongState("hello is already on its way");
+    if (pending_list_.has_value()) return wrongState("a device list change is waiting for the relay");
     if (device_id == deviceId()) return wrongState("a device cannot revoke itself");
     const Result<crypto::SecretBytes> user_key = userPrivateKey();
     if (!user_key.ok()) return user_key.error();
@@ -246,13 +290,22 @@ Status ControlClient::renameDevice(const DeviceId& device_id, std::string_view n
     const Status ready = requireReady(true);
     if (!ready.ok()) return ready;
     if (hello_outstanding_) return wrongState("hello is already on its way");
+    if (pending_list_.has_value()) return wrongState("a device list change is waiting for the relay");
     const Result<crypto::SecretBytes> user_key = userPrivateKey();
     if (!user_key.ok()) return user_key.error();
     const Result<identity::SignedListResult> list =
         identity::renameDeviceInList(keeper_->listBytes(), device_id, name, now_ms / 1000, user_key.value().view(), config_.logger);
     if (!list.ok()) return list.error();
-    if (device_id == deviceId()) config_.device_info.device_name = std::string(name);
-    return publishList(list, now_ms);
+    if (device_id != deviceId()) return publishList(list, now_ms);
+    std::string previous = config_.device_info.device_name;
+    config_.device_info.device_name = std::string(name);   // nese ho uz toto `hello`
+    const Status published = publishList(list, now_ms);
+    if (!published.ok()) {
+        config_.device_info.device_name = std::move(previous);
+    } else if (pending_list_.has_value()) {
+        pending_list_->previous_name = std::move(previous);
+    }
+    return published;
 }
 
 // ---- Transport -------------------------------------------------------------------------------------
@@ -299,6 +352,7 @@ void ControlClient::tick(uint64_t now_ms) {
         finish(CloseReason::KeepaliveTimeout, std::nullopt);
         return;
     }
+    if (pending_list_.has_value() && now_ms >= pending_list_->deadline_ms) failPendingList(ProtocolError::Unavailable);
     if (now_ms >= last_ping_ms_ && now_ms - last_ping_ms_ >= config_.timing.ping_interval_ms) {
         last_ping_ms_ = now_ms;
         // Dalsi ping jen kdyz predchozi ma odpoved: relay, ktery na pingy neodpovida, jinak nafukuje
@@ -313,7 +367,9 @@ void ControlClient::tick(uint64_t now_ms) {
 uint64_t ControlClient::nextWakeMs() const noexcept {
     if (state_ == State::Closed) return 0;
     if (state_ == State::Handshake) return created_ms_ + config_.timing.handshake_timeout_ms + 1;
-    return std::min(last_ping_ms_ + config_.timing.ping_interval_ms, last_received_ms_ + config_.timing.keepalive_timeout_ms);
+    const uint64_t wake =
+        std::min(last_ping_ms_ + config_.timing.ping_interval_ms, last_received_ms_ + config_.timing.keepalive_timeout_ms);
+    return pending_list_.has_value() ? std::min(wake, pending_list_->deadline_ms) : wake;
 }
 
 void ControlClient::transportClosed(CloseReason reason) {
@@ -323,6 +379,7 @@ void ControlClient::transportClosed(CloseReason reason) {
     state_ = State::Closed;
     close_reason_ = handshake ? CloseReason::HandshakeFailed : reason;
     requests_.clear();
+    failPendingList(ProtocolError::Unavailable);   // verdikt uz neprijde; pred ConnectionClosed
     emit(ConnectionClosed{close_reason_});
 }
 
@@ -551,6 +608,7 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
     switch (request.type) {
         case MessageType::Hello:
             log(EventId::HelloFailed, {Field::text(config_.realm), code});
+            (void)dropPendingList();   // OperationFailed{hello} nize nese chybu relay
             break;
         case MessageType::Register:
             log(EventId::RegistrationFailed, {emptyId(), Field::text("register"), code, retry});
@@ -653,6 +711,7 @@ void ControlClient::handleHelloResult(const HelloResult& result, uint64_t now_ms
         config_.protocol_versions.end()) {
         const ErrorInfo error{ProtocolError::VersionIncompatible, 0};
         log(EventId::HelloFailed, {Field::text(config_.realm), Field::text(protocolErrorName(error.code))});
+        (void)dropPendingList();   // jedno OperationFailed{hello} i pro cekajici zmenu seznamu
         emit(OperationFailed{MessageType::Hello, error, {}});
         finish(CloseReason::ProtocolViolation, ByeReason::Invalid);
         return;
@@ -679,6 +738,14 @@ void ControlClient::handleHelloResult(const HelloResult& result, uint64_t now_ms
     event.pending = result.pending;
     event.registration_lost = lost;
     emit(std::move(event));
+    if (pending_list_.has_value()) {
+        // Registrovane zarizeni dostane hned za vysledkem device_list_update s verdiktem; jine ho nedostane.
+        if (registered_) {
+            pending_list_->answered = true;
+        } else {
+            failPendingList(ProtocolError::NotAllowed);
+        }
+    }
 
     if (registered_ || !result.pending.has_value()) return;
     const Pending& pending = *result.pending;
@@ -781,6 +848,7 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         emit(IncomingSessionReceived{session->session_id, session->from_device_id, session->application,
                                      session->session_token, session->leg_node});
     } else if (const auto* update = std::get_if<DeviceListUpdate>(&notification)) {
+        resolvePendingList(update->device_list);
         handleListUpdate(update->device_list, now_ms);
     } else if (const auto* status = std::get_if<DevicesStatus>(&notification)) {
         const size_t online = static_cast<size_t>(

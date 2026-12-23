@@ -496,12 +496,15 @@ class ControlClient(_Handle):
         return DeviceSession._adopt(out[0], self._keys)
 
     def revoke_device(self, device_id: bytes, now_ms: int) -> None:
-        """Odvola zarizeni uctu: nova verze seznamu bez nej (udalost device_list_changed) a nove hello.
-        Jen pocitac, ktery drzi uzivatelsky klic; odvolany pocitac klic dal zna (design R3)."""
+        """Odvola zarizeni uctu: nova verze seznamu bez nej v novem hello. Plati az po potvrzeni relay
+        (udalost device_list_changed); odmitnuti nebo chybejici verdikt = operation_failed s operation
+        "hello" (stale_list / unavailable / kod relay), pak jde volani zopakovat. Do verdiktu dalsi zmena
+        seznamu InvalidArgumentError. Jen pocitac, ktery drzi uzivatelsky klic; odvolany pocitac klic dal
+        zna (design R3)."""
         check(lib.ap_client_revoke_device(self.pointer, *data(device_id), now_ms))
 
     def rename_device(self, device_id: bytes, name: str, now_ms: int) -> None:
-        """Nove jmeno zarizeni v seznamu (nova verze seznamu a nove hello)."""
+        """Nove jmeno zarizeni v seznamu (nova verze seznamu a nove hello); potvrzeni a chyby jako revoke_device."""
         check(lib.ap_client_rename_device(self.pointer, *data(device_id), text(name), now_ms))
 
     def accept_peer_device_list(self, signed_device_list: bytes, now_ms: int) -> None:
