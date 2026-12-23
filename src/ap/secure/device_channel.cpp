@@ -285,13 +285,22 @@ Status DeviceChannel::receive(ByteView bytes, uint64_t now_ms) {
     if (state_ == ChannelState::Closed) return makeError(ErrorCode::InvalidArgument, "ap envelope is closed");
     const Status timeout = checkTimeout(now_ms);
     if (!timeout.ok()) return timeout;
-    assembler_.append(bytes);
-    while (state_ != ChannelState::Closed) {
-        const std::optional<std::vector<uint8_t>> message = assembler_.next();
-        if (!message.has_value()) break;
-        const Status status = handleMessage(*message);
-        if (!status.ok()) return status;
-    }
+    // Vstup po kusech nejvys jednoho ramce a po kazdem kusu vybrat ramce: v assembleru tak ceka nejvys
+    // FrameAssembler::kPendingMax bez ohledu na velikost vstupu (obrana do hloubky).
+    size_t offset = 0;
+    do {
+        const size_t take = std::min(bytes.size() - offset, FrameAssembler::kFrameChunkMax);
+        if (!assembler_.appendChecked(bytes.subspan(offset, take)).ok()) {
+            return fail(HandshakeFailure::MessageLength, ErrorCode::Format, "frame assembler limit exceeded");
+        }
+        offset += take;
+        while (state_ != ChannelState::Closed) {
+            const std::optional<std::vector<uint8_t>> message = assembler_.next();
+            if (!message.has_value()) break;
+            const Status status = handleMessage(*message);
+            if (!status.ok()) return status;
+        }
+    } while (offset < bytes.size() && state_ != ChannelState::Closed);
     return okStatus();
 }
 

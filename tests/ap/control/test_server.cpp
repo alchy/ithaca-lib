@@ -10,6 +10,7 @@
 #include <ithaca/ap/secure/secret_wrap.h>
 #include <ithaca/ap/secure/signatures.h>
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -66,6 +67,9 @@ struct RawDevice {
         REQUIRE_MESSAGE(created.ok(), errorText(created.error()));
         server = created.take();
         if (handshake) {
+            // Klic sluzby se cte jen v create(): volajici ho smi hned vynulovat, handshake projde.
+            // (Bez handshaku si testy server s timto klicem skladaji znovu samy.)
+            std::fill(service_private_key.begin(), service_private_key.end(), uint8_t{0});
             flush();
             flush();
             REQUIRE(server->isAuthenticated());
@@ -548,6 +552,13 @@ TEST_CASE("ap_control server: approval is checked on the connection") {
         device.expectError(device.send(DeviceAddReject{pairing_id}), ProtocolError::AlreadyResolved);
         device.noCommand();
     }
+    SUBCASE("a repeated device_add_pending does not reset the resolved flag") {
+        REQUIRE(device.server->notify(DeviceAddResolved{pairing_id, DeviceAddOutcome::Rejected, DeviceId{}}).ok());
+        REQUIRE(device.server->notify(device.pendingFor("mac", pairing_id)).ok());   // opakovane doruceni
+        (void)device.received();
+        device.expectError(device.send(approve), ProtocolError::AlreadyResolved);
+        device.noCommand();
+    }
     SUBCASE("expired by time") {
         device.now += 301 * 1000;
         device.expectError(device.send(approve), ProtocolError::Expired);
@@ -702,6 +713,36 @@ TEST_CASE("ap_control server: timers") {
         CHECK(device.server->closeReason() == CloseReason::KeepaliveTimeout);
         CHECK(device.logged("\"event\":\"disconnect\""));
         CHECK(device.logged("\"reason\":\"keepalive_timeout\""));
+    }
+    SUBCASE("a client that sends traffic but never answers ping is closed after 4 unanswered pings") {
+        RawDevice device;
+        device.helloRegistered("signed_list_1");
+        for (int step = 1; step <= 4; ++step) {
+            device.now += 25000;
+            device.server->tick(device.now);
+            (void)device.send(Ping{});   // vlastni provoz obnovi last_received, na ping relay ale neodpovi
+            (void)device.received();
+            (void)device.server->takeCommands();
+            CHECK_FALSE(device.server->isClosed());
+        }
+        device.now += 25000;
+        device.server->tick(device.now);
+        CHECK(device.server->isClosed());
+        CHECK(device.server->closeReason() == CloseReason::KeepaliveTimeout);
+    }
+    SUBCASE("max_unanswered_pings = 0 means no limit") {
+        ControlTiming timing;
+        timing.max_unanswered_pings = 0;
+        RawDevice device("pc", timing);
+        device.helloRegistered("signed_list_1");
+        for (int step = 1; step <= 8; ++step) {
+            device.now += 25000;
+            device.server->tick(device.now);
+            (void)device.send(Ping{});
+            (void)device.received();
+            (void)device.server->takeCommands();
+            CHECK_FALSE(device.server->isClosed());
+        }
     }
     SUBCASE("an unregistered connection ends after 35 minutes") {
         ControlTiming timing;

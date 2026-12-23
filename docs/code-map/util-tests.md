@@ -8,6 +8,7 @@ flowchart LR
     subgraph n_sg_util_tests["util-tests"]
         n_tests_util_example_util_cpp["<b>example_util.cpp</b><br/>startApplication()<br/>file()<br/>ithaca::okStatus()<br/>temp()"]:::c95
         n_tests_util_test_config_dir_cpp["<b>test_config_dir.cpp</b><br/>blockedPath()<br/>readFile()<br/>file()<br/>writeFile()<br/>endsWith()<br/>entryCount()<br/>temp()<br/>by_parameter()<br/>… +1"]:::c95
+        n_tests_util_test_console_input_cpp["<b>test_console_input.cpp</b><br/>OwnConsole<br/>type()<br/>readGuarded()<br/>lineGuarded()<br/>inputGuarded()"]:::c95
         n_tests_util_test_crash_handler_cpp["<b>test_crash_handler.cpp</b><br/>fakeBlackBox()<br/>readFile()<br/>file()<br/>countFiles()<br/>options()<br/>dir()"]:::c95
         n_tests_util_test_crc32_cpp["<b>test_crc32.cpp</b><br/>referenceCrc32()<br/>data()"]:::c95
         n_tests_util_test_endian_cpp["<b>test_endian.cpp</b><br/>roundTripBe32()<br/>util::getBe32()<br/>roundTripLe64()<br/>util::getLe64()"]:::c95
@@ -22,6 +23,7 @@ flowchart LR
     subgraph n_sg_util["util"]
         n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c94
         n_include_ithaca_util_config_dir_h["config_dir.h"]:::c94
+        n_include_ithaca_util_console_input_h["console_input.h"]:::c94
         n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c94
         n_include_ithaca_util_crc32_h["crc32.h"]:::c94
         n_include_ithaca_util_denormals_h["denormals.h"]:::c94
@@ -41,6 +43,7 @@ flowchart LR
     n_tests_util_example_util_cpp --> n_tests_util_util_test_dir_h
     n_tests_util_test_config_dir_cpp --> n_include_ithaca_util_config_dir_h
     n_tests_util_test_config_dir_cpp --> n_tests_util_util_test_dir_h
+    n_tests_util_test_console_input_cpp --> n_include_ithaca_util_console_input_h
     n_tests_util_test_crash_handler_cpp --> n_include_ithaca_util_crash_handler_h
     n_tests_util_test_crash_handler_cpp --> n_tests_util_util_test_dir_h
     n_tests_util_test_crc32_cpp --> n_include_ithaca_util_crc32_h
@@ -166,6 +169,7 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/util/example_util.cpp` | Prekladany priklad ze stranky docs/api/util.md (kod mezi znackami je v dokumentaci). | util, core | – | `startApplication()`, `file()`, `ithaca::okStatus()`, `temp()` |
 | `tests/util/test_config_dir.cpp` | Test slozky konfigurace: hlavni a zalozni umisteni, presmerovani, jmena souboru podle aplikace. | util | – | `blockedPath()`, `readFile()`, `file()`, `writeFile()`, `endsWith()`, `entryCount()`, `temp()`, `by_parameter()`, `by_env()` |
+| `tests/util/test_console_input.cpp` | Test cteni vstupu: na Windows text psany do vlastni skryte konzole (WriteConsoleInputW) prijde v UTF-8. | util | – | `OwnConsole`, `type()`, `readGuarded()`, `lineGuarded()`, `inputGuarded()` |
 | `tests/util/test_crash_handler.cpp` | Test obsluhy padu bez skutecneho padu: zprava, cerna skrinka, znacka behu, mazani starych zprav. | util | – | `fakeBlackBox()`, `readFile()`, `file()`, `countFiles()`, `options()`, `dir()` |
 | `tests/util/test_crc32.cpp` | Test CRC-32: zname hodnoty, prubezny vypocet, shoda s bajtovou referencni variantou. | util | – | `referenceCrc32()`, `data()` |
 | `tests/util/test_endian.cpp` | Test pomocniku poradi bajtu: zname vzory big- i little-endian, krajni hodnoty, nezarovnane adresy, zpetne cteni a vypocet za prekladu (constexpr). | util | – | `roundTripBe32()`, `util::getBe32()`, `roundTripLe64()`, `util::getLe64()` |

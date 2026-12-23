@@ -4,15 +4,24 @@
 // @thread    any
 #pragma once
 
+#include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/crypto/tls.h>
 
 #include <cstddef>
 #include <functional>
 #include <string>
+#include <utility>
 
 namespace ithaca::ap::transport {
 
+// Kazda kopie pri svem zaniku vynuluje pamet `proxy_password` (secureZero celeho bufferu), heslo tak
+// nezustane v uvolnene pameti haldy. Deklarovany je jen destruktor, zadny konstruktor ani
+// prirazeni: struktura zustava agregatem (TransportOptions{.connect_timeout_ms = 5} funguje) a GCC
+// -Wextra nehlasi -Wdeprecated-copy. Presun je proto kopie (zdroj se vynuluje svym destruktorem).
+// Prirazeni pres existujici heslo stary buffer nenuluje: pred nim zavolat wipeProxyPassword().
 struct TransportOptions {
+    ~TransportOptions() { wipeProxyPassword(); }
+
     // Komu klient TLS veri. Vychozi = uloziste systemu; testy: crypto::TlsTrust::testRoot().
     crypto::TlsTrust trust;
     // Mez spojeni TCP pro vsechny adresy jmena dohromady.
@@ -36,6 +45,13 @@ struct TransportOptions {
     std::string proxy_password;
     // Po navazani spojeni: "host:port" pouzite proxy, nebo prazdne (napremo). Z vlakna spojeni.
     std::function<void(const std::string&)> on_proxy;
+
+    // Vynuluje cely buffer hesla (i kapacitu za koncem) a heslo vyprazdni. Vlakno: vlastnik objektu.
+    void wipeProxyPassword() noexcept {
+        proxy_password.resize(proxy_password.capacity());   // bez realokace: kapacita se nemeni
+        crypto::secureZero(proxy_password.data(), proxy_password.size());
+        proxy_password.clear();
+    }
 };
 
 }  // namespace ithaca::ap::transport

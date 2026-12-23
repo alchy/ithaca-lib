@@ -72,7 +72,12 @@ Jméno, třída a role zařízení jsou v `ap.json` (mění je uživatel), ne ve
 ### Úložiště klíčů – rozhodnutí
 
 Výchozí úložiště drží soukromé klíče zařízení **v souboru** `ap.device_keys` chráněném právy souboru
-(úložiště `"software"`; pracovní buffer se při čtení nuluje přes `crypto::secureZero`). Aplikace
+(úložiště `"software"`; pracovní buffer se při čtení nuluje přes `crypto::secureZero`, i po chybě
+čtení). Čtení je fail-closed jako `io::readPrivateFile`: symbolický odkaz, soubor cizího vlastníka nebo
+s právy pro skupinu / ostatní (Windows: ACL nejen pro uživatele) = `Format` „profile key file is not
+private or not readable …“ (jiný text než „profile is damaged“ u poškozeného obsahu), stejně
+`ap.user_key.wrapped`. Obnova ze zálohy musí práva zachovat (0600); jinak profil nemazat, ale
+opravit vlastníka a práva (POSIX `chmod 600`, Windows ACL jen pro uživatele) a otevřít znovu. Aplikace
 může přes `Profile::Options::device_keys` (i `Device::Options::device_keys`) injektovat vlastní
 `std::shared_ptr<crypto::DeviceKeys>` (např. Secure Enclave / Keystore / TPM): profil pak soubor
 `ap.device_keys` nevytváří ani nečte, hlásí `keyStore() == "external"` (nebo `Options::external_key_store_name`, je-li zadáno) a při znovuotevření ověřuje,

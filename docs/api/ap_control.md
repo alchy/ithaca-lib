@@ -74,7 +74,7 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 |---|---|
 | `create(config, now_ms)` | klíč služby, klíče zařízení, realm, `device_info`, případně účet z disku (`ClientAccount`), volitelně `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`) a `require_pairing_commitment` (žádost o přidání bez závazku se odmítne i na spojení verze 1; na verzi 2 vždy). Verzi z `hello` mimo `protocol_versions` klient nepřijme (`OperationFailed` `hello` / `version_incompatible`, konec spojení) |
 | `receive` / `takeOutput` | bajty ze sítě a do sítě |
-| `tick(now_ms)`, `nextWakeMs()` | `ping` každých 25 s, 60 s bez zprávy = konec; mez handshaku 30 s (`timing.handshake_timeout_ms`) |
+| `tick(now_ms)`, `nextWakeMs()` | `ping` každých 25 s (další až po odpovědi na předchozí), 60 s bez zprávy = konec; mez handshaku 30 s (`timing.handshake_timeout_ms`) |
 | `transportClosed(reason)`, `close()` | konec transportu (`Peer`, `Network`, nebo `ProtocolViolation` = transport porušil protokol, např. textová zpráva WebSocketu; v logu `protocol_error`); `close()` pošle `bye` |
 | `startRegistration`, `confirmRegistration`, `cancelRegistration` | registrace (R1); po správném kódu automat sám vyrobí uživatelský klíč, první seznam a obalí klíč pro toto zařízení |
 | `startDeviceAdd`, `confirmDeviceAdd`, `confirmPairingCode`, `discardDeviceAdd` | nové zařízení (R2); výsledek přijme až po potvrzení párovacího kódu. `discardDeviceAdd(now_ms)` je přetížení s časem volání (pro časové meze a log); varianta bez času zůstává |
@@ -108,14 +108,14 @@ znovu nemusí – stačí mu test, že příkaz `OpenSession` vyřizuje správn�
 
 | Volání | Význam |
 |---|---|
-| `create(config, now_ms)` | soukromý klíč služby, `node`, `client_address` (do logu), výchozí politika realmu (`allow_phone_user_key = false`, `max_devices = 64`, `cross_account_applications = {}`) a volitelný `lookup_account_by_user_id` pro atomickou migraci zařízení A → B v `completeLookup` |
+| `create(config, now_ms)` | soukromý klíč služby (čte se jen tady; kopii drží jen handshake a po něm ji smaže – volající smí svůj buffer hned vynulovat), `node`, `client_address` (do logu), výchozí politika realmu (`allow_phone_user_key = false`, `max_devices = 64`, `cross_account_applications = {}`) a volitelný `lookup_account_by_user_id` pro atomickou migraci zařízení A → B v `completeLookup` |
 | `receive` / `takeOutput` | bajty ze sítě a do sítě |
 | `takeCommands()` | příkazy pro relay |
 | `complete(id, result, now_ms)` | výsledek příkazu s `awaits_result` |
 | `notify(notification)` | oznámení zařízení (od jiného spojení nebo ze stránky); jen po `hello` a jen to, co stavu zařízení patří – jinak chyba |
 | `offerNotification(notification)` | totéž, ale vrací `Result<bool>`: `false` = spojení oznámení teď nepřijímá (před `hello`, po konci, jiný stav zařízení) a **nic se neposlalo ani nezapsalo**; chybou zůstává jen oznámení vadné samo o sobě. Pro rozesílání více spojením bez zachytávání chyb |
 | `close(reason)` | `bye` s důvodem `shutdown` · `replaced` · `revoked` a konec |
-| `tick`, `nextWakeMs`, `transportClosed` | časové meze (handshake 30 s – `timing.handshake_timeout_ms`, 60 s bez zprávy, neregistrované 35 min); `transportClosed(ProtocolViolation)` zapíše `disconnect` s důvodem `protocol_error` |
+| `tick`, `nextWakeMs`, `transportClosed` | časové meze (handshake 30 s – `timing.handshake_timeout_ms`, 60 s bez zprávy, neregistrované 35 min, `timing.max_unanswered_pings` = 4 nezodpovězené `ping` → konec `keepalive_timeout`, i když klient posílá jiný provoz; 0 = bez meze); `transportClosed(ProtocolViolation)` zapíše `disconnect` s důvodem `protocol_error` |
 | `deviceState()`, `deviceId()`, `userId()`, `realm()`, `deviceInfo()`, … | co automat o spojení ví |
 
 ### `DeviceSession` (relace mezi zařízeními)

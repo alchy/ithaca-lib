@@ -266,6 +266,15 @@ TEST_CASE("uplny handshake v pameti: nahodne jednorazove klice, shodne seznamy, 
         received.insert(received.end(), part.begin(), part.end());
     }
     CHECK(received == data);
+
+    // Cely vstup (vic nez FrameAssembler::kPendingMax) v jednom volani: automat ho zpracuje po kusech.
+    std::vector<uint8_t> big(10 * FrameAssembler::kPendingMax);
+    for (size_t i = 0; i < big.size(); ++i) big[i] = static_cast<uint8_t>(i * 7 + (i >> 10));
+    REQUIRE(scenario.responder->send(big).ok());
+    const std::vector<uint8_t> big_wire = scenario.responder->takeOutput();
+    REQUIRE(big_wire.size() > FrameAssembler::kPendingMax);
+    REQUIRE(scenario.initiator->receive(big_wire, 999999).ok());
+    CHECK(scenario.initiator->takeReceived() == big);
     CHECK(scenario.initiator->send({}).ok());   // prazdna data = zadny ramec
     CHECK(scenario.initiator->takeOutput().empty());
 }

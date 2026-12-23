@@ -17,6 +17,41 @@ Behaviour changes of the public API that callers should know about. Newest first
   When the `IPV6_V6ONLY` option cannot be set, `listen` fails (`Io`, `Other`)
   instead of listening on a different family set. See docs/api/net.md.
 
+### ap (hardening from a code audit)
+
+- `Profile::open` reads `ap.device_keys` and `ap.user_key.wrapped` like
+  `io::readPrivateFile`: a symlink, a file of another owner or with group/other
+  permissions (Windows: an ACL not limited to the user) is refused with
+  `Format` "profile key file is not private or not readable ...". Restored
+  backups must keep mode 0600.
+- `parseDohPinResponse` (and `ap_dns_pin_parse_doh`): a truncated answer
+  (`TC`) is `Unavailable` (the lookup tries the next resolver); every Answer
+  record needs a string `name` (behaviour change: a record without one is
+  `Unavailable`); TXT records are taken only from `fqdn` or from
+  the CNAME chain starting at `fqdn` (case and trailing dot ignored, linear
+  time), other names are ignored.
+- `ControlServer` closes with `keepalive_timeout` after
+  `ControlTiming::max_unanswered_pings` (new, default 4, 0 = no limit; also
+  `timing.max_unanswered_pings` in the C API JSON) unanswered pings, and a
+  repeated `device_add_pending` no longer resets the stored pairing flags.
+  `ControlClient` sends the next ping only after the previous one was answered.
+  `ControlServer` keeps no copy of the service private key after `create`.
+- `ControlClient`: when signing an approval again after `stale_list` fails,
+  the approval ends with `device_add_approve_failed` and `OperationFailed`
+  (operation `device_add_approve`, error `stale_list`) instead of hanging.
+  This applies to transient signing errors too (no retry on the next list
+  update); the user approves again.
+- `NoiseHandshake::failed()` (new): after an error that changed the handshake
+  state, further `writeMessage`/`readMessage` return `InvalidArgument`.
+- `FrameAssembler::appendChecked` (new) with `kPendingMax`/`kFrameChunkMax`; the
+  envelope state machines feed input in chunks of at most one frame.
+- `TransportOptions` zeroes `proxy_password` on destruction;
+  `wipeProxyPassword()` (new; call it before assigning over a stored
+  password). It stays an aggregate, but it now declares a destructor, so
+  moving it copies and move operations are no longer `noexcept`.
+- `CborValue::wipe()` and `CborWipeGuard` (new): zero a decoded tree that holds
+  secrets.
+
 ### crypto
 
 - `TlsTrust::system()` on Android now loads the system CA directory:

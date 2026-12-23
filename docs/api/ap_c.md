@@ -558,7 +558,7 @@ Jména polí jsou stejná jako v katalogu zpráv a v typech [`ap_control`](ap_co
 | `device_info` | `{device_name, device_class, role, os_account, os_version, ap_version}` |
 | `account` (zařízení) | `{user_id, user_public_key, signed_device_list, wrapped_user_key?}` |
 | konfigurace relay | `{service_private_key, node, client_address, allow_phone_user_key?, max_devices?, cross_account_applications?, protocol_versions?, timing?, record_messages?, random?}` |
-| `timing` | `{ping_interval_ms?, keepalive_timeout_ms?, unregistered_limit_ms?, handshake_timeout_ms?}` (výchozí 25 000 / 60 000 / 2 100 000 / 30 000) |
+| `timing` | `{ping_interval_ms?, keepalive_timeout_ms?, unregistered_limit_ms?, handshake_timeout_ms?, max_unanswered_pings?}` (výchozí 25 000 / 60 000 / 2 100 000 / 30 000 / 4; `max_unanswered_pings` jen relay, 0 = bez meze) |
 | konfigurace relace | `{role: "caller" \| "target", session_id, session_token, peer_device_id, leg_node?, account: {user_id, user_public_key, realm, signed_device_list}, protocol_versions?, timing?: {handshake_timeout_ms?}, random?}` – obvykle ji skládá `ap_client_open_session` |
 | událost relace | `{"event": jméno, …pole}`: `session_opened` (`peer_device_id`), `session_failed` (`reason` = výčet `handshake_failure`, `transport_reason`), `session_closed` (`reason` = výčet `close_reason`, `clean`), `device_list_changed` (`signed_device_list`, `version`) |
 | stav relace | `{state, role, session_id, leg_node, device_id, peer_device_id, device_list_version, signed_device_list, bytes_sent, bytes_received}`; `state`: `handshake`, `open`, `closed` |

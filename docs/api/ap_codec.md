@@ -58,6 +58,33 @@ hodnotu přepíše). Čtení: `isMap()`, `asUnsigned()`, `asText()`, `asBytes()`
 Kontrolu schématu dělá volající; pomáhá mu `hasExactKeys({...})` – mapa má právě tyto klíče a žádný
 jiný. Neznámé pole ve zprávě je v ap chyba, ne rozšíření.
 
+**Tajemství ve stromu** (např. seedy TOTP v zakódovaném trezoru): `value.wipe()` přepíše nulami
+bajty, texty a klíče celé hodnoty (rekurzivně) a hodnotu vyprázdní na číslo 0. `CborWipeGuard
+guard(value);` zavolá `wipe()` při zániku – i na chybových cestách. Nuluje se jen paměť, kterou
+hodnota drží teď: kopie vzniklé realokací vektorů při skládání (`append`, `set`) ani kopie hodnoty
+jinde se nenulují (strom s tajemstvím skládat bez kopií, výsledek `encodeCbor` nulovat zvlášť).
+`Result<T>::value()` vrací referenci na uloženou hodnotu, takže strážce nad `decoded.value()` nuluje
+přímo dekódovaný strom. Tajemství ven předat jako `crypto::SecretBytes` (kopie, která se sama nuluje),
+ne jako `std::vector`:
+
+```cpp
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/secret_bytes.h>
+
+using namespace ithaca;
+namespace codec = ithaca::ap::codec;
+
+Result<crypto::SecretBytes> readSeed(codec::ByteView plaintext) {
+    Result<codec::CborValue> decoded = codec::decodeCbor(plaintext);
+    if (!decoded.ok()) return decoded.error();
+    codec::CborWipeGuard wipe_tree(decoded.value());   // nuluje strom pri kazdem navratu
+    const codec::CborValue* seed = decoded.value().find("seed");
+    if (seed == nullptr || !seed->isBytes()) return makeError(ErrorCode::Format, "seed missing");
+    return crypto::SecretBytes(crypto::ByteView(seed->asBytes()));
+}
+```
+
 Pořadí vkládání do mapy nehraje roli: `encodeCbor` klíče seřadí. `decodeCbor` vrací mapu v pořadí
 na drátě (které je po kontrole totožné s kanonickým).
 

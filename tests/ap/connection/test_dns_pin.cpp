@@ -14,6 +14,7 @@
 
 #include <fstream>
 #include <iterator>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -215,8 +216,8 @@ TEST_CASE("dns_pin: parseDohPinResponse a lookupDnsServiceKeyPin (AD, konflikty,
     {
         const std::string body =
             R"({"Status":0,"AD":false,"Answer":[)"
-            R"({"type":16,"data":"v=ap1; key=)" +
-            key1_hex + R"("},{"type":16,"data":"\"v=ap1; key=)" + key1_hex + R"(\""}]})";
+            R"({"name":"_ap.relay.example.org","type":16,"data":"v=ap1; key=)" +
+            key1_hex + R"("},{"name":"_ap.relay.example.org","type":16,"data":"\"v=ap1; key=)" + key1_hex + R"(\""}]})";
         const connection::DnsPinLookup res =
             connection::parseDohPinResponse(body, "_ap.relay.example.org", "dns.google");
         CHECK(res.status == connection::DnsPinStatus::Found);
@@ -228,8 +229,8 @@ TEST_CASE("dns_pin: parseDohPinResponse a lookupDnsServiceKeyPin (AD, konflikty,
     {
         const std::string body =
             R"({"Status":0,"AD":true,"Answer":[)"
-            R"({"type":16,"data":"v=ap1; key=)" +
-            key1_hex + R"("},{"type":16,"data":"v=ap1; key=)" + key2_hex + R"("}]})";
+            R"({"name":"_ap.relay.example.org","type":16,"data":"v=ap1; key=)" +
+            key1_hex + R"("},{"name":"_ap.relay.example.org","type":16,"data":"v=ap1; key=)" + key2_hex + R"("}]})";
         const connection::DnsPinLookup res =
             connection::parseDohPinResponse(body, "_ap.relay.example.org", "cloudflare-dns.com");
         CHECK(res.status == connection::DnsPinStatus::InvalidRecord);
@@ -239,8 +240,8 @@ TEST_CASE("dns_pin: parseDohPinResponse a lookupDnsServiceKeyPin (AD, konflikty,
     {
         const std::string body =
             R"({"Status":0,"AD":false,"Answer":[)"
-            R"({"type":16,"data":"v=ap1; key=)" +
-            key1_hex + R"("},{"type":16,"data":"v=ap1; key=0000"}]})";
+            R"({"name":"_ap.relay.example.org","type":16,"data":"v=ap1; key=)" +
+            key1_hex + R"("},{"name":"_ap.relay.example.org","type":16,"data":"v=ap1; key=0000"}]})";
         const connection::DnsPinLookup res =
             connection::parseDohPinResponse(body, "_ap.relay.example.org", "cloudflare-dns.com");
         CHECK(res.status == connection::DnsPinStatus::InvalidRecord);
@@ -252,7 +253,7 @@ TEST_CASE("dns_pin: parseDohPinResponse a lookupDnsServiceKeyPin (AD, konflikty,
     CHECK(connection::parseDohPinResponse(R"({"Status":0,"AD":false})", "_ap.relay.example.org", "cloudflare-dns.com")
               .status == connection::DnsPinStatus::NotFound);
     // Raw literal mimo CHECK: klasicky preprocesor MSVC ho v argumentu makra nezvladne (C3688/C2017).
-    const std::string spf_only = R"({"Status":0,"Answer":[{"type":16,"data":"\"v=spf1 -all\""}]})";
+    const std::string spf_only = R"({"Status":0,"Answer":[{"name":"_ap.relay.example.org","type":16,"data":"\"v=spf1 -all\""}]})";
     CHECK(connection::parseDohPinResponse(spf_only, "_ap.relay.example.org", "cloudflare-dns.com").status ==
           connection::DnsPinStatus::NotFound);
 
@@ -300,4 +301,62 @@ TEST_CASE("dns_pin: kdyz selzou oba resolvery, detail nese duvod obou (audit H-0
     INFO(lookup.detail);
     CHECK(lookup.detail.find("cloudflare-dns.com") != std::string::npos);
     CHECK(lookup.detail.find("dns.google") != std::string::npos);
+}
+
+TEST_CASE("dns_pin: uriznuta odpoved (TC) je Unavailable a TXT se bere jen od vlastnika fqdn") {
+    const std::string key1_hex = codec::toHexLower(sampleKey(0x10));
+    const std::string key2_hex = codec::toHexLower(sampleKey(0x90));
+    const std::string fqdn = "_ap.relay.example.org";
+    const auto txt = [](const std::string& name, const std::string& hex) {
+        return R"({"name":")" + name + R"(","type":16,"data":"v=ap1; key=)" + hex + R"("})";
+    };
+    const auto parse = [&](const std::string& body) { return parseDohPinResponse(body, fqdn, "cloudflare-dns.com"); };
+
+    // TC jako bool i cislo: Unavailable (dalsi resolver), i kdyz odpoved jinak obsahuje platny zaznam.
+    const std::string tc_bool = R"({"Status":0,"TC":true,"Answer":[)" + txt(fqdn, key1_hex) + "]}";
+    CHECK(parse(tc_bool).status == DnsPinStatus::Unavailable);
+    CHECK(parse(tc_bool).detail.find("truncated") != std::string::npos);
+    const std::string tc_int = R"({"Status":0,"TC":1,"Answer":[)" + txt(fqdn, key1_hex) + "]}";
+    CHECK(parse(tc_int).status == DnsPinStatus::Unavailable);
+    const std::string tc_false = R"({"Status":0,"TC":false,"Answer":[)" + txt(fqdn, key1_hex) + "]}";
+    CHECK(parse(tc_false).status == DnsPinStatus::Found);
+
+    // v=ap1 ciziho jmena se ignoruje: sam -> NotFound, vedle platneho nezpusobi konflikt.
+    const std::string foreign_only = R"({"Status":0,"Answer":[)" + txt("_ap.evil.example.org", key2_hex) + "]}";
+    CHECK(parse(foreign_only).status == DnsPinStatus::NotFound);
+    const std::string mixed =
+        R"({"Status":0,"Answer":[)" + txt(fqdn, key1_hex) + "," + txt("_ap.evil.example.org", key2_hex) + "]}";
+    CHECK(parse(mixed).status == DnsPinStatus::Found);
+    CHECK(parse(mixed).service_key == sampleKey(0x10));
+
+    // Jmeno s velkymi pismeny a koncovou teckou je totez jmeno.
+    const std::string dotted = R"({"Status":0,"Answer":[)" + txt("_AP.Relay.Example.ORG.", key1_hex) + "]}";
+    CHECK(parse(dotted).status == DnsPinStatus::Found);
+
+    // Retez CNAME o dvou krocich: TXT cile se prijme; TXT mimo retez ne.
+    const std::string chain = R"({"Status":0,"Answer":[)"
+                              R"({"name":"_ap.relay.example.org.","type":5,"data":"a.example.net."},)"
+                              R"({"name":"a.example.net.","type":5,"data":"b.example.net."},)" +
+                              txt("b.example.net.", key1_hex) + "]}";
+    CHECK(parse(chain).status == DnsPinStatus::Found);
+    const std::string broken_chain = R"({"Status":0,"Answer":[)"
+                                     R"({"name":"other.example.org.","type":5,"data":"b.example.net."},)" +
+                                     txt("b.example.net.", key1_hex) + "]}";
+    CHECK(parse(broken_chain).status == DnsPinStatus::NotFound);
+
+    // Dlouhy retez v opacnem poradi (posledni clanek prvni): projde a v linearnim case
+    // (drivejsi uzaver "dokud neco pribylo" byl kubicky - 1200 zaznamu ~25 s v Debug).
+    std::string reversed = R"({"Status":0,"Answer":[)" + txt("n1500.example.net.", key1_hex);
+    for (int index = 1500; index >= 1; --index) {
+        const std::string from = index == 1 ? fqdn : "n" + std::to_string(index - 1) + ".example.net";
+        reversed += R"(,{"name":")" + from + R"(","type":5,"data":"n)" + std::to_string(index) + R"(.example.net."})";
+    }
+    reversed += "]}";
+    const auto started = std::chrono::steady_clock::now();
+    CHECK(parse(reversed).status == DnsPinStatus::Found);
+    CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(2));
+
+    // Zaznam bez jmena = poskozena odpoved.
+    const std::string nameless = R"({"Status":0,"Answer":[{"type":16,"data":"v=ap1; key=)" + key1_hex + R"("}]})";
+    CHECK(parse(nameless).status == DnsPinStatus::Unavailable);
 }

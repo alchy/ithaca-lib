@@ -10,6 +10,7 @@
 #include <ithaca/ap/secure/auth_frame.h>
 #include <ithaca/ap/secure/fingerprint.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace ithaca::ap::secure {
@@ -123,24 +124,33 @@ Status RelayChannelClient::receive(ByteView bytes, uint64_t now_ms) {
     if (state_ == ChannelState::Closed) return closedError();
     const Status timeout = checkTimeout(now_ms);
     if (!timeout.ok()) return timeout;
-    assembler_.append(bytes);
-    while (state_ != ChannelState::Closed) {
-        const std::optional<std::vector<uint8_t>> message = assembler_.next();
-        if (!message.has_value()) break;
-        if (state_ == ChannelState::Handshake) {
-            const Status status = finishHandshake(*message);
-            if (!status.ok()) return status;
-            continue;
+    // Vstup po kusech nejvys jednoho ramce a po kazdem kusu vybrat ramce: v assembleru tak ceka nejvys
+    // FrameAssembler::kPendingMax bez ohledu na velikost vstupu (obrana do hloubky).
+    size_t offset = 0;
+    do {
+        const size_t take = std::min(bytes.size() - offset, FrameAssembler::kFrameChunkMax);
+        if (!assembler_.appendChecked(bytes.subspan(offset, take)).ok()) {
+            return fail(HandshakeFailure::MessageLength, ErrorCode::Format, "frame assembler limit exceeded");
         }
-        Result<std::vector<uint8_t>> plaintext = incoming_.open(*message);
-        if (!plaintext.ok()) {
-            if (plaintext.error().code == ErrorCode::Format) {
-                return fail(HandshakeFailure::MessageLength, ErrorCode::Format, "frame length is out of range");
+        offset += take;
+        while (state_ != ChannelState::Closed) {
+            const std::optional<std::vector<uint8_t>> message = assembler_.next();
+            if (!message.has_value()) break;
+            if (state_ == ChannelState::Handshake) {
+                const Status status = finishHandshake(*message);
+                if (!status.ok()) return status;
+                continue;
             }
-            return fail(HandshakeFailure::DecryptFailed, ErrorCode::VerificationFailed, "frame does not decrypt");
+            Result<std::vector<uint8_t>> plaintext = incoming_.open(*message);
+            if (!plaintext.ok()) {
+                if (plaintext.error().code == ErrorCode::Format) {
+                    return fail(HandshakeFailure::MessageLength, ErrorCode::Format, "frame length is out of range");
+                }
+                return fail(HandshakeFailure::DecryptFailed, ErrorCode::VerificationFailed, "frame does not decrypt");
+            }
+            messages_.push_back(plaintext.take());
         }
-        messages_.push_back(plaintext.take());
-    }
+    } while (offset < bytes.size() && state_ != ChannelState::Closed);
     return okStatus();
 }
 
@@ -268,24 +278,33 @@ Status RelayChannelServer::receive(ByteView bytes, uint64_t now_ms) {
     if (state_ == ChannelState::Closed) return closedError();
     const Status timeout = checkTimeout(now_ms);
     if (!timeout.ok()) return timeout;
-    assembler_.append(bytes);
-    while (state_ != ChannelState::Closed) {
-        const std::optional<std::vector<uint8_t>> message = assembler_.next();
-        if (!message.has_value()) break;
-        if (state_ == ChannelState::Handshake) {
-            const Status status = handshake_.has_value() ? readFirstMessage(*message) : readAuthFrame(*message);
-            if (!status.ok()) return status;
-            continue;
+    // Vstup po kusech nejvys jednoho ramce a po kazdem kusu vybrat ramce: v assembleru tak ceka nejvys
+    // FrameAssembler::kPendingMax bez ohledu na velikost vstupu (obrana do hloubky).
+    size_t offset = 0;
+    do {
+        const size_t take = std::min(bytes.size() - offset, FrameAssembler::kFrameChunkMax);
+        if (!assembler_.appendChecked(bytes.subspan(offset, take)).ok()) {
+            return fail(HandshakeFailure::MessageLength, ErrorCode::Format, "frame assembler limit exceeded");
         }
-        Result<std::vector<uint8_t>> plaintext = incoming_.open(*message);
-        if (!plaintext.ok()) {
-            if (plaintext.error().code == ErrorCode::Format) {
-                return fail(HandshakeFailure::MessageLength, ErrorCode::Format, "frame length is out of range");
+        offset += take;
+        while (state_ != ChannelState::Closed) {
+            const std::optional<std::vector<uint8_t>> message = assembler_.next();
+            if (!message.has_value()) break;
+            if (state_ == ChannelState::Handshake) {
+                const Status status = handshake_.has_value() ? readFirstMessage(*message) : readAuthFrame(*message);
+                if (!status.ok()) return status;
+                continue;
             }
-            return fail(HandshakeFailure::DecryptFailed, ErrorCode::VerificationFailed, "frame does not decrypt");
+            Result<std::vector<uint8_t>> plaintext = incoming_.open(*message);
+            if (!plaintext.ok()) {
+                if (plaintext.error().code == ErrorCode::Format) {
+                    return fail(HandshakeFailure::MessageLength, ErrorCode::Format, "frame length is out of range");
+                }
+                return fail(HandshakeFailure::DecryptFailed, ErrorCode::VerificationFailed, "frame does not decrypt");
+            }
+            messages_.push_back(plaintext.take());
         }
-        messages_.push_back(plaintext.take());
-    }
+    } while (offset < bytes.size() && state_ != ChannelState::Closed);
     return okStatus();
 }
 

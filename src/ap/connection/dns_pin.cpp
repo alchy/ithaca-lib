@@ -27,6 +27,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace ithaca::ap::connection {
@@ -336,6 +338,16 @@ DnsPinLookup parseDohPinResponse(std::string_view json_body, std::string_view fq
     }
     const int rcode = status_it->get<int>();
 
+    // TC (Truncated): uriznuta odpoved muze vynechat konfliktni nebo jediny v=ap1 zaznam. Unavailable,
+    // ne NotFound, aby lookupDnsServiceKeyPin zkusil dalsi resolver.
+    const auto tc_it = doc.find("TC");
+    if (tc_it != doc.end() && ((tc_it->is_boolean() && tc_it->get<bool>()) ||
+                               (tc_it->is_number_integer() && tc_it->get<int>() != 0))) {
+        out.status = DnsPinStatus::Unavailable;
+        out.detail = "DoH response is truncated (TC)";
+        return out;
+    }
+
     const auto ad_it = doc.find("AD");
     if (ad_it != doc.end()) {
         if (ad_it->is_boolean()) {
@@ -368,7 +380,8 @@ DnsPinLookup parseDohPinResponse(std::string_view json_body, std::string_view fq
         return out;
     }
 
-    std::optional<crypto::X25519PublicKey> matched_key;
+    // Kazdy zaznam musi mit objekt, ciselny typ a jmeno (vlastnika); jinak je odpoved resolveru poskozena
+    // (Unavailable, ne "zaznam neni").
     for (const Json& rr : *answer_it) {
         if (!rr.is_object()) {
             out.status = DnsPinStatus::Unavailable;
@@ -377,12 +390,47 @@ DnsPinLookup parseDohPinResponse(std::string_view json_body, std::string_view fq
         }
         const auto type_it = rr.find("type");
         if (type_it == rr.end() || !type_it->is_number_integer()) {
-            // Zaznam bez ciselneho typu = poskozena odpoved resolveru, ne "zaznam neni".
             out.status = DnsPinStatus::Unavailable;
             out.detail = "DoH Answer item has no integer type";
             return out;
         }
-        if (type_it->get<int>() != 16) continue;   // 16 = DNS TXT
+        const auto name_it = rr.find("name");
+        if (name_it == rr.end() || !name_it->is_string()) {
+            out.status = DnsPinStatus::Unavailable;
+            out.detail = "DoH Answer item has no string name";
+            return out;
+        }
+    }
+
+    // Jmena, pro ktera se TXT prijme: fqdn a cile retezu CNAME (typ 5) od fqdn. TXT jineho
+    // vlastnika v Answer se ignoruje. Porovnani bez velikosti pismen a koncove tecky.
+    // Linearne: mapa jmeno -> cile CNAME, pak pruchod do sirky od fqdn; poradi zaznamu
+    // ani delka retezu nezpusobi kvadraticky / kubicky cas.
+    std::unordered_map<std::string, std::vector<std::string>> cname_targets;
+    for (const Json& rr : *answer_it) {
+        if (rr.at("type").get<int>() != 5) continue;   // 5 = DNS CNAME
+        const auto data_it = rr.find("data");
+        if (data_it == rr.end() || !data_it->is_string()) continue;
+        cname_targets[normalizeHostLower(rr.at("name").get_ref<const std::string&>())].push_back(
+            normalizeHostLower(data_it->get_ref<const std::string&>()));
+    }
+    std::unordered_set<std::string> owners{normalizeHostLower(fqdn)};
+    std::vector<std::string> pending(owners.begin(), owners.end());
+    while (!pending.empty()) {
+        const std::string name = std::move(pending.back());
+        pending.pop_back();
+        const auto found = cname_targets.find(name);
+        if (found == cname_targets.end()) continue;
+        for (const std::string& target : found->second) {
+            if (owners.insert(target).second) pending.push_back(target);
+        }
+    }
+
+    std::optional<crypto::X25519PublicKey> matched_key;
+    for (const Json& rr : *answer_it) {
+        if (rr.at("type").get<int>() != 16) continue;   // 16 = DNS TXT
+        const std::string owner = normalizeHostLower(rr.at("name").get_ref<const std::string&>());
+        if (owners.count(owner) == 0) continue;   // cizi jmeno
 
         const auto data_it = rr.find("data");
         if (data_it == rr.end() || !data_it->is_string()) {

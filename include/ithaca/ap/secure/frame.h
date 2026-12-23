@@ -26,8 +26,17 @@ Result<std::vector<uint8_t>> encodeFrame(ByteView noise_message);
 // Sklada ramce z proudu bajtu (hranice cteni ze site nenesou vyznam).
 class FrameAssembler {
 public:
-    // Prida prijate bajty.
+    // Horni mez cekajicich bajtu pro appendChecked: dva cele ramce. Po vybrani vsech uplnych ramcu
+    // (next) ceka mene nez jeden ramec; pridany kus smi byt nejvys jeden ramec (kFrameChunkMax).
+    static constexpr size_t kPendingMax = 2 * (kFrameLengthSize + kFrameMessageMax);
+    static constexpr size_t kFrameChunkMax = kFrameLengthSize + kFrameMessageMax;
+
+    // Prida prijate bajty bez meze (volajici hlida velikost vstupu sam). Novy kod: appendChecked.
     void append(ByteView bytes);
+    // Prida prijate bajty s mezi kPendingMax (obrana do hloubky: nespoleha na mez transportu).
+    // Velky vstup se pridava po kusech nejvys kFrameChunkMax a po kazdem kusu se vyberou ramce (next).
+    // Chyba: Format (cekajicich bajtu by bylo vic nez kPendingMax); nic se neprida.
+    Status appendChecked(ByteView bytes);
     // Dalsi uplna zprava Noise (bez delky), nebo nullopt, kdyz jeste cela neprisla. Zprava smi
     // mit delku 0 - meze hlida volajici.
     std::optional<std::vector<uint8_t>> next();

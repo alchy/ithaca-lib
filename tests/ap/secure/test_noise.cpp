@@ -212,12 +212,21 @@ TEST_CASE("handshake: spatne poradi, delky a pozmenene zpravy") {
         CHECK(pair.responder.writeMessage({}).error().code == ErrorCode::InvalidArgument);
         CHECK(pair.initiator.readMessage(std::vector<uint8_t>(48, 0)).error().code == ErrorCode::InvalidArgument);
         CHECK(pair.initiator.split().error().code == ErrorCode::InvalidArgument);
+        CHECK_FALSE(pair.responder.failed());   // chyba poradi stav nemeni
+        CHECK_FALSE(pair.initiator.failed());
     }
     SUBCASE("pozmeneny bajt zpravy 1 (NK ma znacku uz v prvni zprave)") {
         Pair pair = makePair(NoisePattern::NK, prologue, initiator_key, responder_key, service_key);
         std::vector<uint8_t> first = pair.initiator.writeMessage({}).value();
+        const std::vector<uint8_t> good = first;
         first.back() ^= 0x01;
+        CHECK_FALSE(pair.responder.failed());
         CHECK(pair.responder.readMessage(first).error().code == ErrorCode::VerificationFailed);
+        // objekt po chybe je poskozeny - ani spravna zprava uz neprojde, zapis taky ne.
+        CHECK(pair.responder.failed());
+        CHECK(pair.responder.readMessage(good).error().code == ErrorCode::InvalidArgument);
+        CHECK(pair.responder.writeMessage({}).error().code == ErrorCode::InvalidArgument);
+        CHECK_FALSE(pair.responder.finished());
     }
     SUBCASE("pozmeneny bajt zpravy 2") {
         Pair pair = makePair(NoisePattern::NK, prologue, initiator_key, responder_key, service_key);

@@ -31,7 +31,7 @@ flowchart LR
         n_src_io_native_vfs_cpp["<b>native_vfs.cpp</b><br/>modificationTime()<br/>NativeVfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>remove()<br/>… +7"]:::c68
         n_src_io_ndarray_cpp["<b>ndarray.cpp</b><br/>DTypeInfo<br/>elementCountChecked()<br/>readArrayHeader()<br/>okStatus()<br/>checkDataSize()<br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>… +5"]:::c68
         n_src_io_prefs_cpp["<b>prefs.cpp</b><br/>readPrefs()<br/>writePrefs()<br/>RecentList::push()<br/>RecentList::read()<br/>RecentList::write()<br/>loadPrefsFile()<br/>savePrefsFile()"]:::c68
-        n_src_io_private_file_cpp["<b>private_file.cpp</b><br/>wipeBytes()<br/>removeQuietly()<br/>currentUserSid()<br/>writePrivateFile()<br/>acl_storage()<br/>okStatus()<br/>isPrivateFile()<br/>WindowsFile<br/>… +26"]:::c68
+        n_src_io_private_file_cpp["<b>private_file.cpp</b><br/>wipeBytes()<br/>removeQuietly()<br/>currentUserSid()<br/>ownerIsUser()<br/>admins()<br/>CreateWellKnownSid()<br/>handleHasUserOnlyAcl()<br/>writePrivateFile()<br/>… +39"]:::c68
         n_src_io_vfs_cpp["<b>vfs.cpp</b><br/>stem()<br/>lowerExt()<br/>readAll()<br/>bytes()<br/>readText()<br/>std::string()<br/>writeAll()<br/>okStatus()<br/>… +1"]:::c68
         n_src_io_work_dir_cpp["<b>work_dir.cpp</b><br/>clearFolder()<br/>isValidWorkName()<br/>workDirPath()<br/>prepareWorkDir()<br/>isWorkDir()<br/>clearWorkDir()"]:::c68
     end
@@ -41,6 +41,9 @@ flowchart LR
     subgraph n_sg_ap_c["ap_c"]
         n_src_ap_c_api_ap_c_platform_cpp["ap_c_platform.cpp"]:::c3
         n_src_ap_c_api_ap_c_primitives_cpp["ap_c_primitives.cpp"]:::c3
+    end
+    subgraph n_sg_ap_device_tests["ap_device-tests"]
+        n_tests_ap_device_test_device_cpp["test_device.cpp"]:::c12
     end
     subgraph n_sg_ap_local_web["ap_local_web"]
         n_src_ap_local_ui_local_ui_cpp["local_ui.cpp"]:::c18
@@ -261,6 +264,7 @@ flowchart LR
     n_src_io_vfs_cpp --> n_include_ithaca_io_vfs_h
     n_src_io_work_dir_cpp --> n_include_ithaca_io_work_dir_h
     n_src_workflow_cli_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_io_private_file_h
     n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_io_json_file_h
     n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_io_native_vfs_h
     n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_io_private_file_h
@@ -493,6 +497,6 @@ flowchart LR
 | `src/io/native_vfs.cpp` | Nativni adapter Vfs: std::filesystem pro dotazy a cesty, IFileHandle / IFileWriter pro data. | util | any | `modificationTime()`, `NativeVfs`, `stat()`, `list()`, `openRead()`, `openWrite()`, `makeDirs()`, `remove()`, `parent()`, `filename()`, `join()`, `normalize()`, `isUnder()`, `cwd()`, `nativeVfs()` |
 | `src/io/ndarray.cpp` | Prevod ciselneho pole NdArray na objekt JSON {dtype, shape, data} a zpet. | – | any | `DTypeInfo`, `elementCountChecked()`, `readArrayHeader()`, `okStatus()`, `checkDataSize()`, `dtypeSize()`, `dtypeName()`, `dtypeFromName()`, `NdArray::elementCount()`, `NdArray::consistent()`, `arrayToJson()`, `isArrayJson()`, `arrayFromJson()` |
 | `src/io/prefs.cpp` | Cteni a zapis spolecnych predvoleb, seznam nedavnych polozek, soubor <app>.prefs.json. | – | worker | `readPrefs()`, `writePrefs()`, `RecentList::push()`, `RecentList::read()`, `RecentList::write()`, `loadPrefsFile()`, `savePrefsFile()` |
-| `src/io/private_file.cpp` | Soubor a slozka jen pro uzivatele procesu (POSIX 0600/0700, Windows chraneny ACL): soukroma slozka, atomicky zapis, fail-closed cteni, prepsani se smazanim, kontrola prav a vyhradni zamek souborem. | util, log | worker | `wipeBytes()`, `removeQuietly()`, `currentUserSid()`, `writePrivateFile()`, `acl_storage()`, `okStatus()`, `isPrivateFile()`, `WindowsFile`, `handleIsPrivate()`, `checkRegularHandle()`, `openError()`, `ioError()`, `FileDescriptor`, `openPrivateForRead()`, `readUpTo()`, `hasMoreData()`, `tooLarge()`, `makeError()`, `readIntoUnlogged()`, `readUnlogged()`, `data()`, `shredUnlogged()`, `zeros()`, `logReadFailure()`, `readPrivateFileInto()`, `readPrivateFile()`, `shredFile()`, `FileLock::acquire()`, `lock()`, `withoutTrailingSeparators()`, `buildUserOnlyDirectoryAcl()`, `hasUserOnlyProtectedAcl()`, `ensurePrivateDirectory()`, `isPrivateDirectory()` |
+| `src/io/private_file.cpp` | Soubor a slozka jen pro uzivatele procesu (POSIX 0600/0700, Windows chraneny ACL): soukroma slozka, atomicky zapis, fail-closed cteni, prepsani se smazanim, kontrola prav a vyhradni zamek souborem. | util, log | worker | `wipeBytes()`, `removeQuietly()`, `currentUserSid()`, `ownerIsUser()`, `admins()`, `CreateWellKnownSid()`, `handleHasUserOnlyAcl()`, `writePrivateFile()`, `acl_storage()`, `okStatus()`, `isPrivateFile()`, `WindowsFile`, `handleIsPrivate()`, `checkRegularHandle()`, `openError()`, `ioError()`, `FileDescriptor`, `openPrivateForRead()`, `readUpTo()`, `hasMoreData()`, `tooLarge()`, `makeError()`, `readIntoUnlogged()`, `readUnlogged()`, `data()`, `deleteName()`, `DispositionInfoEx`, `sizeByPath()`, `shredUnlogged()`, `zeros()`, `logReadFailure()`, `readPrivateFileInto()`, `readPrivateFile()`, `shredFile()`, `FileLock::acquire()`, `lock()`, `withoutTrailingSeparators()`, `buildUserOnlyDirectoryAcl()`, `buildUserOnlyFileAcl()`, `ScopedHandle`, `setProtectedDacl()`, `childPathOf()`, `entryStillListed()`, `buffer()`, `tightenChildren()`, `ensurePrivateDirectory()`, `isPrivateDirectory()` |
 | `src/io/vfs.cpp` | Pomocne funkce nad portem Vfs: pripony, cteni a zapis celeho souboru. | – | worker | `stem()`, `lowerExt()`, `readAll()`, `bytes()`, `readText()`, `std::string()`, `writeAll()`, `okStatus()`, `writeText()` |
 | `src/io/work_dir.cpp` | Cesta, zalozeni a vycisteni pracovni slozky nastroje (mezipameti) se znackou. | – | worker | `clearFolder()`, `isValidWorkName()`, `workDirPath()`, `prepareWorkDir()`, `isWorkDir()`, `clearWorkDir()` |

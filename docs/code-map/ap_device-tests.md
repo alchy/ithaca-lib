@@ -42,6 +42,12 @@ flowchart LR
     subgraph n_sg_crypto["crypto"]
         n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c52
     end
+    subgraph n_sg_io["io"]
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c68
+    end
+    subgraph n_sg_util["util"]
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c94
+    end
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_device_device_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_profile_profile_h
@@ -50,6 +56,8 @@ flowchart LR
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_crypto_software_device_keys_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_io_private_file_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_util_utf8_path_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_device_route_share_h
     n_tests_ap_device_test_session_cpp --> n_include_ithaca_ap_device_session_h
@@ -170,9 +178,9 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/ap/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu, chovani operaci bez spojeni, zapeceteni boxu schranky a klic uctu se zalozenim profilu. | ap_device, ap_profile, ap_identity, ap_secure, crypto | – | `openDevice()`, `dir()`, `empty()`, `dir2()`, `own_dir()`, `largest()` |
+| `tests/ap/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu, chovani operaci bez spojeni, zapeceteni boxu schranky a klic uctu se zalozenim profilu. | ap_device, ap_profile, ap_identity, ap_secure, crypto, io, util | – | `openDevice()`, `dir()`, `empty()`, `dir2()`, `own_dir()`, `largest()` |
 | `tests/ap/device/test_direct_path.cpp` | Zaznam cesty relace: prvni rozhodnuti plati, duvod relay se zapise do logu jednou a pri nedavnem neuspechu rika, kdy pujde zkusit znovu. | – | – | `path()` |
-| `tests/ap/device/test_route_share.cpp` | Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar. | ap_device, ap_codec | test | `sample()` |
+| `tests/ap/device/test_route_share.cpp` | Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar; odklad vymeny po nezdaru a cekani na probihajici pokus o spojeni. | ap_device, ap_codec | test | `sample()` |
 | `tests/ap/device/test_session.cpp` | Test samostatne hlavicky session.h, testkit::sessionPair (relace v pameti, i s klici volajiciho), Session::adopt a probuzeni Session::wake: preruseni cekani, zapamatovani, zadna ztracena data a soubeh bez zavodu. | ap_device, ap_testkit, ap_secure, crypto | – | `pattern()`, `out()`, `readExactly()`, `elapsedMs()`, `caller_keys()`, `target_keys()`, `only()` |
 | `tests/ap/network/test_device_dns_pin.cpp` | Sitove testy Device::Options::verify_dns_pin (S19 bod 20, audit H-01) proti testovacimu serveru: pin z DNS TXT, pin_source, primary_pin_mismatch a zadne TOFU pri chybejicim zaznamu. | ap_device, ap_connection-tests | – | `FakeDns`, `resolver()`, `worldServiceKey()`, `openDevice()`, `dir()`, `Case`, `manual_dir()`, `off_dir()` |
 | `tests/ap/network/test_device_network.cpp` | Sitove testy fasady Device proti testovacimu serveru TLS + WebSocket: Zero-TOFU pripnuti klice sluzby, GatewayState PinMismatchMitm a cold-start failover na sekundarni relay. | ap_device, ap_connection-tests | – | `dir()` |

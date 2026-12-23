@@ -14,8 +14,8 @@ flowchart LR
     n_ap_connection["<b>ap_connection</b><br/>10 souboru"]:::c7
     n_ap_connection_tests["<b>ap_connection-tests</b><br/>6 souboru"]:::c8
     n_ap_control["<b>ap_control</b><br/>11 souboru"]:::c9
-    n_ap_control_tests["<b>ap_control-tests</b><br/>9 souboru"]:::c10
-    n_ap_device["<b>ap_device</b><br/>11 souboru"]:::c11
+    n_ap_control_tests["<b>ap_control-tests</b><br/>12 souboru"]:::c10
+    n_ap_device["<b>ap_device</b><br/>12 souboru"]:::c11
     n_ap_device_tests["<b>ap_device-tests</b><br/>6 souboru"]:::c12
     n_ap_events["<b>ap_events</b><br/>3 souboru"]:::c13
     n_ap_events_tests["<b>ap_events-tests</b><br/>3 souboru"]:::c14
@@ -29,7 +29,7 @@ flowchart LR
     n_ap_secure_tests["<b>ap_secure-tests</b><br/>11 souboru"]:::c22
     n_ap_testkit["<b>ap_testkit</b><br/>2 souboru"]:::c23
     n_ap_transport["<b>ap_transport</b><br/>24 souboru"]:::c24
-    n_ap_transport_tests["<b>ap_transport-tests</b><br/>8 souboru"]:::c25
+    n_ap_transport_tests["<b>ap_transport-tests</b><br/>9 souboru"]:::c25
     n_artifact["<b>artifact</b><br/>8 souboru"]:::c26
     n_artifact_python["<b>artifact-python</b><br/>11 souboru"]:::c27
     n_artifact_python_tests["<b>artifact-python-tests</b><br/>12 souboru"]:::c28
@@ -56,8 +56,8 @@ flowchart LR
     n_cmake_tests["<b>cmake-tests</b><br/>11 souboru"]:::c49
     n_core["<b>core</b><br/>8 souboru"]:::c50
     n_core_tests["<b>core-tests</b><br/>7 souboru"]:::c51
-    n_crypto["<b>crypto</b><br/>31 souboru"]:::c52
-    n_crypto_tests["<b>crypto-tests</b><br/>12 souboru"]:::c53
+    n_crypto["<b>crypto</b><br/>32 souboru"]:::c52
+    n_crypto_tests["<b>crypto-tests</b><br/>14 souboru"]:::c53
     n_crypto_platform["<b>crypto_platform</b><br/>18 souboru"]:::c54
     n_crypto_platform_tests["<b>crypto_platform-tests</b><br/>8 souboru"]:::c55
     n_examples["<b>examples</b><br/>8 souboru"]:::c56
@@ -98,8 +98,8 @@ flowchart LR
     n_third_party_tests["<b>third_party-tests</b><br/>8 souboru"]:::c91
     n_tools["<b>tools</b><br/>11 souboru"]:::c92
     n_tools_tests["<b>tools/tests</b><br/>2 souboru"]:::c93
-    n_util["<b>util</b><br/>21 souboru"]:::c94
-    n_util_tests["<b>util-tests</b><br/>9 souboru"]:::c95
+    n_util["<b>util</b><br/>23 souboru"]:::c94
+    n_util_tests["<b>util-tests</b><br/>10 souboru"]:::c95
     n_view["<b>view</b><br/>15 souboru"]:::c96
     n_view_tests["<b>view-tests</b><br/>12 souboru"]:::c97
     n_view3d["<b>view3d</b><br/>2 souboru"]:::c98
@@ -154,9 +154,9 @@ flowchart LR
     n_ap_control -->|4| n_core
     n_ap_control -->|7| n_crypto
     n_ap_control -->|3| n_log
-    n_ap_control_tests -->|8| n_ap_control
+    n_ap_control_tests -->|10| n_ap_control
     n_ap_control_tests -->|2| n_ap_identity
-    n_ap_control_tests -->|11| n_ap_secure
+    n_ap_control_tests -->|12| n_ap_secure
     n_ap_control_tests -->|4| n_crypto
     n_ap_device -->|4| n_ap_codec
     n_ap_device -->|6| n_ap_connection
@@ -177,6 +177,8 @@ flowchart LR
     n_ap_device_tests -->|5| n_ap_secure
     n_ap_device_tests -->|1| n_ap_testkit
     n_ap_device_tests -->|2| n_crypto
+    n_ap_device_tests -->|1| n_io
+    n_ap_device_tests -->|1| n_util
     n_ap_events -->|1| n_ap_codec
     n_ap_events -->|1| n_core
     n_ap_events -->|1| n_log
@@ -232,9 +234,9 @@ flowchart LR
     n_ap_testkit -->|1| n_core
     n_ap_testkit -->|4| n_crypto
     n_ap_transport -->|13| n_core
-    n_ap_transport -->|12| n_crypto
+    n_ap_transport -->|14| n_crypto
     n_ap_transport -->|12| n_net
-    n_ap_transport_tests -->|8| n_ap_transport
+    n_ap_transport_tests -->|9| n_ap_transport
     n_ap_transport_tests -->|3| n_core
     n_ap_transport_tests -->|1| n_crypto
     n_ap_transport_tests -->|4| n_net
@@ -280,8 +282,8 @@ flowchart LR
     n_cmake_tests -->|3| n_core
     n_core_tests -->|11| n_core
     n_crypto -->|12| n_core
-    n_crypto_tests -->|11| n_core
-    n_crypto_tests -->|21| n_crypto
+    n_crypto_tests -->|12| n_core
+    n_crypto_tests -->|24| n_crypto
     n_crypto_platform -->|6| n_core
     n_crypto_platform -->|19| n_crypto
     n_crypto_platform -->|4| n_io
@@ -388,7 +390,7 @@ flowchart LR
     n_tools_tests -->|1| n_tools
     n_util -->|2| n_core
     n_util_tests -->|1| n_core
-    n_util_tests -->|16| n_util
+    n_util_tests -->|17| n_util
     n_view -->|2| n_core
     n_view -->|3| n_hooks
     n_view_tests -->|1| n_core
@@ -540,8 +542,8 @@ flowchart LR
 | `ap_connection` | 10 | [ap_connection.md](ap_connection.md) |
 | `ap_connection-tests` | 6 | [ap_connection-tests.md](ap_connection-tests.md) |
 | `ap_control` | 11 | [ap_control.md](ap_control.md) |
-| `ap_control-tests` | 9 | [ap_control-tests.md](ap_control-tests.md) |
-| `ap_device` | 11 | [ap_device.md](ap_device.md) |
+| `ap_control-tests` | 12 | [ap_control-tests.md](ap_control-tests.md) |
+| `ap_device` | 12 | [ap_device.md](ap_device.md) |
 | `ap_device-tests` | 6 | [ap_device-tests.md](ap_device-tests.md) |
 | `ap_events` | 3 | [ap_events.md](ap_events.md) |
 | `ap_events-tests` | 3 | [ap_events-tests.md](ap_events-tests.md) |
@@ -555,7 +557,7 @@ flowchart LR
 | `ap_secure-tests` | 11 | [ap_secure-tests.md](ap_secure-tests.md) |
 | `ap_testkit` | 2 | [ap_testkit.md](ap_testkit.md) |
 | `ap_transport` | 24 | [ap_transport.md](ap_transport.md) |
-| `ap_transport-tests` | 8 | [ap_transport-tests.md](ap_transport-tests.md) |
+| `ap_transport-tests` | 9 | [ap_transport-tests.md](ap_transport-tests.md) |
 | `artifact` | 8 | [artifact.md](artifact.md) |
 | `artifact-python` | 11 | [artifact-python.md](artifact-python.md) |
 | `artifact-python-tests` | 12 | [artifact-python-tests.md](artifact-python-tests.md) |
@@ -582,8 +584,8 @@ flowchart LR
 | `cmake-tests` | 11 | [cmake-tests.md](cmake-tests.md) |
 | `core` | 8 | [core.md](core.md) |
 | `core-tests` | 7 | [core-tests.md](core-tests.md) |
-| `crypto` | 31 | [crypto.md](crypto.md) |
-| `crypto-tests` | 12 | [crypto-tests.md](crypto-tests.md) |
+| `crypto` | 32 | [crypto.md](crypto.md) |
+| `crypto-tests` | 14 | [crypto-tests.md](crypto-tests.md) |
 | `crypto_platform` | 18 | [crypto_platform.md](crypto_platform.md) |
 | `crypto_platform-tests` | 8 | [crypto_platform-tests.md](crypto_platform-tests.md) |
 | `examples` | 8 | [examples.md](examples.md) |
@@ -624,8 +626,8 @@ flowchart LR
 | `third_party-tests` | 8 | [third_party-tests.md](third_party-tests.md) |
 | `tools` | 11 | [tools.md](tools.md) |
 | `tools/tests` | 2 | [tools-tests.md](tools-tests.md) |
-| `util` | 21 | [util.md](util.md) |
-| `util-tests` | 9 | [util-tests.md](util-tests.md) |
+| `util` | 23 | [util.md](util.md) |
+| `util-tests` | 10 | [util-tests.md](util-tests.md) |
 | `view` | 15 | [view.md](view.md) |
 | `view-tests` | 12 | [view-tests.md](view-tests.md) |
 | `view3d` | 2 | [view3d.md](view3d.md) |

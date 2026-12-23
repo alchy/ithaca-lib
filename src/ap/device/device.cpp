@@ -1115,8 +1115,12 @@ DeviceStatus Device::status() const {
 
 void Device::setProxyPassword(std::string password) {
     const std::lock_guard<std::mutex> lock(core_->mutex);
-    core_->options.transport.proxy_password = std::move(password);
+    core_->options.transport.wipeProxyPassword();
+    core_->options.transport.proxy_password = password;
     core_->proxy_password_for = core_->profile->settings().proxy;
+    // Kopie parametru (hodnotou) se vynuluje taky.
+    password.resize(password.capacity());
+    crypto::secureZero(password.data(), password.size());
 }
 
 void Device::setContactPeers(std::vector<ContactPeer> peers) {
@@ -1312,7 +1316,7 @@ Status Device::connect() {
     }
     transport::TransportOptions transport_options = core.options.transport;
     if (transport_options.proxy == "auto" && !settings.proxy.empty()) transport_options.proxy = settings.proxy;
-    if (core.options.transport.proxy == "auto" && settings.proxy != core.proxy_password_for) transport_options.proxy_password.clear();
+    if (core.options.transport.proxy == "auto" && settings.proxy != core.proxy_password_for) transport_options.wipeProxyPassword();
     transport_options.on_proxy = [use = core.proxy_use](const std::string& proxy) {
         const std::lock_guard<std::mutex> used(use->mutex);
         use->proxy = proxy;

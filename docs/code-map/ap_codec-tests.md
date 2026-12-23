@@ -7,7 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_ap_codec_tests["ap_codec-tests"]
         n_tests_ap_codec_example_ap_codec_cpp["<b>example_ap_codec.cpp</b>"]:::c6
-        n_tests_ap_codec_test_cbor_cpp["<b>test_cbor.cpp</b><br/>rejects()<br/>checkMatchesJson()<br/>checkRoundTrip()"]:::c6
+        n_tests_ap_codec_test_cbor_cpp["<b>test_cbor.cpp</b><br/>rejects()<br/>checkMatchesJson()<br/>checkRoundTrip()<br/>seed()"]:::c6
         n_tests_ap_codec_test_text_cpp["<b>test_text.cpp</b>"]:::c6
     end
     subgraph n_sg_ap_codec["ap_codec"]
@@ -129,5 +129,5 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/ap/codec/example_ap_codec.cpp` | Prekladany priklad ze stranky docs/api/ap_codec.md: slozeni, zakodovani a prisne dekodovani hodnoty CBOR. | ap_codec | – | – |
-| `tests/ap/codec/test_cbor.cpp` | Test kodeku CBOR: deterministicke kodovani, prisne odmitani nekanonickych tvaru a shoda se vsemi zlatymi vektory ap. | ap_codec | – | `rejects()`, `checkMatchesJson()`, `checkRoundTrip()` |
+| `tests/ap/codec/test_cbor.cpp` | Test kodeku CBOR: deterministicke kodovani, prisne odmitani nekanonickych tvaru a shoda se vsemi zlatymi vektory ap. | ap_codec | – | `rejects()`, `checkMatchesJson()`, `checkRoundTrip()`, `seed()` |
 | `tests/ap/codec/test_text.cpp` | Test prevodu hex <-> bajty a kontroly a kraceni UTF-8. | ap_codec | – | – |
