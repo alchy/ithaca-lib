@@ -87,8 +87,12 @@ která není rozhraním počítače), volá `TcpListener::listen` se čtyřmi ar
   nepřevezme jiný proces; po zavření naslouchání s otevřenými spojeními může nové `listen` na
   týž port chvíli vracet `AddressInUse`). U adresy IPv6 `IPV6_V6ONLY = 0` s `dual_stack`, jinak `1`;
   když systém volbu nedovolí (dual-stack ani jen IPv6), `listen` selže (`Io`, `Other`) – nenaslouchá potichu jinak, než se chtělo.
-  Rozdíl platforem: na macOS / BSD smí jiný soket se `SO_REUSEADDR` navázat konkrétnější adresu
-  (`127.0.0.1:P`) vedle našeho naslouchání na `0.0.0.0:P` / `::` a převzít místní provoz.
+  Totéž platí, když na Windows nejde nastavit `SO_EXCLUSIVEADDRUSE`.
+  Rozdíl platforem: na macOS / BSD se překrývající naslouchání (stejný port, jedna adresa obecná,
+  druhá konkrétní) navážou bez chyby **oběma směry**: jiný soket se `SO_REUSEADDR` smí navázat
+  `127.0.0.1:P` vedle našeho `0.0.0.0:P` / `::` a převzít místní provoz, a naše `listen` na
+  `0.0.0.0:P` / `::` uspěje i vedle cizího `127.0.0.1:P` (spojení na `127.0.0.1` pak dostane on).
+  `AddressInUse` tam hlásí jen stejná adresa a port. Stejně se chová OpenSSH (`ssh -L`).
 - **Rozhraní:** `"::"` a `"0.0.0.0"` = **všechna** rozhraní, port je vidět ze sítě. Jen pro tento
   počítač: `"127.0.0.1"` nebo `"::1"` (obojí najednou = dva objekty `TcpListener`).
 - **Chyby:**
@@ -98,7 +102,7 @@ která není rozhraním počítače), volá `TcpListener::listen` se čtyřmi ar
   | `InvalidArgument` | `AddressUnavailable` | prázdná adresa; jméno bez `resolve_name` |
   | `NotFound` | `AddressUnavailable` | jméno nejde přeložit (`resolve_name`); patří sem i dočasně nedostupné DNS – nerozlišuje se |
   | `Io` | `AddressInUse` | port drží jiný soket (`EADDRINUSE` / `WSAEADDRINUSE`) |
-  | `Io` | `PermissionDenied` | bez oprávnění (`EACCES`, `EPERM` / `WSAEACCES`): nízký port na Linuxu, sandbox, vyhrazený port Windows |
+  | `Io` | `PermissionDenied` | bez oprávnění (`EACCES`, `EPERM` / `WSAEACCES`): nízký port na Linuxu, sandbox, vyhrazený port Windows. Na Windows `WSAEACCES` znamená i port, který jiný proces drží výhradně (`SO_EXCLUSIVEADDRUSE`), nebo port z rozsahu vyhrazeného systémem (např. Hyper-V, `netsh int ipv4 show excludedportrange`) – rozlišit to nejde |
   | `Io` | `AddressUnavailable` | adresa není rozhraním počítače nebo rodina není k dispozici (`EADDRNOTAVAIL`, `EAFNOSUPPORT` / `WSAEADDRNOTAVAIL`, `WSAEAFNOSUPPORT`); neplatná adresa pro `bind` (`EINVAL` / `WSAEINVAL`, např. link-local IPv6 bez scope) |
   | `Io` | `Other` | jiná chyba systému |
 

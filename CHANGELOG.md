@@ -16,6 +16,8 @@ Behaviour changes of the public API that callers should know about. Newest first
   `WSAEINVAL` (e.g. link-local IPv6 without scope) is `AddressUnavailable`.
   When the `IPV6_V6ONLY` option cannot be set, `listen` fails (`Io`, `Other`)
   instead of listening on a different family set. See docs/api/net.md.
+- On Windows `listen` with options fails (`Io`, `ListenError::Other`) when
+  `SO_EXCLUSIVEADDRUSE` cannot be set, instead of listening without it.
 
 ### ap (hardening from a code audit)
 

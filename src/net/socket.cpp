@@ -635,11 +635,6 @@ Result<TcpListener> TcpListener::listen(const std::string& address, uint16_t por
         kind = listenErrorFromSystem(code);
         return makeError(ErrorCode::Io, errorNumberText("socket", code));
     }
-#if defined(_WIN32)
-    setOption(socket, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);   // port nikdo jiny neprevezme
-#else
-    setOption(socket, SOL_SOCKET, SO_REUSEADDR, 1);          // port po zavrenem spojeni (TIME_WAIT) hned znovu
-#endif
     // Selhani: zavre soket, vyplni druh chyby a vrati Io s cislem chyby systemu (bez adresy).
     const auto fail = [&](const char* operation, int code, ListenError forced) -> Error {
         closeNative(socket);
@@ -647,6 +642,16 @@ Result<TcpListener> TcpListener::listen(const std::string& address, uint16_t por
         if (kind == ListenError::None) kind = ListenError::Other;   // selhani bez kodu (nemelo by nastat)
         return makeError(ErrorCode::Io, errorNumberText(operation, code));
     };
+#if defined(_WIN32)
+    // Port nikdo jiny neprevezme. Bez volby by jiny proces mohl port prevzit: selhani = Io/Other,
+    // nenaslouchat potichu slabeji, nez se slibuje.
+    const int exclusive = 1;
+    if (setsockopt(socket, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&exclusive), sizeof(exclusive)) != 0) {
+        return fail("setsockopt", lastError(), ListenError::Other);
+    }
+#else
+    setOption(socket, SOL_SOCKET, SO_REUSEADDR, 1);          // port po zavrenem spojeni (TIME_WAIT) hned znovu
+#endif
     if (entry.ai_family == AF_INET6) {
         const int v6only = options.dual_stack ? 0 : 1;
         if (setsockopt(socket, IPPROTO_IPV6, IPV6_V6ONLY, reinterpret_cast<const char*>(&v6only), sizeof(v6only)) != 0)

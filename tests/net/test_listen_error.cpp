@@ -87,14 +87,7 @@ TEST_CASE("net listen: adresa, ktera neni rozhrani pocitace (192.0.2.1), prazdna
     REQUIRE_FALSE(name.ok());
     CHECK(name.error().code == ErrorCode::InvalidArgument);
     CHECK(why == ListenError::AddressUnavailable);
-
-    why = ListenError::None;
-    ListenOptions resolving;
-    resolving.resolve_name = true;
-    Result<TcpListener> unknown = TcpListener::listen("name.invalid", 0, resolving, &why);
-    REQUIRE_FALSE(unknown.ok());
-    CHECK(unknown.error().code == ErrorCode::NotFound);
-    CHECK(why == ListenError::AddressUnavailable);
+    // Neprelozitelne jmeno s resolve_name test nema: dotaz DNS by sel mimo pocitac.
 }
 
 TEST_CASE("net listen: resolve_name dovoli jmeno (localhost)") {
