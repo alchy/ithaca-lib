@@ -489,7 +489,10 @@ Když ho relay nepřevezme (mezitím změna z jiného počítače), přijde `ope
 `error = "unavailable"` – výsledek není jistý, rozhodne příští `devices_changed`. Potvrzení = `devices_changed`,
 po kterém `devices()` odvolané zařízení už neobsahuje (u `rename` nese nové jméno).
 Odvolání tedy platí až po potvrzení; po `operation_failed` ho aplikace nabídne zopakovat (`revoke`
-znovu nad aktuálním seznamem). `revoke` sám hned zavře relace s odvolávaným zařízením. Odvolané zařízení
+znovu nad aktuálním seznamem). `revoke` sám hned zavře relace s odvolávaným zařízením; když relay
+odvolání odmítne, zařízení v seznamu zůstává a relace s ním se smí otevřít znovu (nová žádost kterékoli
+strany, nic se neobnovuje samo). Pořadí: `operation_failed` přijde před `devices_changed` se seznamem
+od relay (ten přijde, jen když se držený seznam změnil). Časové meze a `tick` obsluhuje vlákno `Device`. Odvolané zařízení
 dostane událost `AccountLost`, profil přejde do stavu `lost` a relace s ním už neprojdou ověřením
 protějšku. **Odvolaný počítač dál zná uživatelský klíč** (design R3) – po odvolání kompromitovaného
 počítače je na místě nový účet.
