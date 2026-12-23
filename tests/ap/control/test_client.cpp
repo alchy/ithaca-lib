@@ -531,6 +531,75 @@ TEST_CASE("ap_control client: a device list change is held only after the relay 
         CHECK(pc.client->deviceList()->list().version == version + 2);
         CHECK(pc.last<OperationFailed>() == nullptr);
     }
+    SUBCASE("between the hello result and the verdict another change is refused") {
+        REQUIRE(pc.client->renameDevice(mac_id, "Mac-od-pc", s.relay.now_ms).ok());
+        pc.hold_to_device = true;
+        s.relay.pump();
+        pc.hold_to_device = false;
+        const size_t hellos = pc.count<HelloCompleted>();
+        bool checked = false;
+        // Frames of the relay one byte at a time: the hello result and the update are two frames.
+        for (const uint8_t byte : pc.held_to_device) {
+            REQUIRE(pc.client->receive(ByteView(&byte, 1), s.relay.now_ms).ok());
+            for (ClientEvent& event : pc.client->takeEvents()) pc.events.push_back(std::move(event));
+            if (!checked && pc.count<HelloCompleted>() == hellos + 1 && pc.last<DeviceListChanged>() == nullptr) {
+                checked = true;
+                CHECK(pc.client->revokeDevice(mac_id, s.relay.now_ms).code == ErrorCode::InvalidArgument);
+                CHECK(pc.client->renameDevice(pc_id, "PC-novy", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+            }
+        }
+        CHECK(checked);
+        REQUIRE(pc.last<DeviceListChanged>() != nullptr);
+        CHECK(pc.client->deviceList()->list().version == version + 1);
+        CHECK(pc.last<OperationFailed>() == nullptr);
+    }
+    SUBCASE("a hello error ends the change once (no second failure at the deadline) and a retry works") {
+        CommandResult unavailable;
+        unavailable.status = CommandStatus::Unavailable;
+        unavailable.retry_after = 5;
+        s.relay.override_next[commandName(CommandBody{StoreDeviceList{}})] = unavailable;
+        REQUIRE(pc.client->revokeDevice(mac_id, s.relay.now_ms).ok());
+        s.relay.pump();
+        CHECK(pc.count<OperationFailed>() == 1);
+        REQUIRE(pc.last<OperationFailed>() != nullptr);
+        CHECK(pc.last<OperationFailed>()->operation == MessageType::Hello);
+        CHECK(pc.last<OperationFailed>()->error.code == ProtocolError::Unavailable);
+        pc.client->tick(s.relay.now_ms + ControlTiming{}.list_confirm_timeout_ms);
+        for (ClientEvent& event : pc.client->takeEvents()) pc.events.push_back(std::move(event));
+        CHECK(pc.count<OperationFailed>() == 1);
+        CHECK(pc.client->deviceList()->list().version == version);
+        REQUIRE(pc.client->revokeDevice(mac_id, s.relay.now_ms).ok());
+        s.relay.pump();
+        CHECK(pc.client->deviceList()->list().version == version + 1);
+    }
+    SUBCASE("the relay confirms, but the held list changed meanwhile (peer list): stale_list, no silent end") {
+        REQUIRE(pc.client->renameDevice(mac_id, "Mac-od-pc", s.relay.now_ms).ok());
+        pc.hold_to_device = true;
+        s.relay.pump();   // the relay stored the version of pc; its answer waits
+        pc.hold_to_device = false;
+        // A fork of the same version arrives from a peer before the verdict.
+        const auto fork = identity::renameDeviceInList(pc.client->deviceList()->listBytes(), mac_id, "Mac-fork",
+                                                       s.relay.now_ms / 1000 + 1, s.relay.bytes("user_private_scalar"));
+        REQUIRE(fork.ok());
+        REQUIRE(pc.client->acceptPeerDeviceList(fork.value().signed_device_list, s.relay.now_ms).ok());
+        REQUIRE(pc.client->receive(pc.held_to_device, s.relay.now_ms).ok());
+        for (ClientEvent& event : pc.client->takeEvents()) pc.events.push_back(std::move(event));
+        REQUIRE(pc.last<OperationFailed>() != nullptr);
+        CHECK(pc.last<OperationFailed>()->error.code == ProtocolError::StaleList);
+        CHECK(pc.client->renameDevice(mac_id, "Mac-znovu", s.relay.now_ms).code != ErrorCode::InvalidArgument);
+    }
+    SUBCASE("a refused rename of this device: the next hello carries the old name") {
+        REQUIRE(pc.client->renameDevice(pc_id, "PC-novy", s.relay.now_ms).ok());
+        CHECK(pc.client->deviceInfo().device_name == "PC-novy");
+        const std::vector<uint8_t> hello = pc.client->takeOutput();   // mac changes the list first
+        REQUIRE(mac.client->renameDevice(mac_id, "Mac-sam", s.relay.now_ms).ok());
+        s.relay.pump();
+        REQUIRE(pc.server->receive(hello, s.relay.now_ms).ok());
+        s.relay.pump();
+        REQUIRE(pc.last<OperationFailed>() != nullptr);
+        CHECK(pc.last<OperationFailed>()->error.code == ProtocolError::StaleList);
+        CHECK(pc.client->deviceInfo().device_name == pc_name);
+    }
     SUBCASE("the connection ends before the verdict: unavailable, the held list stays, the name is back") {
         REQUIRE(pc.client->renameDevice(pc_id, "PC-novy", s.relay.now_ms).ok());
         s.relay.drop(pc);
@@ -563,6 +632,18 @@ TEST_CASE("ap_control client: a device list change is held only after the relay 
         CHECK(pc.client->deviceList()->list().version == version + 1);
         CHECK(pc.client->deviceList()->signedList() == s.relay.account()->signed_list);
     }
+}
+
+TEST_CASE("ap_control client: the deadline of a device list change wakes the client") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_2"));
+    s.relay.client_timing.list_confirm_timeout_ms = 1000;   // shorter than the ping interval
+    Connection& pc = s.registered("pc", "signed_list_2", "wrapped_for_pc");
+    s.registered("mac", "signed_list_2", "wrapped_for_mac");
+    REQUIRE(pc.client->revokeDevice(s.relay.peer("mac").device_id, s.relay.now_ms).ok());
+    CHECK(pc.client->nextWakeMs() == s.relay.now_ms + 1000);
+    s.relay.pump();
+    CHECK(pc.client->nextWakeMs() > s.relay.now_ms + 1000);   // verdict came: no deadline any more
 }
 
 TEST_CASE("ap_control client: rename and revoke a device of the account") {

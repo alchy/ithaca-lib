@@ -129,7 +129,7 @@ public:
     Status acceptPeerDeviceList(control::ByteView signed_device_list);
     // Zmena seznamu zarizeni (ControlClient::revokeDevice / renameDevice); plati az po potvrzeni
     // relay (DeviceListChanged), jinak OperationFailed{hello}. Nove jmeno tohoto zarizeni si spojeni
-    // pamatuje pro dalsi `hello` po vypadku az po potvrzeni.
+    // pamatuje pro dalsi `hello` po vypadku (prebira ho z automatu: odmitnute jmeno se vrati).
     Status revokeDevice(const control::DeviceId& device_id);
     Status renameDevice(const control::DeviceId& device_id, std::string_view name);
     // Pozvanky kontaktu a odebrani hrany kontaktu.
@@ -206,7 +206,6 @@ private:
     Config                                  config_;
     std::unique_ptr<control::ControlClient> client_;        // jen vlakno spojeni
     std::optional<control::ClientAccount>   account_;       // ucet pro dalsi `hello` (jen vlakno spojeni)
-    std::optional<std::string>              pending_name_;  // renameDevice sebe ceka na verdikt relay (jen vlakno spojeni)
     transport::RelayRole                    active_role_ = transport::RelayRole::Primary;   // jen vlakno spojeni
     bool                                    established_ = false;
     bool                                    wants_reconnect_ = true;

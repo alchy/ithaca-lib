@@ -404,6 +404,9 @@ public:
     uint16_t    protocolVersion() const noexcept { return protocol_version_; }
     // Drzeny seznam zarizeni uctu, nebo nullptr (zarizeni zadny ucet nema).
     const identity::DeviceListKeeper* deviceList() const noexcept { return keeper_.get(); }
+    // `device_info`, ktere nese pristi `hello` (po renameDevice tohoto zarizeni nove jmeno; kdyz relay
+    // zmenu nepotvrdi, zase puvodni). Vlakno: jako ostatni volani automatu.
+    const DeviceInfo& deviceInfo() const noexcept { return config_.device_info; }
 
     // ---- Registrace (R1; jen neregistrovane zarizeni ve stavu Ready) ----
     // Posle `register`. E-mail se prevede na mala pismena. Vysledek: RegistrationCreated.

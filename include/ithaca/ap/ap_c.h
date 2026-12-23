@@ -263,7 +263,7 @@ AP_API int32_t ap_app_catalog_encode(const ap_app_catalog* catalog, const char* 
 // config_json: {"service_key","realm","device_info":{...}, volitelne "account":{"user_id",
 // "user_public_key","signed_device_list","wrapped_user_key"}, "protocol_versions":[..],
 // "allow_phone_user_key":bool, "require_pairing_commitment":bool (vychozi false, od 10200),
-// "timing":{"ping_interval_ms","keepalive_timeout_ms","unregistered_limit_ms","handshake_timeout_ms"},
+// "timing":{"ping_interval_ms","keepalive_timeout_ms","unregistered_limit_ms","handshake_timeout_ms","max_unanswered_pings","list_confirm_timeout_ms"},
 // "record_messages":bool, "random":hex (jen testy: pevna fronta nahody)}. `keys` musi prezit automat.
 AP_API int32_t ap_client_create(const uint8_t* config_json, size_t config_size, const ap_device_keys* keys,
                                       uint64_t now_ms, ap_client** out_client);

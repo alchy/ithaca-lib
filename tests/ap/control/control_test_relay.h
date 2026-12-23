@@ -56,6 +56,9 @@ struct Connection {
     std::vector<ClientEvent>       events;      // vsechny udalosti klienta v poradi
     std::vector<WireMessage>       wire;        // otevrene zpravy, jak je videl klient
     bool                           online = false;
+    // Test zadrzi bajty relay -> zarizeni (pump je nedoruci) a doruci je sam, napr. po bajtech.
+    bool                           hold_to_device = false;
+    std::vector<uint8_t>           held_to_device;
 
     // Posledni udalost daneho typu, nebo nullptr.
     template <typename Event>
@@ -197,6 +200,7 @@ public:
         client.protocol_versions = client_versions;
         client.client_role_applications = connection->peer->client_role_applications;
         client.require_pairing_commitment = require_pairing_commitment;
+        client.timing = client_timing;
         auto created_client = ControlClient::create(client, now_ms);
         REQUIRE_MESSAGE(created_client.ok(), errorText(created_client.error()));
         connection->client = created_client.take();
@@ -221,6 +225,7 @@ public:
     std::vector<uint16_t> client_versions = {kControlProtocolVersion};
     std::vector<uint16_t> server_versions = {kControlProtocolVersion};   // verze 2: {1, 2}
     bool                  require_pairing_commitment = false;   // ControlClient::Config pro pristi open()
+    ControlTiming         client_timing;                        // ControlClient::Config pro pristi open()
 
     // Prenasi bajty mezi automaty a vyrizuje prikazy, dokud se neco deje.
     void pump() {
@@ -240,7 +245,9 @@ public:
                     progress = true;
                 }
                 const std::vector<uint8_t> to_device = server.takeOutput();
-                if (!to_device.empty() && client.state() != ControlClient::State::Closed) {
+                if (!to_device.empty() && connection->hold_to_device) {
+                    connection->held_to_device.insert(connection->held_to_device.end(), to_device.begin(), to_device.end());
+                } else if (!to_device.empty() && client.state() != ControlClient::State::Closed) {
                     (void)client.receive(to_device, now_ms);
                     progress = true;
                 }

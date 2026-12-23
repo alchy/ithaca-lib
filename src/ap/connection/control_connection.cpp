@@ -207,6 +207,9 @@ void ControlConnection::logEvent(EventId id, std::initializer_list<Field> fields
 void ControlConnection::collect() {
     if (client_ == nullptr) return;
     std::vector<control::ClientEvent> taken = client_->takeEvents();
+    // Jmeno pro dalsi `hello` po vypadku: automat ho po renameDevice tohoto zarizeni drzi, a kdyz relay
+    // zmenu nepotvrdi (i pri konci spojeni), vrati puvodni - kopie spojeni ho jen prebira.
+    config_.client.device_info.device_name = client_->deviceInfo().device_name;
     if (taken.empty()) return;
     for (const control::ClientEvent& event : taken) {
         std::visit(Overloaded{[&](const control::HelloCompleted& hello) {
@@ -223,12 +226,6 @@ void ControlConnection::collect() {
                               },
                               [&](const control::DeviceListChanged& changed) {
                                   if (account_.has_value()) account_->signed_device_list = changed.signed_device_list;
-                                  // prvni zmena po renameDevice sebe = potvrzeni relay (odmitnuti prijde driv jako OperationFailed)
-                                  if (pending_name_.has_value()) config_.client.device_info.device_name = *pending_name_;
-                                  pending_name_.reset();
-                              },
-                              [&](const control::OperationFailed& failed) {
-                                  if (failed.operation == control::MessageType::Hello) pending_name_.reset();
                               },
                               [](const auto&) {}},
                    event);
@@ -318,7 +315,6 @@ Status ControlConnection::linkOpened(int attempt, const std::string& description
         return created.error();
     }
     client_ = created.take();
-    pending_name_.reset();   // zmena jmena z minuleho spojeni nedostala verdikt
     last_close_reason_ = control::CloseReason::None;
     open_.store(true);
     publish(LinkPhase::Open);
@@ -488,11 +484,7 @@ Status ControlConnection::revokeDevice(const control::DeviceId& device_id) {
     return call([&](control::ControlClient& client, uint64_t now) { return client.revokeDevice(device_id, now); });
 }
 Status ControlConnection::renameDevice(const control::DeviceId& device_id, std::string_view name) {
-    return call([&](control::ControlClient& client, uint64_t now) {
-        const Status status = client.renameDevice(device_id, name, now);
-        if (status.ok() && device_id == client.deviceId()) pending_name_ = std::string(name);
-        return status;
-    });
+    return call([&](control::ControlClient& client, uint64_t now) { return client.renameDevice(device_id, name, now); });
 }
 Status ControlConnection::createInvite(const control::InviteHandle& handle, control::ByteView box) {
     return call([&](control::ControlClient& client, uint64_t now) { return client.createInvite(handle, box, now); });

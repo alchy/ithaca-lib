@@ -485,7 +485,9 @@ pošle ji relay v novém `hello` (`ControlClient::renameDevice` / `revokeDevice`
 uloží, rozešle ostatním a odvolanému zařízení zavře spojení důvodem `revoked`. **Zdrojem pravdy
 je relay:** nový seznam se uloží do profilu a ohlásí (`DevicesChanged`) až po potvrzení relay.
 Když ho relay nepřevezme (mezitím změna z jiného počítače), přijde `operation_failed` s
-`operation = "hello"` a `error_code = "stale_list"`; bez odpovědi (konec spojení, 30 s) `unavailable`.
+`operation = "hello"` a `error = "stale_list"` (`retry_after` = 0); bez odpovědi (konec spojení, 30 s)
+`error = "unavailable"` – výsledek není jistý, rozhodne příští `devices_changed`. Potvrzení = `devices_changed`,
+po kterém `devices()` odvolané zařízení už neobsahuje (u `rename` nese nové jméno).
 Odvolání tedy platí až po potvrzení; po `operation_failed` ho aplikace nabídne zopakovat (`revoke`
 znovu nad aktuálním seznamem). `revoke` sám hned zavře relace s odvolávaným zařízením. Odvolané zařízení
 dostane událost `AccountLost`, profil přejde do stavu `lost` a relace s ním už neprojdou ověřením

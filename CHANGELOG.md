@@ -24,7 +24,9 @@ Behaviour changes of the public API that callers should know about. Newest first
 - While a change waits for the verdict, another `revokeDevice` /
   `renameDevice` fails with `InvalidArgument`. A refused rename of this device
   restores its previous `device_info.device_name` (also in
-  `ControlConnection`).
+  `ControlConnection`, which now takes the name from the client).
+- New `ControlClient::deviceInfo()`: the `device_info` the next `hello`
+  carries. `list_confirm_timeout_ms = 0` means no limit.
 
 ### net
 

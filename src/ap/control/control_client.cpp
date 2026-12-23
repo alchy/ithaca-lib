@@ -11,6 +11,7 @@
 #include <ithaca/ap/secure/signatures.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <span>
 #include <utility>
 
@@ -239,7 +240,9 @@ Status ControlClient::publishList(const Result<identity::SignedListResult>& list
     PendingList pending;
     pending.signed_list = signed_list;
     pending.version = decision.value().list.version;
-    pending.deadline_ms = now_ms + config_.timing.list_confirm_timeout_ms;
+    // 0 = bez casove meze; soucet se saturuje (hodnota z konfigurace muze byt az UINT64_MAX).
+    const uint64_t timeout = config_.timing.list_confirm_timeout_ms;
+    pending.deadline_ms = (timeout == 0 || timeout > UINT64_MAX - now_ms) ? UINT64_MAX : now_ms + timeout;
     pending_list_ = std::move(pending);
     const Status sent = doSendHello(now_ms);
     if (!sent.ok()) pending_list_.reset();
@@ -251,9 +254,15 @@ Status ControlClient::publishList(const Result<identity::SignedListResult>& list
 // prijeti beze zmeny). Jiny seznam = relay ji odmitl (stale_list, not_allowed, rozdvojeni).
 void ControlClient::resolvePendingList(const std::vector<uint8_t>& relay_signed_list) {
     if (!pending_list_.has_value() || !pending_list_->answered) return;
-    if (relay_signed_list == pending_list_->signed_list) {
-        pending_list_.reset();   // potvrzeno: DeviceListChanged posle handleListUpdate
-        return;
+    // Shoda = relay verzi prevzal. Prevzit ji ale musi i keeper (pravidla prijeti proti drzenemu seznamu,
+    // ktery se mezitim mohl zmenit napr. seznamem od protejsku); jinak by cekani skoncilo bez udalosti.
+    if (relay_signed_list == pending_list_->signed_list && keeper_ != nullptr) {
+        const Result<identity::ListDecision> decision =
+            identity::acceptDeviceList(relay_signed_list, keeper_->account(), keeper_->listBytes());
+        if (decision.ok() && decision.value().verdict == identity::ListVerdict::Accepted) {
+            pending_list_.reset();   // potvrzeno: DeviceListChanged posle handleListUpdate
+            return;
+        }
     }
     failPendingList(ProtocolError::StaleList);
 }
