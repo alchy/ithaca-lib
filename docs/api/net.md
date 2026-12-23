@@ -257,18 +257,29 @@ naslouchání; smyčka ho sleduje na čtení a po probuzení zavolá `accept(0)`
 - Popisovač dál vlastní `TcpListener`: volající ho nezavírá a ze smyčky ho odebere dřív, než
   zavolá `close()` nebo objekt zanikne (jinak by smyčka čekala na zavřený popisovač).
 - Soket naslouchání je neblokující; `handle()` jen čte hodnotu (libovolné vlákno).
+- Typ: `net::SocketHandle` (`intptr_t`); zavřené naslouchání = `net::kNoSocket` (obojí v `ithaca/net/socket.h`).
 
 ```cpp
 #include <ithaca/net/socket.h>
 #include <poll.h>
 namespace net = ithaca::net;
 
-auto listener = net::TcpListener::listen("127.0.0.1", 0);
-if (!listener.ok()) return;
-pollfd watch{static_cast<int>(listener.value().handle()), POLLIN, 0};
-if (poll(&watch, 1, 1000) == 1) {
-    auto accepted = listener.value().accept(0);   // Timeout = spojení mezitím zaniklo
-    if (accepted.ok()) { /* accepted.value() je neblokující TcpSocket */ }
+int main() {
+    ithaca::Result<net::TcpListener> listener = net::TcpListener::listen("127.0.0.1", 0);
+    if (!listener.ok()) return 1;
+    // handle() vrací net::SocketHandle (intptr_t); poll chce int, Windows WSAPoll SOCKET.
+    const net::SocketHandle handle = listener.value().handle();
+    pollfd watch{static_cast<int>(handle), POLLIN, 0};
+    // Klient pro ukázku; cancel (4. argument) smí být nullptr.
+    auto client = net::TcpSocket::connect("127.0.0.1", listener.value().port(), net::ConnectOptions{}, nullptr);
+    if (client.ok() && poll(&watch, 1, 1000) == 1) {
+        // Smí se volat opakovaně v témže průchodu, dokud nevrátí Timeout.
+        ithaca::Result<net::TcpSocket> accepted = listener.value().accept(0);
+        if (accepted.ok()) { /* accepted.value() je neblokující TcpSocket */ }
+    }
+    // Nejdřív odebrat popisovač z cizí smyčky (tady poll nic nedrží), pak zavřít.
+    listener.value().close();
+    return listener.value().handle() == net::kNoSocket ? 0 : 1;   // kNoSocket = zavřeno
 }
 ```
 
