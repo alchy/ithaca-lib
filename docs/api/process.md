@@ -82,7 +82,9 @@ Jeden proces se obsluhuje buď přes `pump` / `wait`, nebo přes
 `pumpBytes` – nemíchat. `write(bajty)` pošle na vstup procesu bajty tak, jak jsou (`writeLine` přidá
 `\n`); když proces nečte, čeká nejdéle 2 s. `writeSome(bajty)` nečeká nikdy: zapíše, co se do roury právě
 vejde, a vrátí počet bajtů (0 = roura je plná, zkus to v dalším kole). Je pro smyčku, která obsluhuje víc
-věcí najednou a nesmí se zastavit kvůli procesu, který zrovna nečte (vzdálený `exec`):
+věcí najednou a nesmí se zastavit kvůli procesu, který zrovna nečte (vzdálený `exec`). `writeSome` nemá
+žádnou časovou mez: když proces nemusí číst nikdy, hlídá volající vlastní mez (nebo `terminate()`). Po
+`closeStdin()` se výstup dál čte přes `pumpBytes`, dokud nevrátí `false` (proces skončil a vše je přečteno):
 
 ```cpp
 #include <ithaca/process/process.h>
