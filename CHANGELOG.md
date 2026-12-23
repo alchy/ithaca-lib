@@ -32,10 +32,10 @@ Behaviour changes of the public API that callers should know about. Newest first
   state, further `writeMessage`/`readMessage` return `InvalidArgument`.
 - `FrameAssembler::appendChecked` (new) with `kPendingMax`/`kFrameChunkMax`; the
   envelope state machines feed input in chunks of at most one frame.
-- `TransportOptions` zeroes `proxy_password` on copy-assignment and
-  destruction; `wipeProxyPassword()` (new). It stays an aggregate, but it now
-  declares a copy-assignment operator and a destructor, so moving it copies
-  and move-assignment is no longer `noexcept`.
+- `TransportOptions` zeroes `proxy_password` on destruction;
+  `wipeProxyPassword()` (new; call it before assigning over a stored
+  password). It stays an aggregate, but it now declares a destructor, so
+  moving it copies and move operations are no longer `noexcept`.
 - `CborValue::wipe()` and `CborWipeGuard` (new): zero a decoded tree that holds
   secrets.
 

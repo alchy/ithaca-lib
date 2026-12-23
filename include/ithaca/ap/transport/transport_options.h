@@ -14,19 +14,12 @@
 
 namespace ithaca::ap::transport {
 
-// Pamet `proxy_password` se nuluje (secureZero celeho bufferu): pri zaniku kazde kopie a pri prirazeni
-// (stare heslo cile), takze heslo nezustane v uvolnene pameti haldy (NEON-27). Deklarovane je jen
-// kopirovaci prirazeni a destruktor, zadny konstruktor: struktura zustava agregatem
-// (TransportOptions{.connect_timeout_ms = 5} funguje). Presun je proto kopie (zdroj si heslo nechava
-// a vynuluje ho svym destruktorem) a neni noexcept.
+// Kazda kopie pri svem zaniku vynuluje pamet `proxy_password` (secureZero celeho bufferu), heslo tak
+// nezustane v uvolnene pameti haldy (NEON-27). Deklarovany je jen destruktor, zadny konstruktor ani
+// prirazeni: struktura zustava agregatem (TransportOptions{.connect_timeout_ms = 5} funguje) a GCC
+// -Wextra nehlasi -Wdeprecated-copy. Presun je proto kopie (zdroj se vynuluje svym destruktorem).
+// Prirazeni pres existujici heslo stary buffer nenuluje: pred nim zavolat wipeProxyPassword().
 struct TransportOptions {
-    TransportOptions& operator=(const TransportOptions& other) {
-        if (this != &other) {
-            wipeProxyPassword();
-            copyFields(other);
-        }
-        return *this;
-    }
     ~TransportOptions() { wipeProxyPassword(); }
 
     // Komu klient TLS veri. Vychozi = uloziste systemu; testy: crypto::TlsTrust::testRoot().
@@ -58,15 +51,6 @@ struct TransportOptions {
         proxy_password.resize(proxy_password.capacity());   // bez realokace: kapacita se nemeni
         crypto::secureZero(proxy_password.data(), proxy_password.size());
         proxy_password.clear();
-    }
-
-private:
-    // Prirazeni po polich (heslo cile uz je vynulovane); nove pole sem pridat taky.
-    void copyFields(const TransportOptions& o) {
-        trust = o.trust; connect_timeout_ms = o.connect_timeout_ms; open_timeout_ms = o.open_timeout_ms;
-        max_message_size = o.max_message_size; max_http_body_size = o.max_http_body_size;
-        ping_interval_ms = o.ping_interval_ms; close_timeout_ms = o.close_timeout_ms; user_agent = o.user_agent;
-        proxy = o.proxy; proxy_password = o.proxy_password; on_proxy = o.on_proxy;
     }
 };
 

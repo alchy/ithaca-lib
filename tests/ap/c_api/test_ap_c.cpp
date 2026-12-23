@@ -107,6 +107,14 @@ TEST_CASE("ap_c: handshake and hello between the two automata") {
         R"("device_class":"computer","role":"both","os_account":"tomas","os_version":"Windows 11","ap_version":"1.0.0"}})";
     const std::string server_config = R"({"service_private_key":")" + hex(service_private) +
                                       R"(","node":"1","client_address":"198.51.100.24"})";
+    // timing.max_unanswered_pings se z JSON cte (neznamy klic by byl AP_INVALID_ARGUMENT; NEON-15).
+    const std::string timed_config = R"({"service_private_key":")" + hex(service_private) +
+                                     R"(","node":"1","client_address":"198.51.100.24","timing":{"max_unanswered_pings":0}})";
+    {
+        ap_server* timed = nullptr;
+        CHECK_MESSAGE(ap_server_create(bytes(timed_config), timed_config.size(), 1797120000000ULL, &timed) == AP_OK, lastError());
+        ap_server_free(timed);
+    }
     ap_buffer_free(&service_private);
     ap_buffer_free(&service_public);
 

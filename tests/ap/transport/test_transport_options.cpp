@@ -1,5 +1,5 @@
 // @component ap_transport-tests
-// @purpose   TransportOptions: zustava agregatem; kopie, presun a prirazeni zachovaji vsechna pole; heslo proxy se pri prirazeni a wipeProxyPassword vynuluje (NEON-27).
+// @purpose   TransportOptions: zustava agregatem; kopie, presun a prirazeni zachovaji vsechna pole; wipeProxyPassword vynuluje cely buffer hesla (NEON-27).
 // @depends   ap_transport, ithaca:crypto
 
 #include <doctest.h>
@@ -16,7 +16,7 @@
 using ithaca::ap::transport::TransportOptions;
 namespace crypto = ithaca::crypto;
 
-// Agregatni inicializace zustava (zdrojova kompatibilita; NEON-27 pridal jen prirazeni a destruktor).
+// Agregatni inicializace zustava (zdrojova kompatibilita; NEON-27 pridal jen destruktor).
 static_assert(std::is_aggregate_v<TransportOptions>);
 static_assert(std::is_copy_constructible_v<TransportOptions> && std::is_move_constructible_v<TransportOptions>);
 [[maybe_unused]] const TransportOptions kDesignated{.connect_timeout_ms = 5};
@@ -79,8 +79,6 @@ TEST_CASE("transport options: kopie, presun a prirazeni zachovaji vsechna pole")
     TransportOptions move_assigned;
     move_assigned = std::move(assigned);      // presun je kopie: zdroj si heslo nechava
     checkSame(move_assigned);
-    move_assigned = move_assigned;            // samoprirazeni nic nezmeni
-    checkSame(move_assigned);
 }
 
 TEST_CASE("transport options: wipeProxyPassword vynuluje cely buffer hesla") {
@@ -91,16 +89,4 @@ TEST_CASE("transport options: wipeProxyPassword vynuluje cely buffer hesla") {
     CHECK(options.proxy_password.capacity() == capacity);   // bez realokace: nuly zustaly v tomtez bufferu
     const char* data = options.proxy_password.data();
     for (size_t index = 0; index < capacity; ++index) CHECK(data[index] == '\0');
-}
-
-TEST_CASE("transport options: prirazeni vynuluje stare heslo cile (i za koncem noveho)") {
-    TransportOptions target = sample();
-    const size_t capacity = target.proxy_password.capacity();
-    TransportOptions shorter;
-    shorter.proxy_password = "ab";
-    target = shorter;
-    REQUIRE(target.proxy_password == "ab");
-    REQUIRE(target.proxy_password.capacity() == capacity);   // tentyz buffer (bez realokace)
-    const char* data = target.proxy_password.data();
-    for (size_t index = 3; index < capacity; ++index) CHECK(data[index] == '\0');   // zadny zbytek stareho hesla
 }
