@@ -48,7 +48,7 @@ a s transportem je spojuje komponenta [`ap_connection`](ap_connection.md).
 | `transport/websocket_link.h` | `openWebSocketLink`, `webSocketOpener` – adaptér WebSocket přes TLS |
 | `transport/memory_link.h` | `createMemoryLinkPair` – dva konce trubky v paměti |
 | `transport/http_client.h` | `httpGet` – jedno GET přes TLS s mezí času a velikosti těla |
-| `transport/transport_options.h` | `TransportOptions` – důvěra TLS, meze, keepalive, proxy; každá kopie i zánik vynuluje paměť `proxy_password` (`wipeProxyPassword()` totéž na požádání) |
+| `transport/transport_options.h` | `TransportOptions` – důvěra TLS, meze, keepalive, proxy; heslo `proxy_password` se nuluje: při zániku objektu, při přiřazení (staré heslo cíle) a u zdroje přesunu; kopírovací konstruktor heslo zkopíruje a každá kopie se vynuluje při svém zániku; `wipeProxyPassword()` vynuluje na požádání |
 | `transport/relay_address.h` | `RelayAddress::parse`, `hostHeader`, `display`, cesty `kControlPath`, `kCompatPath`, `legPath` |
 | `transport/link_runner.h` | `LinkRunner`, `LinkHandler`, `ReconnectPolicy`, `RelayRole`, `RelayEndpoint`, `RelayFailoverPolicy`, `RelayFailover`, `systemNowMs` |
 | `transport/websocket_codec.h` | čisté funkce bez I/O: žádost o přechod (odmítá řídicí znaky v `user_agent`), kontrola odpovědi, hlavička HTTP, kodér a parser rámců (limit `WebSocketParser::kMaxFragments = 256` fragmentů na zprávu) |

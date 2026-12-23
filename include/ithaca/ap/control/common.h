@@ -41,7 +41,7 @@ struct ControlTiming {
     uint64_t unregistered_limit_ms = 35ull * 60 * 1000;   // neregistrovane spojeni nejvys 35 minut (jen relay)
     uint64_t handshake_timeout_ms = 30000;                // od otevreni spojeni do overeni protejsku obalem relay
     // Jen relay: tolik nezodpovezenych `ping` a dalsi uz se neposle - spojeni skonci KeepaliveTimeout (klient,
-    // ktery posila jiny provoz, ale na ping neodpovida). Klient sam posila dalsi `ping` az po odpovedi na predchozi.
+    // ktery posila jiny provoz, ale na ping neodpovida); 0 = bez meze. Klient posila dalsi `ping` az po odpovedi na predchozi.
     uint32_t max_unanswered_pings = 4;
 };
 

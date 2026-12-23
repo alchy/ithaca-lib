@@ -8,7 +8,7 @@ flowchart LR
     subgraph n_sg_ap_secure_tests["ap_secure-tests"]
         n_tests_ap_secure_example_ap_secure_cpp["<b>example_ap_secure.cpp</b>"]:::c22
         n_tests_ap_secure_test_auth_frame_cpp["<b>test_auth_frame.cpp</b><br/>Scenario<br/>responderExpectation()<br/>encodeAuthFrame()"]:::c22
-        n_tests_ap_secure_test_device_channel_cpp["<b>test_device_channel.cpp</b><br/>BrokenSigner<br/>sign()<br/>FakeDeviceList<br/>Scenario<br/>account()<br/>caseList()<br/>initiatorConfig()<br/>responderConfig()<br/>… +9"]:::c22
+        n_tests_ap_secure_test_device_channel_cpp["<b>test_device_channel.cpp</b><br/>BrokenSigner<br/>sign()<br/>FakeDeviceList<br/>Scenario<br/>account()<br/>caseList()<br/>initiatorConfig()<br/>responderConfig()<br/>… +10"]:::c22
         n_tests_ap_secure_test_fingerprint_cpp["<b>test_fingerprint.cpp</b><br/>fingerprintFor()<br/>serviceKeyFingerprint()<br/>items()"]:::c22
         n_tests_ap_secure_test_frame_cpp["<b>test_frame.cpp</b><br/>cipherWithKey()<br/>FrameCipher()<br/>message()"]:::c22
         n_tests_ap_secure_test_noise_cpp["<b>test_noise.cpp</b><br/>Pair<br/>key()"]:::c22
@@ -199,7 +199,7 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/ap/secure/example_ap_secure.cpp` | Prekladany priklad ze stranky docs/api/ap_secure.md: obal relay v pameti - handshake, overeni zarizeni a ridici zprava. | ap_secure, crypto | – | – |
 | `tests/ap/secure/test_auth_frame.cpp` | Test overovaciho ramce a ramce stavu seznamu: zlate bajty, kontroly 1-5 v zavaznem poradi (auth_frame_checks) a odmitani vadnych tvaru. | ap_secure, ap_codec | – | `Scenario`, `responderExpectation()`, `encodeAuthFrame()` |
-| `tests/ap/secure/test_device_channel.cpp` | Test ap obalu (Noise NN): bajty na drate podle vektoru vcetne vymeny seznamu, posloupnost logu a zaporne pripady kontrol 1-6. | ap_secure, ap_identity | – | `BrokenSigner`, `sign()`, `FakeDeviceList`, `Scenario`, `account()`, `caseList()`, `initiatorConfig()`, `responderConfig()`, `hold()`, `create()`, `pump()`, `eventNames()`, `data()`, `forked()`, `broken()`, `to_initiator()`, `ContactOnlyPort` |
+| `tests/ap/secure/test_device_channel.cpp` | Test ap obalu (Noise NN): bajty na drate podle vektoru vcetne vymeny seznamu, posloupnost logu a zaporne pripady kontrol 1-6. | ap_secure, ap_identity | – | `BrokenSigner`, `sign()`, `FakeDeviceList`, `Scenario`, `account()`, `caseList()`, `initiatorConfig()`, `responderConfig()`, `hold()`, `create()`, `pump()`, `eventNames()`, `data()`, `big()`, `forked()`, `broken()`, `to_initiator()`, `ContactOnlyPort` |
 | `tests/ap/secure/test_fingerprint.cpp` | Test otisku, parovaciho kodu, podpisu handshaku a podpisu dohodoveho klice proti zlatym vektorum. | ap_secure, crypto | – | `fingerprintFor()`, `serviceKeyFingerprint()`, `items()` |
 | `tests/ap/secure/test_frame.cpp` | Test ramcu obalu: delkovy prefix, skladani z proudu po kouscich, meze delky otevreneho textu a sifroveho ramce. | ap_secure | – | `cipherWithKey()`, `FrameCipher()`, `message()` |
 | `tests/ap/secure/test_noise.cpp` | Test Noise NN / NK proti verejnym vektorum (cacophony) a proti vektorum ap: zpravy handshaku, hash, klice smeru, rekey. | ap_secure | – | `Pair`, `key()` |

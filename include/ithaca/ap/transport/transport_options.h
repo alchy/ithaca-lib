@@ -14,24 +14,16 @@
 
 namespace ithaca::ap::transport {
 
-// Kazda kopie i zanik vynuluje pamet `proxy_password` (secureZero celeho bufferu, i po presunu):
-// heslo nezustane v uvolnene pameti haldy (NEON-27). Jinak obycejna hodnota (kopie, presun, prirazeni).
+// Pamet `proxy_password` se nuluje (secureZero celeho bufferu): pri zaniku kazde kopie a pri prirazeni
+// (stare heslo cile), takze heslo nezustane v uvolnene pameti haldy (NEON-27). Deklarovane je jen
+// kopirovaci prirazeni a destruktor, zadny konstruktor: struktura zustava agregatem
+// (TransportOptions{.connect_timeout_ms = 5} funguje). Presun je proto kopie (zdroj si heslo nechava
+// a vynuluje ho svym destruktorem) a neni noexcept.
 struct TransportOptions {
-    TransportOptions() = default;
-    TransportOptions(const TransportOptions&) = default;
-    TransportOptions(TransportOptions&&) noexcept = default;
     TransportOptions& operator=(const TransportOptions& other) {
         if (this != &other) {
             wipeProxyPassword();
             copyFields(other);
-        }
-        return *this;
-    }
-    TransportOptions& operator=(TransportOptions&& other) {
-        if (this != &other) {
-            wipeProxyPassword();
-            moveFields(std::move(other));
-            other.wipeProxyPassword();
         }
         return *this;
     }
@@ -69,18 +61,12 @@ struct TransportOptions {
     }
 
 private:
-    // Prirazeni po polich (heslo cile uz je vynulovane); nove pole sem pridat i do moveFields.
+    // Prirazeni po polich (heslo cile uz je vynulovane); nove pole sem pridat taky.
     void copyFields(const TransportOptions& o) {
         trust = o.trust; connect_timeout_ms = o.connect_timeout_ms; open_timeout_ms = o.open_timeout_ms;
         max_message_size = o.max_message_size; max_http_body_size = o.max_http_body_size;
         ping_interval_ms = o.ping_interval_ms; close_timeout_ms = o.close_timeout_ms; user_agent = o.user_agent;
         proxy = o.proxy; proxy_password = o.proxy_password; on_proxy = o.on_proxy;
-    }
-    void moveFields(TransportOptions&& o) {
-        trust = std::move(o.trust); connect_timeout_ms = o.connect_timeout_ms; open_timeout_ms = o.open_timeout_ms;
-        max_message_size = o.max_message_size; max_http_body_size = o.max_http_body_size;
-        ping_interval_ms = o.ping_interval_ms; close_timeout_ms = o.close_timeout_ms; user_agent = std::move(o.user_agent);
-        proxy = std::move(o.proxy); proxy_password = std::move(o.proxy_password); on_proxy = std::move(o.on_proxy);
     }
 };
 

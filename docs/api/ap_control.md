@@ -115,7 +115,7 @@ znovu nemusí – stačí mu test, že příkaz `OpenSession` vyřizuje správn�
 | `notify(notification)` | oznámení zařízení (od jiného spojení nebo ze stránky); jen po `hello` a jen to, co stavu zařízení patří – jinak chyba |
 | `offerNotification(notification)` | totéž, ale vrací `Result<bool>`: `false` = spojení oznámení teď nepřijímá (před `hello`, po konci, jiný stav zařízení) a **nic se neposlalo ani nezapsalo**; chybou zůstává jen oznámení vadné samo o sobě. Pro rozesílání více spojením bez zachytávání chyb |
 | `close(reason)` | `bye` s důvodem `shutdown` · `replaced` · `revoked` a konec |
-| `tick`, `nextWakeMs`, `transportClosed` | časové meze (handshake 30 s – `timing.handshake_timeout_ms`, 60 s bez zprávy, neregistrované 35 min, `timing.max_unanswered_pings` = 4 nezodpovězené `ping` → konec `keepalive_timeout`, i když klient posílá jiný provoz); `transportClosed(ProtocolViolation)` zapíše `disconnect` s důvodem `protocol_error` |
+| `tick`, `nextWakeMs`, `transportClosed` | časové meze (handshake 30 s – `timing.handshake_timeout_ms`, 60 s bez zprávy, neregistrované 35 min, `timing.max_unanswered_pings` = 4 nezodpovězené `ping` → konec `keepalive_timeout`, i když klient posílá jiný provoz; 0 = bez meze); `transportClosed(ProtocolViolation)` zapíše `disconnect` s důvodem `protocol_error` |
 | `deviceState()`, `deviceId()`, `userId()`, `realm()`, `deviceInfo()`, … | co automat o spojení ví |
 
 ### `DeviceSession` (relace mezi zařízeními)

@@ -30,7 +30,8 @@ void FrameAssembler::append(ByteView bytes) {
 }
 
 Status FrameAssembler::appendChecked(ByteView bytes) {
-    if (bytes.size() > kPendingMax - pendingSize()) {
+    // pendingSize() muze kPendingMax prekrocit, kdyz volajici predtim pouzil append bez meze.
+    if (pendingSize() > kPendingMax || bytes.size() > kPendingMax - pendingSize()) {
         return makeError(ErrorCode::Format, "frame assembler would hold more than two frames");
     }
     append(bytes);

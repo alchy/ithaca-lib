@@ -294,8 +294,9 @@ void ControlServer::tick(uint64_t now_ms) {
     }
     if (now_ms >= last_ping_ms_ && now_ms - last_ping_ms_ >= config_.timing.ping_interval_ms) {
         // Klient, ktery posila jiny provoz, ale na pingy neodpovida: po timing.max_unanswered_pings konec
-        // (KeepaliveTimeout), jinak by open_pings_ rostla bez meze (NEON-15).
-        if (open_pings_.size() >= config_.timing.max_unanswered_pings) return finishConnection(CloseReason::KeepaliveTimeout, std::nullopt);
+        // (KeepaliveTimeout), jinak by open_pings_ rostla bez meze (NEON-15). 0 = bez meze (drivejsi chovani).
+        const uint32_t max_open = config_.timing.max_unanswered_pings;
+        if (max_open > 0 && open_pings_.size() >= max_open) return finishConnection(CloseReason::KeepaliveTimeout, std::nullopt);
         last_ping_ms_ = now_ms;
         Request ping;
         ping.request_id = next_request_id_++;

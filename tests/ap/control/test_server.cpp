@@ -730,6 +730,20 @@ TEST_CASE("ap_control server: timers") {
         CHECK(device.server->isClosed());
         CHECK(device.server->closeReason() == CloseReason::KeepaliveTimeout);
     }
+    SUBCASE("max_unanswered_pings = 0 means no limit") {
+        ControlTiming timing;
+        timing.max_unanswered_pings = 0;
+        RawDevice device("pc", timing);
+        device.helloRegistered("signed_list_1");
+        for (int step = 1; step <= 8; ++step) {
+            device.now += 25000;
+            device.server->tick(device.now);
+            (void)device.send(Ping{});
+            (void)device.received();
+            (void)device.server->takeCommands();
+            CHECK_FALSE(device.server->isClosed());
+        }
+    }
     SUBCASE("an unregistered connection ends after 35 minutes") {
         ControlTiming timing;
         timing.keepalive_timeout_ms = 3 * 3600 * 1000;

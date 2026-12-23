@@ -323,6 +323,7 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
         const Error error = openError(dir.str());
         CHECK(error.code == ErrorCode::Format);
         CHECK(error.message.find("ap.device_keys") != std::string::npos);
+        CHECK(error.message.find("not private") != std::string::npos);   // prava, ne poskozeny obsah
         std::filesystem::permissions(keys_path, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
     }
     SUBCASE("soubor klicu jako symbolicky odkaz je chyba") {
@@ -455,6 +456,7 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
         const Error error = openError(dir.str());
         CHECK(error.code == ErrorCode::Format);
         CHECK(error.message.find("ap.user_key.wrapped") != std::string::npos);
+        CHECK(error.message.find("not private") != std::string::npos);
     }
 #endif
     SUBCASE("smazani uctu necha identitu a pripnuty klic") {

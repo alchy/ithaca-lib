@@ -102,7 +102,12 @@ Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> readKeys(const std::string& 
     // SecretBytes buffer vynuluje pri kazdem navratu, i po chybe cteni s castecne prepsanym obsahem.
     crypto::SecretBytes buffer(4096);
     Result<size_t> read = io::readPrivateFileInto(path, buffer.mutableView());
-    if (!read.ok()) return fail(ErrorCode::Format, "profile is damaged: cannot read " + path + " (" + read.error().message + ")");
+    // Text "not private" odlisi prava / odkaz od poskozeneho obsahu: profil se pak nema mazat, jen opravit
+    // prava (napr. po obnove ze zalohy s 0644; Opus r1).
+    if (!read.ok()) {
+        return fail(ErrorCode::Format, "profile key file is not private or not readable (fix owner and permissions, "
+                                       "do not delete the profile): " + path + " (" + read.error().message + ")");
+    }
     const std::span<uint8_t> bytes = buffer.mutableView().first(read.value());
     const auto damaged = [&](const char* what) {
         return fail(ErrorCode::Format, "profile is damaged: " + path + " " + what);
@@ -445,7 +450,11 @@ Status Profile::loadAccount() {
     if (fileExists(key_path)) {
         // Obaleny klic neni tajemstvi, ale zapisuje ho writePrivateFile: cteni stejne fail-closed (odkaz, prava).
         Result<std::vector<uint8_t>> wrapped = io::readPrivateFile(key_path, 4096);
-        if (!wrapped.ok() || wrapped.value().size() != kWrappedUserKeySize) {
+        if (!wrapped.ok()) {
+            return fail(ErrorCode::Format, "profile key file is not private or not readable (fix owner and permissions, "
+                                           "do not delete the profile): " + key_path + " (" + wrapped.error().message + ")");
+        }
+        if (wrapped.value().size() != kWrappedUserKeySize) {
             return fail(ErrorCode::Format, "profile is damaged: " + key_path + " is not a wrapped user key (113 bytes)");
         }
         account_->wrapped_user_key = wrapped.take();

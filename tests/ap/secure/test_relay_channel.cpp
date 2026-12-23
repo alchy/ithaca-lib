@@ -197,6 +197,11 @@ TEST_CASE("uplny handshake v pameti s nahodnymi klici a proud po bajtech") {
     REQUIRE(big_input.size() > 10 * FrameAssembler::kPendingMax);
     REQUIRE(server->receive(big_input, 20).ok());
     CHECK(server->takeMessages().size() == 40);
+    for (int index = 0; index < 40; ++index) REQUIRE(server->sendMessage(large).ok());   // i smer ke klientovi
+    const std::vector<uint8_t> big_reply = server->takeOutput();
+    REQUIRE(big_reply.size() > 10 * FrameAssembler::kPendingMax);
+    REQUIRE(client->receive(big_reply, 20).ok());
+    CHECK(client->takeMessages().size() == 40);
     CHECK(client->sendMessage({}).code == ErrorCode::InvalidArgument);
     CHECK(client->sendMessage(std::vector<uint8_t>(kFramePlaintextMax + 1, 0)).code == ErrorCode::InvalidArgument);
     CHECK(client->state() == ChannelState::Open);   // odmitnuta zprava obal nezavre

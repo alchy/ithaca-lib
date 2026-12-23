@@ -63,6 +63,20 @@ bajty, texty a klíče celé hodnoty (rekurzivně) a hodnotu vyprázdní na čí
 guard(value);` zavolá `wipe()` při zániku – i na chybových cestách. Nuluje se jen paměť, kterou
 hodnota drží teď: kopie vzniklé realokací vektorů při skládání (`append`, `set`) ani kopie hodnoty
 jinde se nenulují (strom s tajemstvím skládat bez kopií, výsledek `encodeCbor` nulovat zvlášť).
+`Result<T>::value()` vrací referenci na uloženou hodnotu, takže strážce nad `decoded.value()` nuluje
+přímo dekódovaný strom. Tajemství ven předat jako `crypto::SecretBytes` (kopie, která se sama nuluje),
+ne jako `std::vector`:
+
+```cpp
+Result<crypto::SecretBytes> readSeed(codec::ByteView plaintext) {
+    Result<codec::CborValue> decoded = codec::decodeCbor(plaintext);
+    if (!decoded.ok()) return decoded.error();
+    codec::CborWipeGuard wipe_tree(decoded.value());   // nuluje strom pri kazdem navratu
+    const codec::CborValue* seed = decoded.value().find("seed");
+    if (seed == nullptr || !seed->isBytes()) return makeError(ErrorCode::Format, "seed missing");
+    return crypto::SecretBytes(crypto::ByteView(seed->asBytes()));
+}
+```
 
 Pořadí vkládání do mapy nehraje roli: `encodeCbor` klíče seřadí. `decodeCbor` vrací mapu v pořadí
 na drátě (které je po kontrole totožné s kanonickým).

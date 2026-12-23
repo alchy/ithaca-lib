@@ -27,6 +27,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace ithaca::ap::connection {
@@ -402,20 +404,25 @@ DnsPinLookup parseDohPinResponse(std::string_view json_body, std::string_view fq
 
     // Jmena, pro ktera se TXT prijme: fqdn a cile retezu CNAME (typ 5) od fqdn (NEON-11). TXT jineho
     // vlastnika v Answer se ignoruje. Porovnani bez velikosti pismen a koncove tecky.
-    std::vector<std::string> owners{normalizeHostLower(fqdn)};
-    for (bool grown = true; grown;) {
-        grown = false;
-        for (const Json& rr : *answer_it) {
-            if (rr.at("type").get<int>() != 5) continue;   // 5 = DNS CNAME
-            const auto data_it = rr.find("data");
-            if (data_it == rr.end() || !data_it->is_string()) continue;
-            const std::string name = normalizeHostLower(rr.at("name").get_ref<const std::string&>());
-            const std::string target = normalizeHostLower(data_it->get_ref<const std::string&>());
-            if (std::find(owners.begin(), owners.end(), name) != owners.end() &&
-                std::find(owners.begin(), owners.end(), target) == owners.end()) {
-                owners.push_back(target);
-                grown = true;
-            }
+    // Linearne (Opus r1 M2): mapa jmeno -> cile CNAME, pak pruchod do sirky od fqdn; poradi zaznamu
+    // ani delka retezu nezpusobi kvadraticky / kubicky cas.
+    std::unordered_map<std::string, std::vector<std::string>> cname_targets;
+    for (const Json& rr : *answer_it) {
+        if (rr.at("type").get<int>() != 5) continue;   // 5 = DNS CNAME
+        const auto data_it = rr.find("data");
+        if (data_it == rr.end() || !data_it->is_string()) continue;
+        cname_targets[normalizeHostLower(rr.at("name").get_ref<const std::string&>())].push_back(
+            normalizeHostLower(data_it->get_ref<const std::string&>()));
+    }
+    std::unordered_set<std::string> owners{normalizeHostLower(fqdn)};
+    std::vector<std::string> pending(owners.begin(), owners.end());
+    while (!pending.empty()) {
+        const std::string name = std::move(pending.back());
+        pending.pop_back();
+        const auto found = cname_targets.find(name);
+        if (found == cname_targets.end()) continue;
+        for (const std::string& target : found->second) {
+            if (owners.insert(target).second) pending.push_back(target);
         }
     }
 
@@ -423,7 +430,7 @@ DnsPinLookup parseDohPinResponse(std::string_view json_body, std::string_view fq
     for (const Json& rr : *answer_it) {
         if (rr.at("type").get<int>() != 16) continue;   // 16 = DNS TXT
         const std::string owner = normalizeHostLower(rr.at("name").get_ref<const std::string&>());
-        if (std::find(owners.begin(), owners.end(), owner) == owners.end()) continue;   // cizi jmeno
+        if (owners.count(owner) == 0) continue;   // cizi jmeno
 
         const auto data_it = rr.find("data");
         if (data_it == rr.end() || !data_it->is_string()) {

@@ -82,6 +82,9 @@ TEST_CASE("FrameAssembler::appendChecked: nejvys dva ramce cekajicich bajtu (NEO
     assembler.clear();
     CHECK(assembler.appendChecked(std::vector<uint8_t>(FrameAssembler::kPendingMax + 1, 0)).code == ErrorCode::Format);
     CHECK(assembler.pendingSize() == 0);
+    // Po append bez meze nad kPendingMax: kontrola nepodtece, odmitne i jediny bajt.
+    assembler.append(std::vector<uint8_t>(FrameAssembler::kPendingMax + 10, 0xFF));
+    CHECK(assembler.appendChecked(one).code == ErrorCode::Format);
 }
 
 TEST_CASE("FrameCipher: meze otevreneho textu 1 .. 65 519 B") {

@@ -14,6 +14,7 @@
 
 #include <fstream>
 #include <iterator>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -342,6 +343,18 @@ TEST_CASE("dns_pin: uriznuta odpoved (TC) je Unavailable a TXT se bere jen od vl
                                      R"({"name":"other.example.org.","type":5,"data":"b.example.net."},)" +
                                      txt("b.example.net.", key1_hex) + "]}";
     CHECK(parse(broken_chain).status == DnsPinStatus::NotFound);
+
+    // Dlouhy retez v opacnem poradi (posledni clanek prvni): projde a v linearnim case (Opus r1 M2:
+    // drivejsi uzaver "dokud neco pribylo" byl kubicky - 1200 zaznamu ~25 s v Debug).
+    std::string reversed = R"({"Status":0,"Answer":[)" + txt("n1500.example.net.", key1_hex);
+    for (int index = 1500; index >= 1; --index) {
+        const std::string from = index == 1 ? fqdn : "n" + std::to_string(index - 1) + ".example.net";
+        reversed += R"(,{"name":")" + from + R"(","type":5,"data":"n)" + std::to_string(index) + R"(.example.net."})";
+    }
+    reversed += "]}";
+    const auto started = std::chrono::steady_clock::now();
+    CHECK(parse(reversed).status == DnsPinStatus::Found);
+    CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(2));
 
     // Zaznam bez jmena = poskozena odpoved.
     const std::string nameless = R"({"Status":0,"Answer":[{"type":16,"data":"v=ap1; key=)" + key1_hex + R"("}]})";
