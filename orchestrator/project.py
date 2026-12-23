@@ -132,15 +132,16 @@ PAGE_KEY = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 
 
 def _pages(raw, base):
-    """Vlastni globalni stranky: [{key, label, path, journal_task_prefix?}] - markdown ze souboru repa
-    a volitelne zaznamy deniku, jejichz 'task' zacina prefixem (napr. "haiku-")."""
+    """Vlastni globalni stranky: [{key, label, path, journal_task_prefix?, findings?}] - markdown ze souboru repa,
+    volitelne zaznamy deniku, jejichz 'task' zacina prefixem (napr. "haiku-"), a s findings: true i nalezy
+    (zdroj findings: source == key, nebo kod zacina prefixem velkymi pismeny, napr. "AUDIT-")."""
     if not isinstance(raw, list):
-        raise ProjectError("'pages' musi byt seznam {key, label, path, journal_task_prefix}")
+        raise ProjectError("'pages' musi byt seznam {key, label, path, journal_task_prefix, findings}")
     result, seen = [], set()
     for index, item in enumerate(raw):
         where = f"'pages[{index}]'"
-        if not isinstance(item, dict) or set(item) - {"key", "label", "path", "journal_task_prefix"}:
-            raise ProjectError(f"{where} musi byt objekt s klici key, label, path (journal_task_prefix)")
+        if not isinstance(item, dict) or set(item) - {"key", "label", "path", "journal_task_prefix", "findings"}:
+            raise ProjectError(f"{where} musi byt objekt s klici key, label, path (journal_task_prefix, findings)")
         key = item.get("key")
         if not isinstance(key, str) or not PAGE_KEY.match(key) or key in seen:
             raise ProjectError(f"{where}.key musi byt jedinecne jmeno [a-z0-9-]")
@@ -150,11 +151,15 @@ def _pages(raw, base):
         prefix = item.get("journal_task_prefix", "")
         if not isinstance(prefix, str):
             raise ProjectError(f"{where}.journal_task_prefix musi byt text")
+        findings = item.get("findings", False)
+        if not isinstance(findings, bool):
+            raise ProjectError(f"{where}.findings musi byt true/false")
         seen.add(key)
         path = _single_path(item, "path", base)
         if path is None:
             raise ProjectError(f"{where}.path chybi")
-        result.append({"key": key, "label": label.strip(), "path": path, "journal_task_prefix": prefix})
+        result.append({"key": key, "label": label.strip(), "path": path, "journal_task_prefix": prefix,
+                       "findings": findings})
     return result
 
 

@@ -228,7 +228,9 @@ class ProjectTest(ServerCase):
             "screens": "screens.md",
             "rules": "pravidla.md",
             "lessons": "poznatky.md",
-            "pages": [{"key": "haiku", "label": "Haiku review", "path": "manifest.md", "journal_task_prefix": "haiku-"}],
+            "pages": [{"key": "haiku", "label": "Haiku review", "path": "manifest.md", "journal_task_prefix": "haiku-"},
+                      {"key": "audit", "label": "Audit", "path": "manifest.md", "journal_task_prefix": "audit-",
+                       "findings": True}],
             "gui": {"documents": [{"title": "Základ", "path": "design/zaklad.md"}],
                     "applications": [{"id": "apchat", "title": "APChat", "section": "relay", "mockup": "v2/app.html",
                                       "documents": [{"title": "GUI APChat", "path": "design/apchat.md"}]}]},
@@ -679,15 +681,32 @@ class ProjectTest(ServerCase):
 
     def test_pages(self):
         _status, meta = self.call("GET", "/api/meta")
-        self.assertEqual(meta["project"]["pages"], [{"key": "haiku", "label": "Haiku review"}])
+        self.assertEqual(meta["project"]["pages"], [{"key": "haiku", "label": "Haiku review"},
+                                                    {"key": "audit", "label": "Audit"}])
         self.call("POST", "/api/journal", {"agent": "a", "section": "core", "task": "haiku-doc:x", "text": "verdikt"})
         self.call("POST", "/api/journal", {"agent": "a", "section": "core", "task": "jine", "text": "nic"})
         _status, data = self.call("GET", "/api/pages/haiku")
         self.assertIn("H1 až H6", data["markdown"])
         self.assertEqual([r["task"] for r in data["journal"]], ["haiku-doc:x"])
+        self.assertFalse(data["findings_view"])
+        self.assertEqual(data["findings"], [])   # bez findings: true se nalezy nectou
         self.assertEqual(self.raw("/api/pages/neni")[0], 404)
         with self.assertRaises(project.ProjectError):
             project._pages([{"key": "Spatne", "label": "x", "path": "a.md"}], self.root)
+        with self.assertRaises(project.ProjectError):
+            project._pages([{"key": "a", "label": "x", "path": "a.md", "findings": "ano"}], self.root)
+
+    def test_page_with_findings(self):
+        # Stranka s findings: true vrati nalezy se source == klic nebo s kodem s prefixem (velkymi pismeny).
+        for body in ({"code": "X-1", "title": "zdroj", "source": "audit"},
+                     {"code": "audit-2", "title": "kod malymi", "source": "jiny"},
+                     {"code": "AUDIT-3", "title": "kod", "source": ""},
+                     {"code": "HAIKU-4", "title": "cizi", "source": "haiku"}):
+            self.assertEqual(self.call("POST", "/api/findings", dict(body, section="core"))[0], 201)
+        _status, data = self.call("GET", "/api/pages/audit")
+        self.assertTrue(data["findings_view"])
+        self.assertEqual([r["title"] for r in data["findings"]], ["zdroj", "kod malymi", "kod"])
+        self.assertIn("H1 až H6", data["markdown"])
         with self.assertRaises(project.ProjectError):
             project._pages([{"key": "a", "label": "x"}], self.root)
 

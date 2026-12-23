@@ -838,7 +838,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         self.send_json(200, {"documents": [read(d) for d in gui["documents"]], "applications": applications, "warnings": warnings})
 
     def route_pages(self, rest, conn):
-        """Vlastni stranka projektu (project.json 'pages'): markdown ze souboru + zaznamy deniku podle prefixu ulohy."""
+        """Vlastni stranka projektu (project.json 'pages'): markdown ze souboru + zaznamy deniku podle prefixu ulohy
+        a u stranky s findings: true nalezy (source == klic stranky, nebo kod zacina prefixem velkymi pismeny)."""
         pages = {p["key"]: p for p in self.project["pages"]}
         if not rest:
             self.send_json(200, [{"key": p["key"], "label": p["label"]} for p in pages.values()])
@@ -857,8 +858,22 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         if page["journal_task_prefix"]:
             rows = db.list_rows(conn, "journal", {}, limit=1000)
             journal = [r for r in rows if str(r.get("task") or "").startswith(page["journal_task_prefix"])]
+        findings = []
+        if page["findings"]:
+            prefix_upper = page["journal_task_prefix"].upper()
+            since = 0
+            while True:   # po strankach po 1000 (list_rows vic nevrati), at se zadny nalez neztrati
+                rows = db.list_rows(conn, "findings", {}, since_id=since, limit=1000, order="asc")
+                for row in rows:
+                    code_val = str(row.get("code") or "").upper()
+                    if str(row.get("source") or "") == page["key"] or (prefix_upper and code_val.startswith(prefix_upper)):
+                        findings.append(row)
+                if len(rows) < 1000:
+                    break
+                since = rows[-1]["id"]
         self.send_json(200, {"key": page["key"], "label": page["label"], "path": str(page["path"]), "markdown": markdown,
-                             "journal_task_prefix": page["journal_task_prefix"], "journal": journal, "warnings": warnings})
+                             "journal_task_prefix": page["journal_task_prefix"], "journal": journal,
+                             "findings_view": page["findings"], "findings": findings, "warnings": warnings})
 
     def route_rules(self):
         """Pravidla a poznatky projektu ze souboru v repozitari (project.json 'rules'); jen ke cteni."""

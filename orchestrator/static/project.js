@@ -1469,17 +1469,221 @@ async function renderRules() {
   }
 }
 
-// --- Vlastni stranka (project.json pages): dokument + zaznamy deniku podle prefixu ulohy ---
+// --- Vlastni stranka (project.json pages): nalezy + dokument + zaznamy deniku podle prefixu ulohy ---
+
+const PAGE_FINDING_PRIORITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4, unrated: 5 };
+const PAGE_FINDING_STATUS_ACTIONS = [
+  ["in_progress", "V práci"],
+  ["partial", "Částečně"],
+  ["fixed", "Opraveno"],
+  ["verified", "Ověřeno"],
+  ["refuted", "Vyvráceno"],
+  ["wontfix", "Neopravovat"],
+  ["open", "Znovu otevřít"],
+];
+const pageFilter = { status: "all", priority: "all" };
+
+function renderPageFindingCard(row, onUpdated) {
+  const card = el("article", "card" + ((row.priority === "critical" || row.priority === "high") && row.status === "open" ? " blocking" : ""));
+  const head = el("div", "head");
+  if (row.code) head.append(el("span", "tag code", row.code));
+  if (row.priority) head.append(el("span", "tag p-" + row.priority, row.priority));
+  if (row.status) head.append(el("span", "tag s-" + row.status, row.status));
+  if (row.section) head.append(el("span", "tag section", row.section));
+  if (row.module_id) head.append(el("span", "tag", row.module_id));
+  if (row.title) head.append(el("span", "title", row.title));
+  const who = row.author ? row.author + " · " : "";
+  head.append(el("span", "meta", "#" + row.id + " · " + who + (row.updated_at || row.created_at || "")));
+  card.append(head);
+  if (row.location) card.append(el("code", "location", row.location));
+  if (row.text) card.append(el("div", "text", row.text));
+  if (row.evidence) card.append(el("div", "answer", "Vyjádření orchestrátora / důkaz:\n" + row.evidence));
+  if (row.remaining) card.append(el("div", "answer", "Způsob opravy / zbývá:\n" + row.remaining));
+
+  const replyBox = document.createElement("details");
+  replyBox.className = "labeled";
+  replyBox.open = !row.evidence && row.status === "open";
+  const summary = el("summary", "", "Vyjádření orchestrátora, způsob opravy a změna stavu");
+  replyBox.append(summary);
+
+  const formWrap = el("div", "actions");
+  formWrap.style.flexDirection = "column";
+  formWrap.style.alignItems = "stretch";
+
+  const evLabel = el("label", "", "Vyjádření orchestrátora / důkaz:");
+  evLabel.style.fontSize = "12px";
+  const evInput = document.createElement("textarea");
+  evInput.rows = 2;
+  evInput.style.width = "100%";
+  evInput.placeholder = "Stanovisko koordinátora, analýza, commit opravy nebo důvod zamítnutí…";
+  evInput.value = row.evidence || "";
+  evLabel.append(evInput);
+
+  const remLabel = el("label", "", "Způsob opravy / zbývá:");
+  remLabel.style.fontSize = "12px";
+  const remInput = document.createElement("textarea");
+  remInput.rows = 2;
+  remInput.style.width = "100%";
+  remInput.placeholder = "Navržený nebo schválený postup opravy, vlastník, co zbývá…";
+  remInput.value = row.remaining || "";
+  remLabel.append(remInput);
+
+  const btnRow = el("div", "actions");
+  const patchFinding = async (newStatus) => {
+    const body = { evidence: evInput.value.trim(), remaining: remInput.value.trim() };
+    if (newStatus) body.status = newStatus;
+    try {
+      await api("PATCH", "findings/" + row.id, body);
+      onUpdated();
+    } catch (error) {
+      btnRow.append(el("span", "tag s-error", error.message));
+    }
+  };
+  const saveBtn = el("button", "primary", "Uložit vyjádření");
+  saveBtn.type = "button";
+  saveBtn.onclick = () => patchFinding(null);
+  btnRow.append(saveBtn);
+
+  for (const [status, label] of PAGE_FINDING_STATUS_ACTIONS) {
+    if (status === row.status) continue;
+    const btn = el("button", "", label);
+    btn.type = "button";
+    btn.onclick = () => patchFinding(status);
+    btnRow.append(btn);
+  }
+
+  formWrap.append(evLabel, remLabel, btnRow);
+  replyBox.append(formWrap);
+  card.append(replyBox);
+  return card;
+}
+
+function renderPageFindingsSection(data, container) {
+  const all = (data.findings || []).slice().sort((a, b) => {
+    const pa = PAGE_FINDING_PRIORITY_ORDER[a.priority] ?? 9;
+    const pb = PAGE_FINDING_PRIORITY_ORDER[b.priority] ?? 9;
+    if (pa !== pb) return pa - pb;
+    return String(a.code || "").localeCompare(String(b.code || ""), undefined, { numeric: true });
+  });
+
+  const openCount = all.filter((f) => ["open", "in_progress", "partial", "regressed"].includes(f.status)).length;
+  const highCount = all.filter((f) => ["critical", "high"].includes(f.priority) && ["open", "in_progress", "partial", "regressed"].includes(f.status)).length;
+  const fixedCount = all.filter((f) => ["fixed", "verified"].includes(f.status)).length;
+  const headerRow = el("div", "actions");
+  headerRow.append(el("h2", "", "Jednotlivé nálezy (" + all.length + ")"));
+  headerRow.append(el("span", "tag s-open", "otevřené: " + openCount));
+  if (highCount) headerRow.append(el("span", "tag p-high", "critical/high: " + highCount));
+  headerRow.append(el("span", "tag s-fixed", "opraveno/ověřeno: " + fixedCount));
+
+  const addToggle = el("button", "primary", "+ Přidat nález");
+  addToggle.type = "button";
+  addToggle.style.marginLeft = "auto";
+  headerRow.append(addToggle);
+  container.append(headerRow);
+
+  const addForm = el("form", "card");
+  addForm.hidden = true;
+  const nextNum = String(all.length + 1).padStart(2, "0");
+  const defaultPrefix = (data.journal_task_prefix || (data.key + "-")).toUpperCase();
+  const fCode = document.createElement("input"); fCode.placeholder = "Kód (např. " + defaultPrefix + nextNum + ")"; fCode.value = defaultPrefix + nextNum;
+  const fSection = document.createElement("select"); fillSelect(fSection, state.meta.sections, state.meta.project.default_section, null);
+  const fModule = document.createElement("input"); fModule.placeholder = "Modul (id modulu z mapy)";
+  const fPriority = document.createElement("select"); fillSelect(fPriority, state.meta.resources.findings.enums.priority, "high", null);
+  const fTitle = document.createElement("input"); fTitle.placeholder = "Název nálezu"; fTitle.style.flex = "2";
+  const fLoc = document.createElement("input"); fLoc.placeholder = "Místo v kódu (soubor:řádek)"; fLoc.style.width = "100%";
+  const fText = document.createElement("textarea"); fText.rows = 3; fText.placeholder = "Popis problému, dopad, spouštěcí stav…"; fText.style.width = "100%";
+  const fRem = document.createElement("textarea"); fRem.rows = 2; fRem.placeholder = "Navrhovaný způsob opravy…"; fRem.style.width = "100%";
+  const r1 = el("div", "actions"); r1.append(fCode, fSection, fModule, fPriority, fTitle);
+  const r2 = el("div", "actions"); r2.append(fLoc);
+  const r3 = el("div", "actions"); r3.append(fText);
+  const r4 = el("div", "actions"); r4.append(fRem);
+  const r5 = el("div", "actions");
+  const submitBtn = el("button", "primary", "Uložit nález"); submitBtn.type = "submit";
+  const cancelBtn = el("button", "", "Zrušit"); cancelBtn.type = "button"; cancelBtn.onclick = () => { addForm.hidden = true; };
+  r5.append(submitBtn, cancelBtn);
+  addForm.append(r1, r2, r3, r4, r5);
+  addForm.onsubmit = async (event) => {
+    event.preventDefault();
+    try {
+      await api("POST", "findings", {
+        code: fCode.value.trim(),
+        section: fSection.value,
+        module_id: fModule.value.trim(),
+        priority: fPriority.value,
+        status: "open",
+        title: fTitle.value.trim(),
+        location: fLoc.value.trim(),
+        text: fText.value.trim(),
+        remaining: fRem.value.trim(),
+        source: data.key,
+        author: data.key,
+      });
+      addForm.hidden = true;
+      renderPage();
+    } catch (error) {
+      r5.append(el("span", "tag s-error", error.message));
+    }
+  };
+  addToggle.onclick = () => { addForm.hidden = !addForm.hidden; };
+  container.append(addForm);
+
+  const filterBar = el("div", "actions");
+  const statusChoices = [["all", "Všechny stavy"], ["active", "Aktivní (open/in_progress)"], ["fixed", "Opraveno / Ověřeno"], ["closed", "Vyvráceno / Wontfix"]];
+  for (const [val, lbl] of statusChoices) {
+    const b = el("button", pageFilter.status === val ? "primary" : "", lbl);
+    b.type = "button";
+    b.onclick = () => { pageFilter.status = val; renderPage(); };
+    filterBar.append(b);
+  }
+  const prioChoices = [["all", "Všechny priority"], ["high", "Critical + High"], ["medium", "Medium"], ["low", "Low + Info"]];
+  for (const [val, lbl] of prioChoices) {
+    const b = el("button", pageFilter.priority === val ? "primary" : "", lbl);
+    b.type = "button";
+    b.onclick = () => { pageFilter.priority = val; renderPage(); };
+    filterBar.append(b);
+  }
+  container.append(filterBar);
+
+  const visible = all.filter((row) => {
+    if (pageFilter.status === "active" && !["open", "in_progress", "partial", "regressed"].includes(row.status)) return false;
+    if (pageFilter.status === "fixed" && !["fixed", "verified"].includes(row.status)) return false;
+    if (pageFilter.status === "closed" && !["refuted", "wontfix"].includes(row.status)) return false;
+    if (pageFilter.priority === "high" && !["critical", "high"].includes(row.priority)) return false;
+    if (pageFilter.priority === "medium" && row.priority !== "medium") return false;
+    if (pageFilter.priority === "low" && !["low", "info", "unrated"].includes(row.priority)) return false;
+    return true;
+  });
+
+  if (!visible.length) {
+    container.append(el("div", "hint", all.length ? "Žádný nález neodpovídá zvolenému filtru." : "Zatím žádné nálezy."));
+    return;
+  }
+  for (const row of visible) container.append(renderPageFindingCard(row, () => renderPage()));
+}
 
 async function renderPage() {
   const content = $("content");
   content.replaceChildren();
   const data = await api("GET", "pages/" + encodeURIComponent(TABS[state.tab].page));
   for (const warning of data.warnings) content.append(el("div", "source", "⚠ " + warning));
-  content.append(el("div", "hint", "Zdroj: " + data.path + " · mění ho jen koordinátor."));
-  const article = el("article", "doc-article");
-  renderMarkdown(data.markdown, article, null);
-  content.append(article);
+  if (data.findings_view) {   // project.json pages[].findings: true
+    content.append(el("div", "hint", "Nálezy se ukládají jednotlivě v DB orchestrátoru (/api/findings, zdroj „" + data.key + "“). Koordinátor i uživatel mohou ke každému zapsat vyjádření, způsob opravy a stav."));
+    renderPageFindingsSection(data, content);
+    if (data.markdown) {
+      const details = document.createElement("details");
+      details.className = "labeled";
+      details.append(el("summary", "", "Přehledový protokol (" + data.path + ")"));
+      const article = el("article", "doc-article");
+      renderMarkdown(data.markdown, article, null);
+      details.append(article);
+      content.append(details);
+    }
+  } else {
+    content.append(el("div", "hint", "Zdroj: " + data.path + " · mění ho jen koordinátor."));
+    const article = el("article", "doc-article");
+    renderMarkdown(data.markdown, article, null);
+    content.append(article);
+  }
   if (!data.journal_task_prefix) return;
   content.append(el("h2", "", "Záznamy deníku (úloha „" + data.journal_task_prefix + "…“): " + data.journal.length));
   if (!data.journal.length) { content.append(el("div", "hint", "Zatím žádné záznamy.")); return; }
