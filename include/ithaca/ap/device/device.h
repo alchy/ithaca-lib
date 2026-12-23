@@ -544,10 +544,10 @@ public:
     // Zarizeni z drzeneho seznamu se stavem od relay; prazdne, kdyz profil ucet nema.
     std::vector<DeviceRecord> devices() const;
     // Nove jmeno zarizeni v seznamu / odvolani zarizeni (jen pocitac s uzivatelskym klicem; viz
-    // ControlClient::renameDevice / revokeDevice). -> DevicesChanged. Chyby navic: NotFound.
-    // revoke: skonci-li spojeni (disconnect) behem prikazu, revoke seznam do profilu nezapise (uz ho
-    // ulozilo vlakno sluzby z DeviceListChanged pred navratem disconnect); relace odvolaneho zarizeni
-    // se zavrou i tak.
+    // ControlClient::renameDevice / revokeDevice). Plati az po potvrzeni relay -> DevicesChanged (seznam
+    // ulozi vlakno sluzby); odmitnuti nebo bez verdiktu -> OperationFailed{"hello"} (docs/api/ap_device.md).
+    // Chyby navic: NotFound; InvalidArgument i kdyz predchozi zmena seznamu ceka na verdikt relay.
+    // revoke zavre relace odvolavaneho zarizeni hned (i kdyz relay zmenu pak odmitne).
     Status rename(const control::DeviceId& device_id, std::string_view name);
     Status revoke(const control::DeviceId& device_id);
     // Smaze ucet z profilu (identita zarizeni zustava). Jen kdyz spojeni nebezi. Chyba: InvalidArgument, Io.
