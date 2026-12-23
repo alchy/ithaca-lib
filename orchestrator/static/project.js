@@ -1481,7 +1481,9 @@ const PAGE_FINDING_STATUS_ACTIONS = [
   ["wontfix", "Neopravovat"],
   ["open", "Znovu otevřít"],
 ];
-const pageFilter = { status: "all", priority: "all" };
+// Filtr karty nalezu podle klice stranky (kazda karta s findings: true ma vlastni).
+const pageFilters = {};
+function pageFilterFor(key) { return (pageFilters[key] ||= { status: "all", priority: "all" }); }
 
 function renderPageFindingCard(row, onUpdated) {
   const card = el("article", "card" + ((row.priority === "critical" || row.priority === "high") && row.status === "open" ? " blocking" : ""));
@@ -1516,7 +1518,8 @@ function renderPageFindingCard(row, onUpdated) {
   evInput.rows = 2;
   evInput.style.width = "100%";
   evInput.placeholder = "Stanovisko koordinátora, analýza, commit opravy nebo důvod zamítnutí…";
-  evInput.value = row.evidence || "";
+  // defaultValue: predvyplneny text neni rozepsany koncept (RefreshLogic.dirtyFields)
+  evInput.defaultValue = evInput.value = row.evidence || "";
   evLabel.append(evInput);
 
   const remLabel = el("label", "", "Způsob opravy / zbývá:");
@@ -1525,13 +1528,17 @@ function renderPageFindingCard(row, onUpdated) {
   remInput.rows = 2;
   remInput.style.width = "100%";
   remInput.placeholder = "Navržený nebo schválený postup opravy, vlastník, co zbývá…";
-  remInput.value = row.remaining || "";
+  remInput.defaultValue = remInput.value = row.remaining || "";
   remLabel.append(remInput);
 
   const btnRow = el("div", "actions");
   const patchFinding = async (newStatus) => {
-    const body = { evidence: evInput.value.trim(), remaining: remInput.value.trim() };
+    // Jen zmenena pole: soubezny zapis jineho pole agentem se neprepise.
+    const body = {};
+    if (evInput.value.trim() !== (row.evidence || "")) body.evidence = evInput.value.trim();
+    if (remInput.value.trim() !== (row.remaining || "")) body.remaining = remInput.value.trim();
     if (newStatus) body.status = newStatus;
+    if (!Object.keys(body).length) { onUpdated(); return; }
     try {
       await api("PATCH", "findings/" + row.id, body);
       onUpdated();
@@ -1583,9 +1590,15 @@ function renderPageFindingsSection(data, container) {
 
   const addForm = el("form", "card");
   addForm.hidden = true;
-  const nextNum = String(all.length + 1).padStart(2, "0");
   const defaultPrefix = (data.journal_task_prefix || (data.key + "-")).toUpperCase();
-  const fCode = document.createElement("input"); fCode.placeholder = "Kód (např. " + defaultPrefix + nextNum + ")"; fCode.value = defaultPrefix + nextNum;
+  // Dalsi cislo = nejvetsi cislo kodu s timto prefixem + 1 (mezery v cislovani nevadi).
+  let maxNum = 0;
+  for (const row of all) {
+    const code = String(row.code || "").toUpperCase();
+    if (code.startsWith(defaultPrefix)) maxNum = Math.max(maxNum, parseInt(code.slice(defaultPrefix.length), 10) || 0);
+  }
+  const nextNum = String(maxNum + 1).padStart(2, "0");
+  const fCode = document.createElement("input"); fCode.placeholder = "Kód (např. " + defaultPrefix + nextNum + ")"; fCode.defaultValue = fCode.value = defaultPrefix + nextNum;
   const fSection = document.createElement("select"); fillSelect(fSection, state.meta.sections, state.meta.project.default_section, null);
   const fModule = document.createElement("input"); fModule.placeholder = "Modul (id modulu z mapy)";
   const fPriority = document.createElement("select"); fillSelect(fPriority, state.meta.resources.findings.enums.priority, "high", null);
@@ -1615,8 +1628,7 @@ function renderPageFindingsSection(data, container) {
         location: fLoc.value.trim(),
         text: fText.value.trim(),
         remaining: fRem.value.trim(),
-        source: data.key,
-        author: data.key,
+        source: data.key,   // autor = kdo nalez zadal (server doplni podle X-Actor)
       });
       addForm.hidden = true;
       renderPage();
@@ -1628,7 +1640,8 @@ function renderPageFindingsSection(data, container) {
   container.append(addForm);
 
   const filterBar = el("div", "actions");
-  const statusChoices = [["all", "Všechny stavy"], ["active", "Aktivní (open/in_progress)"], ["fixed", "Opraveno / Ověřeno"], ["closed", "Vyvráceno / Wontfix"]];
+  const pageFilter = pageFilterFor(data.key);
+  const statusChoices = [["all", "Všechny stavy"], ["active", "Aktivní (open/in_progress)"], ["fixed", "Opraveno / Ověřeno"], ["closed", "Vyvráceno / Wontfix / Duplicita"]];
   for (const [val, lbl] of statusChoices) {
     const b = el("button", pageFilter.status === val ? "primary" : "", lbl);
     b.type = "button";
@@ -1647,7 +1660,7 @@ function renderPageFindingsSection(data, container) {
   const visible = all.filter((row) => {
     if (pageFilter.status === "active" && !["open", "in_progress", "partial", "regressed"].includes(row.status)) return false;
     if (pageFilter.status === "fixed" && !["fixed", "verified"].includes(row.status)) return false;
-    if (pageFilter.status === "closed" && !["refuted", "wontfix"].includes(row.status)) return false;
+    if (pageFilter.status === "closed" && !["refuted", "wontfix", "duplicate"].includes(row.status)) return false;
     if (pageFilter.priority === "high" && !["critical", "high"].includes(row.priority)) return false;
     if (pageFilter.priority === "medium" && row.priority !== "medium") return false;
     if (pageFilter.priority === "low" && !["low", "info", "unrated"].includes(row.priority)) return false;

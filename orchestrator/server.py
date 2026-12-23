@@ -839,7 +839,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
 
     def route_pages(self, rest, conn):
         """Vlastni stranka projektu (project.json 'pages'): markdown ze souboru + zaznamy deniku podle prefixu ulohy
-        a u stranky s findings: true nalezy (source == klic stranky, nebo kod zacina prefixem velkymi pismeny)."""
+        a u stranky s findings: true nalezy (source == klic stranky, nebo kod zacina prefixem bez ohledu na velikost pismen)."""
         pages = {p["key"]: p for p in self.project["pages"]}
         if not rest:
             self.send_json(200, [{"key": p["key"], "label": p["label"]} for p in pages.values()])

@@ -134,7 +134,7 @@ PAGE_KEY = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 def _pages(raw, base):
     """Vlastni globalni stranky: [{key, label, path, journal_task_prefix?, findings?}] - markdown ze souboru repa,
     volitelne zaznamy deniku, jejichz 'task' zacina prefixem (napr. "haiku-"), a s findings: true i nalezy
-    (zdroj findings: source == key, nebo kod zacina prefixem velkymi pismeny, napr. "AUDIT-")."""
+    (zdroj findings: source == key, nebo kod zacina prefixem bez ohledu na velikost pismen, napr. "AUDIT-")."""
     if not isinstance(raw, list):
         raise ProjectError("'pages' musi byt seznam {key, label, path, journal_task_prefix, findings}")
     result, seen = [], set()
