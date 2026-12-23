@@ -118,7 +118,7 @@ for (;;) {
 - **Operace** jsou stejné jako u `ControlClient`, jen bez času: `startRegistration`,
   `confirmRegistration`, `cancelRegistration`, `startDeviceAdd`, `confirmDeviceAdd`,
   `confirmPairingCode`, `discardDeviceAdd`, `approveDeviceAdd`, `rejectDeviceAdd`, `connect`,
-  `setContactPeers`, `sendHello`, `acceptPeerDeviceList`; verze 2 (`client.protocol_versions = {1, 2}`):
+  `setContactPeers`, `sendHello`, `acceptPeerDeviceList`, `setOwnDeviceName` (od 10500; když automat zrovna neexistuje – čeká se na nové spojení –, jméno se jen zapamatuje pro příští spojení, ověří se formát a že spojení nemá účet); verze 2 (`client.protocol_versions = {1, 2}`):
   `claimDeviceAdd`, `verifyPairingQr`, `confirmPairingSas`, `registerPush`, `unregisterPush`, `putMailbox`, `fetchMailbox`,
   `ackMailbox` ([`../ap/pairing.md`](../ap/pairing.md), [`../ap/mailbox.md`](../ap/mailbox.md);
   v Pythonu `Connection.claim_device_add` … `mailbox_ack`). Když linka právě není otevřená, selžou hned chybou `Io`

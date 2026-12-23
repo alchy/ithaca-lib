@@ -4,6 +4,21 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ## Unreleased
 
+### ap (own device name before registration)
+
+- New `ControlClient::setOwnDeviceName(name, now_ms)`,
+  `ControlConnection::setOwnDeviceName(name)` and
+  `Device::setOwnDeviceName(name)` (C: `ap_client_set_own_device_name`,
+  `ap_connection_set_own_device_name`, `ap_device_set_own_device_name`;
+  Python `set_own_device_name`): set the name of this device before
+  registration or device add, also while connected (`setSetting("name")`
+  still refuses that). Only without an account; with an account use
+  `renameDevice` / `rename`. In an open connection a new `hello` carries the
+  name, so the next `register` / `device_add_request` matches it. Errors:
+  `InvalidArgument` (account held, registration or device add in progress,
+  `hello` on its way, invalid name), `Io`. `Device` restores the profile
+  setting when the connection refuses the name.
+
 ### ap (device list changes wait for the relay)
 
 - `ControlClient::revokeDevice` / `renameDevice` no longer make the new device

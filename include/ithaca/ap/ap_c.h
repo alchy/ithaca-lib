@@ -515,6 +515,11 @@ AP_API int32_t ap_client_rename_device(ap_client* client, const uint8_t* device_
 AP_API int32_t ap_connection_revoke_device(ap_connection* connection, const uint8_t* device_id, size_t size);
 AP_API int32_t ap_connection_rename_device(ap_connection* connection, const uint8_t* device_id, size_t size,
                                                  const char* name);
+// Od AP_API_VERSION 10500: jmeno tohoto zarizeni pred registraci / pridanim do uctu (jen bez uctu; s uctem
+// rename_device). Ponese ho pristi registrace / zadost o pridani; v otevrenem spojeni se posle nove hello.
+// Chyby: INVALID_ARGUMENT (ucet, registrace nebo pridani uz bezi, hello na ceste, neplatne jmeno), IO.
+AP_API int32_t ap_client_set_own_device_name(ap_client* client, const char* name, uint64_t now_ms);
+AP_API int32_t ap_connection_set_own_device_name(ap_connection* connection, const char* name);
 
 // ---- Fasada: zarizeni s profilem na disku (od verze 1.3.0) ----
 //
@@ -616,6 +621,10 @@ AP_API int32_t ap_device_reject_device_add(ap_device* device, const uint8_t* pai
 AP_API int32_t ap_device_devices(const ap_device* device, ap_buffer* out_json);
 // Nove jmeno / odvolani zarizeni uctu (device_id 32 B); jako ap_connection_rename_device / revoke_device.
 AP_API int32_t ap_device_rename(ap_device* device, const uint8_t* device_id, size_t size, const char* name);
+// Od AP_API_VERSION 10500: jmeno tohoto zarizeni pred registraci / pridanim (jen profil bez uctu): ulozi
+// nastaveni "name" a pri bezicim spojeni ho preda (i za behu spojeni, na rozdil od ap_device_set_setting).
+// Chyby: INVALID_ARGUMENT (ucet, registrace nebo pridani uz bezi, neplatne jmeno), IO.
+AP_API int32_t ap_device_set_own_device_name(ap_device* device, const char* name);
 AP_API int32_t ap_device_revoke(ap_device* device, const uint8_t* device_id, size_t size);
 // Smaze ucet z profilu (identita zarizeni zustava) / zapomene pripnuty klic sluzby (jen profil bez
 // uctu). Oboji jen kdyz spojeni nebezi.

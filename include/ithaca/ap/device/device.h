@@ -549,6 +549,12 @@ public:
     // Chyby navic: NotFound; InvalidArgument i kdyz predchozi zmena seznamu ceka na verdikt relay.
     // revoke zavre relace odvolavaneho zarizeni hned (i kdyz relay zmenu pak odmitne).
     Status rename(const control::DeviceId& device_id, std::string_view name);
+    // Jmeno tohoto zarizeni pred registraci / pridanim do uctu (jen profil bez uctu; s uctem rename()).
+    // Ulozi nastaveni profilu "name" a pri bezicim spojeni ho preda automatu
+    // (ControlClient::setOwnDeviceName), takze ho ponese pristi registerAccount / requestDeviceAdd.
+    // Odmitne-li ho spojeni, nastaveni se vrati. Chyby: InvalidArgument (ucet existuje, neplatne jmeno,
+    // registrace nebo pridani uz bezi, hello je na ceste), Io.
+    Status setOwnDeviceName(std::string_view name);
     Status revoke(const control::DeviceId& device_id);
     // Smaze ucet z profilu (identita zarizeni zustava). Jen kdyz spojeni nebezi. Chyba: InvalidArgument, Io.
     Status resetAccount();

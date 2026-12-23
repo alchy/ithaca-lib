@@ -349,6 +349,13 @@ class Device(_Handle):
         """Zarizeni z podepsaneho seznamu (overeno) se stavem od relay (online, device_info - neovereno)."""
         return call_json(lib.ap_device_devices, self.pointer)
 
+    def set_own_device_name(self, name: str) -> None:
+        """Jmeno tohoto zarizeni pred registraci / pridanim do uctu (jen profil bez uctu; s uctem rename).
+        Ulozi nastaveni "name" a bezicimu spojeni ho preda, takze ho ponese pristi register_account /
+        request_device_add. InvalidArgumentError: ucet existuje, registrace nebo pridani uz bezi,
+        neplatne jmeno."""
+        check(lib.ap_device_set_own_device_name(self.pointer, text(name)))
+
     def rename(self, device_id: bytes, name: str) -> None:
         """Nove jmeno zarizeni v seznamu; plati az po potvrzeni relay (devices_changed), jinak operation_failed "hello"."""
         check(lib.ap_device_rename(self.pointer, *data(device_id), text(name)))

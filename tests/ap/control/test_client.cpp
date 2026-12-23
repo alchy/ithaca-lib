@@ -1010,3 +1010,49 @@ TEST_CASE("ap_control client GD1-3: relay smi vyjednat jen verzi z nabidky klien
     CHECK(incompatible);
     CHECK(relay.logged("\"event\":\"hello_failed\",\"realm\":\"ap\",\"error_code\":\"version_incompatible\""));
 }
+
+TEST_CASE("ap_control client: own device name before registration") {
+    Scenario s;
+    Connection& pc = s.relay.open("pc", "pc");
+    REQUIRE(pc.count<HelloCompleted>() == 1);
+    const std::string original = pc.client->deviceInfo().device_name;
+
+    SUBCASE("invalid name is refused and nothing changes") {
+        CHECK(pc.client->setOwnDeviceName("", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        CHECK(pc.client->setOwnDeviceName(std::string(65, 'x'), s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        CHECK(pc.client->setOwnDeviceName("bad\nname", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        CHECK(pc.client->deviceInfo().device_name == original);
+    }
+    SUBCASE("the same name sends nothing") {
+        CHECK(pc.client->setOwnDeviceName(original, s.relay.now_ms).ok());
+        s.relay.pump();
+        CHECK(pc.count<HelloCompleted>() == 1);
+    }
+    SUBCASE("a new name goes in a new hello and the registration carries it") {
+        REQUIRE(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).ok());
+        CHECK(pc.client->deviceInfo().device_name == "Pracovna 2");
+        // Dalsi zmena, nez relay odpovi na hello, se odmitne.
+        CHECK(pc.client->setOwnDeviceName("Pracovna 3", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        s.relay.pump();
+        CHECK(pc.count<HelloCompleted>() == 2);
+        REQUIRE(pc.client->startRegistration(s.relay.text("email"), s.relay.now_ms).ok());
+        s.relay.pump();
+        CHECK(pc.count<OperationFailed>() == 0);
+        // Registrace bezi: jmeno uz nejde zmenit.
+        CHECK(pc.client->setOwnDeviceName("Pracovna 3", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        s.relay.confirmEmail(pc);
+        REQUIRE(pc.last<RegistrationCreated>() != nullptr);
+        CHECK(pc.client->deviceInfo().device_name == "Pracovna 2");
+    }
+    SUBCASE("closed connection") {
+        s.relay.drop(pc);
+        CHECK(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+    }
+}
+
+TEST_CASE("ap_control client: own device name is refused with an account") {
+    Scenario s;
+    Connection& pc = s.registered("pc", "signed_list_1", "wrapped_for_pc");
+    CHECK(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+    CHECK(pc.client->deviceInfo().device_name != "Pracovna 2");
+}

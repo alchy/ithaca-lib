@@ -465,6 +465,34 @@ class DeviceFlow(unittest.TestCase):
         device.wait_connected(20000)
         self.assertEqual(device.gateway_state, "connected_primary")
 
+    def test_own_device_name_before_registration(self):
+        device = self.device("pc", "PC-stary")
+        watch = Watch(device)
+        # Bez spojeni: jen nastaveni profilu (od pristiho connect).
+        device.set_own_device_name("PC-mezi")
+        self.assertEqual(device.status().settings.name, "PC-mezi")
+        with self.assertRaises(ap.InvalidArgumentError):
+            device.set_own_device_name("")
+        self.assertEqual(device.status().settings.name, "PC-mezi")
+        device.connect()
+        device.wait_connected(20000)
+        watch.wait("connected")
+        # Za behu spojeni (set_setting("name") by tu skoncil InvalidArgument): ponese ho registrace.
+        device.set_own_device_name("PC-novy")
+        self.assertEqual(device.status().settings.name, "PC-novy")
+        device.register_account(EMAIL)
+        watch.wait("registration_email_confirmed")
+        # Registrace bezi: spojeni jmeno odmitne a nastaveni profilu se vrati.
+        with self.assertRaises(ap.InvalidArgumentError):
+            device.set_own_device_name("PC-pozde")
+        self.assertEqual(device.status().settings.name, "PC-novy")
+        device.complete_registration(REGISTRATION_TOTP)
+        watch.wait("registration_completed")
+        self.assertEqual([record.name for record in device.devices()], ["PC-novy"])
+        with self.assertRaises(ap.InvalidArgumentError):
+            device.set_own_device_name("PC-jiny")      # s uctem jen rename()
+        self.assertEqual(device.status().settings.name, "PC-novy")
+
     def test_settings_and_operations_without_connection(self):
         device = self.device("pc")
         self.assertTrue(device.profile_created())

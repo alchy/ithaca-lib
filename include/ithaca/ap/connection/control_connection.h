@@ -126,6 +126,10 @@ public:
     // Aktualizuje seznam overenych zarizeni cizich kontaktu (plati okamzite i pro dalsi spojeni).
     void   setContactPeers(std::vector<control::ContactPeer> peers);
     Status sendHello();
+    // Jmeno tohoto zarizeni pred registraci / pridanim (ControlClient::setOwnDeviceName); plati i pro
+    // dalsi spojeni po vypadku. Kdyz automat prave neexistuje (ceka se na nove spojeni), jen se zapamatuje
+    // (overi se format a ze spojeni nema ucet). Chyba: InvalidArgument, Io (spojeni je zastavene).
+    Status setOwnDeviceName(std::string_view name);
     Status acceptPeerDeviceList(control::ByteView signed_device_list);
     // Zmena seznamu zarizeni (ControlClient::revokeDevice / renameDevice); plati az po potvrzeni
     // relay (DeviceListChanged), jinak OperationFailed{hello}. Nove jmeno tohoto zarizeni si spojeni

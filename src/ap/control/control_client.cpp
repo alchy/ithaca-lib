@@ -224,6 +224,26 @@ Status ControlClient::sendHello(uint64_t now_ms) {
     return doSendHello(now_ms);
 }
 
+Status ControlClient::setOwnDeviceName(std::string_view name, uint64_t now_ms) {
+    if (state_ == State::Closed) return wrongState("connection is closed");
+    // Drzeny ucet (i kdyz ho relay uz nezna - registration_lost: novy ucet az po resetu a novem spojeni).
+    if (registered_ || keeper_ != nullptr) return wrongState("device has an account: use renameDevice");
+    if (registration_step_ != RegistrationStep::None || device_add_step_ != DeviceAddStep::None) {
+        return wrongState("registration or device add is in progress");
+    }
+    DeviceInfo info = config_.device_info;
+    info.device_name = std::string(name);
+    if (!validDeviceInfo(info)) return wrongState("device name is outside the schema");
+    if (info.device_name == config_.device_info.device_name) return okStatus();
+    if (hello_outstanding_) return wrongState("hello is already on its way");
+    std::string previous = std::move(config_.device_info.device_name);
+    config_.device_info.device_name = std::move(info.device_name);
+    if (state_ != State::Ready) return okStatus();   // v handshaku ho ponese prvni `hello`
+    const Status sent = doSendHello(now_ms);
+    if (!sent.ok()) config_.device_info.device_name = std::move(previous);
+    return sent;
+}
+
 // ---- Zmena seznamu zarizeni --------------------------------------------------------------------------
 
 // Novou verzi seznamu posle relay v `hello`; drzenou se stane az po verdiktu relay (resolvePendingList).

@@ -1939,6 +1939,13 @@ int32_t ap_client_rename_device(ap_client* client, const uint8_t* device_id, siz
     });
 }
 
+int32_t ap_client_set_own_device_name(ap_client* client, const char* name, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        if (name == nullptr) return invalid("name is NULL");
+        return automaton.setOwnDeviceName(name, now_ms);
+    });
+}
+
 int32_t ap_session_transport_closed_at(ap_session* session, const char* reason, uint64_t now_ms) {
     return onSessionAt(session, now_ms, [&](control::DeviceSession& automaton) -> Status {
         const Result<control::CloseReason> parsed = c_api::legCloseReason(reason == nullptr ? "" : reason);

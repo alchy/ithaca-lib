@@ -518,6 +518,14 @@ public:
     // Posle `hello` znovu (stav zarizeni se vyhodnoti znovu). Vysledek: HelloCompleted.
     Status sendHello(uint64_t now_ms);
 
+    // Jmeno tohoto zarizeni pred registraci / pridanim do uctu (zarizeni bez uctu; s uctem plati
+    // renameDevice). Nese ho pristi `register` / `device_add_request` a `hello`; relay vyzaduje, aby
+    // jmeno v zadosti bylo shodne s `hello`, proto po zmene v otevrenem spojeni posle nove `hello`
+    // (HelloCompleted). Stejne jmeno = nic. Chyba InvalidArgument: zarizeni ma ucet, registrace nebo
+    // pridani zarizeni uz bezi, `hello` je na ceste, spojeni je zavrene, jmeno nesplnuje format
+    // (1-64 B UTF-8 bez ridicich znaku, jako validDeviceInfo).
+    Status setOwnDeviceName(std::string_view name, uint64_t now_ms);
+
     // ---- Zmena seznamu zarizeni (jen pocitac, ktery drzi uzivatelsky klic) ----
     // Podepise novou verzi seznamu bez zarizeni `device_id` (odvolani) a posle ji relay v novem
     // `hello` (HelloCompleted). Zdrojem pravdy o seznamu uctu je relay: nova verze se stane drzenou

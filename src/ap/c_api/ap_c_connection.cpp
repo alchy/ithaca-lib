@@ -569,4 +569,11 @@ int32_t ap_connection_rename_device(ap_connection* connection, const uint8_t* de
     });
 }
 
+int32_t ap_connection_set_own_device_name(ap_connection* connection, const char* name) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        if (name == nullptr) return invalid("name is NULL");
+        return control.setOwnDeviceName(name);
+    });
+}
+
 }  // extern "C"

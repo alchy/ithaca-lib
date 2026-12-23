@@ -1766,6 +1766,32 @@ std::vector<DeviceRecord> Device::devices() const {
     return out;
 }
 
+Status Device::setOwnDeviceName(std::string_view name) {
+    DeviceCore& core = *core_;
+    std::shared_ptr<connection::ControlConnection> link;
+    std::string previous;
+    {
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        if (core.profile->registrationState() != profile::RegistrationState::Unregistered) {
+            return makeError(ErrorCode::InvalidArgument, "the name of a device in an account is changed with rename()");
+        }
+        previous = core.profile->settings().name;
+        // Profil overi format a zapise (Io); bezici spojeni dostane jmeno az potom.
+        const Status stored = core.profile->setSetting("name", name);
+        if (!stored.ok()) return stored;
+        if (core.connection != nullptr && !core.service_done) link = core.connection;
+    }
+    if (link == nullptr) return okStatus();   // plati od pristiho connect (Profile::deviceInfo)
+    const Status sent = link->setOwnDeviceName(name);
+    if (sent.ok()) return okStatus();
+    // Spojeni jmeno neprijalo (napr. registrace uz bezi): profil vratit, at se s relay neshoduje.
+    const std::lock_guard<std::mutex> lock(core.mutex);
+    if (core.profile->registrationState() == profile::RegistrationState::Unregistered) {
+        (void)core.profile->setSetting("name", previous);
+    }
+    return sent;
+}
+
 Status Device::rename(const control::DeviceId& device_id, std::string_view name) {
     return operate(*core_, [&](connection::ControlConnection& link) { return link.renameDevice(device_id, name); });
 }

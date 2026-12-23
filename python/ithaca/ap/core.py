@@ -507,6 +507,11 @@ class ControlClient(_Handle):
         """Nove jmeno zarizeni v seznamu (nova verze seznamu a nove hello); potvrzeni a chyby jako revoke_device."""
         check(lib.ap_client_rename_device(self.pointer, *data(device_id), text(name), now_ms))
 
+    def set_own_device_name(self, name: str, now_ms: int) -> None:
+        """Jmeno tohoto zarizeni pred registraci / pridanim do uctu (jen bez uctu; s uctem rename_device).
+        Ponese ho pristi registrace / zadost o pridani; v otevrenem spojeni se posle nove hello."""
+        check(lib.ap_client_set_own_device_name(self.pointer, text(name), now_ms))
+
     def accept_peer_device_list(self, signed_device_list: bytes, now_ms: int) -> None:
         """Seznam, ktery relace prijala od protejsku (udalost relace `device_list_changed`)."""
         check(lib.ap_client_accept_peer_device_list(self.pointer, *data(signed_device_list), now_ms))
@@ -727,6 +732,10 @@ class Connection(_Handle):
     def rename_device(self, device_id: bytes, name: str) -> None:
         """Nove jmeno zarizeni v seznamu (ControlClient.rename_device)."""
         check(lib.ap_connection_rename_device(self.pointer, *data(device_id), text(name)))
+
+    def set_own_device_name(self, name: str) -> None:
+        """Jmeno tohoto zarizeni pred registraci / pridanim (ControlClient.set_own_device_name)."""
+        check(lib.ap_connection_set_own_device_name(self.pointer, text(name)))
 
     # --- verze 2 (jako ControlClient, cas dodava knihovna) ---
 

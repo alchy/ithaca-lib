@@ -654,6 +654,13 @@ int32_t ap_device_rename(ap_device* device, const uint8_t* device_id, size_t siz
     });
 }
 
+int32_t ap_device_set_own_device_name(ap_device* device, const char* name) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (name == nullptr) return invalid("name is NULL");
+        return target.setOwnDeviceName(name);
+    });
+}
+
 int32_t ap_device_revoke(ap_device* device, const uint8_t* device_id, size_t size) {
     return onDevice(device, [&](device::Device& target) -> Status {
         const Result<control::DeviceId> id = fixedArray<32>(device_id, size, "device_id");

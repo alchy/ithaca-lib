@@ -425,6 +425,33 @@ Status ControlConnection::call(const std::function<Status(control::ControlClient
     return result.get();
 }
 
+Status ControlConnection::setOwnDeviceName(std::string_view name) {
+    const std::string value(name);
+    // Na vlakne spojeni: s automatem pres nej (collect jmeno prevezme), bez nej jen do konfigurace
+    // pro pristi automat.
+    const auto apply = [this, &value](uint64_t now) -> Status {
+        if (client_ != nullptr) {
+            Status status = client_->setOwnDeviceName(value, now);
+            collect();
+            return status;
+        }
+        if (account_.has_value()) return makeError(ErrorCode::InvalidArgument, "device has an account: use renameDevice");
+        control::DeviceInfo info = config_.client.device_info;
+        info.device_name = value;
+        if (!control::validDeviceInfo(info)) return makeError(ErrorCode::InvalidArgument, "device name is outside the schema");
+        config_.client.device_info.device_name = value;
+        return okStatus();
+    };
+    if (closed_.load() || runner_ == nullptr) return makeError(ErrorCode::Io, "control connection is stopped");
+    if (runner_->isRunnerThread()) return makeError(ErrorCode::Busy, "operation called from the connection thread");
+    std::promise<Status> promise;
+    std::future<Status>  result = promise.get_future();
+    if (!runner_->post([&] { promise.set_value(apply(transport::systemNowMs())); })) {
+        return makeError(ErrorCode::Io, "control connection is stopped");
+    }
+    return result.get();
+}
+
 Status ControlConnection::startRegistration(std::string_view email) {
     return call([&](control::ControlClient& client, uint64_t now) { return client.startRegistration(email, now); });
 }
