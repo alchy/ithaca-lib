@@ -1727,7 +1727,7 @@ int32_t ap_server_create(const uint8_t* config_json, size_t config_size, uint64_
         CommonConfig common;
         const Status common_status = readCommon(reader, common);
         if (!common_status.ok()) return common_status;
-        // Klic sluzby jen v SecretBytes (nuluje se pri zaniku); docasny vektor z hex se hned vynuluje (NEON-12).
+        // Klic sluzby jen v SecretBytes (nuluje se pri zaniku); docasny vektor z hex se hned vynuluje.
         std::vector<uint8_t> service_key_bytes = reader.bytes("service_private_key");
         const crypto::SecretBytes service_private_key{crypto::ByteView(service_key_bytes)};
         crypto::secureZero(service_key_bytes.data(), service_key_bytes.size());

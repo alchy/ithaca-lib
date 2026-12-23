@@ -126,7 +126,7 @@ Result<std::unique_ptr<ControlServer>> ControlServer::create(const Config& confi
     server->max_devices_ = config.max_devices;
     server->cross_account_applications_ = config.cross_account_applications;
     // Klic sluzby si kopiruje jen handshake (SecretBytes, smaze se po handshaku); ControlServer zadnou kopii
-    // nedrzi a pohled v config_ se zahodi - ukazoval by do pameti volajiciho (NEON-12).
+    // nedrzi a pohled v config_ se zahodi - ukazoval by do pameti volajiciho.
     server->config_.service_private_key = {};
     server->opened_ms_ = now_ms;
     server->last_received_ms_ = now_ms;
@@ -294,7 +294,7 @@ void ControlServer::tick(uint64_t now_ms) {
     }
     if (now_ms >= last_ping_ms_ && now_ms - last_ping_ms_ >= config_.timing.ping_interval_ms) {
         // Klient, ktery posila jiny provoz, ale na pingy neodpovida: po timing.max_unanswered_pings konec
-        // (KeepaliveTimeout), jinak by open_pings_ rostla bez meze (NEON-15). 0 = bez meze (drivejsi chovani).
+        // (KeepaliveTimeout), jinak by open_pings_ rostla bez meze. 0 = bez meze (drivejsi chovani).
         const uint32_t max_open = config_.timing.max_unanswered_pings;
         if (max_open > 0 && open_pings_.size() >= max_open) return finishConnection(CloseReason::KeepaliveTimeout, std::nullopt);
         last_ping_ms_ = now_ms;
@@ -1533,7 +1533,7 @@ Status ControlServer::notify(const Notification& notification) {
         if (!new_device_id.ok()) return badCall("signing_key of device_add_pending is not a valid key");
         KnownPairing known{new_device_id.value(), pending->device_class, pending->expires_at, false};
         known.commitment = pending->commit.has_value();
-        // Opakovane doruceni teze zadosti zaznam neprepise (nevynuluje claimed/revealed/resolved; NEON-15).
+        // Opakovane doruceni teze zadosti zaznam neprepise (nevynuluje claimed/revealed/resolved).
         known_pairings_.try_emplace(pending->pairing_id, known);
     } else if (const auto* challenged = std::get_if<DeviceAddChallenged>(&notification)) {
         // Novemu zarizeni jen jednou a jen k jeho zadosti (druhy nonce_a by dovolil kod prepocitat).

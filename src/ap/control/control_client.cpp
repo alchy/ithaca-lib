@@ -302,7 +302,7 @@ void ControlClient::tick(uint64_t now_ms) {
     if (now_ms >= last_ping_ms_ && now_ms - last_ping_ms_ >= config_.timing.ping_interval_ms) {
         last_ping_ms_ = now_ms;
         // Dalsi ping jen kdyz predchozi ma odpoved: relay, ktery na pingy neodpovida, jinak nafukuje
-        // requests_ (NEON-15). Mrtve spojeni ukonci keepalive_timeout_ms.
+        // requests_. Mrtve spojeni ukonci keepalive_timeout_ms.
         const bool ping_outstanding = std::any_of(requests_.begin(), requests_.end(),
                                                   [](const auto& entry) { return entry.second.type == MessageType::Ping; });
         // Neodeslany ping (obal uz neni otevreny) nema co hlasit: spojeni ukonci keepalive_timeout_ms.
@@ -840,7 +840,7 @@ void ControlClient::handleListUpdate(const std::vector<uint8_t>& signed_device_l
     if (!adoptList(signed_device_list, source)) return;
     emit(DeviceListChanged{keeper_->signedList(), keeper_->list().version});
     // Znovupodepsani schvaleni po StaleList. Selhani (napr. strop zarizeni, klic uzivatele nedostupny) se
-    // nezahodi: schvaleni skonci jako po odmitnuti relay - log, OperationFailed a konec zadosti (NEON-29).
+    // nezahodi: schvaleni skonci jako po odmitnuti relay - log, OperationFailed a konec zadosti.
     for (auto it = approvals_.begin(); it != approvals_.end();) {
         Approval& approval = it->second;
         if (!approval.resign_on_update || signAndSendApproval(approval, now_ms).ok()) {

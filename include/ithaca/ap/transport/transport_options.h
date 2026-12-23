@@ -15,7 +15,7 @@
 namespace ithaca::ap::transport {
 
 // Kazda kopie pri svem zaniku vynuluje pamet `proxy_password` (secureZero celeho bufferu), heslo tak
-// nezustane v uvolnene pameti haldy (NEON-27). Deklarovany je jen destruktor, zadny konstruktor ani
+// nezustane v uvolnene pameti haldy. Deklarovany je jen destruktor, zadny konstruktor ani
 // prirazeni: struktura zustava agregatem (TransportOptions{.connect_timeout_ms = 5} funguje) a GCC
 // -Wextra nehlasi -Wdeprecated-copy. Presun je proto kopie (zdroj se vynuluje svym destruktorem).
 // Prirazeni pres existujici heslo stary buffer nenuluje: pred nim zavolat wipeProxyPassword().

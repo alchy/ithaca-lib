@@ -70,7 +70,7 @@ TEST_CASE("FrameAssembler: ramce z proudu po libovolnych kouscich") {
     CHECK(message->empty());
 }
 
-TEST_CASE("FrameAssembler::appendChecked: nejvys dva ramce cekajicich bajtu (NEON-32)") {
+TEST_CASE("FrameAssembler::appendChecked: nejvys dva ramce cekajicich bajtu") {
     FrameAssembler assembler;
     const std::vector<uint8_t> chunk(FrameAssembler::kFrameChunkMax, 0xFF);   // delka 0xFFFF: ramec se nedoplni
     REQUIRE(assembler.appendChecked(chunk).ok());

@@ -317,7 +317,7 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
         CHECK(openError(dir.str()).code == ErrorCode::Format);
     }
 #ifndef _WIN32
-    // Klice se ctou fail-closed jako protejsek writePrivateFile (NEON-03): siroka prava ani odkaz se neprijmou.
+    // Klice se ctou fail-closed jako protejsek writePrivateFile: siroka prava ani odkaz se neprijmou.
     SUBCASE("soubor klicu citelny pro ostatni je chyba") {
         std::filesystem::permissions(keys_path, std::filesystem::perms::others_read, std::filesystem::perm_options::add);
         const Error error = openError(dir.str());

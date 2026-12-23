@@ -4,7 +4,7 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ## Unreleased
 
-### ap (hardening, NEON audit)
+### ap (hardening from a code audit)
 
 - `Profile::open` reads `ap.device_keys` and `ap.user_key.wrapped` like
   `io::readPrivateFile`: a symlink, a file of another owner or with group/other

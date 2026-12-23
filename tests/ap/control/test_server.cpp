@@ -67,7 +67,7 @@ struct RawDevice {
         REQUIRE_MESSAGE(created.ok(), errorText(created.error()));
         server = created.take();
         if (handshake) {
-            // Klic sluzby se cte jen v create() (NEON-12): volajici ho smi hned vynulovat, handshake projde.
+            // Klic sluzby se cte jen v create(): volajici ho smi hned vynulovat, handshake projde.
             // (Bez handshaku si testy server s timto klicem skladaji znovu samy.)
             std::fill(service_private_key.begin(), service_private_key.end(), uint8_t{0});
             flush();
@@ -552,7 +552,7 @@ TEST_CASE("ap_control server: approval is checked on the connection") {
         device.expectError(device.send(DeviceAddReject{pairing_id}), ProtocolError::AlreadyResolved);
         device.noCommand();
     }
-    SUBCASE("a repeated device_add_pending does not reset the resolved flag (NEON-15)") {
+    SUBCASE("a repeated device_add_pending does not reset the resolved flag") {
         REQUIRE(device.server->notify(DeviceAddResolved{pairing_id, DeviceAddOutcome::Rejected, DeviceId{}}).ok());
         REQUIRE(device.server->notify(device.pendingFor("mac", pairing_id)).ok());   // opakovane doruceni
         (void)device.received();
@@ -714,7 +714,7 @@ TEST_CASE("ap_control server: timers") {
         CHECK(device.logged("\"event\":\"disconnect\""));
         CHECK(device.logged("\"reason\":\"keepalive_timeout\""));
     }
-    SUBCASE("a client that sends traffic but never answers ping is closed after 4 unanswered pings (NEON-15)") {
+    SUBCASE("a client that sends traffic but never answers ping is closed after 4 unanswered pings") {
         RawDevice device;
         device.helloRegistered("signed_list_1");
         for (int step = 1; step <= 4; ++step) {

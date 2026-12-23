@@ -339,7 +339,7 @@ DnsPinLookup parseDohPinResponse(std::string_view json_body, std::string_view fq
     const int rcode = status_it->get<int>();
 
     // TC (Truncated): uriznuta odpoved muze vynechat konfliktni nebo jediny v=ap1 zaznam. Unavailable,
-    // ne NotFound, aby lookupDnsServiceKeyPin zkusil dalsi resolver (NEON-11).
+    // ne NotFound, aby lookupDnsServiceKeyPin zkusil dalsi resolver.
     const auto tc_it = doc.find("TC");
     if (tc_it != doc.end() && ((tc_it->is_boolean() && tc_it->get<bool>()) ||
                                (tc_it->is_number_integer() && tc_it->get<int>() != 0))) {
@@ -402,9 +402,9 @@ DnsPinLookup parseDohPinResponse(std::string_view json_body, std::string_view fq
         }
     }
 
-    // Jmena, pro ktera se TXT prijme: fqdn a cile retezu CNAME (typ 5) od fqdn (NEON-11). TXT jineho
+    // Jmena, pro ktera se TXT prijme: fqdn a cile retezu CNAME (typ 5) od fqdn. TXT jineho
     // vlastnika v Answer se ignoruje. Porovnani bez velikosti pismen a koncove tecky.
-    // Linearne (Opus r1 M2): mapa jmeno -> cile CNAME, pak pruchod do sirky od fqdn; poradi zaznamu
+    // Linearne: mapa jmeno -> cile CNAME, pak pruchod do sirky od fqdn; poradi zaznamu
     // ani delka retezu nezpusobi kvadraticky / kubicky cas.
     std::unordered_map<std::string, std::vector<std::string>> cname_targets;
     for (const Json& rr : *answer_it) {

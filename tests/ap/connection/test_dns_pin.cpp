@@ -303,7 +303,7 @@ TEST_CASE("dns_pin: kdyz selzou oba resolvery, detail nese duvod obou (audit H-0
     CHECK(lookup.detail.find("dns.google") != std::string::npos);
 }
 
-TEST_CASE("dns_pin: uriznuta odpoved (TC) je Unavailable a TXT se bere jen od vlastnika fqdn (NEON-11)") {
+TEST_CASE("dns_pin: uriznuta odpoved (TC) je Unavailable a TXT se bere jen od vlastnika fqdn") {
     const std::string key1_hex = codec::toHexLower(sampleKey(0x10));
     const std::string key2_hex = codec::toHexLower(sampleKey(0x90));
     const std::string fqdn = "_ap.relay.example.org";
@@ -344,8 +344,8 @@ TEST_CASE("dns_pin: uriznuta odpoved (TC) je Unavailable a TXT se bere jen od vl
                                      txt("b.example.net.", key1_hex) + "]}";
     CHECK(parse(broken_chain).status == DnsPinStatus::NotFound);
 
-    // Dlouhy retez v opacnem poradi (posledni clanek prvni): projde a v linearnim case (Opus r1 M2:
-    // drivejsi uzaver "dokud neco pribylo" byl kubicky - 1200 zaznamu ~25 s v Debug).
+    // Dlouhy retez v opacnem poradi (posledni clanek prvni): projde a v linearnim case
+    // (drivejsi uzaver "dokud neco pribylo" byl kubicky - 1200 zaznamu ~25 s v Debug).
     std::string reversed = R"({"Status":0,"Answer":[)" + txt("n1500.example.net.", key1_hex);
     for (int index = 1500; index >= 1; --index) {
         const std::string from = index == 1 ? fqdn : "n" + std::to_string(index - 1) + ".example.net";

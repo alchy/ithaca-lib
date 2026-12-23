@@ -125,7 +125,7 @@ Status RelayChannelClient::receive(ByteView bytes, uint64_t now_ms) {
     const Status timeout = checkTimeout(now_ms);
     if (!timeout.ok()) return timeout;
     // Vstup po kusech nejvys jednoho ramce a po kazdem kusu vybrat ramce: v assembleru tak ceka nejvys
-    // FrameAssembler::kPendingMax bez ohledu na velikost vstupu (NEON-32, obrana do hloubky).
+    // FrameAssembler::kPendingMax bez ohledu na velikost vstupu (obrana do hloubky).
     size_t offset = 0;
     do {
         const size_t take = std::min(bytes.size() - offset, FrameAssembler::kFrameChunkMax);
@@ -279,7 +279,7 @@ Status RelayChannelServer::receive(ByteView bytes, uint64_t now_ms) {
     const Status timeout = checkTimeout(now_ms);
     if (!timeout.ok()) return timeout;
     // Vstup po kusech nejvys jednoho ramce a po kazdem kusu vybrat ramce: v assembleru tak ceka nejvys
-    // FrameAssembler::kPendingMax bez ohledu na velikost vstupu (NEON-32, obrana do hloubky).
+    // FrameAssembler::kPendingMax bez ohledu na velikost vstupu (obrana do hloubky).
     size_t offset = 0;
     do {
         const size_t take = std::min(bytes.size() - offset, FrameAssembler::kFrameChunkMax);

@@ -103,7 +103,7 @@ Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> readKeys(const std::string& 
     crypto::SecretBytes buffer(4096);
     Result<size_t> read = io::readPrivateFileInto(path, buffer.mutableView());
     // Text "not private" odlisi prava / odkaz od poskozeneho obsahu: profil se pak nema mazat, jen opravit
-    // prava (napr. po obnove ze zalohy s 0644; Opus r1).
+    // prava (napr. po obnove ze zalohy s 0644).
     if (!read.ok()) {
         return fail(ErrorCode::Format, "profile key file is not private or not readable (fix owner and permissions, "
                                        "do not delete the profile): " + path + " (" + read.error().message + ")");

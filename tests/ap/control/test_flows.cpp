@@ -263,7 +263,7 @@ TEST_CASE("ap_control flow: two computers, stale_list and signing again") {
     checkFlow(s.fixture, "device_add_two_computers_stale_list", relay.snapshot());
 }
 
-TEST_CASE("ap_control flow: stale_list and signing again fails -> OperationFailed, not silence (NEON-29)") {
+TEST_CASE("ap_control flow: stale_list and signing again fails -> OperationFailed, not silence") {
     Scenario s;
     TestRelay& relay = s.relay;
     relay.addAccount(relay.bytes("signed_list_2"));

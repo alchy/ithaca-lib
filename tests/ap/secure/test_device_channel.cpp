@@ -267,7 +267,7 @@ TEST_CASE("uplny handshake v pameti: nahodne jednorazove klice, shodne seznamy, 
     }
     CHECK(received == data);
 
-    // Cely vstup (vic nez FrameAssembler::kPendingMax) v jednom volani: automat ho zpracuje po kusech (NEON-32).
+    // Cely vstup (vic nez FrameAssembler::kPendingMax) v jednom volani: automat ho zpracuje po kusech.
     std::vector<uint8_t> big(10 * FrameAssembler::kPendingMax);
     for (size_t i = 0; i < big.size(); ++i) big[i] = static_cast<uint8_t>(i * 7 + (i >> 10));
     REQUIRE(scenario.responder->send(big).ok());

@@ -191,7 +191,7 @@ TEST_CASE("uplny handshake v pameti s nahodnymi klici a proud po bajtech") {
     CHECK(messages[1] == large);
     CHECK(messages[2] == small);
     // Vstup mnohem vetsi nez mez skladani (FrameAssembler::kPendingMax) v jednom volani: automat ho
-    // zpracuje po kusech, nic se neztrati (NEON-32).
+    // zpracuje po kusech, nic se neztrati.
     for (int index = 0; index < 40; ++index) REQUIRE(client->sendMessage(large).ok());
     const std::vector<uint8_t> big_input = client->takeOutput();
     REQUIRE(big_input.size() > 10 * FrameAssembler::kPendingMax);

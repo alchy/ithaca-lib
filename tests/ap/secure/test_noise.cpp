@@ -222,7 +222,7 @@ TEST_CASE("handshake: spatne poradi, delky a pozmenene zpravy") {
         first.back() ^= 0x01;
         CHECK_FALSE(pair.responder.failed());
         CHECK(pair.responder.readMessage(first).error().code == ErrorCode::VerificationFailed);
-        // NEON-26: objekt po chybe je poskozeny - ani spravna zprava uz neprojde, zapis taky ne.
+        // objekt po chybe je poskozeny - ani spravna zprava uz neprojde, zapis taky ne.
         CHECK(pair.responder.failed());
         CHECK(pair.responder.readMessage(good).error().code == ErrorCode::InvalidArgument);
         CHECK(pair.responder.writeMessage({}).error().code == ErrorCode::InvalidArgument);

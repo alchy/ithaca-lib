@@ -107,7 +107,7 @@ TEST_CASE("ap_c: handshake and hello between the two automata") {
         R"("device_class":"computer","role":"both","os_account":"tomas","os_version":"Windows 11","ap_version":"1.0.0"}})";
     const std::string server_config = R"({"service_private_key":")" + hex(service_private) +
                                       R"(","node":"1","client_address":"198.51.100.24"})";
-    // timing.max_unanswered_pings se z JSON cte (neznamy klic by byl AP_INVALID_ARGUMENT; NEON-15).
+    // timing.max_unanswered_pings se z JSON cte (neznamy klic by byl AP_INVALID_ARGUMENT).
     const std::string timed_config = R"({"service_private_key":")" + hex(service_private) +
                                      R"(","node":"1","client_address":"198.51.100.24","timing":{"max_unanswered_pings":0}})";
     {

@@ -1,5 +1,5 @@
 // @component ap_transport-tests
-// @purpose   TransportOptions: zustava agregatem; kopie, presun a prirazeni zachovaji vsechna pole; wipeProxyPassword vynuluje cely buffer hesla (NEON-27).
+// @purpose   TransportOptions: zustava agregatem; kopie, presun a prirazeni zachovaji vsechna pole; wipeProxyPassword vynuluje cely buffer hesla.
 // @depends   ap_transport, ithaca:crypto
 
 #include <doctest.h>
@@ -16,7 +16,7 @@
 using ithaca::ap::transport::TransportOptions;
 namespace crypto = ithaca::crypto;
 
-// Agregatni inicializace zustava (zdrojova kompatibilita; NEON-27 pridal jen destruktor).
+// Agregatni inicializace zustava (zdrojova kompatibilita; zpevneni pridalo jen destruktor).
 static_assert(std::is_aggregate_v<TransportOptions>);
 static_assert(std::is_copy_constructible_v<TransportOptions> && std::is_move_constructible_v<TransportOptions>);
 [[maybe_unused]] const TransportOptions kDesignated{.connect_timeout_ms = 5};

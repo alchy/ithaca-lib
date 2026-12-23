@@ -1118,7 +1118,7 @@ void Device::setProxyPassword(std::string password) {
     core_->options.transport.wipeProxyPassword();
     core_->options.transport.proxy_password = password;
     core_->proxy_password_for = core_->profile->settings().proxy;
-    // Kopie parametru (hodnotou) se vynuluje taky (NEON-27).
+    // Kopie parametru (hodnotou) se vynuluje taky.
     password.resize(password.capacity());
     crypto::secureZero(password.data(), password.size());
 }
