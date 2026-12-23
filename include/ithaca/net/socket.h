@@ -137,6 +137,29 @@ private:
     std::string  peer_address_;
 };
 
+// Proc naslouchani selhalo - druh chyby pro volajiciho, ktery ho musi rozlisit (napr. obsazeny port
+// oproti neplatne adrese). Vyplni ho TcpListener::listen s ListenOptions.
+enum class ListenError : uint8_t {
+    None,                // naslouchani se podarilo
+    AddressInUse,        // port uz drzi jiny soket (EADDRINUSE, Windows WSAEADDRINUSE)
+    PermissionDenied,    // bez opravneni: nizky port, sandbox, vyhrazeny port (EACCES, EPERM, WSAEACCES)
+    AddressUnavailable,  // adresa neni rozhrani tohoto pocitace, neplatna nebo jmeno nejde prelozit
+                         // (EADDRNOTAVAIL, EAFNOSUPPORT, WSAEADDRNOTAVAIL, WSAEAFNOSUPPORT)
+    Other,               // jina chyba systemu
+};
+
+// Prevede kod chyby systemu z bind/listen (errno na Linuxu a macOS, WSAGetLastError na Windows) na
+// ListenError. 0 = None. Cista funkce. Vlakno: libovolne.
+ListenError listenErrorFromSystem(int system_error) noexcept;
+
+// Volby naslouchani (TcpListener::listen se ctyrmi argumenty).
+struct ListenOptions {
+    bool dual_stack = true;     // adresa IPv6 (napr. "::") prijima i IPv4 (IPV6_V6ONLY = 0); false = jen IPv6
+    bool resolve_name = false;  // address smi byt jmeno ("localhost"): preklad getaddrinfo (blokuje), pouzije se
+                                // prvni adresa vysledku; false = jen ciselna adresa
+    int  backlog = 16;          // fronta neprijatych spojeni (listen); <= 0 = 16
+};
+
 // Naslouchajici soket (testy, pozdeji prima cesta). Prijata spojeni jsou neblokujici TcpSocket.
 class TcpListener {
 public:
@@ -150,6 +173,16 @@ public:
     // Nasloucha na adrese ("127.0.0.1", "::1", "0.0.0.0") a portu; port 0 = vybere system (port()).
     // Chyba: InvalidArgument (adresa neni ciselna), Io.
     static Result<TcpListener> listen(const std::string& address, uint16_t port);
+    // Totez s volbami a druhem chyby. Soket: Linux a macOS SO_REUSEADDR (port po zavrenem spojeni hned
+    // znovu), Windows SO_EXCLUSIVEADDRUSE (port nikdo neprevezme). error (smi byt nullptr) dostane
+    // None pri uspechu, jinak druh chyby. Chyba: InvalidArgument (prazdna adresa; jmeno bez
+    // resolve_name - error AddressUnavailable), NotFound (jmeno nejde prelozit - AddressUnavailable),
+    // Io (bind / listen; error podle listenErrorFromSystem). Text chyby nese cislo chyby systemu, ne adresu.
+    //   net::ListenError why = net::ListenError::None;
+    //   auto listener = net::TcpListener::listen("::", 0, net::ListenOptions{}, &why);
+    //   if (!listener.ok() && why == net::ListenError::AddressInUse) { /* port obsazen */ }
+    static Result<TcpListener> listen(const std::string& address, uint16_t port, const ListenOptions& options,
+                                      ListenError* error);
     // Prijme jedno spojeni; ceka nejdele timeout_ms. Chyba: Timeout, Cancelled (budik), Io.
     Result<TcpSocket> accept(int timeout_ms, Waker* waker = nullptr);
     uint16_t port() const noexcept { return port_; }

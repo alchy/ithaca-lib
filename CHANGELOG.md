@@ -4,6 +4,16 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ## Unreleased
 
+### net
+
+- New `TcpListener::listen(address, port, ListenOptions, ListenError*)` (the
+  two-argument `listen` is unchanged). It reports why listening failed
+  (`ListenError::AddressInUse`, `PermissionDenied`, `AddressUnavailable`,
+  `Other`), supports dual-stack IPv6 (`::` also accepts IPv4, on by default)
+  and, with `resolve_name`, a host name. Sockets use `SO_REUSEADDR` on Linux
+  and macOS and `SO_EXCLUSIVEADDRUSE` on Windows. `listenErrorFromSystem`
+  maps a system error code to `ListenError`. See docs/api/net.md.
+
 ### crypto
 
 - `TlsTrust::system()` on Android now loads the system CA directory:

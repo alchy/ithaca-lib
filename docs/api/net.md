@@ -35,7 +35,7 @@ Komponenta nic neví o TLS, WebSocketu ani o protokolu ap; TLS je v [`crypto`](c
 
 | Hlavička | Obsah |
 |---|---|
-| `ithaca/net/socket.h` | `TcpSocket`, `TcpListener`, `Waker`, `ConnectOptions`, `IoStatus` / `IoResult`, `WaitResult` |
+| `ithaca/net/socket.h` | `TcpSocket`, `TcpListener`, `Waker`, `ConnectOptions`, `ListenOptions`, `ListenError`, `listenErrorFromSystem`, `IoStatus` / `IoResult`, `WaitResult` |
 | `ithaca/net/punch.h` | `UdpProbe`, `Endpoint`, `PunchOptions`, `PunchResult`, `isAllowedPeerCandidate` – UDP průzkum a STUN s OS CSPRNG, porovnáním tokenu v konstantním čase a filtrací nebezpečných cizích kandidátů (port `0`, `0.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `224.0.0.0/4`, `240.0.0.0/4`; `allow_loopback = false` ve výchozím nastavení) |
 
 ## Klíčové typy
@@ -50,6 +50,10 @@ Komponenta nic neví o TLS, WebSocketu ani o protokolu ap; TLS je v [`crypto`](c
 | `TcpSocket::release()` | vzdá se popisovače a vrátí ho (soket ho už nezavře – vlastníkem je volající) |
 | `Waker` | budík: `wake()` z libovolného vlákna, `wait(timeout_ms)`, `reset()` |
 | `TcpListener::listen(address, port)` / `accept(timeout_ms, waker)` | naslouchání na číselné adrese; port 0 vybere systém (`port()`) |
+| `TcpListener::listen(address, port, options, &error)` | totéž s volbami `ListenOptions` a druhem chyby `ListenError` (viz [Naslouchání s druhem chyby](#naslouchání-s-druhem-chyby)) |
+| `ListenOptions` | `dual_stack` (výchozí `true`: adresa IPv6 jako `::` přijímá i IPv4), `resolve_name` (výchozí `false`: smí být jméno, např. `localhost`; překlad blokuje), `backlog` (16) |
+| `ListenError` | `None`, `AddressInUse`, `PermissionDenied`, `AddressUnavailable`, `Other` |
+| `listenErrorFromSystem(code)` | čistá funkce: kód chyby systému z `bind`/`listen` (errno, na Windows `WSAGetLastError`) → `ListenError` |
 | `ConnectOptions` | `timeout_ms` (10 s pro všechny adresy dohromady), `no_delay` (Nagle vypnutý – malé rámce odcházejí hned), `keep_alive` |
 
 Spojený soket je vždy neblokující, s `TCP_NODELAY` a `SO_KEEPALIVE` (obojí jde volbou vypnout).
@@ -67,11 +71,57 @@ ostatních systémech vrací `Unsupported`. Volání blokuje; mlčící routery 
 `RouteOptions` (nejvýš 64 skoků, po 8 mlčících za sebou konec, celkem 90 s). `addressText` a
 `reverseName` převedou adresu na text a na jméno z DNS.
 
+## Naslouchání s druhem chyby
+
+Kdo potřebuje rozlišit, **proč** naslouchání selhalo (obsazený port, chybějící oprávnění, adresa,
+která není rozhraním počítače), volá `TcpListener::listen` se čtyřmi argumenty. Původní
+`listen(address, port)` se nemění.
+
+- **Parametry:** `address` – číselná adresa (`"127.0.0.1"`, `"::"`, `"0.0.0.0"`) nebo s
+  `resolve_name = true` i jméno (použije se první adresa z `getaddrinfo`); `port` – 0 = vybere
+  systém; `options` – `ListenOptions`; `error` – smí být `nullptr`, jinak dostane `None` při úspěchu
+  a druh chyby při selhání.
+- **Soket:** Linux a macOS `SO_REUSEADDR` (port jde po zavřeném spojení hned znovu použít; dva
+  naslouchající sokety na stejné adrese a portu dál nejdou), Windows `SO_EXCLUSIVEADDRUSE` (port
+  nepřevezme jiný proces). U adresy IPv6 `IPV6_V6ONLY = 0` s `dual_stack`, jinak `1`.
+- **Chyby:**
+
+  | Kód | `ListenError` | Kdy |
+  |---|---|---|
+  | `InvalidArgument` | `AddressUnavailable` | prázdná adresa; jméno bez `resolve_name` |
+  | `NotFound` | `AddressUnavailable` | jméno nejde přeložit (`resolve_name`) |
+  | `Io` | `AddressInUse` | port drží jiný soket (`EADDRINUSE` / `WSAEADDRINUSE`) |
+  | `Io` | `PermissionDenied` | bez oprávnění (`EACCES`, `EPERM` / `WSAEACCES`): nízký port na Linuxu, sandbox, vyhrazený port Windows |
+  | `Io` | `AddressUnavailable` | adresa není rozhraním počítače nebo rodina není k dispozici (`EADDRNOTAVAIL`, `EAFNOSUPPORT` / `WSAEADDRNOTAVAIL`, `WSAEAFNOSUPPORT`) |
+  | `Io` | `Other` | jiná chyba systému |
+
+  Text chyby nese číslo chyby systému, nikdy adresu ani jméno.
+- **Vlákno:** libovolné mimo RT; s `resolve_name` blokuje v resolveru.
+
+```cpp
+#include <ithaca/net/socket.h>
+
+using namespace ithaca;
+
+net::ListenOptions options;                 // dual_stack = true: "::" přijme i IPv4
+net::ListenError   why = net::ListenError::None;
+auto listener = net::TcpListener::listen("::", 0, options, &why);
+if (!listener.ok()) {
+    if (why == net::ListenError::AddressInUse) { /* port obsazen */ }
+    return listener.error();
+}
+uint16_t port = listener.value().port();     // port od systému
+auto client = listener.value().accept(1000);  // Timeout, Cancelled, Io
+```
+
+Python: komponenta `net` nemá vazbu do Pythonu (sokety Pythonu má knihovna jazyka); to platí i pro
+tuto funkci.
+
 ## Chyby
 
 | Kód | Kdy |
 |---|---|
-| `InvalidArgument` | prázdné jméno, port 0, nečíselná adresa pro naslouchání |
+| `InvalidArgument` | prázdné jméno, port 0, nečíselná adresa pro naslouchání (bez `resolve_name`) |
 | `NotFound` | jméno nejde přeložit |
 | `Timeout` | vypršela mez spojení nebo přijetí |
 | `Io` | žádná adresa spojení nepřijala (text nese poslední chybu systému), chyba soketu |
@@ -102,7 +152,11 @@ if (ready.readable) {
 
 ## Testy
 
-`tests/net/` (`test_net_socket`, `test_net_example`), vše na `127.0.0.1`: přenos oběma směry
+`tests/net/` (`test_net_socket`, `test_net_listen_error`, `test_net_example`), vše na smyčce:
+naslouchání s volbami (`AddressInUse` u druhého naslouchání na týž port, `AddressUnavailable` u
+`192.0.2.1`, prázdné adresy a jména, `resolve_name` s `localhost`, `::` s `dual_stack` přijme i
+`127.0.0.1` a bez něj ne, na Linuxu bez root nízký port = `PermissionDenied`) a převod
+`listenErrorFromSystem`; přenos oběma směry
 a řádný konec (`Closed`), pár spojených soketů (`pair`, `release`), port, na kterém nikdo neposlouchá (`Io`), špatné parametry, budík při
 čekání na soket i při spojování (`Cancelled`). Meze otevření a jméno s více adresami (`localhost`)
 zkoušejí testy transportu (`test_ap_network_websocket_link`). Nepřeložitelné jméno test nemá –

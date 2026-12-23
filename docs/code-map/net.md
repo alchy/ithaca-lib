@@ -8,11 +8,11 @@ flowchart LR
     subgraph n_sg_net["net"]
         n_include_ithaca_net_punch_h["<b>punch.h</b><br/>Endpoint<br/>isAllowedPeerCandidate()<br/>PunchOptions<br/>PunchResult<br/>UdpProbe<br/>localPort()<br/>localCandidates()<br/>stunMapped()<br/>… +3"]:::c76
         n_include_ithaca_net_route_h["<b>route.h</b><br/>RouteHop<br/>Route<br/>RouteOptions<br/>traceRoute()<br/>addressText()<br/>reverseName()"]:::c76
-        n_include_ithaca_net_socket_h["<b>socket.h</b><br/>IoStatus<br/>IoResult<br/>Waker<br/>create()<br/>wake()<br/>reset()<br/>wait()<br/>WaitResult<br/>… +11"]:::c76
+        n_include_ithaca_net_socket_h["<b>socket.h</b><br/>IoStatus<br/>IoResult<br/>Waker<br/>create()<br/>wake()<br/>reset()<br/>wait()<br/>WaitResult<br/>… +14"]:::c76
         n_include_ithaca_net_system_proxy_h["<b>system_proxy.h</b><br/>ProxyStep<br/>isProxyHostValid()<br/>isLoopbackHost()<br/>parseProxySetting()<br/>parseProxyList()<br/>proxyBypassed()<br/>environmentProxy()<br/>forgetProxies()"]:::c76
         n_src_net_punch_cpp["<b>punch.cpp</b><br/>startNetwork()<br/>clearSocketError()<br/>toSystem()<br/>fromSystem()<br/>sendTo()<br/>receiveFrom()<br/>constantTimeEqualBytes()<br/>fillSystemRandom()<br/>… +11"]:::c76
         n_src_net_route_cpp["<b>route.cpp</b><br/>Target<br/>Reply<br/>startNetwork()<br/>bytesOf()<br/>resolve()<br/>Prober<br/>probe()<br/>classify()<br/>… +9"]:::c76
-        n_src_net_socket_cpp["<b>socket.cpp</b><br/>platformReady()<br/>setNonBlocking()<br/>handleOf()<br/>errorNumberText()<br/>setOption()<br/>prepareSocket()<br/>addressText()<br/>remainingMs()<br/>… +21"]:::c76
+        n_src_net_socket_cpp["<b>socket.cpp</b><br/>platformReady()<br/>setNonBlocking()<br/>openSocket()<br/>WSASocketW()<br/>handleOf()<br/>errorNumberText()<br/>setOption()<br/>prepareSocket()<br/>… +24"]:::c76
         n_src_net_system_proxy_cpp["<b>system_proxy.cpp</b><br/>lower()<br/>result()<br/>trim()<br/>split()<br/>splitHostPort()<br/>ProxyStep::text()<br/>isProxyHostValid()<br/>isLoopbackHost()<br/>… +17"]:::c76
     end
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
@@ -55,6 +55,7 @@ flowchart LR
     end
     subgraph n_sg_net_tests["net-tests"]
         n_tests_net_example_net_cpp["example_net.cpp"]:::c77
+        n_tests_net_test_listen_error_cpp["test_listen_error.cpp"]:::c77
         n_tests_net_test_punch_cpp["test_punch.cpp"]:::c77
         n_tests_net_test_route_cpp["test_route.cpp"]:::c77
         n_tests_net_test_socket_cpp["test_socket.cpp"]:::c77
@@ -102,6 +103,7 @@ flowchart LR
     n_tests_ap_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h
     n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_net_punch_h
     n_tests_net_example_net_cpp --> n_include_ithaca_net_socket_h
+    n_tests_net_test_listen_error_cpp --> n_include_ithaca_net_socket_h
     n_tests_net_test_punch_cpp --> n_include_ithaca_net_punch_h
     n_tests_net_test_route_cpp --> n_include_ithaca_net_route_h
     n_tests_net_test_socket_cpp --> n_include_ithaca_net_socket_h
@@ -218,9 +220,9 @@ flowchart LR
 |---|---|---|---|---|
 | `include/ithaca/net/punch.h` | Zkouska prime cesty UDP: mistni adresy, vnejsi adresa (STUN) a vzajemne oslovovani s overenim. | core | any | `Endpoint`, `isAllowedPeerCandidate()`, `PunchOptions`, `PunchResult`, `UdpProbe`, `localPort()`, `localCandidates()`, `stunMapped()`, `punch()`, `sendDatagram()`, `receiveDatagram()` |
 | `include/ithaca/net/route.h` | Mereni cesty k pocitaci (skoky po routerech, jako tracert) bez prav spravce a jmeno k adrese. | core | any | `RouteHop`, `Route`, `RouteOptions`, `traceRoute()`, `addressText()`, `reverseName()` |
-| `include/ithaca/net/socket.h` | Sokety TCP nad Winsock a BSD sokety: spojeni podle jmena s casovou mezi, neblokujici cteni a zapis, cekani s budikem, naslouchani, par spojenych soketu. | core | any | `IoStatus`, `IoResult`, `Waker`, `create()`, `wake()`, `reset()`, `wait()`, `WaitResult`, `ConnectOptions`, `TcpSocket`, `pair()`, `send()`, `receive()`, `shutdownSend()`, `close()`, `release()`, `TcpListener`, `listen()`, `accept()` |
+| `include/ithaca/net/socket.h` | Sokety TCP nad Winsock a BSD sokety: spojeni podle jmena s casovou mezi, neblokujici cteni a zapis, cekani s budikem, naslouchani, par spojenych soketu. | core | any | `IoStatus`, `IoResult`, `Waker`, `create()`, `wake()`, `reset()`, `wait()`, `WaitResult`, `ConnectOptions`, `TcpSocket`, `pair()`, `send()`, `receive()`, `shutdownSend()`, `close()`, `release()`, `ListenError`, `listenErrorFromSystem()`, `ListenOptions`, `TcpListener`, `listen()`, `accept()` |
 | `include/ithaca/net/system_proxy.h` | Volba HTTP proxy pro cil host:port: nastaveni programu, promenne prostredi, nastaveni Windows (rucni, PAC, WPAD). | core | any | `ProxyStep`, `isProxyHostValid()`, `isLoopbackHost()`, `parseProxySetting()`, `parseProxyList()`, `proxyBypassed()`, `environmentProxy()`, `forgetProxies()` |
 | `src/net/punch.cpp` | Zkouska prime cesty UDP: soket IPv4, dotaz STUN a vymena zkusebnich paketu. | core | any | `startNetwork()`, `clearSocketError()`, `toSystem()`, `fromSystem()`, `sendTo()`, `receiveFrom()`, `constantTimeEqualBytes()`, `fillSystemRandom()`, `isAllowedPeerCandidate()`, `Endpoint::text()`, `UdpProbe::close()`, `UdpProbe::open()`, `UdpProbe::localCandidates()`, `UdpProbe::stunMapped()`, `makeError()`, `UdpProbe::punch()`, `UdpProbe::sendDatagram()`, `UdpProbe::receiveDatagram()`, `receiveWithDeadline()` |
 | `src/net/route.cpp` | Mereni cesty: spolecna smycka po skocich a jeden pokus pro Windows (IcmpSendEcho), Linux (IP_RECVERR) a macOS (SOCK_DGRAM ICMP). | core | any | `Target`, `Reply`, `startNetwork()`, `bytesOf()`, `resolve()`, `Prober`, `probe()`, `classify()`, `Prober()`, `wait()`, `icmpChecksum()`, `isLoopback()`, `traceRoute()`, `makeError()`, `prober()`, `addressText()`, `reverseName()` |
-| `src/net/socket.cpp` | Implementace soketu TCP, budiku a naslouchani nad Winsock (Windows) a BSD sokety (Linux, macOS). | – | any | `platformReady()`, `setNonBlocking()`, `handleOf()`, `errorNumberText()`, `setOption()`, `prepareSocket()`, `addressText()`, `remainingMs()`, `waitOn()`, `AddressList`, `Attempt`, `connectOne()`, `Waker::create()`, `waker()`, `Waker::wake()`, `Waker::reset()`, `Waker::wait()`, `TcpSocket::connect()`, `makeError()`, `TcpSocket::send()`, `TcpSocket::receive()`, `TcpSocket::wait()`, `TcpSocket::shutdownSend()`, `TcpSocket::release()`, `TcpSocket::pair()`, `TcpSocket::close()`, `TcpListener::listen()`, `TcpListener::accept()`, `TcpListener::close()` |
+| `src/net/socket.cpp` | Implementace soketu TCP, budiku a naslouchani nad Winsock (Windows) a BSD sokety (Linux, macOS). | – | any | `platformReady()`, `setNonBlocking()`, `openSocket()`, `WSASocketW()`, `handleOf()`, `errorNumberText()`, `setOption()`, `prepareSocket()`, `addressText()`, `remainingMs()`, `waitOn()`, `AddressList`, `Attempt`, `connectOne()`, `Waker::create()`, `waker()`, `Waker::wake()`, `Waker::reset()`, `Waker::wait()`, `TcpSocket::connect()`, `makeError()`, `TcpSocket::send()`, `TcpSocket::receive()`, `TcpSocket::wait()`, `TcpSocket::shutdownSend()`, `TcpSocket::release()`, `TcpSocket::pair()`, `TcpSocket::close()`, `TcpListener::listen()`, `listenErrorFromSystem()`, `TcpListener::accept()`, `TcpListener::close()` |
 | `src/net/system_proxy.cpp` | Volba HTTP proxy: rozbor seznamu a vyjimek, promenne prostredi, WinHTTP, pamet vysledku. | core | any | `lower()`, `result()`, `trim()`, `split()`, `splitHostPort()`, `ProxyStep::text()`, `isProxyHostValid()`, `isLoopbackHost()`, `parseProxySetting()`, `parseProxyList()`, `wildcard()`, `proxyBypassed()`, `environmentProxy()`, `Found`, `narrow()`, `widen()`, `freeGlobal()`, `fromScript()`, `fromSystem()`, `Lookup`, `Cache`, `cache()`, `pinModule()`, `lock()`, `forgetProxies()` |

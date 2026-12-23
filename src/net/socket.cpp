@@ -581,6 +581,84 @@ Result<TcpListener> TcpListener::listen(const std::string& address, uint16_t por
     return listener;
 }
 
+ListenError listenErrorFromSystem(int system_error) noexcept {
+    if (system_error == 0) return ListenError::None;
+#if defined(_WIN32)
+    switch (system_error) {
+        case WSAEADDRINUSE: return ListenError::AddressInUse;
+        case WSAEACCES: return ListenError::PermissionDenied;
+        case WSAEADDRNOTAVAIL:
+        case WSAEAFNOSUPPORT: return ListenError::AddressUnavailable;
+        default: return ListenError::Other;
+    }
+#else
+    switch (system_error) {
+        case EADDRINUSE: return ListenError::AddressInUse;
+        case EACCES:
+        case EPERM: return ListenError::PermissionDenied;
+        case EADDRNOTAVAIL:
+        case EAFNOSUPPORT: return ListenError::AddressUnavailable;
+        default: return ListenError::Other;
+    }
+#endif
+}
+
+Result<TcpListener> TcpListener::listen(const std::string& address, uint16_t port, const ListenOptions& options,
+                                        ListenError* error) {
+    ListenError ignored = ListenError::None;
+    ListenError& kind = error != nullptr ? *error : ignored;
+    kind = ListenError::None;
+    if (!platformReady()) {
+        kind = ListenError::Other;
+        return makeError(ErrorCode::Io, "network stack is not available");
+    }
+    if (address.empty()) {
+        kind = ListenError::AddressUnavailable;
+        return makeError(ErrorCode::InvalidArgument, "listen address is empty");
+    }
+    addrinfo hints{};
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_protocol = IPPROTO_TCP;
+    hints.ai_flags = AI_PASSIVE | (options.resolve_name ? 0 : AI_NUMERICHOST);
+    AddressList       addresses;
+    const std::string service = std::to_string(port);
+    if (getaddrinfo(address.c_str(), service.c_str(), &hints, &addresses.head) != 0 || addresses.head == nullptr) {
+        kind = ListenError::AddressUnavailable;
+        return options.resolve_name ? makeError(ErrorCode::NotFound, "listen address cannot be resolved")
+                                    : makeError(ErrorCode::InvalidArgument, "listen address must be a numeric address");
+    }
+    const addrinfo&    entry = *addresses.head;
+    const NativeSocket socket = openSocket(entry.ai_family, entry.ai_socktype, entry.ai_protocol);
+    if (socket == kInvalid) {
+        const int code = lastError();
+        kind = listenErrorFromSystem(code);
+        return makeError(ErrorCode::Io, errorNumberText("socket", code));
+    }
+#if defined(_WIN32)
+    setOption(socket, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);   // port nikdo jiny neprevezme
+#else
+    setOption(socket, SOL_SOCKET, SO_REUSEADDR, 1);          // port po zavrenem spojeni (TIME_WAIT) hned znovu
+#endif
+    if (entry.ai_family == AF_INET6) setOption(socket, IPPROTO_IPV6, IPV6_V6ONLY, options.dual_stack ? 0 : 1);
+    sockaddr_storage bound{};
+    SocketLength     bound_length = sizeof(bound);
+    const int        backlog = options.backlog > 0 ? options.backlog : 16;
+    if (bind(socket, entry.ai_addr, static_cast<SocketLength>(entry.ai_addrlen)) != 0 || ::listen(socket, backlog) != 0 ||
+        getsockname(socket, reinterpret_cast<sockaddr*>(&bound), &bound_length) != 0 || !setNonBlocking(socket)) {
+        const int code = lastError();
+        closeNative(socket);
+        kind = listenErrorFromSystem(code);
+        if (kind == ListenError::None) kind = ListenError::Other;   // selhani bez kodu (nemelo by nastat)
+        return makeError(ErrorCode::Io, errorNumberText("listen", code));
+    }
+    TcpListener listener;
+    listener.handle_ = handleOf(socket);
+    listener.port_ = ntohs(bound.ss_family == AF_INET6 ? reinterpret_cast<const sockaddr_in6*>(&bound)->sin6_port
+                                                       : reinterpret_cast<const sockaddr_in*>(&bound)->sin_port);
+    return listener;
+}
+
 Result<TcpSocket> TcpListener::accept(int timeout_ms, Waker* waker) {
     if (handle_ == kNoSocket) return makeError(ErrorCode::InvalidArgument, "listener is closed");
     const Clock::time_point deadline = Clock::now() + std::chrono::milliseconds(std::max(timeout_ms, 0));
