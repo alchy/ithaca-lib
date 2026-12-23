@@ -503,10 +503,12 @@ AP_API int32_t ap_server_close_at(ap_server* server, const char* reason, uint64_
 // vola s max_bytes = 65536: relay prijima zpravy WebSocketu nejvys 64 KiB.
 AP_API int32_t ap_session_take_output_limited(ap_session* session, size_t max_bytes, ap_buffer* out_data);
 // Zmena seznamu zarizeni (jen pocitac, ktery drzi uzivatelsky klic): podepise novou verzi seznamu bez
-// zarizeni device_id (32 B) / s jeho novym jmenem, prijme ji (udalost "device_list_changed") a posle
-// relay v novem hello. Odvolany pocitac dal zna uzivatelsky klic (docs/ap/design.md, R3).
-// Chyby: INVALID_ARGUMENT (stav, hello je na ceste, zarizeni nedrzi uzivatelsky klic, odvolani sebe,
-// neplatne nebo obsazene jmeno), NOT_FOUND (zarizeni v seznamu neni).
+// zarizeni device_id (32 B) / s jeho novym jmenem a posle ji relay v novem hello; drzenou se stane
+// (udalost "device_list_changed") az po potvrzeni relay, jinak "operation_failed" s operation "hello"
+// (stale_list / unavailable / kod relay), viz docs/api/ap_control.md. Odvolany pocitac dal zna
+// uzivatelsky klic (docs/ap/design.md, R3).
+// Chyby: INVALID_ARGUMENT (stav, hello je na ceste, predchozi zmena ceka na verdikt relay, zarizeni nedrzi
+// uzivatelsky klic, odvolani sebe, neplatne nebo obsazene jmeno), NOT_FOUND (zarizeni v seznamu neni).
 AP_API int32_t ap_client_revoke_device(ap_client* client, const uint8_t* device_id, size_t size, uint64_t now_ms);
 AP_API int32_t ap_client_rename_device(ap_client* client, const uint8_t* device_id, size_t size, const char* name,
                                              uint64_t now_ms);
