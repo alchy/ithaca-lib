@@ -49,6 +49,10 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### net
 
+- New `TcpListener::handle()`: the listening socket handle (`kNoSocket` when
+  closed) for an external event loop (`poll`, libssh `ssh_event_add_fd`). When
+  the loop reports it readable, `accept(0)` takes the connection. The listener
+  still owns the handle. Add-only; nothing else changes.
 - New `TcpListener::listen(address, port, ListenOptions, ListenError*)` (the
   two-argument `listen` is unchanged). It reports why listening failed
   (`ListenError::AddressInUse`, `PermissionDenied`, `AddressUnavailable`,

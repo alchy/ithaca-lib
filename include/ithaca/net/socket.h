@@ -193,6 +193,14 @@ public:
     // Prijme jedno spojeni; ceka nejdele timeout_ms. Chyba: Timeout, Cancelled (budik), Io.
     Result<TcpSocket> accept(int timeout_ms, Waker* waker = nullptr);
     uint16_t port() const noexcept { return port_; }
+    // Popisovac naslouchani (kNoSocket = zavreno) pro cizi smycku udalosti (poll, libssh ssh_event_add_fd),
+    // ktera ceka na prichozi spojeni sama: kdyz hlasi cteni, accept(0) spojeni prevezme (Timeout = spojeni
+    // mezitim zaniklo). Popisovac dal vlastni TcpListener: volajici ho nezavira a z cizi smycky ho odebere
+    // pred close() nebo zanikem objektu. Soket je neblokujici. Vlakno: libovolne (jen cte hodnotu).
+    //   auto listener = net::TcpListener::listen("127.0.0.1", 0);
+    //   pollfd watch{static_cast<int>(listener.value().handle()), POLLIN, 0};
+    //   if (poll(&watch, 1, 1000) == 1) auto socket = listener.value().accept(0);
+    SocketHandle handle() const noexcept { return handle_; }
     void close() noexcept;
 
 private:

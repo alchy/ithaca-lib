@@ -1,5 +1,5 @@
 // @component net-tests
-// @purpose   Test naslouchani s volbami (TcpListener::listen + ListenOptions): druh chyby obsazeneho portu, neplatne a cizi adresy, jmena, dual-stack "::" a cista funkce listenErrorFromSystem.
+// @purpose   Test naslouchani s volbami (TcpListener::listen + ListenOptions): druh chyby obsazeneho portu, neplatne a cizi adresy, jmena, dual-stack "::" a cista funkce listenErrorFromSystem a popisovac naslouchani pro cizi smycku (handle + accept(0)).
 // @depends   net
 #include <doctest.h>
 
@@ -11,6 +11,7 @@
 #if defined(_WIN32)
 #  include <winsock2.h>
 #else
+#  include <poll.h>
 #  include <unistd.h>
 #endif
 
@@ -140,3 +141,41 @@ TEST_CASE("net listen: nizky port bez prav = PermissionDenied (Linux, ne root)")
     CHECK(why == ListenError::PermissionDenied);
 }
 #endif
+
+namespace {
+
+// Ceka nejdele timeout_ms, az popisovac hlasi cteni (cizi smycka udalosti).
+bool readable(SocketHandle handle, int timeout_ms) {
+#if defined(_WIN32)
+    WSAPOLLFD watch{static_cast<SOCKET>(handle), POLLRDNORM, 0};
+    return WSAPoll(&watch, 1, timeout_ms) == 1;
+#else
+    pollfd watch{static_cast<int>(handle), POLLIN, 0};
+    return ::poll(&watch, 1, timeout_ms) == 1;
+#endif
+}
+
+}  // namespace
+
+TEST_CASE("net listen: handle() pro cizi smycku - cteni = spojeni ceka, accept(0) ho prevezme; bez spojeni Timeout; po close kNoSocket") {
+    Result<TcpListener> listener = TcpListener::listen("127.0.0.1", 0);
+    REQUIRE(listener.ok());
+    const SocketHandle handle = listener.value().handle();
+    REQUIRE(handle != kNoSocket);
+    CHECK_FALSE(readable(handle, 0));
+    Result<TcpSocket> none = listener.value().accept(0);
+    REQUIRE_FALSE(none.ok());
+    CHECK(none.error().code == ErrorCode::Timeout);
+
+    ConnectOptions options;
+    options.timeout_ms = 3000;
+    Result<TcpSocket> client = TcpSocket::connect("127.0.0.1", listener.value().port(), options);
+    REQUIRE(client.ok());
+    REQUIRE(readable(handle, 3000));
+    Result<TcpSocket> accepted = listener.value().accept(0);
+    REQUIRE(accepted.ok());
+    CHECK(accepted.value().handle() != kNoSocket);
+
+    listener.value().close();
+    CHECK(listener.value().handle() == kNoSocket);
+}

@@ -51,6 +51,7 @@ Komponenta nic neví o TLS, WebSocketu ani o protokolu ap; TLS je v [`crypto`](c
 | `Waker` | budík: `wake()` z libovolného vlákna, `wait(timeout_ms)`, `reset()` |
 | `TcpListener::listen(address, port)` / `accept(timeout_ms, waker)` | naslouchání na číselné adrese; port 0 vybere systém (`port()`) |
 | `TcpListener::listen(address, port, options, &error)` | totéž s volbami `ListenOptions` a druhem chyby `ListenError` (viz [Naslouchání s druhem chyby](#naslouchání-s-druhem-chyby)) |
+| `TcpListener::handle()` | popisovač naslouchání (`kNoSocket` = zavřeno) pro cizí smyčku událostí (`poll`, libssh `ssh_event_add_fd`); když hlásí čtení, `accept(0)` spojení převezme (viz [Naslouchání v cizí smyčce](#naslouchání-v-cizí-smyčce)) |
 | `ListenOptions` | `dual_stack` (výchozí `true`: adresa IPv6 jako `::` přijímá i IPv4), `resolve_name` (výchozí `false`: smí být jméno, např. `localhost`; překlad blokuje), `backlog` (16) |
 | `ListenError` | `None`, `AddressInUse`, `PermissionDenied`, `AddressUnavailable`, `Other` |
 | `listenErrorFromSystem(code)` | čistá funkce: kód chyby systému z `bind`/`listen` (errno, na Windows `WSAGetLastError`) → `ListenError` |
@@ -243,3 +244,33 @@ jeho. `connected` = přišla odpověď (cesta tam i zpět), `heard` = dorazil je
 z nastavení programu, z `HTTPS_PROXY` / `NO_PROXY`, na Windows z nastavení uživatele (ruční, PAC,
 WPAD). `parseProxySetting`, `parseProxyList`, `proxyBypassed`, `environmentProxy`, `forgetProxies`.
 Pravidla: [`../ap/proxy.md`](../ap/proxy.md).
+
+## Naslouchání v cizí smyčce
+
+Kdo už čeká na více popisovačů najednou (vlastní `poll`, smyčka libssh `ssh_event`), nemusí kvůli
+naslouchání pouštět vlákno s blokujícím `accept`. `TcpListener::handle()` vrátí popisovač
+naslouchání; smyčka ho sleduje na čtení a po probuzení zavolá `accept(0)`:
+
+- `accept(0)` nečeká: vrátí spojení, nebo `Timeout`, když mezitím žádné není (spojení zaniklo
+  dřív, než se převzalo). Víc spojení najednou = volat `accept(0)`, dokud nevrátí `Timeout`
+  (rozumně s horní mezí na jeden průchod smyčky).
+- Popisovač dál vlastní `TcpListener`: volající ho nezavírá a ze smyčky ho odebere dřív, než
+  zavolá `close()` nebo objekt zanikne (jinak by smyčka čekala na zavřený popisovač).
+- Soket naslouchání je neblokující; `handle()` jen čte hodnotu (libovolné vlákno).
+
+```cpp
+#include <ithaca/net/socket.h>
+#include <poll.h>
+namespace net = ithaca::net;
+
+auto listener = net::TcpListener::listen("127.0.0.1", 0);
+if (!listener.ok()) return;
+pollfd watch{static_cast<int>(listener.value().handle()), POLLIN, 0};
+if (poll(&watch, 1, 1000) == 1) {
+    auto accepted = listener.value().accept(0);   // Timeout = spojení mezitím zaniklo
+    if (accepted.ok()) { /* accepted.value() je neblokující TcpSocket */ }
+}
+```
+
+Python: modul `net` nemá vazbu do Pythonu (žádná třída soketů v `python/ithaca`); `handle()` se tam
+proto nepřidává.
