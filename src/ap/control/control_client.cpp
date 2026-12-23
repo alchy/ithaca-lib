@@ -256,7 +256,12 @@ void ControlClient::resolvePendingList(const std::vector<uint8_t>& relay_signed_
     if (!pending_list_.has_value() || !pending_list_->answered) return;
     // Shoda = relay verzi prevzal. Prevzit ji ale musi i keeper (pravidla prijeti proti drzenemu seznamu,
     // ktery se mezitim mohl zmenit napr. seznamem od protejsku); jinak by cekani skoncilo bez udalosti.
+    // Drzi-li keeper uz prave tuto verzi (prisla driv od protejsku), je to take potvrzeni.
     if (relay_signed_list == pending_list_->signed_list && keeper_ != nullptr) {
+        if (keeper_->signedList() == relay_signed_list) {
+            pending_list_.reset();
+            return;
+        }
         const Result<identity::ListDecision> decision =
             identity::acceptDeviceList(relay_signed_list, keeper_->account(), keeper_->listBytes());
         if (decision.ok() && decision.value().verdict == identity::ListVerdict::Accepted) {

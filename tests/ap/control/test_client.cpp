@@ -588,6 +588,19 @@ TEST_CASE("ap_control client: a device list change is held only after the relay 
         CHECK(pc.last<OperationFailed>()->error.code == ProtocolError::StaleList);
         CHECK(pc.client->renameDevice(mac_id, "Mac-znovu", s.relay.now_ms).code != ErrorCode::InvalidArgument);
     }
+    SUBCASE("the confirmed version came first from a peer: still a confirmation, no failure") {
+        REQUIRE(pc.client->renameDevice(mac_id, "Mac-od-pc", s.relay.now_ms).ok());
+        pc.hold_to_device = true;
+        s.relay.pump();
+        pc.hold_to_device = false;
+        REQUIRE(s.relay.account()->list.version == version + 1);
+        REQUIRE(pc.client->acceptPeerDeviceList(s.relay.account()->signed_list, s.relay.now_ms).ok());
+        REQUIRE(pc.client->receive(pc.held_to_device, s.relay.now_ms).ok());
+        for (ClientEvent& event : pc.client->takeEvents()) pc.events.push_back(std::move(event));
+        CHECK(pc.last<OperationFailed>() == nullptr);
+        CHECK(pc.client->deviceList()->signedList() == s.relay.account()->signed_list);
+        CHECK(pc.client->renameDevice(mac_id, "Mac-znovu", s.relay.now_ms).ok());   // nothing pending any more
+    }
     SUBCASE("a refused rename of this device: the next hello carries the old name") {
         REQUIRE(pc.client->renameDevice(pc_id, "PC-novy", s.relay.now_ms).ok());
         CHECK(pc.client->deviceInfo().device_name == "PC-novy");
@@ -644,6 +657,21 @@ TEST_CASE("ap_control client: the deadline of a device list change wakes the cli
     CHECK(pc.client->nextWakeMs() == s.relay.now_ms + 1000);
     s.relay.pump();
     CHECK(pc.client->nextWakeMs() > s.relay.now_ms + 1000);   // verdict came: no deadline any more
+}
+
+TEST_CASE("ap_control client: list_confirm_timeout_ms 0 means no limit") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_2"));
+    s.relay.client_timing.list_confirm_timeout_ms = 0;
+    s.relay.client_timing.keepalive_timeout_ms = UINT64_MAX / 2;   // the connection itself must not end
+    s.relay.client_timing.ping_interval_ms = UINT64_MAX / 2;
+    Connection& pc = s.registered("pc", "signed_list_2", "wrapped_for_pc");
+    s.registered("mac", "signed_list_2", "wrapped_for_mac");
+    const uint64_t wake = pc.client->nextWakeMs();
+    REQUIRE(pc.client->revokeDevice(s.relay.peer("mac").device_id, s.relay.now_ms).ok());
+    CHECK(pc.client->nextWakeMs() == wake);
+    pc.client->tick(s.relay.now_ms + 1000ull * 3600 * 24 * 365);
+    CHECK(pc.client->takeEvents().empty());
 }
 
 TEST_CASE("ap_control client: rename and revoke a device of the account") {
