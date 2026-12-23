@@ -68,6 +68,13 @@ přímo dekódovaný strom. Tajemství ven předat jako `crypto::SecretBytes` (k
 ne jako `std::vector`:
 
 ```cpp
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/secret_bytes.h>
+
+using namespace ithaca;
+namespace codec = ithaca::ap::codec;
+
 Result<crypto::SecretBytes> readSeed(codec::ByteView plaintext) {
     Result<codec::CborValue> decoded = codec::decodeCbor(plaintext);
     if (!decoded.ok()) return decoded.error();
