@@ -155,8 +155,9 @@ ListenError listenErrorFromSystem(int system_error) noexcept;
 // Volby naslouchani (TcpListener::listen se ctyrmi argumenty).
 struct ListenOptions {
     bool dual_stack = true;     // adresa IPv6 (napr. "::") prijima i IPv4 (IPV6_V6ONLY = 0); false = jen IPv6
-    bool resolve_name = false;  // address smi byt jmeno ("localhost"): preklad getaddrinfo (blokuje), pouzije se
-                                // prvni adresa vysledku; false = jen ciselna adresa
+    bool resolve_name = false;  // address smi byt jmeno ("localhost"): preklad getaddrinfo (blokuje), nasloucha se
+                                // jen na PRVNI adrese vysledku (jedna rodina; "localhost" muze dat jen ::1);
+                                // false = jen ciselna adresa
     int  backlog = 16;          // fronta neprijatych spojeni (listen); <= 0 = 16
 };
 
@@ -177,7 +178,9 @@ public:
     // znovu), Windows SO_EXCLUSIVEADDRUSE (port nikdo neprevezme). error (smi byt nullptr) dostane
     // None pri uspechu, jinak druh chyby. Chyba: InvalidArgument (prazdna adresa; jmeno bez
     // resolve_name - error AddressUnavailable), NotFound (jmeno nejde prelozit - AddressUnavailable),
-    // Io (bind / listen; error podle listenErrorFromSystem). Text chyby nese cislo chyby systemu, ne adresu.
+    // Io (bind / listen; error podle listenErrorFromSystem, EINVAL / WSAEINVAL z bind = AddressUnavailable;
+    // nejde-li nastavit dual_stack = Other). Text chyby nese cislo chyby systemu, ne adresu.
+    // "::" a "0.0.0.0" = vsechna rozhrani (port je videt ze site); jen mistni = "127.0.0.1" / "::1".
     //   net::ListenError why = net::ListenError::None;
     //   auto listener = net::TcpListener::listen("::", 0, net::ListenOptions{}, &why);
     //   if (!listener.ok() && why == net::ListenError::AddressInUse) { /* port obsazen */ }

@@ -78,24 +78,47 @@ která není rozhraním počítače), volá `TcpListener::listen` se čtyřmi ar
 `listen(address, port)` se nemění.
 
 - **Parametry:** `address` – číselná adresa (`"127.0.0.1"`, `"::"`, `"0.0.0.0"`) nebo s
-  `resolve_name = true` i jméno (použije se první adresa z `getaddrinfo`); `port` – 0 = vybere
+  `resolve_name = true` i jméno (použije se první adresa z `getaddrinfo`; číselná adresa funguje
+  i s `resolve_name`); `port` – 0 = vybere
   systém; `options` – `ListenOptions`; `error` – smí být `nullptr`, jinak dostane `None` při úspěchu
   a druh chyby při selhání.
 - **Soket:** Linux a macOS `SO_REUSEADDR` (port jde po zavřeném spojení hned znovu použít; dva
   naslouchající sokety na stejné adrese a portu dál nejdou), Windows `SO_EXCLUSIVEADDRUSE` (port
-  nepřevezme jiný proces). U adresy IPv6 `IPV6_V6ONLY = 0` s `dual_stack`, jinak `1`.
+  nepřevezme jiný proces; po zavření naslouchání s otevřenými spojeními může nové `listen` na
+  týž port chvíli vracet `AddressInUse`). U adresy IPv6 `IPV6_V6ONLY = 0` s `dual_stack`, jinak `1`;
+  když systém dual-stack nedovolí, `listen` selže (`Io`, `Other`) – nenaslouchá potichu jen na IPv6.
+  Rozdíl platforem: na macOS / BSD smí jiný soket se `SO_REUSEADDR` navázat konkrétnější adresu
+  (`127.0.0.1:P`) vedle našeho naslouchání na `0.0.0.0:P` / `::` a převzít místní provoz.
+- **Rozhraní:** `"::"` a `"0.0.0.0"` = **všechna** rozhraní, port je vidět ze sítě. Jen pro tento
+  počítač: `"127.0.0.1"` nebo `"::1"` (obojí najednou = dva objekty `TcpListener`).
 - **Chyby:**
 
   | Kód | `ListenError` | Kdy |
   |---|---|---|
   | `InvalidArgument` | `AddressUnavailable` | prázdná adresa; jméno bez `resolve_name` |
-  | `NotFound` | `AddressUnavailable` | jméno nejde přeložit (`resolve_name`) |
+  | `NotFound` | `AddressUnavailable` | jméno nejde přeložit (`resolve_name`); patří sem i dočasně nedostupné DNS – nerozlišuje se |
   | `Io` | `AddressInUse` | port drží jiný soket (`EADDRINUSE` / `WSAEADDRINUSE`) |
   | `Io` | `PermissionDenied` | bez oprávnění (`EACCES`, `EPERM` / `WSAEACCES`): nízký port na Linuxu, sandbox, vyhrazený port Windows |
-  | `Io` | `AddressUnavailable` | adresa není rozhraním počítače nebo rodina není k dispozici (`EADDRNOTAVAIL`, `EAFNOSUPPORT` / `WSAEADDRNOTAVAIL`, `WSAEAFNOSUPPORT`) |
+  | `Io` | `AddressUnavailable` | adresa není rozhraním počítače nebo rodina není k dispozici (`EADDRNOTAVAIL`, `EAFNOSUPPORT` / `WSAEADDRNOTAVAIL`, `WSAEAFNOSUPPORT`); neplatná adresa pro `bind` (`EINVAL` / `WSAEINVAL`, např. link-local IPv6 bez scope) |
   | `Io` | `Other` | jiná chyba systému |
 
   Text chyby nese číslo chyby systému, nikdy adresu ani jméno.
+- **Návrat:** `Result<TcpListener>` (komponenta `core`, [core.md](core.md)): `ok()`, `value()`,
+  `error()` (typ `Status` = `ithaca::Error` s polem `code` typu `ErrorCode`; úspěch funkce bez
+  hodnoty vrací `okStatus()`).
+- **Port:** `uint16_t port() const` – skutečný port (i když se předal 0).
+- **Vlastník:** `TcpListener` jen přesouvat (kopírovat nejde); výchozí konstruktor dá prázdný
+  objekt, který nenaslouchá (`accept` na něm i po `close()` vrátí `InvalidArgument`). Naslouchání trvá, dokud objekt žije
+  – destruktor nebo `close()` port uvolní. Kdo chce naslouchat dál, drží objekt (např. jako člen
+  třídy), funkce, která vrací jen `Status`, ho nesmí nechat zaniknout.
+- **Jméno:** s `resolve_name` se naslouchá jen na **jedné** adrese – první z `getaddrinfo`. Pro
+  `localhost` to bývá `::1` (jen IPv6, `dual_stack` se smyčky IPv4 netýká) nebo `127.0.0.1` podle
+  systému – klient na druhou rodinu pak dostane odmítnuté spojení. Kdo chce `localhost` pro
+  IPv4 i IPv6 (jako OpenSSH `-L`), otevře dva objekty: `127.0.0.1` a `::1`.
+- **Přijetí:** `accept(timeout_ms, waker = nullptr)` vrací `Result<TcpSocket>` (přijaté spojení
+  vlastní volající; zničením se zavře); chyba `Timeout` (jen když se nikdo nespojil v mezi),
+  `Cancelled` (budík), `InvalidArgument` (zavřené naslouchání), `Io`. Rozlišuje se podle
+  `result.error().code == ErrorCode::Timeout`.
 - **Vlákno:** libovolné mimo RT; s `resolve_name` blokuje v resolveru.
 
 ```cpp
@@ -105,6 +128,7 @@ using namespace ithaca;
 
 net::ListenOptions options;                 // dual_stack = true: "::" přijme i IPv4
 net::ListenError   why = net::ListenError::None;
+// "::" = všechna rozhraní (IPv4 i IPv6) – port je vidět ze sítě; jen místně "127.0.0.1" / "::1".
 auto listener = net::TcpListener::listen("::", 0, options, &why);
 if (!listener.ok()) {
     if (why == net::ListenError::AddressInUse) { /* port obsazen */ }
@@ -112,6 +136,11 @@ if (!listener.ok()) {
 }
 uint16_t port = listener.value().port();     // port od systému
 auto client = listener.value().accept(1000);  // Timeout, Cancelled, Io
+if (!client.ok() && client.error().code == ErrorCode::Timeout) { /* nikdo se nespojil */ }
+
+net::ListenOptions by_name;
+by_name.resolve_name = true;                  // "localhost": jedna adresa, první z resolveru
+auto local = net::TcpListener::listen("localhost", 8080, by_name, &why);
 ```
 
 Python: komponenta `net` nemá vazbu do Pythonu (sokety Pythonu má knihovna jazyka); to platí i pro

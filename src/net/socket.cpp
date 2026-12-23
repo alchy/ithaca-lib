@@ -640,18 +640,33 @@ Result<TcpListener> TcpListener::listen(const std::string& address, uint16_t por
 #else
     setOption(socket, SOL_SOCKET, SO_REUSEADDR, 1);          // port po zavrenem spojeni (TIME_WAIT) hned znovu
 #endif
-    if (entry.ai_family == AF_INET6) setOption(socket, IPPROTO_IPV6, IPV6_V6ONLY, options.dual_stack ? 0 : 1);
+    // Selhani: zavre soket, vyplni druh chyby a vrati Io s cislem chyby systemu (bez adresy).
+    const auto fail = [&](const char* operation, int code, ListenError forced) -> Error {
+        closeNative(socket);
+        kind = forced != ListenError::None ? forced : listenErrorFromSystem(code);
+        if (kind == ListenError::None) kind = ListenError::Other;   // selhani bez kodu (nemelo by nastat)
+        return makeError(ErrorCode::Io, errorNumberText(operation, code));
+    };
+    if (entry.ai_family == AF_INET6) {
+        const int v6only = options.dual_stack ? 0 : 1;
+        if (setsockopt(socket, IPPROTO_IPV6, IPV6_V6ONLY, reinterpret_cast<const char*>(&v6only), sizeof(v6only)) != 0)
+            return fail("ipv6 only option", lastError(), ListenError::Other);   // dual-stack nejde: nenaslouchat jen na IPv6 potichu
+    }
+    if (bind(socket, entry.ai_addr, static_cast<SocketLength>(entry.ai_addrlen)) != 0) {
+        const int code = lastError();
+#if defined(_WIN32)
+        const bool bad_address = code == WSAEINVAL;
+#else
+        const bool bad_address = code == EINVAL;   // napr. link-local IPv6 bez scope
+#endif
+        return fail("bind", code, bad_address ? ListenError::AddressUnavailable : ListenError::None);
+    }
     sockaddr_storage bound{};
     SocketLength     bound_length = sizeof(bound);
     const int        backlog = options.backlog > 0 ? options.backlog : 16;
-    if (bind(socket, entry.ai_addr, static_cast<SocketLength>(entry.ai_addrlen)) != 0 || ::listen(socket, backlog) != 0 ||
-        getsockname(socket, reinterpret_cast<sockaddr*>(&bound), &bound_length) != 0 || !setNonBlocking(socket)) {
-        const int code = lastError();
-        closeNative(socket);
-        kind = listenErrorFromSystem(code);
-        if (kind == ListenError::None) kind = ListenError::Other;   // selhani bez kodu (nemelo by nastat)
-        return makeError(ErrorCode::Io, errorNumberText("listen", code));
-    }
+    if (::listen(socket, backlog) != 0 || getsockname(socket, reinterpret_cast<sockaddr*>(&bound), &bound_length) != 0 ||
+        !setNonBlocking(socket))
+        return fail("listen", lastError(), ListenError::None);
     TcpListener listener;
     listener.handle_ = handleOf(socket);
     listener.port_ = ntohs(bound.ss_family == AF_INET6 ? reinterpret_cast<const sockaddr_in6*>(&bound)->sin6_port

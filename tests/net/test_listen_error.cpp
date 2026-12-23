@@ -70,8 +70,11 @@ TEST_CASE("net listen: uspech = None a port od systemu; druhe naslouchani na ten
 
 TEST_CASE("net listen: adresa, ktera neni rozhrani pocitace (192.0.2.1), prazdna a jmeno bez resolve_name = AddressUnavailable") {
     ListenError why = ListenError::None;
-    CHECK_FALSE(TcpListener::listen("192.0.2.1", 0, ListenOptions{}, &why).ok());
-    CHECK(why == ListenError::AddressUnavailable);
+    if (TcpListener::listen("192.0.2.1", 0, ListenOptions{}, &why).ok()) {
+        MESSAGE("system dovoli naslouchat na cizi adrese (ip_nonlocal_bind) - kontrola preskocena");
+    } else {
+        CHECK(why == ListenError::AddressUnavailable);
+    }
 
     why = ListenError::None;
     Result<TcpListener> empty = TcpListener::listen("", 0, ListenOptions{}, &why);
@@ -105,12 +108,18 @@ TEST_CASE("net listen: resolve_name dovoli jmeno (localhost)") {
 }
 
 TEST_CASE("net listen: \"::\" s dual_stack prijme i IPv4; bez dual_stack jen IPv6") {
+    // Smycka IPv6 musi fungovat (kontejner s vypnutym IPv6 ji nema, i kdyz bind "::" projde).
+    {
+        ListenOptions       probe_options;
+        probe_options.dual_stack = false;
+        Result<TcpListener> probe = TcpListener::listen("::1", 0, probe_options, nullptr);
+        if (!probe.ok() || !connectsAndAccepts(probe.value(), "::1")) {
+            MESSAGE("smycka IPv6 neni na tomto stroji k dispozici - test preskocen");
+            return;
+        }
+    }
     ListenError         why = ListenError::None;
     Result<TcpListener> dual = TcpListener::listen("::", 0, ListenOptions{}, &why);
-    if (!dual.ok() && why == ListenError::AddressUnavailable) {
-        MESSAGE("IPv6 neni na tomto stroji k dispozici - test preskocen");
-        return;
-    }
     REQUIRE(dual.ok());
     CHECK(connectsAndAccepts(dual.value(), "127.0.0.1"));
     CHECK(connectsAndAccepts(dual.value(), "::1"));
