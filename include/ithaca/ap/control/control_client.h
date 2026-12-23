@@ -521,9 +521,10 @@ public:
     // Jmeno tohoto zarizeni pred registraci / pridanim do uctu (zarizeni bez uctu; s uctem plati
     // renameDevice). Nese ho pristi `register` / `device_add_request` a `hello`; relay vyzaduje, aby
     // jmeno v zadosti bylo shodne s `hello`, proto po zmene v otevrenem spojeni posle nove `hello`
-    // (HelloCompleted). Stejne jmeno = nic. Chyba InvalidArgument: zarizeni ma ucet, registrace nebo
-    // pridani zarizeni uz bezi, `hello` je na ceste, spojeni je zavrene, jmeno nesplnuje format
-    // (1-64 B UTF-8 bez ridicich znaku, jako validDeviceInfo).
+    // (HelloCompleted; chyba odpovedi -> OperationFailed{Hello} a jmeno se vrati). Stejne jmeno = nic.
+    // Chyba InvalidArgument: zarizeni ma ucet, registrace nebo pridani zarizeni uz bezi, `hello` je na
+    // ceste, jmeno nesplnuje format (1-64 B UTF-8 bez ridicich znaku, jako validDeviceInfo); Io:
+    // spojeni je zavrene.
     Status setOwnDeviceName(std::string_view name, uint64_t now_ms);
 
     // ---- Zmena seznamu zarizeni (jen pocitac, ktery drzi uzivatelsky klic) ----
@@ -664,6 +665,8 @@ private:
         std::optional<std::string> previous_name;      // renameDevice tohoto zarizeni: jmeno pred zmenou
     };
     std::optional<PendingList> pending_list_;
+    // setOwnDeviceName: jmeno, ktere relay drzi, nez projde nove `hello` (chyba odpovedi ho vrati).
+    std::optional<std::string> own_name_previous_;
 
     bool                  had_account_ = false;        // zarizeni prislo s uctem z disku
     bool                  registered_ = false;

@@ -255,6 +255,7 @@ public:
     control::CloseReason close_reason = control::CloseReason::None;
     std::string          stop_detail;
     PendingOperation     pending = PendingOperation::None;
+    std::mutex           own_name_mutex;     // setOwnDeviceName: profil a spojeni v jednom poradi
     std::optional<secure::Fingerprint> pairing_code;
     std::optional<control::Id16> pairing_id;   // B: vlastni zadost o pridani (status().pairing_id)
     std::string          pairing_qr;         // verze 2 (nove zarizeni)
@@ -1768,12 +1769,18 @@ std::vector<DeviceRecord> Device::devices() const {
 
 Status Device::setOwnDeviceName(std::string_view name) {
     DeviceCore& core = *core_;
+    // Volani spojeni blokuje (vlakno spojeni), proto ne pod core.mutex; soubeh dvou volani radi tento zamek.
+    const std::lock_guard<std::mutex> serial(core.own_name_mutex);
     std::shared_ptr<connection::ControlConnection> link;
     std::string previous;
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
         if (core.profile->registrationState() != profile::RegistrationState::Unregistered) {
             return makeError(ErrorCode::InvalidArgument, "the name of a device in an account is changed with rename()");
+        }
+        // Registraci / pridani drzi relay i pres vypadek spojeni (automat ji prevezme az z hello).
+        if (core.pending != PendingOperation::None) {
+            return makeError(ErrorCode::InvalidArgument, "registration or device add is in progress");
         }
         previous = core.profile->settings().name;
         // Profil overi format a zapise (Io); bezici spojeni dostane jmeno az potom.
@@ -1783,10 +1790,12 @@ Status Device::setOwnDeviceName(std::string_view name) {
     }
     if (link == nullptr) return okStatus();   // plati od pristiho connect (Profile::deviceInfo)
     const Status sent = link->setOwnDeviceName(name);
-    if (sent.ok()) return okStatus();
-    // Spojeni jmeno neprijalo (napr. registrace uz bezi): profil vratit, at se s relay neshoduje.
+    // Io = spojeni skoncilo: jmeno zustava v profilu a ponese ho pristi spojeni.
+    if (sent.ok() || sent.code == ErrorCode::Io) return okStatus();
+    // Spojeni jmeno odmitlo (napr. registrace uz bezi): profil vratit, at se s relay neshoduje.
     const std::lock_guard<std::mutex> lock(core.mutex);
-    if (core.profile->registrationState() == profile::RegistrationState::Unregistered) {
+    if (core.profile->registrationState() == profile::RegistrationState::Unregistered &&
+        core.profile->settings().name == name) {
         (void)core.profile->setSetting("name", previous);
     }
     return sent;

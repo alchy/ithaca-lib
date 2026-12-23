@@ -1044,10 +1044,43 @@ TEST_CASE("ap_control client: own device name before registration") {
         REQUIRE(pc.last<RegistrationCreated>() != nullptr);
         CHECK(pc.client->deviceInfo().device_name == "Pracovna 2");
     }
+    SUBCASE("an error answer to the new hello restores the name the relay holds") {
+        CommandResult unavailable;
+        unavailable.status = CommandStatus::Unavailable;
+        unavailable.retry_after = 5;
+        s.relay.override_next[commandName(CommandBody{LookupDevice{}})] = unavailable;
+        REQUIRE(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).ok());
+        s.relay.pump();
+        REQUIRE(pc.last<OperationFailed>() != nullptr);
+        CHECK(pc.last<OperationFailed>()->operation == MessageType::Hello);
+        CHECK(pc.client->deviceInfo().device_name == original);
+        // Opakovani stejneho jmena neni "stejne jmeno = nic": posle nove hello a projde.
+        REQUIRE(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).ok());
+        s.relay.pump();
+        CHECK(pc.count<HelloCompleted>() == 2);
+        CHECK(pc.client->deviceInfo().device_name == "Pracovna 2");
+    }
+    SUBCASE("device add in progress") {
+        REQUIRE(pc.client->startDeviceAdd(s.relay.text("email"), s.relay.now_ms).ok());
+        CHECK(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        CHECK(pc.client->deviceInfo().device_name == original);
+    }
     SUBCASE("closed connection") {
         s.relay.drop(pc);
-        CHECK(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        CHECK(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).code == ErrorCode::Io);
     }
+}
+
+TEST_CASE("ap_control client: own device name during the handshake goes in the first hello") {
+    Scenario s;
+    Connection& pc = s.relay.open("pc", "pc", std::nullopt, false);
+    REQUIRE(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).ok());
+    s.relay.pump();
+    CHECK(pc.count<HelloCompleted>() == 1);
+    CHECK(pc.client->deviceInfo().device_name == "Pracovna 2");
+    REQUIRE(pc.client->startRegistration(s.relay.text("email"), s.relay.now_ms).ok());
+    s.relay.pump();
+    CHECK(pc.count<OperationFailed>() == 0);
 }
 
 TEST_CASE("ap_control client: own device name is refused with an account") {

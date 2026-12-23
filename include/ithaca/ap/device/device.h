@@ -552,8 +552,10 @@ public:
     // Jmeno tohoto zarizeni pred registraci / pridanim do uctu (jen profil bez uctu; s uctem rename()).
     // Ulozi nastaveni profilu "name" a pri bezicim spojeni ho preda automatu
     // (ControlClient::setOwnDeviceName), takze ho ponese pristi registerAccount / requestDeviceAdd.
-    // Odmitne-li ho spojeni, nastaveni se vrati. Chyby: InvalidArgument (ucet existuje, neplatne jmeno,
-    // registrace nebo pridani uz bezi, hello je na ceste), Io.
+    // Odmitne-li ho spojeni, nastaveni se vrati (skoncilo-li spojeni, jmeno zustava pro pristi connect).
+    // Uspesna zmena za spojeni posle nove hello -> udalost Connected znovu. Chyby: InvalidArgument (ucet
+    // existuje, neplatne jmeno, registrace nebo pridani uz bezi i pres vypadek spojeni, hello je na
+    // ceste), Io (profil).
     Status setOwnDeviceName(std::string_view name);
     Status revoke(const control::DeviceId& device_id);
     // Smaze ucet z profilu (identita zarizeni zustava). Jen kdyz spojeni nebezi. Chyba: InvalidArgument, Io.

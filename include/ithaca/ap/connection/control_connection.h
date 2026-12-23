@@ -128,7 +128,8 @@ public:
     Status sendHello();
     // Jmeno tohoto zarizeni pred registraci / pridanim (ControlClient::setOwnDeviceName); plati i pro
     // dalsi spojeni po vypadku. Kdyz automat prave neexistuje (ceka se na nove spojeni), jen se zapamatuje
-    // (overi se format a ze spojeni nema ucet). Chyba: InvalidArgument, Io (spojeni je zastavene).
+    // (overi se format a ze spojeni nema ucet). Chyba: InvalidArgument, Io (spojeni je zastavene), Busy
+    // (volano z vlakna spojeni).
     Status setOwnDeviceName(std::string_view name);
     Status acceptPeerDeviceList(control::ByteView signed_device_list);
     // Zmena seznamu zarizeni (ControlClient::revokeDevice / renameDevice); plati az po potvrzeni

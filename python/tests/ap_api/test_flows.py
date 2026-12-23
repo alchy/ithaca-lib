@@ -321,6 +321,19 @@ class FlowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             server.result("ok", token=b"")
 
+    def test_own_device_name_before_registration(self):
+        relay = self.relay
+        pc = relay.open("pc", "pc")
+        with self.assertRaises(ap.InvalidArgumentError):
+            pc.client.set_own_device_name("", relay.now_ms)
+        pc.client.set_own_device_name("PC-nove", relay.now_ms)    # nove hello
+        pc.client.start_registration(self.world["email"], relay.now_ms)
+        pc.server.receive(pc.client.take_output(), relay.now_ms)
+        commands = pc.server.take_commands()
+        self.assertEqual(commands[0].command, "lookup_device")      # hello s novym jmenem
+        with self.assertRaises(ap.InvalidArgumentError):
+            pc.client.set_own_device_name("PC-jine", relay.now_ms)  # registrace uz bezi
+
     def test_log_time_is_the_time_of_the_call(self):
         relay = self.relay
         relay.at(500)

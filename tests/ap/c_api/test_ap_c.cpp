@@ -59,6 +59,9 @@ TEST_CASE("ap_c: NULL arguments are errors, free functions accept NULL") {
     CHECK(ap_client_take_events(nullptr, &buffer) == AP_INVALID_ARGUMENT);
     CHECK(ap_server_take_commands(nullptr, &buffer) == AP_INVALID_ARGUMENT);
     CHECK(ap_client_start_registration(nullptr, "tomas@firma.cz", 0) == AP_INVALID_ARGUMENT);
+    CHECK(ap_client_set_own_device_name(nullptr, "PC", 0) == AP_INVALID_ARGUMENT);
+    CHECK(ap_connection_set_own_device_name(nullptr, "PC") == AP_INVALID_ARGUMENT);
+    CHECK(ap_device_set_own_device_name(nullptr, "PC") == AP_INVALID_ARGUMENT);
     CHECK(ap_server_notify(nullptr, nullptr, 0) == AP_INVALID_ARGUMENT);
     CHECK(ap_email_hint(nullptr, &buffer) == AP_INVALID_ARGUMENT);
     CHECK(ap_email_hint("tomas@firma.cz", nullptr) == AP_INVALID_ARGUMENT);
@@ -157,6 +160,9 @@ TEST_CASE("ap_c: handshake and hello between the two automata") {
     CHECK(ap_server_take_commands(server, nullptr) == AP_INVALID_ARGUMENT);
     CHECK(ap_client_take_log(client, nullptr) == AP_INVALID_ARGUMENT);
     CHECK(ap_client_take_output(client, nullptr) == AP_INVALID_ARGUMENT);
+    // Jmeno pred registraci (od 10500): NULL jmeno a neplatne jmeno jsou chyby.
+    CHECK(ap_client_set_own_device_name(client, nullptr, now) == AP_INVALID_ARGUMENT);
+    CHECK(ap_client_set_own_device_name(client, "", now) == AP_INVALID_ARGUMENT);
     REQUIRE(ap_client_take_events(client, &json) == AP_OK);
     const std::string events = take(json);
     CHECK(events.find("\"event\":\"hello_completed\"") != std::string::npos);

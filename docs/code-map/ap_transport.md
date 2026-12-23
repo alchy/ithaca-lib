@@ -48,6 +48,7 @@ flowchart LR
     end
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
         n_tests_ap_connection_test_dns_pin_cpp["test_dns_pin.cpp"]:::c8
+        n_tests_ap_connection_test_own_name_cpp["test_own_name.cpp"]:::c8
         n_tests_ap_connection_test_state_order_cpp["test_state_order.cpp"]:::c8
         n_tests_ap_network_network_test_util_h["network_test_util.h"]:::c8
         n_tests_ap_network_test_connections_cpp["test_connections.cpp"]:::c8
@@ -198,6 +199,8 @@ flowchart LR
     n_src_ap_transport_websocket_link_cpp --> n_include_ithaca_net_socket_h
     n_src_ap_transport_websocket_link_cpp --> n_src_ap_transport_secure_socket_h
     n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_transport_transport_options_h
+    n_tests_ap_connection_test_own_name_cpp --> n_include_ithaca_ap_transport_link_runner_h
+    n_tests_ap_connection_test_own_name_cpp --> n_include_ithaca_ap_transport_memory_link_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_transport_link_runner_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_transport_memory_link_h
     n_tests_ap_network_network_test_util_h --> n_include_ithaca_ap_transport_link_h

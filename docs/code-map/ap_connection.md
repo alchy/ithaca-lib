@@ -28,6 +28,7 @@ flowchart LR
     end
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
         n_tests_ap_connection_test_dns_pin_cpp["test_dns_pin.cpp"]:::c8
+        n_tests_ap_connection_test_own_name_cpp["test_own_name.cpp"]:::c8
         n_tests_ap_connection_test_state_order_cpp["test_state_order.cpp"]:::c8
         n_tests_ap_network_test_connections_cpp["test_connections.cpp"]:::c8
         n_tests_ap_network_test_dns_pin_doh_cpp["test_dns_pin_doh.cpp"]:::c8
@@ -132,6 +133,7 @@ flowchart LR
     n_src_ap_device_direct_h --> n_include_ithaca_ap_connection_control_connection_h
     n_src_ap_testkit_session_pair_cpp --> n_include_ithaca_ap_connection_session_connection_h
     n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_connection_dns_pin_h
+    n_tests_ap_connection_test_own_name_cpp --> n_include_ithaca_ap_connection_control_connection_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_connection_control_connection_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_connection_session_connection_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_connection_control_connection_h

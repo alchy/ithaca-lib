@@ -225,7 +225,7 @@ Status ControlClient::sendHello(uint64_t now_ms) {
 }
 
 Status ControlClient::setOwnDeviceName(std::string_view name, uint64_t now_ms) {
-    if (state_ == State::Closed) return wrongState("connection is closed");
+    if (state_ == State::Closed) return makeError(ErrorCode::Io, "connection is closed");
     // Drzeny ucet (i kdyz ho relay uz nezna - registration_lost: novy ucet az po resetu a novem spojeni).
     if (registered_ || keeper_ != nullptr) return wrongState("device has an account: use renameDevice");
     if (registration_step_ != RegistrationStep::None || device_add_step_ != DeviceAddStep::None) {
@@ -240,8 +240,14 @@ Status ControlClient::setOwnDeviceName(std::string_view name, uint64_t now_ms) {
     config_.device_info.device_name = std::move(info.device_name);
     if (state_ != State::Ready) return okStatus();   // v handshaku ho ponese prvni `hello`
     const Status sent = doSendHello(now_ms);
-    if (!sent.ok()) config_.device_info.device_name = std::move(previous);
-    return sent;
+    if (!sent.ok()) {
+        config_.device_info.device_name = std::move(previous);
+        return sent;
+    }
+    // Jmeno, ktere relay drzi, dokud toto `hello` neprojde: chyba odpovedi ho vrati (jinak by se dalsi
+    // `register` / `device_add_request` s relay neshodl).
+    own_name_previous_ = std::move(previous);
+    return okStatus();
 }
 
 // ---- Zmena seznamu zarizeni --------------------------------------------------------------------------
@@ -643,6 +649,8 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
         case MessageType::Hello:
             log(EventId::HelloFailed, {Field::text(config_.realm), code});
             (void)dropPendingList();   // OperationFailed{hello} nize nese chybu relay
+            if (own_name_previous_.has_value()) config_.device_info.device_name = std::move(*own_name_previous_);
+            own_name_previous_.reset();
             break;
         case MessageType::Register:
             log(EventId::RegistrationFailed, {emptyId(), Field::text("register"), code, retry});
@@ -752,6 +760,7 @@ void ControlClient::handleHelloResult(const HelloResult& result, uint64_t now_ms
     }
     registered_ = result.device_state == DeviceState::Registered;
     protocol_version_ = result.protocol_version;
+    own_name_previous_.reset();   // relay jmeno z tohoto `hello` prevzala
     if (registered_) user_id_ = result.user_id;
     const bool approved_pending = result.pending.has_value() && result.pending->kind == PendingKind::DeviceAdd &&
                                   result.pending->state == PendingState::Approved;

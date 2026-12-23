@@ -92,7 +92,9 @@ extern "C" {
 // ap_device_invite_done_box; udalosti invite_result_received a invite_status_received nesou
 // "box" (hex, jen u outcome done, kdyz ho tvurce poslal); nova udalost contact_account_reset
 // (ap_device) / contact_account_reset_received (automat) s "user_id"; operation_failed u
-// group_edges_sync nese "remove" (priznak odmitnuteho pozadavku).
+// group_edges_sync nese "remove" (priznak odmitnuteho pozadavku); ap_client_set_own_device_name,
+// ap_connection_set_own_device_name, ap_device_set_own_device_name; casova mez
+// "list_confirm_timeout_ms" v "timing".
 #define AP_API_VERSION 10500
 
 // Kody chyb (shodne s ithaca::ErrorCode).
@@ -517,7 +519,9 @@ AP_API int32_t ap_connection_rename_device(ap_connection* connection, const uint
                                                  const char* name);
 // Od AP_API_VERSION 10500: jmeno tohoto zarizeni pred registraci / pridanim do uctu (jen bez uctu; s uctem
 // rename_device). Ponese ho pristi registrace / zadost o pridani; v otevrenem spojeni se posle nove hello.
-// Chyby: INVALID_ARGUMENT (ucet, registrace nebo pridani uz bezi, hello na ceste, neplatne jmeno), IO.
+// Chyba odpovedi na nove hello -> "operation_failed" (hello) a jmeno se vrati.
+// Chyby: INVALID_ARGUMENT (ucet, registrace nebo pridani uz bezi, hello na ceste, neplatne jmeno),
+// IO (spojeni je zavrene / zastavene).
 AP_API int32_t ap_client_set_own_device_name(ap_client* client, const char* name, uint64_t now_ms);
 AP_API int32_t ap_connection_set_own_device_name(ap_connection* connection, const char* name);
 
@@ -623,7 +627,7 @@ AP_API int32_t ap_device_devices(const ap_device* device, ap_buffer* out_json);
 AP_API int32_t ap_device_rename(ap_device* device, const uint8_t* device_id, size_t size, const char* name);
 // Od AP_API_VERSION 10500: jmeno tohoto zarizeni pred registraci / pridanim (jen profil bez uctu): ulozi
 // nastaveni "name" a pri bezicim spojeni ho preda (i za behu spojeni, na rozdil od ap_device_set_setting).
-// Chyby: INVALID_ARGUMENT (ucet, registrace nebo pridani uz bezi, neplatne jmeno), IO.
+// Chyby: INVALID_ARGUMENT (ucet, registrace nebo pridani uz bezi, hello na ceste, neplatne jmeno), IO.
 AP_API int32_t ap_device_set_own_device_name(ap_device* device, const char* name);
 AP_API int32_t ap_device_revoke(ap_device* device, const uint8_t* device_id, size_t size);
 // Smaze ucet z profilu (identita zarizeni zustava) / zapomene pripnuty klic sluzby (jen profil bez

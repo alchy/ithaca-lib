@@ -33,6 +33,7 @@ flowchart LR
         n_include_ithaca_ap_connection_session_connection_h["session_connection.h"]:::c7
     end
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_connection_test_own_name_cpp["test_own_name.cpp"]:::c8
         n_tests_ap_connection_test_state_order_cpp["test_state_order.cpp"]:::c8
         n_tests_ap_network_test_connections_cpp["test_connections.cpp"]:::c8
     end
@@ -159,6 +160,7 @@ flowchart LR
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_auth_frame_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_src_ap_testkit_session_pair_cpp --> n_include_ithaca_ap_control_device_session_h
+    n_tests_ap_connection_test_own_name_cpp --> n_include_ithaca_ap_control_control_server_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_control_control_server_h
     n_tests_ap_control_control_client_test_access_h --> n_include_ithaca_ap_control_control_client_h
     n_tests_ap_control_control_test_relay_h --> n_include_ithaca_ap_control_control_client_h
