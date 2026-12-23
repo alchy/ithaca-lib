@@ -488,8 +488,10 @@ Když ho relay nepřevezme (mezitím změna z jiného počítače), přijde `ope
 `operation = "hello"` a `error = "stale_list"` (`retry_after` = 0); bez odpovědi (konec spojení, 30 s)
 `error = "unavailable"` – výsledek není jistý, rozhodne příští `devices_changed`. Potvrzení = `devices_changed`,
 po kterém `devices()` odvolané zařízení už neobsahuje (u `rename` nese nové jméno).
-Odvolání tedy platí až po potvrzení; po `operation_failed` ho aplikace nabídne zopakovat (`revoke`
-znovu nad aktuálním seznamem). `revoke` sám hned zavře relace s odvolávaným zařízením; když relay
+Odvolání tedy platí až po potvrzení. Po `operation_failed` s `stale_list` (nebo jiným kódem relay) ho
+aplikace nabídne zopakovat hned (`revoke` znovu nad aktuálním seznamem); po `unavailable` až po dalším
+`connected` a jen když `devices()` zařízení pořád obsahuje (relay ho mohla přijmout). Dokud změna čeká na
+verdikt, další `rename` / `revoke` skončí `InvalidArgument` (Python `InvalidArgumentError`). `revoke` sám hned zavře relace s odvolávaným zařízením; když relay
 odvolání odmítne, zařízení v seznamu zůstává a relace s ním se smí otevřít znovu (nová žádost kterékoli
 strany, nic se neobnovuje samo). Pořadí: `operation_failed` přijde před `devices_changed` se seznamem
 od relay (ten přijde, jen když se držený seznam změnil). Časové meze a `tick` obsluhuje vlákno `Device`. Odvolané zařízení
