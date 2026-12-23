@@ -144,8 +144,10 @@ enum class ListenError : uint8_t {
     AddressInUse,        // port uz drzi jiny soket (EADDRINUSE, Windows WSAEADDRINUSE)
     PermissionDenied,    // bez opravneni: nizky port, sandbox, vyhrazeny port (EACCES, EPERM, WSAEACCES)
     AddressUnavailable,  // adresa neni rozhrani tohoto pocitace, neplatna nebo jmeno nejde prelozit
-                         // (EADDRNOTAVAIL, EAFNOSUPPORT, WSAEADDRNOTAVAIL, WSAEAFNOSUPPORT)
-    Other,               // jina chyba systemu
+                         // (EADDRNOTAVAIL, EAFNOSUPPORT, WSAEADDRNOTAVAIL, WSAEAFNOSUPPORT; EINVAL / WSAEINVAL
+                         // jen z bind - to rozhodne listen, listenErrorFromSystem(EINVAL) vrati Other)
+    Other,               // jina chyba systemu, vcetne volby soketu, ktera nejde nastavit (zamerne nerozliseno:
+                         // volajici nema jak to opravit; cislo chyby nese text chyby)
 };
 
 // Prevede kod chyby systemu z bind/listen (errno na Linuxu a macOS, WSAGetLastError na Windows) na
