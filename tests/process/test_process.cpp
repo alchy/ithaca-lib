@@ -422,3 +422,51 @@ TEST_CASE("process: surove bajty - binarni vystup beze zmeny, stderr zvlast, sur
     CHECK(closed.write(input).code == ErrorCode::InvalidArgument);
     CHECK_FALSE(closed.pumpBytes(nullptr, 0));
 }
+
+TEST_CASE("process: writeSome neceka - plna roura = 0 bajtu hned; po precteni zase zapisuje; mrtvy proces = Io") {
+    REQUIRE_PYTHON();
+    // Proces nejdriv necte (plna roura), po signalu na stdout precte vse a vypise pocet bajtu.
+    process::ProcessSpec spec = inlineSpec(
+        "import sys, time\n"
+        "time.sleep(1.0)\n"
+        "data = sys.stdin.buffer.read()\n"
+        "print(len(data), flush=True)\n");
+    spec.open_stdin = true;
+    process::Process process;
+    REQUIRE(process.start(spec).ok());
+    const std::vector<uint8_t> big(4 * 1024 * 1024, 'x');
+    size_t taken = 0;
+    bool   saw_full = false;
+    const auto begin = std::chrono::steady_clock::now();
+    while (taken < big.size() && !saw_full) {
+        Result<size_t> written = process.writeSome(std::span<const uint8_t>(big).subspan(taken));
+        REQUIRE(written.ok());
+        if (written.value() == 0) saw_full = true;
+        taken += written.value();
+    }
+    CHECK(saw_full);   // roura je mensi nez 4 MiB
+    CHECK(std::chrono::steady_clock::now() - begin < std::chrono::milliseconds(500));   // nikdy neceka
+    CollectSink sink;
+    CHECK(waitUntil([&] {
+        process.pump(&sink, 10);
+        Result<size_t> written = process.writeSome(std::span<const uint8_t>(big).subspan(taken));
+        if (written.ok()) taken += written.value();
+        return taken == big.size();
+    }));
+    process.closeStdin();
+    REQUIRE(process.wait(sink).ok());
+    REQUIRE(sink.out.size() == 1);
+    CHECK(sink.out[0] == std::to_string(big.size()));
+    CHECK(process.writeSome(std::span<const uint8_t>(big)).error().code == ErrorCode::InvalidArgument);   // stdin zavren
+
+    process::ProcessSpec quick = inlineSpec("import sys; sys.exit(0)");
+    quick.open_stdin = true;
+    REQUIRE(process.start(quick).ok());
+    Result<size_t> last = size_t{0};
+    CHECK(waitUntil([&] {   // bez pump: dotazeni konce by stdin zavrelo (pak InvalidArgument)
+        last = process.writeSome(std::span<const uint8_t>(big).subspan(0, 16));
+        return !last.ok();
+    }));
+    CHECK(last.error().code == ErrorCode::Io);
+    REQUIRE(process.wait(sink).ok());
+}

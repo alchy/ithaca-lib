@@ -441,6 +441,20 @@ Status Process::write(std::span<const uint8_t> data) {
     return okStatus();
 }
 
+Result<size_t> Process::writeSome(std::span<const uint8_t> data) {
+    Impl& impl = *impl_;
+    if (impl.in_fd < 0) return makeError(ErrorCode::InvalidArgument, "process stdin is not open");
+    if (data.empty()) return size_t{0};
+    for (;;) {
+        const ssize_t count = ::write(impl.in_fd, data.data(), data.size());
+        if (count >= 0) return static_cast<size_t>(count);
+        if (errno == EINTR) continue;
+        if (errno == EAGAIN || errno == EWOULDBLOCK) return size_t{0};   // roura plna: neceka se
+        // EPIPE a jine chyby: proces vstup zavrel nebo skoncil.
+        return makeError(ErrorCode::Io, std::string("cannot write to process input: ") + std::strerror(errno));
+    }
+}
+
 void Process::closeStdin() { closeFd(impl_->in_fd); }
 
 void Process::terminate() {

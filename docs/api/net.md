@@ -256,8 +256,14 @@ naslouchání; smyčka ho sleduje na čtení a po probuzení zavolá `accept(0)`
   (rozumně s horní mezí na jeden průchod smyčky).
 - Popisovač dál vlastní `TcpListener`: volající ho nezavírá a ze smyčky ho odebere dřív, než
   zavolá `close()` nebo objekt zanikne (jinak by smyčka čekala na zavřený popisovač).
-- Soket naslouchání je neblokující; `handle()` jen čte hodnotu (libovolné vlákno).
+- Soket naslouchání je neblokující; `handle()` jen čte hodnotu (libovolné vlákno, které neběží souběžně
+  s `close()`).
+- Spojení, které zaniklo dřív, než se převzalo (protějšek poslal RST: `ECONNABORTED`, na Linuxu i `EPROTO`,
+  `ENETDOWN` a další podle accept(2), na Windows `WSAECONNRESET`), `accept` přeskočí – výsledek je pak
+  `Timeout`, ne `Io`. `Io` znamená trvalejší potíž (např. `EMFILE`, došly popisovače).
 - Typ: `net::SocketHandle` (`intptr_t`); zavřené naslouchání = `net::kNoSocket` (obojí v `ithaca/net/socket.h`).
+
+Příklad je pro Linux a macOS (`poll`); na Windows totéž dělá `WSAPoll` s `SOCKET`.
 
 ```cpp
 #include <ithaca/net/socket.h>

@@ -190,13 +190,16 @@ public:
     //   if (!listener.ok() && why == net::ListenError::AddressInUse) { /* port obsazen */ }
     static Result<TcpListener> listen(const std::string& address, uint16_t port, const ListenOptions& options,
                                       ListenError* error);
-    // Prijme jedno spojeni; ceka nejdele timeout_ms. Chyba: Timeout, Cancelled (budik), Io.
+    // Prijme jedno spojeni; ceka nejdele timeout_ms. Spojeni, ktere zaniklo driv, nez se prevzalo
+    // (ECONNABORTED, Linux EPROTO/ENETDOWN..., Windows WSAECONNRESET), se preskoci - neni to chyba.
+    // Chyba: Timeout, Cancelled (budik), Io (napr. EMFILE).
     Result<TcpSocket> accept(int timeout_ms, Waker* waker = nullptr);
     uint16_t port() const noexcept { return port_; }
     // Popisovac naslouchani (kNoSocket = zavreno) pro cizi smycku udalosti (poll, libssh ssh_event_add_fd),
     // ktera ceka na prichozi spojeni sama: kdyz hlasi cteni, accept(0) spojeni prevezme (Timeout = spojeni
     // mezitim zaniklo). Popisovac dal vlastni TcpListener: volajici ho nezavira a z cizi smycky ho odebere
-    // pred close() nebo zanikem objektu. Soket je neblokujici. Vlakno: libovolne (jen cte hodnotu).
+    // pred close() nebo zanikem objektu. Soket je neblokujici. Vlakno: libovolne, ktere nebezi soubezne
+    // s close() / presunem objektu (jen cte hodnotu).
     //   auto listener = net::TcpListener::listen("127.0.0.1", 0);
     //   pollfd watch{static_cast<int>(listener.value().handle()), POLLIN, 0};
     //   if (poll(&watch, 1, 1000) == 1) auto socket = listener.value().accept(0);

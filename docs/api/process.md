@@ -35,7 +35,7 @@ Nic z `process` není RT-bezpečné. **Vlákno GUI nikdy nečeká na podproces.*
 
 | Volání | Vlákno |
 |---|---|
-| `Process::start`, `pump`, `wait`, `writeLine`, `closeStdin`, `exitInfo` | **jedno** vlákno obsluhy (úloha nebo služba); **ne GUI** |
+| `Process::start`, `pump`, `wait`, `writeLine`, `write`, `writeSome`, `closeStdin`, `exitInfo` | **jedno** vlákno obsluhy (úloha nebo služba); **ne GUI** |
 | `Process::terminate`, `running`, `pid` | libovolné |
 | `ILineSink` | vlákno, které volá `pump` / `wait` |
 | `runProcessJob` | vlákno úlohy (blokuje do konce procesu) |
@@ -80,7 +80,27 @@ nejpozději po 50 ms. `ProcessExit` říká kód (u zabití signálem `128 + sig
 souboru logu se nezapisuje. Je pro binární výstup a pro vzdálené spouštění příkazů.
 Jeden proces se obsluhuje buď přes `pump` / `wait`, nebo přes
 `pumpBytes` – nemíchat. `write(bajty)` pošle na vstup procesu bajty tak, jak jsou (`writeLine` přidá
-`\n`).
+`\n`); když proces nečte, čeká nejdéle 2 s. `writeSome(bajty)` nečeká nikdy: zapíše, co se do roury právě
+vejde, a vrátí počet bajtů (0 = roura je plná, zkus to v dalším kole). Je pro smyčku, která obsluhuje víc
+věcí najednou a nesmí se zastavit kvůli procesu, který zrovna nečte (vzdálený `exec`):
+
+```cpp
+#include <ithaca/process/process.h>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+// Jedno kolo smyčky: pošli, co jde; zbytek (pending od taken dál) zůstane na další kolo.
+bool feedInput(ithaca::process::Process& process, const std::vector<uint8_t>& pending, size_t& taken) {
+    while (taken < pending.size()) {
+        ithaca::Result<size_t> written = process.writeSome(std::span<const uint8_t>(pending).subspan(taken));
+        if (!written.ok()) return false;          // Io: proces vstup zavřel nebo skončil
+        if (written.value() == 0) return true;    // roura plná: nečekat, zkusit v dalším kole
+        taken += written.value();
+    }
+    return true;
+}
+```
 
 `terminate()` ukončí **celý strom** (Python si pouští další procesy): proces běží ve vlastní skupině
 procesů, dostane `SIGTERM` a po `kill_grace_ms` `SIGKILL`; po zrušení nezůstane ani potomek, který
@@ -264,6 +284,8 @@ Na POSIX mohou po `terminate()` přežít úlohy spuštěné přes `nohup` (stej
   pracovní složka neexistuje), `Io` (roury, spuštění, soubor logu).
 - `Process::writeLine`, `Process::write`: `InvalidArgument` (stdin není otevřený), `Io` (proces vstup zavřel nebo
   skončil), `Timeout` (proces vstup nečte).
+- `Process::writeSome`: `InvalidArgument` (stdin není otevřený), `Io` (proces vstup zavřel nebo skončil); plná
+  roura není chyba, ale 0 zapsaných bajtů.
 - `Process::wait`: `InvalidArgument` (proces nebyl spuštěn).
 - `runProcessJob` – výsledek úlohy:
 

@@ -52,6 +52,8 @@ bool platformReady() {
 int  lastError() noexcept { return WSAGetLastError(); }
 bool wouldBlock(int code) noexcept { return code == WSAEWOULDBLOCK || code == WSAEINPROGRESS; }
 bool interrupted(int code) noexcept { return code == WSAEINTR; }
+// accept: cekajici spojeni zaniklo driv, nez se prevzalo (protejsek poslal RST) - zkusit dalsi, ne chyba.
+bool acceptRetry(int code) noexcept { return code == WSAECONNRESET || code == WSAENETDOWN; }
 void closeNative(NativeSocket socket) noexcept { closesocket(socket); }
 bool setNonBlocking(NativeSocket socket) noexcept {
     u_long enabled = 1;
@@ -74,6 +76,26 @@ bool platformReady() { return true; }
 int  lastError() noexcept { return errno; }
 bool wouldBlock(int code) noexcept { return code == EAGAIN || code == EWOULDBLOCK || code == EINPROGRESS; }
 bool interrupted(int code) noexcept { return code == EINTR; }
+// accept: cekajici spojeni zaniklo driv, nez se prevzalo (ECONNABORTED na macOS/BSD), nebo sitova chyba,
+// kterou Linux podle accept(2) hlasi u noveho spojeni a ktera se ma brat jako EAGAIN - zkusit dalsi, ne chyba.
+bool acceptRetry(int code) noexcept {
+    switch (code) {
+    case ECONNABORTED:
+    case EPROTO:
+    case ENETDOWN:
+    case ENOPROTOOPT:
+    case EHOSTDOWN:
+    case EHOSTUNREACH:
+    case EOPNOTSUPP:
+    case ENETUNREACH:
+#  if defined(ENONET)
+    case ENONET:
+#  endif
+        return true;
+    default:
+        return false;
+    }
+}
 void closeNative(NativeSocket socket) noexcept { ::close(socket); }
 // Novy soket, ktery se nededi do podprocesu: SOCK_CLOEXEC kde je, jinak FD_CLOEXEC v setNonBlocking.
 NativeSocket openSocket(int family, int type, int protocol) noexcept {
@@ -697,7 +719,7 @@ Result<TcpSocket> TcpListener::accept(int timeout_ms, Waker* waker) {
 #endif
         if (accepted == kInvalid) {
             const int code = lastError();
-            if (wouldBlock(code) || interrupted(code)) continue;
+            if (wouldBlock(code) || interrupted(code) || acceptRetry(code)) continue;
             return makeError(ErrorCode::Io, errorNumberText("accept", code));
         }
         if (!setNonBlocking(accepted)) {

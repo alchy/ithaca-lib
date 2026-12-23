@@ -47,12 +47,22 @@ Behaviour changes of the public API that callers should know about. Newest first
 - New `ControlClient::deviceInfo()`: the `device_info` the next `hello`
   carries. `list_confirm_timeout_ms = 0` means no limit.
 
+### process
+
+- New `Process::writeSome(bytes) -> Result<size_t>`: writes what fits into the
+  stdin pipe and never waits (0 = pipe full, try again later). For loops that
+  serve several things at once; `write` still waits up to 2 s. Add-only.
+
 ### net
 
 - New `TcpListener::handle()`: the listening socket handle (`kNoSocket` when
   closed) for an external event loop (`poll`, libssh `ssh_event_add_fd`). When
   the loop reports it readable, `accept(0)` takes the connection. The listener
   still owns the handle. Add-only; nothing else changes.
+- `TcpListener::accept` skips a pending connection that vanished before it was
+  taken (`ECONNABORTED`, Linux `EPROTO`/`ENETDOWN`/... per accept(2), Windows
+  `WSAECONNRESET`) instead of failing with `Io`; with `accept(0)` the result is
+  then `Timeout`. `Io` is left for lasting problems such as `EMFILE`.
 - New `TcpListener::listen(address, port, ListenOptions, ListenError*)` (the
   two-argument `listen` is unchanged). It reports why listening failed
   (`ListenError::AddressInUse`, `PermissionDenied`, `AddressUnavailable`,

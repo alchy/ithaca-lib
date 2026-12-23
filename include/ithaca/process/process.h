@@ -120,6 +120,19 @@ public:
     // nez 2 s. Vlakno: obsluhy. Chyby jako writeLine().
     Status write(std::span<const uint8_t> data);
 
+    // Zapise na stdin, co se do roury prave vejde, a NIKDY neceka: vrati pocet zapsanych bajtu (0 =
+    // roura je plna, proces zatim necte - zkus pozdeji). Pro smycku, ktera obsluhuje vic veci najednou
+    // (vzdaleny exec): zbytek si podrzi a zkusi v dalsim kole. Jen s open_stdin. Vlakno: obsluhy.
+    // Chyby: InvalidArgument (stdin neni otevreny), Io (proces vstup zavrel nebo skoncil).
+    //   size_t taken = 0;
+    //   while (taken < data.size()) {
+    //       auto written = process.writeSome(data.subspan(taken));
+    //       if (!written.ok()) break;              // proces vstup zavrel
+    //       if (written.value() == 0) break;       // roura plna: zbytek v dalsim kole
+    //       taken += written.value();
+    //   }
+    Result<size_t> writeSome(std::span<const uint8_t> data);
+
     // Zavre stdin (proces pozna konec vstupu). Vlakno: obsluhy. Chybu nehlasi.
     void closeStdin();
 

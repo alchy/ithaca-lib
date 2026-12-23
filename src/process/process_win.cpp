@@ -332,6 +332,19 @@ Status Process::write(std::span<const uint8_t> data) {
     return okStatus();
 }
 
+Result<size_t> Process::writeSome(std::span<const uint8_t> data) {
+    Impl& impl = *impl_;
+    if (impl.in_write == nullptr) return makeError(ErrorCode::InvalidArgument, "process stdin is not open");
+    if (data.empty()) return size_t{0};
+    // Roura je PIPE_NOWAIT: plna roura = WriteFile uspeje s 0 bajty (neceka se).
+    const DWORD chunk = static_cast<DWORD>(std::min<size_t>(data.size(), kStdinChunkBytes));
+    DWORD count = 0;
+    if (!WriteFile(impl.in_write, data.data(), chunk, &count, nullptr)) {
+        return makeError(ErrorCode::Io, "cannot write to process input: " + lastErrorText());
+    }
+    return static_cast<size_t>(count);
+}
+
 void Process::closeStdin() { closeHandle(impl_->in_write); }
 
 void Process::terminate() {
