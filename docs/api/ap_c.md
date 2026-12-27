@@ -199,7 +199,7 @@ Kontrola u volajícího: `ap_api_version() >= 10600`. Jen přidává.
 
 | Oblast | Co přibylo |
 |---|---|
-| seznam zařízení | `int32_t ap_same_device_name(const char* a, const char* b, int32_t* out_same);` – `*out_same` = 1, když mají `a` a `b` stejné jméno zařízení podle pravidla nahrazení seznamu (`identity::sameDeviceName`: velikost písmen ASCII, Latin-1 a Latin Extended-A se nerozlišuje, ostatní znaky přesně), jinak 0. `AP_INVALID_ARGUMENT` = `a`, `b` nebo `out_same` je NULL, nebo `a` / `b` není platné UTF-8 (`*out_same` pak 0). Python: `core.same_device_name(a, b)`. Viz [ap_identity](ap_identity.md#shoda-jmen-zařízení-samedevicename-od-ap_api_version-10600). |
+| seznam zařízení | `int32_t ap_same_device_name(const char* a, const char* b, int32_t* out_same);` – `*out_same` = 1, když mají `a` a `b` stejné jméno zařízení podle pravidla nahrazení seznamu (`identity::sameDeviceName`: velikost písmen ASCII, Latin-1 a Latin Extended-A se nerozlišuje, ostatní znaky přesně), jinak 0. Návrat `AP_OK` (0) = výsledek v `*out_same`; `AP_INVALID_ARGUMENT` = `a`, `b` nebo `out_same` je NULL, nebo `a` / `b` není platné UTF-8 – při jakékoli chybě je `*out_same` 0 (je-li `out_same` zadán) a text chyby dává `ap_last_error` jako u ostatních funkcí. Řetězce končí nulou (vložená nula jméno ukončí). Funkce je čistá (bez spojení a objektu), vlákno libovolné. Python: `core.same_device_name(a, b) -> bool`. Viz [ap_identity](ap_identity.md#shoda-jmen-zařízení-samedevicename-od-ap_api_version-10600). |
 
 Souvisí: otisk klíče (kód bezpečnosti účtu) spočítá
 `int32_t ap_fingerprint(const char* role, const uint8_t* key, size_t key_size, ap_buffer* out_fingerprint);`

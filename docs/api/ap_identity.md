@@ -136,19 +136,27 @@ libovolné. Aplikace tím před schválením nového zařízení zjistí, které
 
 ```cpp
 #include <ithaca/ap/identity/device_list.h>
-using ithaca::ap::identity::sameDeviceName;
 
-if (sameDeviceName(own_name, request_name)) {
-    // schválení by nahradilo (odebralo) toto zařízení - odmítnout
+#include <string>
+
+// Nahradilo by schválení zařízení se jménem request_name toto zařízení (own_name)?
+bool replacesThisDevice(const std::string& own_name, const std::string& request_name) {
+    return ithaca::ap::identity::sameDeviceName(own_name, request_name);   // "Office-PC" / "office-pc" = true
 }
 ```
+
+Python (`ithaca.ap.core.same_device_name(a: str, b: str) -> bool`; argument, který není `str`,
+vyvolá `TypeError`; text z Pythonu je vždy platné UTF-8, jiná chyba nenastane):
 
 ```python
 from ithaca.ap import core
 
-if core.same_device_name(own_name, request_name):   # C API ap_same_device_name
-    ...  # schválení by nahradilo toto zařízení
+def replaces_this_device(own_name: str, request_name: str) -> bool:
+    return core.same_device_name(own_name, request_name)   # C API ap_same_device_name
 ```
+
+Pořadí argumentů nehraje roli (`sameDeviceName(a, b) == sameDeviceName(b, a)`). Neplatné UTF-8
+v C++ chybu nehlásí: porovná se jen platný začátek jména (C API neplatné UTF-8 odmítne).
 
 ## Chyby
 
