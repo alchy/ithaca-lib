@@ -4,6 +4,13 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ## Unreleased
 
+### ap
+
+- New `identity::sameDeviceName(a, b)` (`ithaca/ap/identity/device_list.h`), C API
+  `ap_same_device_name` (`AP_API_VERSION` 10600) and Python `core.same_device_name`: the
+  device-name comparison the device list uses for replacement and rename (case-insensitive for
+  ASCII, Latin-1 and Latin Extended-A, other characters exact). Add-only.
+
 ### util
 
 - New `ScopedFlushDenormals` RAII guard in `ithaca/util/denormals.h`:

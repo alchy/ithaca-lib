@@ -123,6 +123,33 @@ Události (kanál `ap.identity`, [ap_events.md](ap_events.md)): `device_list_acc
 (z `createFirstDeviceList` / `addDeviceToList`, je-li zadán logger). U seznamu, který nejde přečíst
 nebo ověřit, je v logu verze 0 a případně prázdný hash.
 
+### Shoda jmen zařízení (`sameDeviceName`, od `AP_API_VERSION` 10600)
+
+`bool sameDeviceName(std::string_view a, std::string_view b)` – mají dvě jména zařízení stejné jméno
+podle pravidla, kterým seznam nahrazuje zařízení (`addDeviceToList`: nové zařízení nahradí zařízení
+stejného jména) a odmítá přejmenování (`renameDeviceInList`: jméno jiného zařízení)? Velikost písmen
+ASCII, Latin-1 a Latin Extended-A se nerozlišuje (`"Office-PC"` = `"office-pc"`, `"Čtečka"` =
+`"čTEČKA"`, `"Ÿ"` = `"ÿ"`); ostatní znaky se porovnávají přesně, bez normalizace Unicode (`"Straße"`
+≠ `"STRASSE"`, `"Ω"` ≠ `"ω"`). Vstup má být platné UTF-8 (`validDeviceName`); chybu nehlásí. Vlákno:
+libovolné. Aplikace tím před schválením nového zařízení zjistí, které zařízení schválení nahradí
+(např. CLI odmítne schválit zařízení se jménem tohoto počítače).
+
+```cpp
+#include <ithaca/ap/identity/device_list.h>
+using ithaca::ap::identity::sameDeviceName;
+
+if (sameDeviceName(own_name, request_name)) {
+    // schválení by nahradilo (odebralo) toto zařízení - odmítnout
+}
+```
+
+```python
+from ithaca.ap import core
+
+if core.same_device_name(own_name, request_name):   # C API ap_same_device_name
+    ...  # schválení by nahradilo toto zařízení
+```
+
 ## Chyby
 
 | Funkce | Kód | Kdy |

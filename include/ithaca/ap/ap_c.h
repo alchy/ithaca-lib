@@ -95,7 +95,8 @@ extern "C" {
 // group_edges_sync nese "remove" (priznak odmitnuteho pozadavku); ap_client_set_own_device_name,
 // ap_connection_set_own_device_name, ap_device_set_own_device_name; casova mez
 // "list_confirm_timeout_ms" v "timing".
-#define AP_API_VERSION 10500
+// 10600 (jen pridava): ap_same_device_name - porovnani jmen zarizeni podle pravidla nahrazeni seznamu.
+#define AP_API_VERSION 10600
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -232,6 +233,11 @@ AP_API int32_t ap_pairing_qr_verify(const char* qr_text, const uint8_t* params_j
 // Rozebere signed_device_list (obal i obsah; podpis seznamu NEOVERUJE) do JSON
 // {"version","list_hash","previous_list_hash","user_id","realm","issued_at","devices":[...]}.
 AP_API int32_t ap_device_list_describe(const uint8_t* signed_device_list, size_t size, ap_buffer* out_json);
+// Od 10600: *out_same = 1, kdyz maji jmena a a b stejne jmeno zarizeni podle pravidla nahrazeni seznamu
+// (identity::sameDeviceName: bez ohledu na velikost pismen ASCII, Latin-1 a Latin Extended-A; jinak
+// presne). Aplikace tim pred schvalenim zjisti, ktere zarizeni nove nahradi. Chyby: INVALID_ARGUMENT
+// (a, b nebo out_same je NULL; a nebo b neni platne UTF-8).
+AP_API int32_t ap_same_device_name(const char* a, const char* b, int32_t* out_same);
 
 // ---- Log udalosti ----
 

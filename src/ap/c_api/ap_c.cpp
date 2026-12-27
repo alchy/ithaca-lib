@@ -1016,6 +1016,19 @@ int32_t ap_pairing_code(const uint8_t* signing_key, size_t signing_key_size, con
     });
 }
 
+int32_t ap_same_device_name(const char* a, const char* b, int32_t* out_same) {
+    if (out_same != nullptr) *out_same = 0;
+    return guarded([&]() -> Status {
+        if (a == nullptr || b == nullptr) return invalid("device name is NULL");
+        if (out_same == nullptr) return invalid("out_same is NULL");
+        const std::string_view left(a);
+        const std::string_view right(b);
+        if (!codec::isValidUtf8(left) || !codec::isValidUtf8(right)) return invalid("device name is not valid UTF-8");
+        *out_same = identity::sameDeviceName(left, right) ? 1 : 0;
+        return okStatus();
+    });
+}
+
 int32_t ap_device_list_describe(const uint8_t* signed_device_list, size_t size, ap_buffer* out_json) {
     reset(out_json);
     return guarded([&]() -> Status {

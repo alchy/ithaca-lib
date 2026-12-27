@@ -25,9 +25,9 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 Volba `default_realm` v `ap_device_open` určuje realm nového profilu (volí aplikace; bez ní vychozí realm knihovny `ap`). Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
 zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné jméno aplikace nezná).
 
-**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10500`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
+**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10600`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
 důvod spojení – [Obsah verze 10100](#obsah-verze-10100); 10200: potvrzení krátkého kódu a
-`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500)). Funkci označenou „od N“
+`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500); 10600: shoda jmen zařízení – [Obsah verze 10600](#obsah-verze-10600)). Funkci označenou „od N“
 volejte jen po kontrole `ap_api_version() >= N`.
 Funkce konkrétních koncových aplikací (vzdálená správa, chat aj.) v této hlavičce nejsou;
 aplikace je může přidat do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
@@ -144,7 +144,7 @@ v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10500`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu, `10400` seznam zařízení účtu, `10500` řídicí zprávy verze 3 – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200), [Obsah verze 10300](#obsah-verze-10300) a [Obsah verze 10500](#obsah-verze-10500));
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10600`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu, `10400` seznam zařízení účtu, `10500` řídicí zprávy verze 3, `10600` shoda jmen zařízení – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200), [Obsah verze 10300](#obsah-verze-10300), [Obsah verze 10500](#obsah-verze-10500) a [Obsah verze 10600](#obsah-verze-10600));
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí. **Pozor:** štítky „1.1.0“ – „1.3.0“ u skupin funkcí
@@ -192,6 +192,14 @@ Kontrola u volajícího: `ap_api_version() >= 10500`. Jen přidává (kromě př
 | Oblast | Co přibylo |
 |---|---|
 | verze 3 řídicích zpráv | `int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);` (starší, beze změny: `int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size);` a záložní dotaz `int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);`, který verzi 3 nepotřebuje) – dokončení pozvánky s neprůhledným boxem výsledku pro příjemce (1–256 B). Bez vyjednané verze 3 (volba `"protocol_versions": [1, 2, 3]`) `AP_UNSUPPORTED`; prázdný nebo delší box `AP_INVALID_ARGUMENT`. Události `invite_result_received` a `invite_status_received` (stejná jména pro `ap_device` i automat) nesou `"box"` (hex; jen u `outcome` `done`, když ho tvůrce poslal). Nová událost `contact_account_reset` (`ap_device`) / `contact_account_reset_received` (automat) s `"user_id"` – neověřené tvrzení relay, může přijít opakovaně. Relay (`ap_server_*`): příkaz `invite_done` nese `"box"` (hex), oznámení `contact_account_reset` (`user_id`) a `invite_result` s `"box"` přes `ap_server_notify`. Událost `operation_failed` u `group_edges_sync` nese `"remove"` (bool, příznak odmítnutého požadavku). Změna chování relay C API: pole `"box"` ve výsledku příkazu `invite_status` se dřív ignorovalo; od 10500 se kontroluje (jen `outcome` `done`, 1–256 B, jinak chyba) a spojení verze 3 se předá. Podrobně viz [`../ap/invite-notices.md`](../ap/invite-notices.md). |
+
+### Obsah verze 10600
+
+Kontrola u volajícího: `ap_api_version() >= 10600`. Jen přidává.
+
+| Oblast | Co přibylo |
+|---|---|
+| seznam zařízení | `int32_t ap_same_device_name(const char* a, const char* b, int32_t* out_same);` – `*out_same` = 1, když mají `a` a `b` stejné jméno zařízení podle pravidla nahrazení seznamu (`identity::sameDeviceName`: velikost písmen ASCII, Latin-1 a Latin Extended-A se nerozlišuje, ostatní znaky přesně), jinak 0. `AP_INVALID_ARGUMENT` = `a`, `b` nebo `out_same` je NULL, nebo `a` / `b` není platné UTF-8 (`*out_same` pak 0). Python: `core.same_device_name(a, b)`. Viz [ap_identity](ap_identity.md#shoda-jmen-zařízení-samedevicename-od-ap_api_version-10600). |
 
 Souvisí: otisk klíče (kód bezpečnosti účtu) spočítá
 `int32_t ap_fingerprint(const char* role, const uint8_t* key, size_t key_size, ap_buffer* out_fingerprint);`

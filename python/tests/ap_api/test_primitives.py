@@ -246,5 +246,21 @@ class PrivateFileTests(unittest.TestCase):
             self.assertEqual(caught.exception.code, 2)
 
 
+class SameDeviceNameTests(unittest.TestCase):
+    """Pravidlo shody jmen zarizeni (od 10600); stejne vektory jako C++ test_device_list a test_ap_c."""
+
+    def test_vectors_match_cpp(self):
+        vectors = [("Office-PC", "office-pc", True), ("\u010cte\u010dka", "\u010dTE\u010cKA", True),
+                   ("\u0178", "\u00ff", True), ("PC", "PC", True), ("PC", "PC2", False),
+                   ("Stra\u00dfe", "STRASSE", False), ("\u03a9", "\u03c9", False)]
+        for a, b, same in vectors:
+            with self.subTest(a=a, b=b):
+                self.assertEqual(core.same_device_name(a, b), same)
+
+    def test_text_only(self):
+        with self.assertRaises(TypeError):
+            core.same_device_name(b"PC", "PC")   # bajty nejsou text (neplatne UTF-8 se z Pythonu predat neda)
+
+
 if __name__ == "__main__":
     unittest.main()

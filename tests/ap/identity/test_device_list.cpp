@@ -549,3 +549,15 @@ TEST_CASE("jmena vyctu") {
     CHECK(std::string(deviceClassName(DeviceClass::Computer)) == "computer");
     CHECK(std::string(deviceClassName(DeviceClass::Phone)) == "phone");
 }
+
+// Verejne pravidlo shody jmen (od AP_API_VERSION 10600): totez, podle ceho seznam nahrazuje zarizeni.
+// Stejne vektory overuje ap_c (test_ap_c.cpp) i Python (python/tests/ap_api/test_primitives.py).
+TEST_CASE("sameDeviceName: velikost pismen ASCII, Latin-1 a Latin Extended-A se nerozlisuje") {
+    CHECK(sameDeviceName("Office-PC", "office-pc"));
+    CHECK(sameDeviceName("\xC4\x8Cte\xC4\x8Dka", "\xC4\x8DTE\xC4\x8C" "KA"));   // Čtečka = čTEČKA
+    CHECK(sameDeviceName("\xC5\xB8", "\xC3\xBF"));                               // Ÿ = ÿ
+    CHECK(sameDeviceName("PC", "PC"));
+    CHECK_FALSE(sameDeviceName("PC", "PC2"));
+    CHECK_FALSE(sameDeviceName("Stra\xC3\x9F" "e", "STRASSE"));                  // ß se nerozepisuje
+    CHECK_FALSE(sameDeviceName("\xCE\xA9", "\xCF\x89"));                         // Ω / ω: recka mimo pravidlo
+}

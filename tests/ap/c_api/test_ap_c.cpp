@@ -334,6 +334,25 @@ TEST_CASE("ap_c: network functions - arguments, a connection to a closed port, c
     ap_device_keys_free(keys);
 }
 
+TEST_CASE("ap_c: ap_same_device_name - pravidlo nahrazeni seznamu, chybne argumenty (od 10600)") {
+    CHECK(ap_api_version() >= 10600u);
+    int32_t same = -1;
+    REQUIRE(ap_same_device_name("Office-PC", "office-pc", &same) == AP_OK);
+    CHECK(same == 1);
+    REQUIRE(ap_same_device_name("\xC4\x8Cte\xC4\x8Dka", "\xC4\x8DTE\xC4\x8C" "KA", &same) == AP_OK);
+    CHECK(same == 1);
+    REQUIRE(ap_same_device_name("PC", "PC2", &same) == AP_OK);
+    CHECK(same == 0);
+    REQUIRE(ap_same_device_name("\xCE\xA9", "\xCF\x89", &same) == AP_OK);
+    CHECK(same == 0);
+    same = -1;
+    CHECK(ap_same_device_name(nullptr, "a", &same) == AP_INVALID_ARGUMENT);
+    CHECK(same == 0);
+    CHECK(ap_same_device_name("a", nullptr, &same) == AP_INVALID_ARGUMENT);
+    CHECK(ap_same_device_name("a", "a", nullptr) == AP_INVALID_ARGUMENT);
+    CHECK(ap_same_device_name("\xC3", "a", &same) == AP_INVALID_ARGUMENT);   // neuplne UTF-8
+}
+
 TEST_CASE("c_api: NULL buffer s nenulovou delkou vraci AP_INVALID_ARGUMENT") {
     ap_device_keys* keys = nullptr;
     ap_buffer       buffer{};

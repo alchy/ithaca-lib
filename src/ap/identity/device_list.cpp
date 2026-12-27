@@ -495,6 +495,8 @@ Result<SignedListResult> removeDeviceFromList(ByteView held_list_bytes, const De
     return result;
 }
 
+bool sameDeviceName(std::string_view a, std::string_view b) { return foldedName(a) == foldedName(b); }
+
 Result<SignedListResult> renameDeviceInList(ByteView held_list_bytes, const DeviceId& device_id, std::string_view name,
                                             uint64_t issued_at, ByteView user_private_key, log::Logger* logger) {
     if (!validDeviceName(name)) return makeError(ErrorCode::InvalidArgument, "device name is not valid");

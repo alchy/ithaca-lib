@@ -349,6 +349,17 @@ def describe_device_list(signed_device_list: bytes) -> Record:
     return call_json(lib.ap_device_list_describe, *data(signed_device_list))
 
 
+def same_device_name(a: str, b: str) -> bool:
+    """True, kdyz a a b jsou stejne jmeno zarizeni podle pravidla nahrazeni seznamu (od 10600).
+
+    Velikost pismen ASCII, Latin-1 a Latin Extended-A se nerozlisuje ("Office-PC" == "office-pc"),
+    ostatni znaky presne. Chyba ApError(InvalidArgument): neplatne UTF-8 (napr. osamely surrogate).
+    """
+    out = ffi.new("int32_t*")
+    check(lib.ap_same_device_name(text(a), text(b), out))
+    return bool(out[0])
+
+
 # --- log --------------------------------------------------------------------------------------------
 
 def encode_event(event: str, fields: dict) -> Record:
