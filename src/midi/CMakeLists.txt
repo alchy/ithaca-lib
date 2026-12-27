@@ -16,5 +16,9 @@ if(ITHACA_LIB_WITH_MIDI)
     target_link_libraries(ithaca_midi
         PUBLIC  ithaca::midi_port
         PRIVATE ithaca::3p_rtmidi)
+    if(APPLE)
+        find_package(Threads REQUIRED)
+        target_link_libraries(ithaca_midi PRIVATE "-framework CoreFoundation" Threads::Threads)
+    endif()
     ithaca_target_defaults(ithaca_midi)
 endif()

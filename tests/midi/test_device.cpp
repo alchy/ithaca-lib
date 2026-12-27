@@ -98,8 +98,8 @@ bool waitForInputPort(IMidiBackend& midi, const std::string& name) {
 
 TEST_CASE("virtualni vstupni port: zprava z jine strany dorazi do fronty") {
     const std::string name = uniquePortName("in");
-    std::unique_ptr<IMidiBackend> midi = makeInput();
     QueueSink sink;
+    std::unique_ptr<IMidiBackend> midi = makeInput();
     REQUIRE(midi->openVirtual(name, sink));
     CHECK(midi->isOpen());
     CHECK(midi->portName() == name + " (virtual)");
@@ -146,10 +146,10 @@ TEST_CASE("otevreni vstupu PRESNYM jmenem: smycka pres virtualni zdroj, po close
         RtMidiOut out;
         out.openVirtualPort(name);
 
+        QueueSink sink;
         std::unique_ptr<IMidiBackend> midi = makeInput();
         REQUIRE_MESSAGE(waitForInputPort(*midi, name), "zdroj '", name, "' se neobjevil ve vyctu vstupu");
 
-        QueueSink sink;
         // Podretezec ani prodlouzene jmeno port neotevre.
         CHECK_FALSE(midi->open(name.substr(0, name.size() - 1), sink));
         CHECK_FALSE(midi->open(name + " 1", sink));
@@ -193,6 +193,87 @@ TEST_CASE("otevreni vstupu PRESNYM jmenem: smycka pres virtualni zdroj, po close
     }
 }
 
+TEST_CASE("hot-plug: vycet a otevreni noveho portu z docasnych worker vlaken") {
+    const std::string name = uniquePortName("hotplug");
+    QueueSink sink;
+    std::unique_ptr<IMidiBackend> midi = makeInput();
+
+    // Vychozi sken na docasnem worker vlakne, ktere hned skonci (uz samotna sonda v main()
+    // bezela na docasnem worker vlakne, takze CoreMIDI nikdy nesmi zaviset na zaniklem vlakne).
+    bool present_before = true;
+    std::thread([&] {
+        present_before = findPort(midi->ports(), name) >= 0;
+    }).join();
+    CHECK_FALSE(present_before);
+
+    try {
+        RtMidiOut out;
+        out.openVirtualPort(name);
+
+        // Hlavni vlakno CFRunLoop nepousti; kazdy pokus bezi na novem docasnem worker vlakne.
+        bool appeared = false;
+        const auto add_deadline = std::chrono::steady_clock::now() + kDeadline;
+        while (!appeared && std::chrono::steady_clock::now() < add_deadline) {
+            std::thread([&] {
+                appeared = findPort(midi->ports(), name) >= 0;
+            }).join();
+            if (!appeared) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        REQUIRE_MESSAGE(appeared, "novy zdroj '", name, "' se neobjevil na worker vlakne");
+
+        // Opakovane a soubezne volani vyctu z vice worker vlaken nesmi zmrznout ani spadnout.
+        std::atomic<int> seen_count{0};
+        std::vector<std::thread> workers;
+        for (int w = 0; w < 4; ++w) {
+            workers.emplace_back([&] {
+                for (int i = 0; i < 5; ++i) {
+                    if (findPort(midi->ports(), name) >= 0) seen_count.fetch_add(1);
+                }
+            });
+        }
+        for (std::thread& t : workers) t.join();
+        CHECK(seen_count.load() == 20);
+
+        // Otevreni nove pripojeneho portu z worker vlakna a prijem zpravy.
+        bool opened = false;
+        std::thread([&] {
+            opened = midi->open(name, sink);
+        }).join();
+        REQUIRE(opened);
+
+        const std::vector<unsigned char> note_on = {0x90, 60, 96};
+        Event event;
+        bool received = false;
+        const auto rx_deadline = std::chrono::steady_clock::now() + kDeadline;
+        while (!received && std::chrono::steady_clock::now() < rx_deadline) {
+            out.sendMessage(&note_on);
+            for (int i = 0; i < 25 && !received; ++i) {
+                received = sink.queue.pop(event);
+                if (!received) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+        }
+        REQUIRE_MESSAGE(received, "zprava z nove pripojeneho zdroje nedorazila");
+        CHECK(event.type == Event::NoteOn);
+        CHECK(event.data1 == 60);
+
+        std::thread([&] { midi->close(); }).join();
+        out.closePort();
+
+        // Po odpojeni musi port z vyctu na worker vlakne zase zmizet.
+        bool disappeared = false;
+        const auto remove_deadline = std::chrono::steady_clock::now() + kDeadline;
+        while (!disappeared && std::chrono::steady_clock::now() < remove_deadline) {
+            std::thread([&] {
+                disappeared = findPort(midi->ports(), name) < 0;
+            }).join();
+            if (!disappeared) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        CHECK_MESSAGE(disappeared, "odpojeny zdroj '", name, "' zustal ve vyctu portu");
+    } catch (const RtMidiError& error) {
+        FAIL("RtMidiError: ", error.getMessage());
+    }
+}
+
 int main(int argc, char** argv) {
 #if defined(_WIN32)
     std::printf("PRESKOCENO: ovladac WinMM neumi virtualni MIDI porty, smycku nelze sestavit.\n");
@@ -201,16 +282,24 @@ int main(int argc, char** argv) {
     return kSkipExitCode;
 #else
     // Zkouska: jde vubec vytvorit virtualni port? (Stroj bez ovladace MIDI, CI.)
+    // Bezi na docasnem worker vlakne, aby uz uplne prvni volani MIDI v procesu proverilo,
+    // ze zanik volajiciho vlakna nerozbije dalsi hot-plug oznameni CoreMIDI.
     {
-        struct NullSink final : IMidiSink {
-            void onMidi(const uint8_t*, size_t, double) override {}
-        } sink;
-        std::unique_ptr<IMidiBackend> probe = makeInput();
-        if (!probe->openVirtual(uniquePortName("probe"), sink)) {
+        bool probe_ok = false;
+        std::thread([&] {
+            struct NullSink final : IMidiSink {
+                void onMidi(const uint8_t*, size_t, double) override {}
+            } sink;
+            std::unique_ptr<IMidiBackend> probe = makeInput();
+            if (probe->openVirtual(uniquePortName("probe"), sink)) {
+                probe->close();
+                probe_ok = true;
+            }
+        }).join();
+        if (!probe_ok) {
             std::printf("PRESKOCENO: ovladac MIDI neni k dispozici nebo neumi virtualni porty.\n");
             return kSkipExitCode;
         }
-        probe->close();
     }
     doctest::Context context(argc, argv);
     return context.run();
