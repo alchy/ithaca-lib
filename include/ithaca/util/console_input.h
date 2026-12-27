@@ -41,7 +41,9 @@ bool readInputLine(std::string& line, size_t max_bytes) noexcept;
 // true = readInput ma data bez dalsiho cteni systemu: Windows konzole - bajty z posledniho
 // ReadConsoleW, ktere si volajici jeste nevzal, nebo nesparovany horni surrogat. Takova data
 // handle konzole uz nesignalizuje: kdo pred readInput ceka na handle (WaitForMultipleObjects),
-// ma pri true cekani preskocit. Jine systemy a roura: vzdy false (cte se primo).
+// ma pri true cekani preskocit. Jine systemy a roura: vzdy false (cte se primo). Bere zamek cteni:
+// volat z vlakna, ktere cte (jinde ceka za probihajicim readInput). Samotny horni surrogat = true;
+// readInput pak ceka na jeho dvojici (obvykle uz v konzoli od tehoz stisku).
 bool inputBuffered() noexcept;
 
 }  // namespace ithaca::util
