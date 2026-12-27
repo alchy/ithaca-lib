@@ -11,12 +11,22 @@
 #include <ithaca/util/sysinfo.h>
 
 #include <atomic>
+#include <cfenv>
+#include <cstdlib>
 #include <limits>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 using namespace ithaca;
+
+static_assert(!std::is_copy_constructible_v<util::ScopedFlushDenormals>);
+static_assert(!std::is_copy_assignable_v<util::ScopedFlushDenormals>);
+static_assert(!std::is_move_constructible_v<util::ScopedFlushDenormals>);
+static_assert(!std::is_move_assignable_v<util::ScopedFlushDenormals>);
+static_assert(std::is_nothrow_default_constructible_v<util::ScopedFlushDenormals>);
+static_assert(std::is_nothrow_destructible_v<util::ScopedFlushDenormals>);
 
 TEST_CASE("sysinfo: celkova pamet je znama a volna ji nepresahuje") {
 #if defined(__APPLE__) || defined(_WIN32)
@@ -70,8 +80,64 @@ TEST_CASE("parallelFor: krajni pripady (nic, jedno vlakno, vic vlaken nez prace)
     std::atomic<int> atomic_calls{0};
     util::parallelFor(3, 16, [&](int) { atomic_calls.fetch_add(1); });
     CHECK(atomic_calls.load() == 3);
-    CHECK(util::loaderWorkers() >= 2);
-    CHECK(util::loaderWorkers() <= 8);
+
+    const int loader = util::loaderWorkers();
+    CHECK(loader == util::workerBudget(2, 8));
+    CHECK(loader >= 1);
+    CHECK(loader <= 8);
+    const int expected_loader = util::workerBudgetFrom(
+        std::getenv(util::kWorkerBudgetEnv), std::thread::hardware_concurrency(), 2, 8);
+    CHECK(loader == expected_loader);
+}
+
+TEST_CASE("workerBudgetFrom: parsovani ITHACA_JOBS, orez mezi a okrajove pripady") {
+    // Auto fallback: hardware_cores / 2 v [min_workers, max_workers].
+    CHECK(util::workerBudgetFrom(nullptr, 14) == 7);
+    CHECK(util::workerBudgetFrom("", 8) == 4);
+    CHECK(util::workerBudgetFrom(nullptr, 1) == 1);
+    CHECK(util::workerBudgetFrom(nullptr, 0) == 1);
+    CHECK(util::workerBudgetFrom(nullptr, 0, 2, 8) == 2);
+    CHECK(util::workerBudgetFrom(nullptr, 1, 2, 8) == 2);
+    CHECK(util::workerBudgetFrom(nullptr, 6, 2, 8) == 3);
+    CHECK(util::workerBudgetFrom(nullptr, 32, 2, 8) == 8);
+    CHECK(util::workerBudgetFrom(nullptr, std::numeric_limits<unsigned>::max(), 2, 8) == 8);
+    CHECK(util::workerBudgetFrom(nullptr, std::numeric_limits<unsigned>::max(), 1, 1024) == 1024);
+
+    // Platne ITHACA_JOBS: smi jit pod min_workers (napr. ITHACA_JOBS=1 pri min_workers=2),
+    // ale nikdy neprekroci max_workers ani kMaxWorkerBudget.
+    CHECK(util::workerBudgetFrom("1", 16, 2, 8) == 1);
+    CHECK(util::workerBudgetFrom("3", 16, 2, 8) == 3);
+    CHECK(util::workerBudgetFrom("16", 16, 2, 8) == 8);
+    CHECK(util::workerBudgetFrom("1024", 16, 1, 1024) == 1024);
+    CHECK(util::workerBudgetFrom("1024", 16, 2, 8) == 8);
+
+    // Neplatne a pretekajici texty -> fallback na hardware_cores / 2.
+    CHECK(util::workerBudgetFrom("0", 14) == 7);
+    CHECK(util::workerBudgetFrom("00", 14) == 7);
+    CHECK(util::workerBudgetFrom("-1", 14) == 7);
+    CHECK(util::workerBudgetFrom("-2", 14) == 7);
+    CHECK(util::workerBudgetFrom("abc", 14) == 7);
+    CHECK(util::workerBudgetFrom(" 4", 14) == 7);
+    CHECK(util::workerBudgetFrom("4 ", 14) == 7);
+    CHECK(util::workerBudgetFrom("+4", 14) == 7);
+    CHECK(util::workerBudgetFrom("4x", 14) == 7);
+    CHECK(util::workerBudgetFrom("1025", 14) == 7);
+    CHECK(util::workerBudgetFrom("999999999999999999999999", 14) == 7);
+
+    // Neplatne nebo obracene meze (min_workers > max_workers, <= 0, > 1024).
+    CHECK(util::workerBudgetFrom(nullptr, 16, 10, 4) == 4);
+    CHECK(util::workerBudgetFrom(nullptr, 2, 10, 4) == 4);
+    CHECK(util::workerBudgetFrom("1", 16, 10, 4) == 1);
+    CHECK(util::workerBudgetFrom("9", 16, 10, 4) == 4);
+    CHECK(util::workerBudgetFrom(nullptr, 16, 0, 0) == 1);
+    CHECK(util::workerBudgetFrom(nullptr, 16, -5, -1) == 1);
+    CHECK(util::workerBudgetFrom("4", 16, -5, 0) == 1);
+    CHECK(util::workerBudgetFrom(nullptr, 4096, 1, 5000) == util::kMaxWorkerBudget);
+    CHECK(util::workerBudgetFrom("1024", 4096, 1, 5000) == util::kMaxWorkerBudget);
+
+    const int budget = util::workerBudget();
+    CHECK(budget >= 1);
+    CHECK(budget <= util::kMaxWorkerBudget);
 }
 
 TEST_CASE("denormaly: po zapnuti flush-to-zero je denormalni vysledek nula") {
@@ -86,6 +152,114 @@ TEST_CASE("denormaly: po zapnuti flush-to-zero je denormalni vysledek nula") {
     });
     worker.join();
     CHECK(result == 0.0f);
+#endif
+}
+
+TEST_CASE("ScopedFlushDenormals: FTZ/DAZ/FZ float+double, vnoreni, zachovani fesetround a FE_INEXACT") {
+#if defined(ITHACA_DENORMALS_X86) || defined(ITHACA_DENORMALS_ARM64)
+    auto subnormalMulFloat = []() -> float {
+        volatile float tiny = std::numeric_limits<float>::min();
+        volatile float half = 0.5f;
+        return tiny * half;
+    };
+    auto subnormalMulDouble = []() -> double {
+        volatile double tiny = std::numeric_limits<double>::min();
+        volatile double half = 0.5;
+        return tiny * half;
+    };
+    auto subnormalInputFloat = []() -> float {
+        volatile float sub = std::numeric_limits<float>::denorm_min();
+        volatile float one = 1.0f;
+        return sub * one;
+    };
+    auto subnormalInputDouble = []() -> double {
+        volatile double sub = std::numeric_limits<double>::denorm_min();
+        volatile double one = 1.0;
+        return sub * one;
+    };
+
+    bool ok_before = false;
+    bool ok_outer = false;
+    bool ok_inner = false;
+    bool ok_after_inner = false;
+    bool ok_after_outer = false;
+    bool ok_rounding_preserved = false;
+    bool ok_inexact_preserved = false;
+    bool ok_already_enabled = false;
+
+    std::thread worker([&] {
+        ok_before = (subnormalMulFloat() > 0.0f) && (subnormalMulDouble() > 0.0);
+
+        const bool round_up_ok = (std::fesetround(FE_UPWARD) == 0);
+        int round_in_outer = -1;
+        int round_after_inner = -1;
+        int round_after_outer = -1;
+        bool inexact_inside = false;
+        bool inexact_after_inner = false;
+        bool inexact_after_outer = false;
+
+        {
+            util::ScopedFlushDenormals outer;
+            round_in_outer = std::fegetround();
+            ok_outer = (subnormalMulFloat() == 0.0f) &&
+                       (subnormalMulDouble() == 0.0) &&
+                       (subnormalInputFloat() == 0.0f) &&
+                       (subnormalInputDouble() == 0.0);
+
+            (void)std::fesetround(FE_DOWNWARD);
+            std::feclearexcept(FE_ALL_EXCEPT);
+            volatile double one = 1.0;
+            volatile double three = 3.0;
+            volatile double third = one / three;
+            (void)third;
+            inexact_inside = (std::fetestexcept(FE_INEXACT) != 0);
+
+            {
+                util::ScopedFlushDenormals inner;
+                ok_inner = (subnormalMulFloat() == 0.0f) &&
+                           (subnormalMulDouble() == 0.0) &&
+                           (std::fegetround() == FE_DOWNWARD) &&
+                           (std::fetestexcept(FE_INEXACT) != 0);
+            }
+
+            // Po konci vnoreneho strazce musi FTZ/DAZ/FZ zustat zapnute.
+            ok_after_inner = (subnormalMulFloat() == 0.0f) && (subnormalMulDouble() == 0.0);
+            round_after_inner = std::fegetround();
+            inexact_after_inner = (std::fetestexcept(FE_INEXACT) != 0);
+        }
+
+        // Po konci vnejsiho strazce musi byt FTZ/DAZ/FZ zpet vypnute, ale rounding a FE_INEXACT zachovane.
+        ok_after_outer = (subnormalMulFloat() > 0.0f) && (subnormalMulDouble() > 0.0);
+        round_after_outer = std::fegetround();
+        inexact_after_outer = (std::fetestexcept(FE_INEXACT) != 0);
+
+        ok_rounding_preserved = round_up_ok &&
+                                (round_in_outer == FE_UPWARD) &&
+                                (round_after_inner == FE_DOWNWARD) &&
+                                (round_after_outer == FE_DOWNWARD);
+        ok_inexact_preserved = inexact_inside && inexact_after_inner && inexact_after_outer;
+
+        // Kdyz uz je FTZ/FZ zapnute predem, ScopedFlushDenormals jej po odchodu nesmi vypnout.
+        util::enableFlushDenormals();
+        {
+            util::ScopedFlushDenormals guard;
+            (void)guard;
+        }
+        ok_already_enabled = (subnormalMulFloat() == 0.0f) && (subnormalMulDouble() == 0.0);
+    });
+    worker.join();
+
+    CHECK(ok_before);
+    CHECK(ok_outer);
+    CHECK(ok_inner);
+    CHECK(ok_after_inner);
+    CHECK(ok_after_outer);
+    CHECK(ok_rounding_preserved);
+    CHECK(ok_inexact_preserved);
+    CHECK(ok_already_enabled);
+#else
+    util::ScopedFlushDenormals guard;
+    (void)guard;
 #endif
 }
 

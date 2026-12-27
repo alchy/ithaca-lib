@@ -1,5 +1,5 @@
 // @component util
-// @purpose   Jednoduchy fork-join: rozdeli indexy 0..n-1 mezi nekolik vlaken a pocka na ne.
+// @purpose   Jednoduchy fork-join (parallelFor) a jednotny rozpocet pracovnich vlaken (ITHACA_JOBS).
 // @depends   -
 // @thread    worker
 //
@@ -13,6 +13,29 @@
 #include <vector>
 
 namespace ithaca::util {
+
+// Jmeno promenne prostredi, ktera prepise vychozi rozpocet pracovnich vlaken (SSOT projektu).
+inline constexpr const char* kWorkerBudgetEnv = "ITHACA_JOBS";
+
+// Horni mez rozpoctu pracovnich vlaken (ochrana proti nesmyslnym hodnotam v prostredi).
+inline constexpr int kMaxWorkerBudget = 1024;
+
+// Spocita rozpocet pracovnich vlaken z textu promenne prostredi a z poctu jader.
+// Meze `min_workers` a `max_workers` se nejdrive osetri do platneho rozsahu [1, kMaxWorkerBudget]
+// (i pri min_workers > max_workers nebo <= 0).
+// - Platne cele cislo z ASCII cislic '0'..'9' v rozsahu [1, kMaxWorkerBudget] ma prednost a orizne
+//   se jen do [1, hi] (tj. ITHACA_JOBS=1 smi jit pod min_workers).
+// - Prazdny, nulovy, zaporny, neciselny, s mezerami/znamenkem nebo pretekajici text se ignoruje
+//   a pouzije se `hardware_cores / 2` oriznute do [lo, hi].
+// Vlakno: libovolne, cista funkce, bez I/O a alokace. Chybu nehlasi.
+int workerBudgetFrom(const char* env_value,
+                     unsigned hardware_cores,
+                     int min_workers = 1,
+                     int max_workers = kMaxWorkerBudget) noexcept;
+
+// Rozpocet pracovnich vlaken tohoto procesu: cte promennou ITHACA_JOBS a hardware_concurrency().
+// Vlakno: libovolne mimo RT (cte promennou prostredi). Chybu nehlasi.
+int workerBudget(int min_workers = 1, int max_workers = kMaxWorkerBudget) noexcept;
 
 // Zavola fn(i) pro kazde i z 0..n-1, nejvys na worker_count vlaknech, a vrati se, az vse dobehne.
 // Kazde vlakno si bere dalsi volny index z atomickeho pocitadla. Pri worker_count <= 1 bezi
@@ -42,12 +65,11 @@ void parallelFor(int n, int worker_count, Fn&& fn) {
     for (std::thread& thread : threads) thread.join();
 }
 
-// Doporuceny pocet vlaken pro nacitani: polovina jader, nejmene 2, nejvys 8.
-// Vlakno: libovolne. Chybu nehlasi (neznamy pocet jader se bere jako 4).
+// Doporuceny pocet vlaken pro nacitani: polovina jader, vychozi rozsah 2..8 (respektuje ITHACA_JOBS,
+// vcetne ITHACA_JOBS=1).
+// Vlakno: libovolne mimo RT. Chybu nehlasi.
 inline int loaderWorkers() {
-    int cores = static_cast<int>(std::thread::hardware_concurrency());
-    if (cores <= 0) cores = 4;
-    return std::clamp(cores / 2, 2, 8);
+    return workerBudget(2, 8);
 }
 
 }  // namespace ithaca::util

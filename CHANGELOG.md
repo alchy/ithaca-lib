@@ -4,6 +4,28 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ## Unreleased
 
+### util
+
+- New `ScopedFlushDenormals` RAII guard in `ithaca/util/denormals.h`:
+  non-copyable, non-movable, `noexcept`, RT-safe; saves and restores only the
+  FTZ/DAZ (x86) or FPCR FZ bit 24 (ARM64 GCC/Clang and MSVC `_M_ARM64`) without
+  touching rounding modes or sticky exception flags, skipping CSR/FPCR writes
+  when unchanged. Also fixes missing `"memory"` clobbers on ARM64 `mrs`/`msr
+  fpcr` inline assembly in `enableFlushDenormals()`.
+- New worker-budget SSOT in `ithaca/util/parallel.h` (`src/util/parallel.cpp`):
+  `kWorkerBudgetEnv` (`"ITHACA_JOBS"`), `kMaxWorkerBudget` (`1024`),
+  `workerBudgetFrom()`, and `workerBudget()` with strict locale-free ASCII
+  parsing and safe `[min_workers, max_workers]` clamping (an explicit
+  `ITHACA_JOBS=1` may go below `min_workers`). `util::loaderWorkers()` and
+  `tasks::threadLimitFrom()` / `tasks::defaultThreadLimit()` now delegate to it.
+- New `RtRetireQueue<T, N>` in `ithaca/util/rt_retire_queue.h`: fixed-capacity
+  lock-free MPMC deferred-`delete` queue (`push()` is RT-safe and zero-alloc;
+  `collect()` and destructor are non-RT).
+- New `TripleBuffer<T>` and `kCacheLineSize` in `ithaca/util/triple_buffer.h`:
+  wait-free SPSC triple buffer with cache-line and over-aligned `T` slot
+  separation, `acq_rel` exchanges on both producer and consumer for ARM64
+  safety, and `prepareWrite()` / `commitWrite()` alongside `publish()`. Add-only.
+
 ### ap (own device name before registration)
 
 - New `ControlClient::setOwnDeviceName(name, now_ms)`,

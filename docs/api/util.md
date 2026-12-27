@@ -5,9 +5,10 @@ Součást cíle CMake `ithaca::core`. Ostatní komponenty téhož cíle: [`core`
 ## Účel
 
 Malé nástroje bez třetích stran, které potřebují obě aplikace: společná složka konfigurace se jmény
-souborů podle aplikace, obsluha pádu se zprávou, real-time priorita a nastavení audio vlákna, dotazy na
-paměť, CRC-32, pořadí bajtů (big- a little-endian), převod cest UTF-8, fork-join, čas ISO 8601 a mechanismus
-překladu textů rozhraní.
+souborů podle aplikace, obsluha pádu se zprávou, real-time priorita a nastavení audio vlákna,
+bezzámková RT-bezpečná primitiva (`ScopedFlushDenormals`, `RtRetireQueue`, `TripleBuffer`), dotazy na
+paměť, CRC-32, pořadí bajtů (big- a little-endian), převod cest UTF-8, fork-join a jednotný rozpočet
+pracovních vláken (`ITHACA_JOBS`), čas ISO 8601 a mechanismus překladu textů rozhraní.
 Vychází z `sdk/util` a `lib/util` v `ithaca-legacy`; kód pro Raspberry Pi a šifrování se nepřenáší.
 
 ## Závislosti
@@ -21,12 +22,14 @@ Vychází z `sdk/util` a `lib/util` v `ithaca-legacy`; kód pro Raspberry Pi a �
 
 | Hlavička | Vlákno |
 |---|---|
-| `denormals.h`, `rt_priority.h`, `audio_thread.h` | audio vlákno; `RT-SAFE` (bez alokace a zámku) |
+| `denormals.h`, `rt_priority.h`, `audio_thread.h` | audio vlákno; `RT-SAFE` (bez alokace a zámku); `ScopedFlushDenormals` lze použít na libovolném vlákně |
+| `rt_retire_queue.h` | `push()`: libovolné vlákno, MPMC, `RT-SAFE`; `collect()` a destruktor: libovolné **ne-RT** vlákno (volá `delete`) |
+| `triple_buffer.h` | SPSC (jeden zapisovatel, jeden čtenář); `consume()`, `read()`, `current()`, `hasPending()`, `prepareWrite()`, `commitWrite()` jsou wait-free a `RT-SAFE`; `publish()` je `RT-SAFE` pro nealokující `T` |
 | `crc32.h` | libovolné, `RT-SAFE`; tabulky se spočítají při prvním volání v procesu (udělej ho mimo audio vlákno) |
 | `endian.h` | libovolné, `RT-SAFE` (bez alokace, zámku a stavu) |
 | `iso_time.h` – `nowMicros()` | libovolné, `RT-SAFE` |
 | `config_dir.h`, `crash_handler.h` (`install`), `sysinfo.h`, `utf8_path.h`, `console_input.h`, `iso_time.h` (texty) | libovolné mimo RT (I/O, alokace) |
-| `parallel.h` | libovolné kromě GUI a audio (blokuje do dokončení) |
+| `parallel.h` | `parallelFor`: libovolné kromě GUI a audio (blokuje); `workerBudget` / `loaderWorkers`: libovolné mimo RT (čte `ITHACA_JOBS`); `workerBudgetFrom`: libovolné (čistá funkce) |
 | `i18n.h` | registrace při startu z jednoho vlákna; `tr()` potom z libovolného |
 | zápis zprávy o pádu | obsluha signálu / SEH; bez alokace a zámků |
 
@@ -38,13 +41,15 @@ Vychází z `sdk/util` a `lib/util` v `ithaca-legacy`; kód pro Raspberry Pi a �
 | `ithaca/util/crash_handler.h` | `crash::install`, `markCleanExit`, zpráva o pádu se zásobníkem a černou skříňkou |
 | `ithaca/util/rt_priority.h` | `enableRealtimeAudio`, `disableRealtimeAudio` (macOS, Windows) |
 | `ithaca/util/audio_thread.h` | `setupAudioThreadOnce` – denormály a RT priorita jednou na vlákno |
-| `ithaca/util/denormals.h` | `enableFlushDenormals` (x86, ARM64) |
+| `ithaca/util/denormals.h` | `enableFlushDenormals`, `ScopedFlushDenormals` (x86, ARM64; maskované uložení/obnovení) |
+| `ithaca/util/rt_retire_queue.h` | `RtRetireQueue<T, N>` – MPMC bezzámková fronta odloženého `delete` ([RT souběh](#rt-souběh-a-rozpočet-vláken)) |
+| `ithaca/util/triple_buffer.h` | `TripleBuffer<T>`, `kCacheLineSize` – wait-free SPSC trojitý buffer ([RT souběh](#rt-souběh-a-rozpočet-vláken)) |
 | `ithaca/util/sysinfo.h` | `systemTotalRamBytes`, `systemAvailableRamBytes` |
 | `ithaca/util/crc32.h` | `crc32`, `crc32Update` (IEEE, jako zlib) |
 | `ithaca/util/endian.h` | `putBe16/32/64`, `getBe16/32/64`, `putLe16/32/64`, `getLe16/32/64` – čísla do bajtů a zpět v daném pořadí ([Pořadí bajtů](#pořadí-bajtů-endianh)) |
 | `ithaca/util/utf8_path.h` | `u8path`, `u8str`, `processIsUtf8`, `requireProcessUtf8` (první krok `main`: při chybě hláška na stderr, u GUI i okno; pak exit 2), `ConsoleUtf8` (výstup do konzole v UTF-8 po dobu života objektu, jen Windows; stránku vstupu nemění) |
 | `ithaca/util/console_input.h` | `readInput` (kus stdin, např. pro vzdálený shell), `readInputLine` (řádek, i heslo bez realokace) – vždy UTF-8; na Windows z konzole přes `ReadConsoleW`, z roury/souboru beze změny |
-| `ithaca/util/parallel.h` | `parallelFor`, `loaderWorkers` |
+| `ithaca/util/parallel.h` | `parallelFor`, `loaderWorkers`, `workerBudget`, `workerBudgetFrom`, `kWorkerBudgetEnv`, `kMaxWorkerBudget` |
 | `ithaca/util/iso_time.h` | `nowMicros`, `microsToIso`, `nowIso` |
 | `ithaca/util/i18n.h` | `i18n::tr`, `add`, `addScoped`, `Scope`, `setLang` – mechanismus překladu bez tabulky |
 
@@ -81,6 +86,85 @@ záložní `~/.ithaca-config`). Jméno **každého** souboru začíná povinným
 Funkce z `ithaca-legacy` jsou nově ve jmenném prostoru `ithaca::util` (`u8path`, `crc32`, `parallelFor`,
 `enableFlushDenormals`, `enableRealtimeAudio`, `setupAudioThreadOnce`, `systemTotalRamBytes`), překlad v
 `ithaca::util::i18n`, obsluha pádu zůstává v `ithaca::crash`.
+
+## RT souběh a rozpočet vláken
+
+Čtyři čisté nástroje v `ithaca::util` pro audio cestu a jednotné řízení počtu pracovních vláken
+(oddělené od [`tasks`](tasks.md), které není RT-bezpečné):
+
+- **`ScopedFlushDenormals`** (`denormals.h`) – RAII strážce (nekopírovatelný, nepřesunutelný,
+  `noexcept`, `RT-SAFE`). Zapne FTZ+DAZ (x86 s SSE2+) nebo FPCR bit 24 `FZ` (ARM64 GCC/Clang i MSVC)
+  a v destruktoru obnoví **jen** tyto bity – rounding mode (`fesetround`) ani sticky exception flagy
+  (`FE_INEXACT` ap.) nepřepisuje. Pokud se stav nezměnil (např. při vnoření), zápis do MXCSR/FPCR
+  přeskočí.
+- **`workerBudget` / `workerBudgetFrom`** (`parallel.h`) – jediný zdroj pravdy (SSOT) pro strop
+  pracovních vláken podle `ITHACA_JOBS` (`kWorkerBudgetEnv`, rozsah `1..1024`). Přísné parsování
+  čistých ASCII číslic bez `strtol`/`locale`; neplatná nebo přetékající hodnota spadne na
+  `hardware_cores / 2` oříznuté do `[min_workers, max_workers]`. Platné `ITHACA_JOBS=1` smí jít pod
+  `min_workers` (ořízne se jen do `[1, max_workers]`). Delegují sem jak `util::loaderWorkers()`
+  (`2..8`), tak `tasks::defaultThreadLimit()` / `tasks::threadLimitFrom()` (`1..1024`).
+- **`RtRetireQueue<T, N>`** (`rt_retire_queue.h`) – pevná bezzámková MPMC fronta odloženého uvolnění
+  ukazatelů alokovaných skalárním `new`. `push(ptr)` je `RT-SAFE` (0 alokací, `noexcept`): při návratu
+  `true` přebírá fronta vlastnictví a uvolní objekt přes `delete` v `collect()` nebo v destruktoru
+  (`push(nullptr)` vrací `true` a nezabírá slot); při návratu `false` (fronta je plná) vlastnictví
+  zůstává volajícímu. **`collect()` i destruktor nejsou RT-bezpečné** (volají `delete`).
+- **`TripleBuffer<T>`** (`triple_buffer.h`) – wait-free SPSC trojitý buffer (latest-wins) se sloty
+  zarovnanými na `max(kCacheLineSize, alignof(T))` (`128` B na Apple Silicon, `64` B jinde).
+  `consume()`, `read()`, `current()`, `hasPending()`, `prepareWrite()` a `commitWrite()` jsou
+  wait-free, `noexcept` a `RT-SAFE`. Pozor: `prepareWrite()` vrací **2-generace-starý** back-buffer
+  (nikoli poslední publikovaný snímek), takže zapisovatel musí přepsat všechna pole, která čtenář
+  používá. Při výjimce v `operator=` během `publish()` se `commitWrite()` nevolá a čtenář dál vidí
+  předchozí platný snímek.
+
+```cpp
+#include <ithaca/util/denormals.h>
+#include <ithaca/util/parallel.h>
+#include <ithaca/util/rt_retire_queue.h>
+#include <ithaca/util/triple_buffer.h>
+
+#include <atomic>
+#include <cstdint>
+
+struct MeterSnapshot {
+    float peak_l = 0.0f;
+    float peak_r = 0.0f;
+};
+
+struct ActiveGraph {
+    std::uint64_t generation = 0;
+};
+
+void rtPrimitivesExample() {
+    // 1. Jednotny rozpocet pracovnich vlaken (respektuje ITHACA_JOBS).
+    const int workers = ithaca::util::workerBudget(2, 8);
+    (void)workers;
+
+    // 2. Wait-free predani mereni z audio vlakna do GUI (SPSC, latest-wins).
+    ithaca::util::TripleBuffer<MeterSnapshot> meters;
+    {
+        ithaca::util::ScopedFlushDenormals flush_guard;
+        MeterSnapshot& back = meters.prepareWrite();
+        back.peak_l = 0.5f;
+        back.peak_r = 0.4f;
+        meters.commitWrite();
+    }
+    if (meters.hasPending()) {
+        const MeterSnapshot& latest = meters.read();
+        (void)latest;
+    }
+
+    // 3. Odlozene uvolneni stareho grafu z RT vlakna na ne-RT vlakno.
+    ithaca::util::RtRetireQueue<ActiveGraph, 16> retired;
+    std::atomic<ActiveGraph*> active{new ActiveGraph{1}};
+    ActiveGraph* old_graph = active.exchange(new ActiveGraph{2}, std::memory_order_acq_rel);
+    if (!retired.push(old_graph)) {
+        // Fronta plna: vlastnictvi zustava volajicimu (na ne-RT vlakne smazat / zkusit pozdeji).
+        delete old_graph;
+    }
+    (void)retired.collect();   // volat jen na ne-RT vlakne
+    delete active.exchange(nullptr, std::memory_order_acq_rel);
+}
+```
 
 ## Pořadí bajtů (`endian.h`)
 

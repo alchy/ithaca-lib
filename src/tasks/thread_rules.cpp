@@ -1,14 +1,19 @@
 // @component tasks
 // @purpose   Strop pracovnich vlaken (polovina jader, ITHACA_JOBS) a oznaceni GUI vlakna.
-// @depends   -
+// @depends   util
 // @thread    any
 #include <ithaca/tasks/thread_rules.h>
 
+#include <ithaca/util/parallel.h>
+
 #include <atomic>
-#include <cstdlib>
+#include <string_view>
 #include <thread>
 
 namespace ithaca::tasks {
+
+static_assert(std::string_view(kThreadLimitEnv) == std::string_view(util::kWorkerBudgetEnv),
+              "kThreadLimitEnv musi odpovidat ithaca::util::kWorkerBudgetEnv");
 
 namespace {
 
@@ -18,17 +23,11 @@ std::atomic<std::thread::id> g_gui_thread{std::thread::id()};
 }  // namespace
 
 int threadLimitFrom(const char* env_value, unsigned hardware_cores) noexcept {
-    if (env_value != nullptr && env_value[0] != 0) {
-        char* end = nullptr;
-        const long value = std::strtol(env_value, &end, 10);
-        if (end != env_value && *end == 0 && value >= 1 && value <= 1024) return static_cast<int>(value);
-    }
-    const int half = static_cast<int>(hardware_cores / 2);
-    return half < 1 ? 1 : half;
+    return util::workerBudgetFrom(env_value, hardware_cores, 1, util::kMaxWorkerBudget);
 }
 
 int defaultThreadLimit() noexcept {
-    return threadLimitFrom(std::getenv(kThreadLimitEnv), std::thread::hardware_concurrency());
+    return util::workerBudget(1, util::kMaxWorkerBudget);
 }
 
 void markGuiThread() noexcept { g_gui_thread.store(std::this_thread::get_id(), std::memory_order_release); }

@@ -31,7 +31,8 @@ Základní pravidlo: **vlákno GUI nikdy nečeká na výpočet.** Vše, co GUI v
 
 **Nic z `tasks` není RT-bezpečné** (zámky, alokace, podmínkové proměnné). Na audio cestě se
 `Service`, `Mailbox` ani `Published` nesmějí použít – tam zůstává bezzámková fronta a atomiky
-(kap. 7.4 návrhu).
+(kap. 7.4 návrhu); připravená RT-bezpečná primitiva poskytuje [`util`](util.md)
+(`ithaca/util/triple_buffer.h`, `ithaca/util/rt_retire_queue.h`, `ithaca/util/denormals.h`).
 
 | Volání | Vlákno |
 |---|---|
@@ -63,9 +64,10 @@ Blokující volání hlídá v ladicím sestavení `assert`, pokud aplikace při
 Procesy projektu smějí dohromady použít **nejvýš polovinu jader**. `JobManager` to vynucuje jako
 **rozpočet vláken**:
 
-- strop `maxParallel()` je výchozí `defaultThreadLimit()` = `hardware_concurrency() / 2`, nejméně 1;
-  proměnná prostředí `ITHACA_JOBS` (stejná jako u wrapperů překladu) ho přepíše; aplikace ho smí
-  nastavit konstruktorem nebo `setMaxParallel()`;
+- strop `maxParallel()` je výchozí `defaultThreadLimit()` = `hardware_concurrency() / 2`, nejméně 1
+  (deleguje na společný SSOT `util::workerBudget(1, 1024)` / `util::workerBudgetFrom` v
+  `ithaca/util/parallel.h`); proměnná prostředí `ITHACA_JOBS` (stejná jako u wrapperů překladu) ho
+  přepíše; aplikace ho smí nastavit konstruktorem nebo `setMaxParallel()`;
 - každá úloha říká v `JobSpec::threads`, **kolik vláken ze stropu zabere** (výchozí 1; hodnota se
   ořízne na 1 až strop). Úloha se spustí, až je tolik vláken volných; přidělený počet čte přes
   `JobContext::threads()` – tolik vláken smí sama použít a **totéž číslo předá podprocesu**

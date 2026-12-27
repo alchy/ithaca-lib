@@ -405,7 +405,7 @@ zůstává místem jednání o API a odkazuje na `docs/` v Gitu.
 | Vlákno | Kdo ho vlastní | Co na něm běží | Smí | Nesmí |
 |---|---|---|---|---|
 | **GUI** (hlavní) | `gui::runApp` | `IApp::onFrameBegin`, `draw`, `JobManager::pump` + `on_done`, nahrávání textur, `take` dialogů | krátké zámky; `submit`, `cancel`, `post`, `latest`, `snapshot`, `list` | čekat na výpočet, podproces, zařízení nebo audio vlákno; `Process::wait`, `Job::wait` |
-| **audio výstup** | adaptér zvuku | `IAudioCallback::render` | atomiky, bezzámkové fronty, `LOG_RT_*`, `midi::Queue::pop` | zámek, alokace, I/O, výjimka, cokoli z `tasks`, `io`, `gui` |
+| **audio výstup** | adaptér zvuku | `IAudioCallback::render` | atomiky, bezzámkové fronty, `util::TripleBuffer`, `util::RtRetireQueue::push`, `util::ScopedFlushDenormals`, `LOG_RT_*`, `midi::Queue::pop` | zámek, alokace, I/O, výjimka, cokoli z `tasks`, `io`, `gui` |
 | **audio vstup** | adaptér zvuku | `ICaptureSink::captured` | totéž co výstup | totéž co výstup |
 | **MIDI adaptér** | adaptér MIDI | `IMidiSink::onMidi` | `midi::parse`, `Queue::push`, atomiky | blokovat |
 | **flush RT logu** | `log::Logger` | `flushRtNow` po 10 ms, zápis do souboru, odběratelé | zámek loggeru, I/O | logovat z odběratele (potlačí se) |
@@ -417,9 +417,11 @@ zůstává místem jednání o API a odkazuje na `docs/` v Gitu.
 | **systémové dialogy** | SDL (libovolné vlákno) | uložení výsledku pod krátkým zámkem | nic dalšího | volat aplikaci (výsledek se vyzvedne přes `take` na vlákně GUI) |
 | **zpráva o pádu** | obsluha signálu / SEH | `dumpBlackBox`, zápis souboru | jen funkce bezpečné v obsluze signálu | alokace, zámky |
 
-Přechody mezi vlákny jsou jen čtyř druhů a každý má jednu třídu: bezzámková fronta (`midi::Queue`, RT log),
-schránka příkazů (`tasks::Mailbox`), publikovaný neměnný snímek s verzí (`tasks::Published`) a výsledky
-doručené při `pump()`. Mezi **moduly** není přechod žádný – jen soubory (kap. 9.1). Sdílený měnitelný stav mezi vlákny mimo tyto čtyři cesty je chyba návrhu.
+Přechody mezi vlákny jsou jen čtyř druhů a každý má svou třídu: bezzámkové RT přechody (`midi::Queue`,
+RT log, `util::TripleBuffer`, `util::RtRetireQueue`), schránka příkazů (`tasks::Mailbox`), publikovaný
+neměnný snímek s verzí (`tasks::Published`) a výsledky doručené při `pump()`. Mezi **moduly** není
+přechod žádný – jen soubory (kap. 9.1). Sdílený měnitelný stav mezi vlákny mimo tyto cesty je chyba
+návrhu.
 
 ---
 
@@ -435,8 +437,9 @@ doručené při `pump()`. Mezi **moduly** není přechod žádný – jen soubor
 `app_config`, `version.h`.
 
 **Hlavičky:** `core/result.h`, `core/version.h`, `log/log.h`, `log/log_ring.h`, `util/utf8_path.h`,
-`util/crc32.h`, `util/parallel.h`, `util/denormals.h`, `util/rt_priority.h`, `util/audio_thread.h`,
-`util/config_dir.h`, `util/crash_handler.h`, `util/sysinfo.h`, `util/time.h` (`nowIso`), `util/i18n.h`.
+`util/crc32.h`, `util/parallel.h`, `util/denormals.h`, `util/rt_retire_queue.h`, `util/triple_buffer.h`,
+`util/rt_priority.h`, `util/audio_thread.h`, `util/config_dir.h`, `util/crash_handler.h`, `util/sysinfo.h`,
+`util/time.h` (`nowIso`), `util/i18n.h`.
 
 **Hlášení chyb** – jedna konvence pro nový kód:
 
@@ -476,8 +479,10 @@ Pravidla:
 - Výjimky: knihovna žádné nevyhazuje; na hranici vlákna úlohy (`process::Job`) je jedna pojistka
   `try/catch`, která výjimku z cizího kódu převede na `Error{Internal}`.
 
-**RT-bezpečné:** `LOG_RT_*`, `util/denormals.h`, `setupAudioThreadOnce` (alokuje nejvýš při prvním volání
-– dnešní chování, zdokumentovat), `crc32`. Ostatní ne.
+**RT-bezpečné:** `LOG_RT_*`, `util/denormals.h` (`enableFlushDenormals`, `ScopedFlushDenormals`),
+`util/rt_retire_queue.h` (`push` – `collect` a destruktor nejsou RT-bezpečné), `util/triple_buffer.h`
+(wait-free SPSC; u `publish()` pro nealokující typy), `setupAudioThreadOnce` (alokuje nejvýš při prvním
+volání – dnešní chování, zdokumentovat), `crc32`. Ostatní ne.
 
 Logger má vlastní kapitolu 3.
 

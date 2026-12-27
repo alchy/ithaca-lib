@@ -22,6 +22,7 @@ add_library(ithaca_core STATIC
     "${_ithaca_util_dir}/crc32.cpp"
     "${_ithaca_util_dir}/i18n.cpp"
     "${_ithaca_util_dir}/iso_time.cpp"
+    "${_ithaca_util_dir}/parallel.cpp"
     "${_ithaca_util_dir}/rt_priority.cpp"
     "${_ithaca_util_dir}/sysinfo.cpp"
     "${_ithaca_util_dir}/utf8_path.cpp"
