@@ -38,4 +38,10 @@ size_t readInput(uint8_t* out, size_t capacity) noexcept;
 // nemichat - bajty nactene do std::cin by readInput nevidel. Konzole a terminal: michat lze.
 bool readInputLine(std::string& line, size_t max_bytes) noexcept;
 
+// true = readInput ma data bez dalsiho cteni systemu: Windows konzole - bajty z posledniho
+// ReadConsoleW, ktere si volajici jeste nevzal, nebo nesparovany horni surrogat. Takova data
+// handle konzole uz nesignalizuje: kdo pred readInput ceka na handle (WaitForMultipleObjects),
+// ma pri true cekani preskocit. Jine systemy a roura: vzdy false (cte se primo).
+bool inputBuffered() noexcept;
+
 }  // namespace ithaca::util

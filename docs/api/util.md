@@ -43,7 +43,7 @@ Vychází z `sdk/util` a `lib/util` v `ithaca-legacy`; kód pro Raspberry Pi a �
 | `ithaca/util/crc32.h` | `crc32`, `crc32Update` (IEEE, jako zlib) |
 | `ithaca/util/endian.h` | `putBe16/32/64`, `getBe16/32/64`, `putLe16/32/64`, `getLe16/32/64` – čísla do bajtů a zpět v daném pořadí ([Pořadí bajtů](#pořadí-bajtů-endianh)) |
 | `ithaca/util/utf8_path.h` | `u8path`, `u8str`, `processIsUtf8`, `requireProcessUtf8` (první krok `main`: při chybě hláška na stderr, u GUI i okno; pak exit 2), `ConsoleUtf8` (výstup do konzole v UTF-8 po dobu života objektu, jen Windows; stránku vstupu nemění) |
-| `ithaca/util/console_input.h` | `readInput` (kus stdin, např. pro vzdálený shell), `readInputLine` (řádek, i heslo bez realokace) – vždy UTF-8; na Windows z konzole přes `ReadConsoleW`, z roury/souboru beze změny |
+| `ithaca/util/console_input.h` | `readInput` (kus stdin, např. pro vzdálený shell), `readInputLine` (řádek, i heslo bez realokace), `inputBuffered` (data připravená bez dalšího čtení – Windows konzole; kdo čeká na handle konzole, má čekání při true přeskočit) – vždy UTF-8; na Windows z konzole přes `ReadConsoleW`, z roury/souboru beze změny |
 | `ithaca/util/parallel.h` | `parallelFor`, `loaderWorkers` |
 | `ithaca/util/iso_time.h` | `nowMicros`, `microsToIso`, `nowIso` |
 | `ithaca/util/i18n.h` | `i18n::tr`, `add`, `addScoped`, `Scope`, `setLang` – mechanismus překladu bez tabulky |

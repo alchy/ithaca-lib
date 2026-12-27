@@ -25,6 +25,10 @@ TEST_CASE("readInput: neplatny cil nebo prilis mala kapacita vraci 0 a nic necte
     CHECK(util::readInput(buffer, sizeof(buffer)) == 0);
 }
 
+TEST_CASE("inputBuffered: bez precteneho vstupu konzole nic neceka") {
+    CHECK_FALSE(util::inputBuffered());   // roura, soubor, jine systemy: vzdy false
+}
+
 #if defined(_WIN32)
 
 namespace {
@@ -214,6 +218,22 @@ TEST_CASE("readInput: bez radkoveho rezimu prijdou klavesy hned; znak se nerozde
     std::string got;
     REQUIRE(inputGuarded(console, got, 7, 4));
     CHECK(got == "a\xF0\x9F\x98\x80\xC5\xBE");
+}
+
+TEST_CASE("inputBuffered: zbytek posledniho ReadConsoleW = true (handle konzole uz nesignalizuje), po vybrani false") {
+    const OwnConsole console;
+    REQUIRE(console.ok());
+    REQUIRE(console.setMode(kShellMode));
+    REQUIRE(console.type(L"abcdefgh"));
+    std::string got;
+    REQUIRE(inputGuarded(console, got, 4, 4));   // jedno ReadConsoleW vezme vse, volajici si vzal 4 B
+    CHECK(got == "abcd");
+    CHECK(util::inputBuffered());
+    CHECK(WaitForSingleObject(GetStdHandle(STD_INPUT_HANDLE), 0) == WAIT_TIMEOUT);   // zbytek uz jen v mezipameti
+    got.clear();
+    REQUIRE(inputGuarded(console, got, 4, 4));
+    CHECK(got == "efgh");
+    CHECK_FALSE(util::inputBuffered());
 }
 
 TEST_CASE("readInput po readInputLine: konec radku hesla neprijde do vstupu shellu") {
