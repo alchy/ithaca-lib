@@ -120,6 +120,8 @@ class Version4FlowTests(unittest.TestCase):
             with self.assertRaises(ap.ApError) as raised:
                 mac.client.start_device_add(self.world["email"], relay.now_ms)
             self.assertEqual(raised.exception.name, "Unsupported", name)
+            self.assertIsInstance(raised.exception, ap.UnsupportedError, name)
+            self.assertEqual(raised.exception.code, 5, name)
             relay.pump()
             self.assertNotIn("start_device_add", relay.commands, name)
             self.assertIsNone(mac.last("device_add_created"), name)

@@ -6,6 +6,9 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- **`ap.UnsupportedError` (Python).** Error code 5 (`Unsupported`) now raises `ap.UnsupportedError`,
+  a subclass of `ap.ApError`; existing `except ap.ApError` handlers with `name == "Unsupported"` keep
+  working unchanged.
 - **Documented security exception to the add-only rule (`AP_API_VERSION` 10800).** A device record
   is valid only for the account it was signed for (ap-ka/2). The account-less key agreement
   signature (ap-ka/1) is no longer accepted anywhere, so a device record cannot be copied into the

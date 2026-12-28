@@ -263,9 +263,10 @@ proto ne z vlákna GUI; jeden objekt `Sha256Stream` nesmí používat víc vlák
 | C++ `ErrorCode` | C (`ap_c.h`) | Python (`from ithaca import ap`) |
 |---|---|---|
 | `InvalidArgument` | `AP_INVALID_ARGUMENT` (1) | `ap.InvalidArgumentError` |
-| `NotFound` | `AP_NOT_FOUND` (2) | `ap.ApError`, `error.name == "NotFound"`, `error.code == 2` |
+| `NotFound` | `AP_NOT_FOUND` (2) | `ap.NotFoundError`, `error.name == "NotFound"`, `error.code == 2` |
 | `Io` | `AP_IO` (3) | `ap.ApError`, `error.name == "Io"`, `error.code == 3` |
 | `Format` | `AP_FORMAT` (4) | `ap.FormatError` |
+| `Unsupported` | `AP_UNSUPPORTED` (5) | `ap.UnsupportedError`, `error.name == "Unsupported"` |
 | `Busy` | `AP_BUSY` (6) | `ap.ApError`, `error.name == "Busy"` (jen zámek `io::FileLock`) |
 | `Device` | `AP_DEVICE` (9) | `ap.ApError`, `error.name == "Device"` |
 | `Internal` | `AP_INTERNAL` (10) | `ap.InternalError` |

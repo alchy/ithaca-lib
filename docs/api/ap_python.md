@@ -687,7 +687,7 @@ Při chybě vyhodí C API výjimku **`ap.ApError`** (nebo specifickou podtřídu
 | `2` | `NotFound` | `not_found` | `ap.NotFoundError` (cíl offline v `connect_to`: `ap.PeerOfflineError`, podtřída) | Neexistující profil při `create=False`, neznámé zařízení, cílové zařízení je offline, DNS jméno relay nenalezeno. Chyby `connect_to` nesou `err.failure` (`"peer_offline"`, `"timeout"`, …). |
 | `3` | `Io` | `io` | `ap.ApError` | Řídicí spojení nebo datová noha právě není otevřená, selhání sítě / disku. |
 | `4` | `Format` | `format` | `ap.FormatError` | Poškozený soubor profilu, neplatné CBOR nebo nekanonický DER podpis v `p256_der_to_raw64`. |
-| `5` | `Unsupported` | `usage` | `ap.ApError` | Metoda verze 2 bez vyjednané verze 2 (`protocol_versions`); od 10800 `request_device_add` bez vyjednané verze 4; brána odmítla verzi klienta, nebo volání `delete_hardware_keys()` nad softwarovými klíči / bez `delete_keys` callbacku. |
+| `5` | `Unsupported` | `usage` | `ap.UnsupportedError` (od 10800; podtřída `ap.ApError`, test `err.name == "Unsupported"` platí dál) | Metoda verze 2 bez vyjednané verze 2 (`protocol_versions`); od 10800 `request_device_add` bez vyjednané verze 4; brána odmítla verzi klienta, nebo volání `delete_hardware_keys()` nad softwarovými klíči / bez `delete_keys` callbacku. |
 | `6` | `Busy` | `transient` | `ap.ApError` | Složku profilu už drží otevřenou jiný proces (nebo druhá instance `ap.Device`), případně HTTP 429 z `compat`. |
 | `8` | `Timeout` | `transient` | `ap.ApError` | Vypršela časová mez `wait_connected`, `connect_to` nebo `session.wait_open`. |
 | `9` | `Device` | `hardware` | `ap.ApError` | Callback v `ap.HardwareKeys` vyhodil výjimku nebo vrátil chybu čipu. |

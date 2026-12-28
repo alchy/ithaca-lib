@@ -50,6 +50,12 @@ class VerificationFailedError(ApError):
     """Podpis nebo overovaci znacka nesouhlasi - data nejsou prava."""
 
 
+class UnsupportedError(ApError):
+    """Operace neni v teto situaci podporovana (kod 5, Unsupported): relay nevyjednal potrebnou verzi
+    protokolu (napr. pridani zarizeni bez verze 4), jina verze QR, uloziste klicu bez mazani. Podtrida
+    ApError, takze `except ApError` s testem `name == "Unsupported"` funguje dal."""
+
+
 class InternalError(ApError):
     """Chyba uvnitr knihovny."""
 
@@ -59,4 +65,4 @@ class LibraryNotFoundError(ImportError):
 
 
 # Kod chyby C API -> trida vyjimky (ostatni kody davaji ApError).
-ERROR_CLASSES = {1: InvalidArgumentError, 2: NotFoundError, 4: FormatError, 10: InternalError, 11: VerificationFailedError}
+ERROR_CLASSES = {1: InvalidArgumentError, 2: NotFoundError, 4: FormatError, 5: UnsupportedError, 10: InternalError, 11: VerificationFailedError}

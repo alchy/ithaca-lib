@@ -162,7 +162,7 @@ Python (`from ithaca.ap import platform`): `ensure_private_directory(cesta)`, `i
 z `metadata_dir` jako `profileIdFromDirectory`), `PlatformDeviceKeys.delete(service, metadata_dir, *, account=None)`.
 Chyby všech funkcí `platform.*` (i `ensure_private_directory` a zakládání složky v `PlatformDeviceKeys.open`)
 jsou výjimky `ap.ApError` (podtřídy `InvalidArgumentError`, `FormatError`, `VerificationFailedError`,
-`InternalError`; ostatní kódy jako `ap.ApError` s `name` = `"NotFound"`, `"Busy"`, `"Device"`, `"Unsupported"`, `"Io"`).
+`InternalError`, `NotFoundError`, `UnsupportedError`; ostatní kódy jako `ap.ApError` s `name` = `"Busy"`, `"Device"`, `"Io"`).
 
 ## `PlatformDeviceKeys`
 
