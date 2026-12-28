@@ -144,9 +144,9 @@ def seal_to_device(plaintext: bytes, associated_data: bytes, recipient_device_id
 
 
 def verify_key_agreement_signature(signing_key: bytes, key_agreement_key: bytes, signature: bytes) -> None:
-    """Overi key_agreement_signature ciziho zarizeni (65 B, 65 B, 64 B) pred seal_to_device.
+    """ZASTARALE: podpis bez uctu (ap-ka/1). Od 10800 vyvola vzdy VerificationFailedError.
 
-    VerificationFailedError = podpis neplati; InvalidArgumentError = klic neni bod nebo spatna delka.
+    Pouzijte verify_key_agreement_signature_for_account (ap-ka/2 vazany na ucet).
     """
     check(lib.ap_verify_key_agreement_signature(*data(signing_key), *data(key_agreement_key), *data(signature)))
 

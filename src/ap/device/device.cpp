@@ -1705,8 +1705,9 @@ Result<std::vector<uint8_t>> Device::sealToDevice(const control::DeviceId& targe
                 const Result<secure::DeviceId> id = secure::deviceIdOf(entry.signing_key);
                 if (!id.ok() || id.value() != entry.device_id)
                     return makeError(ErrorCode::VerificationFailed, "device_id does not match signing_key");
-                const Status signature = secure::verifyKeyAgreementSignature(entry.signing_key, entry.key_agreement_key,
-                                                                             entry.key_agreement_signature);
+                // Zaznam vlastniho seznamu: podpis plati pro ucet seznamu (ap-ka/2).
+                const Status signature = secure::verifyKeyAgreementSignatureForAccount(
+                    entry.signing_key, entry.key_agreement_key, list->realm, list->user_id, entry.key_agreement_signature);
                 if (!signature.ok()) return signature;
                 key_agreement_key = entry.key_agreement_key;
                 found = true;
@@ -1717,14 +1718,15 @@ Result<std::vector<uint8_t>> Device::sealToDevice(const control::DeviceId& targe
             for (const ContactPeer& peer : core.contact_peers) {
                 if (peer.device_id != target_device_id || !peer.key_agreement_public_key.has_value()) continue;
                 // Dohodovy klic kontaktu musi byt vazany na jeho podpisovy klic (jako u vlastnich zarizeni).
-                if (!peer.key_agreement_signature.has_value()) {
-                    return makeError(ErrorCode::NotFound, "contact key agreement key is not signed");
+                if (!peer.key_agreement_signature.has_value() || peer.realm.empty() || peer.user_id.empty()) {
+                    return makeError(ErrorCode::NotFound, "contact key agreement key is not signed for a known account");
                 }
                 const Result<secure::DeviceId> id = secure::deviceIdOf(peer.signing_public_key);
                 if (!id.ok() || id.value() != peer.device_id)
                     return makeError(ErrorCode::VerificationFailed, "contact device_id does not match signing_key");
-                const Status signature = secure::verifyKeyAgreementSignature(
-                    peer.signing_public_key, *peer.key_agreement_public_key, *peer.key_agreement_signature);
+                const Status signature = secure::verifyKeyAgreementSignatureForAccount(
+                    peer.signing_public_key, *peer.key_agreement_public_key, peer.realm, peer.user_id,
+                    *peer.key_agreement_signature);
                 if (!signature.ok()) return signature;
                 key_agreement_key = *peer.key_agreement_public_key;
                 found = true;

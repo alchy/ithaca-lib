@@ -13,7 +13,7 @@
 // Obal nerika, kdo ho vyrobil. Uzivatelsky klic se proto rozbaluje JEN funkci unwrapUserKey,
 // ktera po rozbaleni povinne overi, ze verejny klic k rozbalenemu skalaru je user_public_key,
 // ktery zarizeni zna (z parovaciho kodu). Obaluje se JEN na dohodovy klic, jehoz
-// key_agreement_signature plati (wrapUserKey to overi sam).
+// key_agreement_signature plati pro ucet (ap-ka/2; wrapUserKey s realm to overi sam).
 // Vlakno: libovolne mimo RT (ECDH v cipu smi blokovat).
 #pragma once
 
@@ -54,9 +54,18 @@ Result<std::vector<uint8_t>> wrapSecret(ByteView secret, std::string_view user_i
 Result<crypto::SecretBytes> unwrapSecret(ByteView wrapped, std::string_view user_id, std::string_view purpose,
                                          crypto::DeviceKeys& device_keys);
 
-// Obali soukromy uzivatelsky klic (skalar 32 B) pro zarizeni; predtim overi jeho
-// key_agreement_signature. Vystup ma 113 B. Chyba: VerificationFailed (key_agreement_signature
-// neplati - nic se neobali), InvalidArgument, Internal.
+// Obali soukromy uzivatelsky klic (skalar 32 B) pro zarizeni uctu (realm, user_id); predtim overi jeho
+// key_agreement_signature pro tento ucet (ap-ka/2, verifyKeyAgreementSignatureForAccount). Vystup ma
+// 113 B. Chyba: VerificationFailed (podpis neplati, i podpis bez uctu ap-ka/1 nebo pro jiny ucet - nic
+// se neobali), InvalidArgument (delka klice, tvar realm nebo user_id), Internal.
+Result<std::vector<uint8_t>> wrapUserKey(ByteView user_private_key, std::string_view realm, std::string_view user_id,
+                                         const crypto::P256PublicKey& recipient_signing_key,
+                                         const crypto::P256PublicKey& recipient_key_agreement_key,
+                                         const crypto::P256Signature& recipient_key_agreement_signature,
+                                         RandomSource* random = nullptr);
+
+// ZASTARALE (bez realm): podpis bez uctu uz neplati, proto vraci vzdy VerificationFailed a nic
+// neobali. Pouzijte pretizeni s realm.
 Result<std::vector<uint8_t>> wrapUserKey(ByteView user_private_key, std::string_view user_id,
                                          const crypto::P256PublicKey& recipient_signing_key,
                                          const crypto::P256PublicKey& recipient_key_agreement_key,

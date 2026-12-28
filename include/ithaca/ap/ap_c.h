@@ -99,7 +99,14 @@ extern "C" {
 // 10700 (jen pridava): podpis dohodoveho klice vazany na ucet (ap-ka/2) -
 // ap_device_keys_describe_for_account, ap_verify_key_agreement_signature_for_account; podpis uctu
 // pri pridani zarizeni (ap-add-account/1) - ap_sign_add_account, ap_verify_add_account.
-#define AP_API_VERSION 10700
+// 10800 (zdokumentovana bezpecnostni vyjimka z add-only, CHANGELOG): podpis bez uctu (ap-ka/1) uz
+// neplati nikde - ap_verify_key_agreement_signature vraci vzdy AP_VERIFICATION_FAILED,
+// ap_device_keys_describe uz nevraci "key_agreement_signature", seznam zarizeni prijme jen zaznamy
+// s ap-ka/2 pro svuj ucet; kontakt v ap_device_set_contact_peers potrebuje "realm" a "user_id";
+// ridici zpravy verze 4 (pridani zarizeni vazane na ucet: device_add_account, device_add_signed,
+// device_add_account_delivered, device_add_signature; device_add_request pod verzi 4 =
+// version_incompatible).
+#define AP_API_VERSION 10800
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -183,7 +190,8 @@ AP_API int32_t ap_device_keys_from_serialized(const uint8_t* data, size_t size, 
 AP_API int32_t ap_device_keys_from_callbacks(const ap_device_keys_callbacks* callbacks, ap_device_keys** out_keys);
 // Serializovany tvar (64 B). Jen pro testy - je to soukromy klic (u HW klicu vraci AP_UNSUPPORTED).
 AP_API int32_t ap_device_keys_serialize_for_tests(const ap_device_keys* keys, ap_buffer* out_data);
-// JSON {"signing_key","key_agreement_key","key_agreement_signature","device_id"}.
+// JSON {"signing_key","key_agreement_key","device_id"} (od 10800 bez "key_agreement_signature" -
+// podpis pro ucet vraci ap_device_keys_describe_for_account).
 AP_API int32_t ap_device_keys_describe(const ap_device_keys* keys, ap_buffer* out_json);
 // Od 10700: jako ap_device_keys_describe, ale "key_agreement_signature" je ap-ka/2 vazany na ucet
 // (realm, user_id) - tento tvar patri do seznamu zarizeni a k parovani. realm: [a-z][a-z0-9-]{0,31},
@@ -573,7 +581,8 @@ AP_API int32_t ap_device_set_secondary_relay(ap_device* device, const char* rela
 // Zapne nebo vypne invisible rezim zarizeni (potlaceni automatickeho route_share mereni; lze i pred connect).
 AP_API int32_t ap_device_set_invisible(ap_device* device, int32_t invisible);
 // Nastavi overena zarizeni cizich kontaktu: JSON pole [{"device_id":hex,"signing_key":hex,"key_agreement_key":hex,"user_fp":hex}],
-// volitelne "key_agreement_signature":hex (64 B); bez nej ap_device_seal_to_device kontaktu = NOT_FOUND (od 10200).
+// volitelne "key_agreement_signature":hex (64 B, ap-ka/2) a ucet kontaktu "realm" a "user_id" (od 10800,
+// z pripnuteho kontaktu); bez podpisu nebo uctu ap_device_seal_to_device kontaktu = NOT_FOUND.
 AP_API int32_t ap_device_set_contact_peers(ap_device* device, const uint8_t* peers_json, size_t peers_size);
 // Smaze klice ulozene ve vnejsim/HW ulozisti zarizeni (vola DeviceKeys::deleteStoredKeys).
 AP_API int32_t ap_device_delete_hardware_keys(ap_device* device);
@@ -754,8 +763,8 @@ AP_API size_t ap_seal_to_device_overhead_bytes(void);
 AP_API int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size, const uint8_t* associated_data,
                                  size_t associated_data_size, const uint8_t* recipient_device_id, size_t device_id_size,
                                  const uint8_t* key_agreement_key, size_t key_agreement_key_size, ap_buffer* out_sealed);
-// Overi key_agreement_signature ciziho zarizeni (signing_key 65 B, key_agreement_key 65 B, podpis 64 B)
-// pred ap_seal_to_device. AP_VERIFICATION_FAILED = podpis neplati; AP_INVALID_ARGUMENT = klic neni bod.
+// ZASTARALE: podpis bez uctu (ap-ka/1). Od 10800 vraci vzdy AP_VERIFICATION_FAILED (stejne jako
+// neplatny podpis); pouzijte ap_verify_key_agreement_signature_for_account.
 AP_API int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t signing_key_size,
                                                  const uint8_t* key_agreement_key, size_t key_agreement_key_size,
                                                  const uint8_t* signature, size_t signature_size);

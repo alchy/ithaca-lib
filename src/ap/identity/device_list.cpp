@@ -75,7 +75,8 @@ CborValue encodeEntry(const DeviceEntry& entry) {
 }
 
 // Rozebere a overi zaznam zarizeni. Chyba: Format (neplatny), Internal.
-Result<DeviceEntry> parseEntry(const CborValue& map) {
+// Zaznam plati jen pro ucet seznamu: podpis dohodoveho klice je ap-ka/2 nad (realm, user_id) seznamu.
+Result<DeviceEntry> parseEntry(const CborValue& map, std::string_view realm, std::string_view user_id) {
     if (!map.hasExactKeys({"device_id", "name", "device_class", "signing_key", "key_agreement_key",
                            "key_agreement_signature", "added_at"})) {
         return invalidList("device entry is not a map with exactly the schema keys");
@@ -116,11 +117,11 @@ Result<DeviceEntry> parseEntry(const CborValue& map) {
     if (!fingerprint.ok()) return fingerprint.error();
     if (fingerprint.value() != entry.device_id) return invalidList("device_id is not the fingerprint of signing_key");
 
-    const Status verified =
-        secure::verifyKeyAgreementSignature(entry.signing_key, entry.key_agreement_key, entry.key_agreement_signature);
+    const Status verified = secure::verifyKeyAgreementSignatureForAccount(entry.signing_key, entry.key_agreement_key, realm,
+                                                                          user_id, entry.key_agreement_signature);
     if (!verified.ok()) {
         if (verified.code == ErrorCode::Internal) return verified;
-        return invalidList("key_agreement_signature is not valid");
+        return invalidList("key_agreement_signature is not valid for the account of the list");
     }
     return entry;
 }
@@ -160,17 +161,18 @@ std::u32string foldedName(std::string_view name) {
     return folded;
 }
 
-// Overi nove zarizeni a slozi jeho zaznam. Chyba: InvalidArgument, VerificationFailed, Internal.
-Result<DeviceEntry> entryFor(const NewDevice& device, uint64_t added_at) {
+// Overi nove zarizeni pro ucet (realm, user_id) a slozi jeho zaznam. Chyba: InvalidArgument,
+// VerificationFailed (podpis dohodoveho klice neplati pro tento ucet), Internal.
+Result<DeviceEntry> entryFor(const NewDevice& device, uint64_t added_at, std::string_view realm, std::string_view user_id) {
     if (!validDeviceName(device.name)) return makeError(ErrorCode::InvalidArgument, "device name is not valid");
     if (!crypto::p256ParsePublicKey(device.signing_key).ok() || !crypto::p256ParsePublicKey(device.key_agreement_key).ok()) {
         return makeError(ErrorCode::InvalidArgument, "device key is not a valid P-256 point");
     }
-    const Status verified =
-        secure::verifyKeyAgreementSignature(device.signing_key, device.key_agreement_key, device.key_agreement_signature);
+    const Status verified = secure::verifyKeyAgreementSignatureForAccount(device.signing_key, device.key_agreement_key,
+                                                                          realm, user_id, device.key_agreement_signature);
     if (!verified.ok()) {
-        if (verified.code == ErrorCode::Internal) return verified;
-        return makeError(ErrorCode::VerificationFailed, "key_agreement_signature of the new device is not valid");
+        if (verified.code == ErrorCode::Internal || verified.code == ErrorCode::InvalidArgument) return verified;
+        return makeError(ErrorCode::VerificationFailed, "key_agreement_signature of the new device is not valid for the account");
     }
     const Result<DeviceId> device_id = secure::deviceIdOf(device.signing_key);
     if (!device_id.ok()) return device_id.error();
@@ -293,7 +295,7 @@ Result<DeviceList> parseDeviceList(ByteView list_bytes) {
     }
     list.devices.reserve(devices.size());
     for (size_t i = 0; i < devices.size(); ++i) {
-        Result<DeviceEntry> entry = parseEntry(devices.at(i));
+        Result<DeviceEntry> entry = parseEntry(devices.at(i), list.realm, list.user_id);
         if (!entry.ok()) return entry.error();
         if (!list.devices.empty() && !(list.devices.back().device_id < entry.value().device_id)) {
             return invalidList("devices are not sorted by device_id or a device_id repeats");
@@ -410,7 +412,7 @@ bool isDeviceInList(const DeviceList& list, const DeviceId& device_id, const cry
 
 Result<SignedListResult> createFirstDeviceList(std::string_view user_id, std::string_view realm, const NewDevice& device,
                                                uint64_t issued_at, ByteView user_private_key, log::Logger* logger) {
-    Result<DeviceEntry> entry = entryFor(device, issued_at);
+    Result<DeviceEntry> entry = entryFor(device, issued_at, realm, user_id);
     if (!entry.ok()) return entry.error();
     DeviceList list;
     list.realm = std::string(realm);
@@ -429,7 +431,7 @@ Result<SignedListResult> addDeviceToList(ByteView held_list_bytes, const NewDevi
         return makeError(ErrorCode::InvalidArgument, "held device list is not valid: " + held.error().message);
     }
     if (held.value().version == 0xFFFFFFFFu) return makeError(ErrorCode::InvalidArgument, "device list version is exhausted");
-    Result<DeviceEntry> entry = entryFor(device, issued_at);
+    Result<DeviceEntry> entry = entryFor(device, issued_at, held.value().realm, held.value().user_id);
     if (!entry.ok()) return entry.error();
     const Result<crypto::Sha256Digest> held_hash = deviceListHash(held_list_bytes);
     if (!held_hash.ok()) return held_hash.error();

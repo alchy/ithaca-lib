@@ -16,9 +16,9 @@ constexpr const char* kEnumValues_list_source[] = {"local", "relay", "peer", "de
 constexpr const char* kEnumValues_list_rejection[] = {"invalid", "bad_signature", "wrong_account", "older", "fork", "broken_chain"};
 constexpr const char* kEnumValues_list_action[] = {"none", "send", "receive"};
 constexpr const char* kEnumValues_registration_step[] = {"register", "confirm", "account_init"};
-constexpr const char* kEnumValues_device_add_step[] = {"request", "confirm", "result", "challenge", "reveal"};
+constexpr const char* kEnumValues_device_add_step[] = {"request", "confirm", "result", "challenge", "reveal", "account", "signed"};
 constexpr const char* kEnumValues_device_add_outcome[] = {"approved", "rejected", "expired"};
-constexpr const char* kEnumValues_device_add_discard[] = {"not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost", "reveal_failed", "sas_failed"};
+constexpr const char* kEnumValues_device_add_discard[] = {"not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost", "reveal_failed", "sas_failed", "account_invalid", "account_mismatch", "signed_failed"};
 constexpr const char* kEnumValues_device_add_rejection[] = {"user_rejected", "device_id_mismatch", "key_agreement_signature_invalid", "pending_conflict", "commitment_missing", "sas_failed"};
 constexpr const char* kEnumValues_session_refusal[] = {"role_client", "unknown_device", "self"};
 constexpr const char* kEnumValues_message_rejection[] = {"invalid", "unknown_type", "too_large", "unexpected_reply"};
@@ -26,7 +26,7 @@ constexpr const char* kEnumValues_throttle_limit[] = {"compat", "realms", "regis
 constexpr const char* kEnumValues_audit_limit[] = {"", "registration_address", "registration_email", "device_add_address", "totp"};
 constexpr const char* kEnumValues_email_kind[] = {"registration", "account_reset", "device_added"};
 constexpr const char* kEnumValues_audit_register_step[] = {"register", "email_sent", "email_confirmed", "confirm", "account_init", "expired", "cancelled"};
-constexpr const char* kEnumValues_audit_device_add_step[] = {"request", "confirm", "approve", "reject", "expired", "challenge", "reveal"};
+constexpr const char* kEnumValues_audit_device_add_step[] = {"request", "confirm", "approve", "reject", "expired", "challenge", "reveal", "account", "signed"};
 constexpr const char* kEnumValues_write_setting[] = {"slots_total", "locked"};
 constexpr const char* kEnumValues_pairing_qr_outcome[] = {"match", "mismatch", "other_request", "malformed", "unsupported"};
 constexpr const char* kEnumValues_push_platform[] = {"fcm", "apns"};
@@ -51,9 +51,9 @@ constexpr EnumRow kEnumRows[] = {
     {"list_rejection", kEnumValues_list_rejection, 6},
     {"list_action", kEnumValues_list_action, 3},
     {"registration_step", kEnumValues_registration_step, 3},
-    {"device_add_step", kEnumValues_device_add_step, 5},
+    {"device_add_step", kEnumValues_device_add_step, 7},
     {"device_add_outcome", kEnumValues_device_add_outcome, 3},
-    {"device_add_discard", kEnumValues_device_add_discard, 7},
+    {"device_add_discard", kEnumValues_device_add_discard, 10},
     {"device_add_rejection", kEnumValues_device_add_rejection, 6},
     {"session_refusal", kEnumValues_session_refusal, 3},
     {"message_rejection", kEnumValues_message_rejection, 4},
@@ -61,7 +61,7 @@ constexpr EnumRow kEnumRows[] = {
     {"audit_limit", kEnumValues_audit_limit, 5},
     {"email_kind", kEnumValues_email_kind, 3},
     {"audit_register_step", kEnumValues_audit_register_step, 7},
-    {"audit_device_add_step", kEnumValues_audit_device_add_step, 7},
+    {"audit_device_add_step", kEnumValues_audit_device_add_step, 9},
     {"write_setting", kEnumValues_write_setting, 2},
     {"pairing_qr_outcome", kEnumValues_pairing_qr_outcome, 5},
     {"push_platform", kEnumValues_push_platform, 2},
@@ -179,6 +179,9 @@ constexpr FieldRow kEventFields_104[] = {{"pairing_id", FieldType::Id16, -1}};
 constexpr FieldRow kEventFields_105[] = {{"pairing_id", FieldType::Id16, -1}, {"claimed_by_device_id", FieldType::Id32, -1}};
 constexpr const FieldRow* kEventFields_106 = nullptr;
 constexpr FieldRow kEventFields_107[] = {{"pairing_id", FieldType::Id16, -1}, {"reason", FieldType::Enum, 32}};
+constexpr FieldRow kEventFields_108[] = {{"pairing_id", FieldType::Id16, -1}, {"new_device_id", FieldType::Id32, -1}};
+constexpr FieldRow kEventFields_109[] = {{"pairing_id", FieldType::Id16, -1}};
+constexpr FieldRow kEventFields_110[] = {{"pairing_id", FieldType::Id16, -1}, {"new_device_id", FieldType::Id32, -1}};
 
 constexpr EventRow kEventRows[] = {
     {"control_connecting", log::Severity::Info, "ap.transport", kEventFields_0, 2},
@@ -289,4 +292,7 @@ constexpr EventRow kEventRows[] = {
     {"device_add_claimed_ignored", log::Severity::Warning, "ap.service", kEventFields_105, 2},
     {"contact_account_reset_received", log::Severity::Info, "ap.service", kEventFields_106, 0},
     {"device_add_reply_ignored", log::Severity::Warning, "ap.service", kEventFields_107, 2},
+    {"device_add_account_sent", log::Severity::Info, "ap.service", kEventFields_108, 2},
+    {"device_add_key_signed", log::Severity::Info, "ap.service", kEventFields_109, 1},
+    {"device_add_signature_received", log::Severity::Info, "ap.service", kEventFields_110, 2},
 };

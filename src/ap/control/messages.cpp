@@ -3,6 +3,7 @@
 // @depends   ap_codec, ap_secure
 // @thread    any
 #include <ithaca/ap/control/messages.h>
+#include <ithaca/ap/secure/seal.h>
 
 #include <ithaca/ap/codec/text.h>
 #include <ithaca/ap/secure/auth_frame.h>

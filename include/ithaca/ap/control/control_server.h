@@ -122,7 +122,9 @@ struct StartDeviceAdd {
     DeviceClass           device_class = DeviceClass::Computer;
     crypto::P256PublicKey signing_key{};
     crypto::P256PublicKey key_agreement_key{};
-    crypto::P256Signature key_agreement_signature{};
+    // Jen verze 1-3 (dnes vzdy chybi: device_add_request pod verzi 4 automat odmita). Podpis vazany na
+    // ucet prijde az v DeviceAddSignedCmd.
+    std::optional<crypto::P256Signature> key_agreement_signature;
     // Verze 2: zavazek noveho zarizeni (relay ho ulozi k parovani a posle v device_add_pending).
     std::optional<secure::PairingCommit> commit;
 };
@@ -245,6 +247,28 @@ struct DeviceAddRevealCmd {
     Id16                 pairing_id{};
     secure::PairingNonce nonce_b{};
 };
+// ---- Verze 4: pridani zarizeni vazane na ucet (docs/ap/pairing.md, kap. "Verze 4") ----------------
+
+// `device_add_account` od schvalujiciho zarizeni A (zadost otevrel prave A, reveal dorucen). Relay
+// overi, ze je parovani svazane s timto A (bound_device_id), a posle novemu zarizeni B
+// `device_add_account_delivered{pairing_id, sealed}`. Obsah je pro relay nepruhledny.
+// Vysledek: Ok · Expired · NotAllowed · PeerOffline (B nema spojeni) · Unavailable.
+struct DeviceAddAccountCmd {
+    std::string          realm;
+    std::string          user_id;
+    Id16                 pairing_id{};
+    std::vector<uint8_t> sealed;
+};
+// `device_add_signed` od noveho zarizeni B: automat uz overil podpis ap-ka/2 proti realm spojeni a
+// user_id z `device_add_confirm`. Relay podpis ulozi k parovani a posle svazanemu A
+// `device_add_signature{pairing_id, key_agreement_signature}`.
+// Vysledek: Ok · Expired · NotAllowed · PeerOffline (A nema spojeni) · Unavailable.
+struct DeviceAddSignedCmd {
+    std::string           realm;
+    std::string           user_id;
+    Id16                  pairing_id{};
+    crypto::P256Signature key_agreement_signature{};
+};
 // `push_register`: ulozit token push zarizeni (TAJEMSTVI - nelogovat, nevracet). Novy token prepise stary.
 // Vysledek: Ok · Invalid · Throttled · Unavailable.
 struct PushRegisterCmd {
@@ -297,7 +321,8 @@ using CommandBody = std::variant<LookupDevice, StoreDeviceList, SessionReady, St
                                  InviteCreateCmd, InviteCancelCmd, InviteFetchCmd, InviteAcceptCmd, InviteDoneCmd,
                                  InviteRejectCmd, InviteStatusCmd, ContactRemoveCmd, GroupEdgesSyncCmd,
                                  DeviceAddChallengeCmd, DeviceAddRevealCmd, PushRegisterCmd, PushUnregisterCmd,
-                                 MailboxPutCmd, MailboxFetchCmd, MailboxAckCmd>;
+                                 MailboxPutCmd, MailboxFetchCmd, MailboxAckCmd, DeviceAddAccountCmd,
+                                 DeviceAddSignedCmd>;
 
 struct ServerCommand {
     uint64_t    id = 0;                  // cislo prikazu na tomto spojeni (od 1)
@@ -474,6 +499,9 @@ private:
         crypto::P256PublicKey                key_agreement_key{};
         bool                                 challenged = false;   // device_add_challenged odeslano
         bool                                 revealed = false;     // device_add_reveal prijat
+        // Verze 4 (nove zarizeni): ucet dorucen, podpis ap-ka/2 odeslan nebo odmitnut (jen jeden pokus).
+        bool                                 account_delivered = false;
+        bool                                 signed_sent = false;
     };
     struct KnownPairing {
         DeviceId    new_device_id{};
@@ -485,6 +513,9 @@ private:
         bool        claimed = false;            // challenge od tohoto spojeni prijat relay
         bool        claimed_elsewhere = false;  // device_add_claimed: resi jine zarizeni
         bool        revealed = false;           // device_add_revealed doruceno
+        // Verze 4 (schvalujici zarizeni): ucet poslan, podpis ap-ka/2 dorucen.
+        bool        account_sent = false;
+        bool        signature_delivered = false;
     };
     struct HeldList {
         std::vector<uint8_t> signed_list;
@@ -516,6 +547,8 @@ private:
     void startApprove(const DeviceAddApprove& approve, uint64_t now_ms);
     void startReject(const DeviceAddReject& reject, uint64_t now_ms);
     bool startVersion2(const Request& request, uint64_t now_ms);
+    void startVersion4(const Request& request, uint64_t now_ms);
+    Status completeVersion4(const CommandResult& result, bool& handled);
     Status completeVersion2(const CommandResult& result, bool& handled);
     const KnownPairing* decisionPairing(const Id16& pairing_id, std::string_view step, uint64_t now_ms);
 

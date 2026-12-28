@@ -33,6 +33,8 @@ COMMANDS = (
     # verze 2 (docs/ap/pairing.md, docs/ap/mailbox.md)
     "device_add_challenge", "device_add_reveal", "push_register", "push_unregister", "mailbox_put", "mailbox_fetch",
     "mailbox_ack",
+    # verze 4 (pridani zarizeni vazane na ucet)
+    "device_add_account", "device_add_signed",
 )
 
 # Stavy vysledku (hodnota `status`).

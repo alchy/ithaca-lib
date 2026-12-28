@@ -452,6 +452,8 @@ int32_t ap_device_set_contact_peers(ap_device* device, const uint8_t* peers_json
             if (reader.optionalFixed("key_agreement_key", ka_key)) peer.key_agreement_public_key = ka_key;
             crypto::P256Signature ka_signature{};
             if (reader.optionalFixed("key_agreement_signature", ka_signature)) peer.key_agreement_signature = ka_signature;
+            peer.realm = reader.textOr("realm", "");       // od 10800: ucet kontaktu pro ap-ka/2
+            peer.user_id = reader.textOr("user_id", "");
             peer.user_fp = reader.fixed<32>("user_fp");
             const Status status = reader.finish();
             if (!status.ok()) return status;

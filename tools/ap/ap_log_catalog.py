@@ -42,10 +42,10 @@ ENUMS = {
     "list_rejection": ["invalid", "bad_signature", "wrong_account", "older", "fork", "broken_chain"],
     "list_action": ["none", "send", "receive"],
     "registration_step": ["register", "confirm", "account_init"],
-    "device_add_step": ["request", "confirm", "result", "challenge", "reveal"],
+    "device_add_step": ["request", "confirm", "result", "challenge", "reveal", "account", "signed"],
     "device_add_outcome": ["approved", "rejected", "expired"],
     "device_add_discard": ["not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost",
-                           "reveal_failed", "sas_failed"],
+                           "reveal_failed", "sas_failed", "account_invalid", "account_mismatch", "signed_failed"],
     "device_add_rejection": ["user_rejected", "device_id_mismatch", "key_agreement_signature_invalid",
                              "pending_conflict", "commitment_missing", "sas_failed"],
     "session_refusal": ["role_client", "unknown_device", "self"],
@@ -54,7 +54,8 @@ ENUMS = {
     "audit_limit": ["", "registration_address", "registration_email", "device_add_address", "totp"],
     "email_kind": ["registration", "account_reset", "device_added"],
     "audit_register_step": ["register", "email_sent", "email_confirmed", "confirm", "account_init", "expired", "cancelled"],
-    "audit_device_add_step": ["request", "confirm", "approve", "reject", "expired", "challenge", "reveal"],
+    "audit_device_add_step": ["request", "confirm", "approve", "reject", "expired", "challenge", "reveal", "account",
+                              "signed"],
     "write_setting": ["slots_total", "locked"],
     # Verze 2 ridicich zprav: parovani se zavazkem, offline schranka, push.
     "pairing_qr_outcome": ["match", "mismatch", "other_request", "malformed", "unsupported"],
@@ -409,5 +410,17 @@ SECTIONS += [
          "odpověď relay na `device_add_confirm` se ignoruje: `other_pairing` = patří jinému párování než "
          "probíhajícímu, `wrong_step` = přišla mimo krok odeslaného kódu (např. po `discardDeviceAdd`); "
          "`pairing_id` = id z požadavku"),
+    ]),
+]
+
+# Verze 4 ridicich zprav: pridani zarizeni vazane na ucet (jen na konec katalogu).
+SECTIONS += [
+    ("Přidání zařízení vázané na účet (verze 4)", "Klient. B = nové zařízení, A = schvalující zařízení. Účet (realm, user_id) ani podpisy se nelogují.", [
+        ("device_add_account_sent", "INFO", "ap.service", PAIRING + [("new_device_id", "id32")],
+         "A po ověření krátkého kódu poslalo účet zapečetěný pro B (`device_add_account`)"),
+        ("device_add_key_signed", "INFO", "ap.service", PAIRING,
+         "B ověřilo podpis účtu uživatelským klíčem z SAS a podepsalo dohodový klíč pro účet (`device_add_signed`)"),
+        ("device_add_signature_received", "INFO", "ap.service", PAIRING + [("new_device_id", "id32")],
+         "A ověřilo podpis dohodového klíče B pro vlastní účet; schválení může pokračovat"),
     ]),
 ]

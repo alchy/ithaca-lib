@@ -762,11 +762,10 @@ int32_t ap_device_keys_describe(const ap_device_keys* keys, ap_buffer* out_json)
         if (keys == nullptr) return invalid("keys is NULL");
         const Result<secure::DeviceId> device_id = secure::deviceIdOf(keys->keys->signingPublicKey());
         if (!device_id.ok()) return device_id.error();
-        const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(*keys->keys);
-        if (!signature.ok()) return signature.error();
+        // Od 10800 bez "key_agreement_signature": podpis bez uctu (ap-ka/1) uz nikde neplati
+        // (ap_device_keys_describe_for_account).
         return give(out_json, Json{{"signing_key", hexOf(keys->keys->signingPublicKey())},
                                    {"key_agreement_key", hexOf(keys->keys->keyAgreementPublicKey())},
-                                   {"key_agreement_signature", hexOf(signature.value())},
                                    {"device_id", hexOf(device_id.value())}});
     });
 }

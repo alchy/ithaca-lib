@@ -89,7 +89,7 @@ const char* commandName(const CommandBody& body) noexcept {
         "invite_create", "invite_cancel", "invite_fetch", "invite_accept", "invite_done", "invite_reject",
         "invite_status", "contact_remove", "group_edges_sync",
         "device_add_challenge", "device_add_reveal", "push_register", "push_unregister", "mailbox_put",
-        "mailbox_fetch", "mailbox_ack",
+        "mailbox_fetch", "mailbox_ack", "device_add_account", "device_add_signed",
     };
     static_assert(std::size(kNames) == std::variant_size_v<CommandBody>);
     return kNames[body.index()];
@@ -409,6 +409,13 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
     active_->request = request;
     const MessageType type = requestType(request.body);
 
+    // Zpravy verze 4 zna jen spojeni, ktere verzi 4 vyjednalo.
+    if (isVersion4Type(type)) {
+        if (!hello_done_ || protocol_version_ < kControlProtocolVersionAccountBinding) {
+            return replyError(hello_done_ ? ProtocolError::UnknownType : ProtocolError::NotAllowed);
+        }
+        return startVersion4(request, now_ms);
+    }
     // Zpravy verze 2 zna jen spojeni, ktere verzi 2 vyjednalo.
     if (isVersion2Type(type) && (!hello_done_ || protocol_version_ < kControlProtocolVersionPairingMailbox)) {
         return replyError(hello_done_ ? ProtocolError::UnknownType : ProtocolError::NotAllowed);
@@ -481,12 +488,17 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
         if (!registration_.active || registration_.id != cancel->registration_id) return replyResult(EmptyResult{});
         issue(CancelRegistration{cancel->registration_id}, true);
     } else if (const auto* add = std::get_if<DeviceAddRequest>(&request.body)) {
-        const bool valid =
-            add->device_name == device_info_.device_name && add->device_class == device_info_.device_class &&
-            secure::verifyKeyAgreementSignature(deviceSigningKey(), add->key_agreement_key, add->key_agreement_signature).ok();
-        // Verze 2: zavazek je povinny; verze 1 ho nesmi poslat.
-        const bool commit_expected = protocol_version_ >= kControlProtocolVersionPairingMailbox;
-        if (!valid || add->commit.has_value() != commit_expected) {
+        // Pridani zarizeni jen ve verzi 4: dohodovy klic se podepise az pro ucet (ap-ka/2, device_add_signed).
+        if (protocol_version_ < kControlProtocolVersionAccountBinding) {
+            auditDeviceAdd("request", "version_incompatible", nullptr, add->email);
+            return replyError(ProtocolError::VersionIncompatible);
+        }
+        // Zavazek je povinny, podpis bez uctu chybi; klic musi byt platny bod.
+        const bool valid = add->device_name == device_info_.device_name &&
+                           add->device_class == device_info_.device_class && add->commit.has_value() &&
+                           !add->key_agreement_signature.has_value() &&
+                           crypto::p256ParsePublicKey(add->key_agreement_key).ok();
+        if (!valid) {
             auditDeviceAdd("request", "invalid", nullptr, add->email);
             return replyError(ProtocolError::Invalid);
         }
@@ -498,7 +510,6 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
         command.device_class = add->device_class;
         command.signing_key = deviceSigningKey();
         command.key_agreement_key = add->key_agreement_key;
-        command.key_agreement_signature = add->key_agreement_signature;
         issue(std::move(command), true);
     } else if (const auto* code = std::get_if<DeviceAddConfirm>(&request.body)) {
         if (!pairing_.active || pairing_.id != code->pairing_id) {
@@ -593,9 +604,12 @@ const ControlServer::KnownPairing* ControlServer::decisionPairing(const Id16& pa
     }
     // Verze 2: zadost se zavazkem rozhoduje jen zarizeni, ktere ji otevrelo; schvalit jde az po
     // reveal (to schvalujici zarizeni overilo zavazek a ukazalo kratky kod). Zamitnout smi i bez otevreni.
+    // Verze 4: schvalit jde az po doruceni podpisu ap-ka/2 noveho zarizeni (device_add_signature).
     const KnownPairing& known = found->second;
-    if (known.commitment &&
-        (known.claimed_elsewhere || (step == "approve" && (!known.claimed || !known.revealed)))) {
+    const bool approve_early = step == "approve" && (!known.claimed || !known.revealed ||
+                                                     (protocol_version_ >= kControlProtocolVersionAccountBinding &&
+                                                      !known.signature_delivered));
+    if (known.commitment && (known.claimed_elsewhere || approve_early)) {
         auditDeviceAdd(step, "not_allowed", &pairing_id, {}, user_id_);
         replyError(ProtocolError::NotAllowed);
         return nullptr;
@@ -1039,6 +1053,7 @@ Status ControlServer::completeCommand(const CommandResult& result) {
                 return badCall("user_id or user_public_key of verify_device_add_code is not valid");
             }
             pairing_.state = PendingState::WaitingApproval;
+            pairing_.user_id = result.user_id;   // verze 4: ucet, proti kteremu se overi device_add_signed
             auditDeviceAdd("confirm", "ok", &verify->pairing_id, email, result.user_id);
             replyResult(DeviceAddConfirmResult{result.user_public_key});
             return okStatus();
@@ -1236,6 +1251,8 @@ Status ControlServer::completeCommand(const CommandResult& result) {
     bool handled = false;
     const Status version2 = completeVersion2(result, handled);
     if (handled) return version2;
+    const Status version4 = completeVersion4(result, handled);
+    if (handled) return version4;
     return badCall("command does not await a result");
 }
 
@@ -1468,6 +1485,94 @@ Status ControlServer::completeVersion2(const CommandResult& result, bool& handle
     return okStatus();
 }
 
+// ---- Verze 4: pridani zarizeni vazane na ucet --------------------------------------------------------
+
+void ControlServer::startVersion4(const Request& request, uint64_t now_ms) {
+    const bool registered = !user_id_.empty();
+    if (const auto* account = std::get_if<DeviceAddAccount>(&request.body)) {
+        if (!registered) return replyError(ProtocolError::NotAllowed);
+        const KnownPairing* pairing = decisionPairing(account->pairing_id, "account", now_ms);
+        if (pairing == nullptr) return;
+        // Ucet posila jen zarizeni, ktere zadost otevrelo a dostalo reveal (overilo zavazek), a jen jednou.
+        if (!pairing->commitment || !pairing->claimed || !pairing->revealed || pairing->account_sent) {
+            auditDeviceAdd("account", "not_allowed", &account->pairing_id, {}, user_id_);
+            return replyError(ProtocolError::NotAllowed);
+        }
+        return issue(DeviceAddAccountCmd{realm_, user_id_, account->pairing_id, account->sealed}, true);
+    }
+    if (const auto* signed_key = std::get_if<DeviceAddSigned>(&request.body)) {
+        if (registered) return replyError(ProtocolError::NotAllowed);
+        if (!pairing_.active || pairing_.id != signed_key->pairing_id) {
+            auditDeviceAdd("signed", "expired", &signed_key->pairing_id, {});
+            return replyError(ProtocolError::Expired);
+        }
+        if (pairing_.state != PendingState::WaitingApproval || !pairing_.revealed || !pairing_.account_delivered ||
+            pairing_.signed_sent || pairing_.user_id.empty()) {
+            auditDeviceAdd("signed", "not_allowed", &signed_key->pairing_id, pairing_.email);
+            return replyError(ProtocolError::NotAllowed);
+        }
+        // Jeden pokus: neplatny podpis zadost na tomto spojeni ukonci (dalsi device_add_signed = not_allowed).
+        pairing_.signed_sent = true;
+        // Podpis musi platit pro ucet, ke kteremu relay zadost priradil (realm spojeni + user_id z confirm).
+        const Status bound = secure::verifyKeyAgreementSignatureForAccount(
+            deviceSigningKey(), pairing_.key_agreement_key, realm_, pairing_.user_id, signed_key->key_agreement_signature);
+        if (!bound.ok()) {
+            auditDeviceAdd("signed", "invalid", &signed_key->pairing_id, pairing_.email, pairing_.user_id);
+            return replyError(ProtocolError::Invalid);
+        }
+        return issue(DeviceAddSignedCmd{realm_, pairing_.user_id, signed_key->pairing_id, signed_key->key_agreement_signature},
+                     true);
+    }
+    replyError(ProtocolError::UnknownType);
+}
+
+Status ControlServer::completeVersion4(const CommandResult& result, bool& handled) {
+    using S = CommandStatus;
+    handled = true;
+    const S           status = result.status;
+    const CommandBody command = active_->command;
+    const char*       outcome = commandStatusName(status);
+    const auto        fail = [&]() {
+        replyError(errorOf(status), status == S::Unavailable ? retryOf(result, 0) : 0);
+    };
+
+    if (const auto* account = std::get_if<DeviceAddAccountCmd>(&command)) {
+        if (!statusIn(status, {S::Ok, S::Expired, S::NotAllowed, S::PeerOffline, S::Unavailable})) {
+            return badCall("status does not belong to device_add_account");
+        }
+        auditDeviceAdd("account", outcome, &account->pairing_id, result.email, user_id_);
+        const auto found = known_pairings_.find(account->pairing_id);
+        if (status == S::Ok) {
+            if (found != known_pairings_.end()) found->second.account_sent = true;
+            replyResult(EmptyResult{});
+            return okStatus();
+        }
+        if (status == S::Expired && found != known_pairings_.end()) known_pairings_.erase(found);
+        fail();
+        return okStatus();
+    }
+
+    if (const auto* signed_key = std::get_if<DeviceAddSignedCmd>(&command)) {
+        if (!statusIn(status, {S::Ok, S::Expired, S::NotAllowed, S::PeerOffline, S::Unavailable})) {
+            return badCall("status does not belong to device_add_signed");
+        }
+        auditDeviceAdd("signed", outcome, &signed_key->pairing_id, pairing_.email, signed_key->user_id);
+        if (status == S::Ok) {
+            replyResult(EmptyResult{});
+            return okStatus();
+        }
+        if (status == S::Expired) {
+            pairing_ = OperationState();
+        } else if (status == S::PeerOffline || status == S::Unavailable) {
+            pairing_.signed_sent = false;   // podpis relay neprevzal - zarizeni ho smi poslat znovu
+        }
+        fail();
+        return okStatus();
+    }
+    handled = false;
+    return okStatus();
+}
+
 // ---- Oznameni od relay -----------------------------------------------------------------------------
 
 // Patri oznameni stavu zarizeni na tomto spojeni (registrovane / neregistrovane)?
@@ -1476,7 +1581,13 @@ bool ControlServer::notificationFits(const Notification& notification) const noe
     const bool for_unregistered = std::holds_alternative<RegisterEmailConfirmed>(notification) ||
                                   std::holds_alternative<RegisterExpired>(notification) ||
                                   std::holds_alternative<DeviceAddResult>(notification) ||
-                                  std::holds_alternative<DeviceAddChallenged>(notification);
+                                  std::holds_alternative<DeviceAddChallenged>(notification) ||
+                                  std::holds_alternative<DeviceAddAccountDelivered>(notification);
+    // Verze 4: oznameni verze 4 a zadost bez podpisu dohodoveho klice jen spojeni, ktere verzi 4 vyjednalo.
+    const bool version4 = isVersion4Type(notificationType(notification)) ||
+                          (std::holds_alternative<DeviceAddPending>(notification) &&
+                           !std::get<DeviceAddPending>(notification).key_agreement_signature.has_value());
+    if (version4 && protocol_version_ < kControlProtocolVersionAccountBinding) return false;
     // Verze 2: oznameni verze 2 a zadost se zavazkem dostane jen spojeni, ktere verzi 2 vyjednalo.
     const bool version2 = isVersion2Type(notificationType(notification)) ||
                           (std::holds_alternative<DeviceAddPending>(notification) &&
@@ -1547,6 +1658,18 @@ Status ControlServer::notify(const Notification& notification) {
             return badCall("device_add_revealed does not match a pairing claimed on this connection");
         }
         found->second.revealed = true;
+    } else if (const auto* delivered = std::get_if<DeviceAddAccountDelivered>(&notification)) {
+        // Novemu zarizeni jen jednou, k jeho zadosti a az po reveal.
+        if (!pairing_.active || pairing_.id != delivered->pairing_id || !pairing_.revealed || pairing_.account_delivered) {
+            return badCall("device_add_account_delivered does not match the pairing of this connection");
+        }
+        pairing_.account_delivered = true;
+    } else if (const auto* signature = std::get_if<DeviceAddSignature>(&notification)) {
+        const auto found = known_pairings_.find(signature->pairing_id);
+        if (found == known_pairings_.end() || !found->second.account_sent || found->second.signature_delivered) {
+            return badCall("device_add_signature does not match a pairing whose account this connection sent");
+        }
+        found->second.signature_delivered = true;
     } else if (const auto* claimed = std::get_if<DeviceAddClaimed>(&notification)) {
         const auto found = known_pairings_.find(claimed->pairing_id);
         if (found != known_pairings_.end() && !found->second.claimed) found->second.claimed_elsewhere = true;

@@ -180,7 +180,9 @@
       "confirm",
       "result",
       "challenge",
-      "reveal"
+      "reveal",
+      "account",
+      "signed"
     ],
     "device_add_outcome": [
       "approved",
@@ -194,7 +196,10 @@
       "unwrap_failed",
       "commitment_lost",
       "reveal_failed",
-      "sas_failed"
+      "sas_failed",
+      "account_invalid",
+      "account_mismatch",
+      "signed_failed"
     ],
     "device_add_rejection": [
       "user_rejected",
@@ -251,7 +256,9 @@
       "reject",
       "expired",
       "challenge",
-      "reveal"
+      "reveal",
+      "account",
+      "signed"
     ],
     "write_setting": [
       "slots_total",
@@ -2613,6 +2620,47 @@
           "type": "enum:device_add_reply_ignore"
         }
       ]
+    },
+    {
+      "event": "device_add_account_sent",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        }
+      ]
+    },
+    {
+      "event": "device_add_key_signed",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        }
+      ]
+    },
+    {
+      "event": "device_add_signature_received",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        }
+      ]
     }
   ],
   "maximum_message_bytes": 2551,
@@ -3232,6 +3280,21 @@
       "channel": "ap.service",
       "level": "WARNING",
       "message": "{\"event\":\"device_add_reply_ignored\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"reason\":\"other_pairing\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_account_sent\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_key_signed\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_signature_received\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\"}"
     }
   ],
   "encoding_examples": [

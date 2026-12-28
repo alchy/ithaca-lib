@@ -134,6 +134,26 @@ Result<crypto::SecretBytes> unwrapSecret(ByteView wrapped, std::string_view user
                             wrapped.subspan(crypto::kP256PublicKeySize));
 }
 
+Result<std::vector<uint8_t>> wrapUserKey(ByteView user_private_key, std::string_view realm, std::string_view user_id,
+                                         const crypto::P256PublicKey& recipient_signing_key,
+                                         const crypto::P256PublicKey& recipient_key_agreement_key,
+                                         const crypto::P256Signature& recipient_key_agreement_signature,
+                                         RandomSource* random) {
+    if (user_private_key.size() != crypto::kP256PrivateKeySize) {
+        return makeError(ErrorCode::InvalidArgument, "user private key must have 32 bytes");
+    }
+    // Obaluje se jen na dohodovy klic s podpisem platnym pro tento ucet (ap-ka/2).
+    const Status signature = verifyKeyAgreementSignatureForAccount(recipient_signing_key, recipient_key_agreement_key,
+                                                                   realm, user_id, recipient_key_agreement_signature);
+    if (!signature.ok()) {
+        if (signature.code == ErrorCode::Internal || signature.code == ErrorCode::InvalidArgument) return signature;
+        return makeError(ErrorCode::VerificationFailed, "recipient key_agreement_signature is not valid for the account");
+    }
+    const Result<DeviceId> device_id = deviceIdOf(recipient_signing_key);
+    if (!device_id.ok()) return device_id.error();
+    return wrapSecret(user_private_key, user_id, device_id.value(), kWrapPurposeUserKey, recipient_key_agreement_key, random);
+}
+
 Result<std::vector<uint8_t>> wrapUserKey(ByteView user_private_key, std::string_view user_id,
                                          const crypto::P256PublicKey& recipient_signing_key,
                                          const crypto::P256PublicKey& recipient_key_agreement_key,

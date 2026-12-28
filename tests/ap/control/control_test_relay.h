@@ -99,7 +99,7 @@ struct StoredPairing {
     DeviceId              device_id{};
     crypto::P256PublicKey signing_key{};
     crypto::P256PublicKey key_agreement_key{};
-    crypto::P256Signature key_agreement_signature{};
+    std::optional<crypto::P256Signature> key_agreement_signature;   // verze 4: az z device_add_signed
     std::string           device_name;
     DeviceClass           device_class = DeviceClass::Computer;
     std::string           email;
@@ -693,6 +693,7 @@ private:
             return;
         }
         if (handleVersion2(connection, command, device_id)) return;
+        if (handleVersion4(connection, command, device_id)) return;
         if (std::holds_alternative<GroupEdgesSyncCmd>(command.body)) {
             CommandResult edges_result;   // ne `result`: zakryla by vysledek prikazu vyse (MSVC C4456)
             edges_result.status = group_edges_status;
@@ -721,6 +722,45 @@ private:
             return;
         }
         FAIL("unexpected command " << name);
+    }
+
+    // Verze 4: pridani zarizeni vazane na ucet (relay jen predava; overuje automat a zarizeni).
+    bool handleVersion4(Connection& connection, const ServerCommand& command, const DeviceId& device_id) {
+        CommandResult result;
+        const auto online = [&](const DeviceId& wanted) -> Connection* {
+            for (Connection* other : order_) {
+                if (other->online && other->peer->device_id == wanted) return other;
+            }
+            return nullptr;
+        };
+        if (const auto* account = std::get_if<DeviceAddAccountCmd>(&command.body)) {
+            const auto found = pairings_.find(account->pairing_id);
+            Connection* target = found != pairings_.end() ? online(found->second.device_id) : nullptr;
+            if (found == pairings_.end()) result.status = CommandStatus::Expired;
+            else if (found->second.bound_to != device_id) result.status = CommandStatus::NotAllowed;
+            else if (target == nullptr) result.status = CommandStatus::PeerOffline;
+            complete(connection, command, result);
+            if (result.status != CommandStatus::Ok) return true;
+            last_sealed_account = account->sealed;
+            REQUIRE(target->server->notify(DeviceAddAccountDelivered{account->pairing_id,
+                                                                     account_override.value_or(account->sealed)}).ok());
+            return true;
+        }
+        if (const auto* signed_key = std::get_if<DeviceAddSignedCmd>(&command.body)) {
+            const auto found = pairings_.find(signed_key->pairing_id);
+            Connection* approver = found != pairings_.end() && found->second.bound_to.has_value()
+                                       ? online(*found->second.bound_to)
+                                       : nullptr;
+            if (found == pairings_.end()) result.status = CommandStatus::Expired;
+            else if (approver == nullptr) result.status = CommandStatus::PeerOffline;
+            complete(connection, command, result);
+            if (result.status != CommandStatus::Ok) return true;
+            found->second.key_agreement_signature = signed_key->key_agreement_signature;
+            REQUIRE(approver->server->notify(DeviceAddSignature{
+                signed_key->pairing_id, signature_override.value_or(signed_key->key_agreement_signature)}).ok());
+            return true;
+        }
+        return false;
     }
 
     // Verze 2: parovani se zavazkem, push a offline schranka (jako v provozu: stav sdileny mezi spojenimi).
@@ -840,6 +880,11 @@ public:
     CommandStatus                            group_edges_status = CommandStatus::Ok;   // odpoved na group_edges_sync
     size_t                                   pending_delivered = 0;   // device_add_pending dorucene schvalovatelum
     std::optional<secure::PairingNonce>      reveal_override;
+    // Verze 4, zlovolny relay: podstrci novemu zarizeni jiny zapeceteny ucet / schvalujicimu jiny podpis.
+    std::optional<std::vector<uint8_t>>      account_override;
+    std::optional<crypto::P256Signature>     signature_override;
+    // Verze 4: zapeceteny ucet z posledniho device_add_account (testy zlovolneho relay ho prehravaji).
+    std::vector<uint8_t>                     last_sealed_account;
     std::map<DeviceId, std::string>          push_tokens;
     std::map<DeviceId, std::deque<MailboxItem>> mailboxes;
     size_t                                   mailbox_max_items = kMailboxMaxItemsPerDevice;

@@ -253,7 +253,7 @@ class DeviceKeys(_Handle):
         return call_bytes(lib.ap_device_keys_serialize_for_tests, self.pointer)
 
     def describe(self) -> Record:
-        """signing_key, key_agreement_key, key_agreement_signature, device_id."""
+        """signing_key, key_agreement_key, device_id (od 10800 bez key_agreement_signature: viz describe_for_account)."""
         return call_json(lib.ap_device_keys_describe, self.pointer)
 
     def describe_for_account(self, realm: str, user_id: str) -> Record:
