@@ -325,6 +325,7 @@ TEST_CASE("ap_control v4: relay podstrci schvalujicimu neplatny ap-ka/2 - zadost
     CHECK(sent<DeviceAddReject>(*s.pc) == 1);
     CHECK(sent<DeviceAddApprove>(*s.pc) == 0);
     CHECK(logged(s.pc->peer->log, "\"reason\":\"key_agreement_signature_invalid\""));
+    CHECK(logged(s.pc->peer->log, "\"event\":\"device_add_signature_forged\""));
     CHECK_FALSE(logged(s.pc->peer->log, "\"event\":\"device_add_signature_received\""));
     CHECK(s.pc->client->deviceList()->list().version == 1);
     CHECK(s.relay.account()->list.version == 1);
@@ -514,6 +515,30 @@ TEST_CASE("ap_control v4 relay: device_add_signed pro jiny ucet nebo ap-ka/1 = i
           std::vector<ProtocolError>{ProtocolError::Invalid, ProtocolError::NotAllowed});
     CHECK_FALSE(commandIssued(s.relay, CommandBody{DeviceAddSignedCmd{}}));
     CHECK(sent<DeviceAddApprove>(*s.pc) == 0);
+}
+
+TEST_CASE("ap_control v4 relay: device_add_signed s vysledkem PeerOffline se znovu neprijme (jeden pokus)") {
+    Scenario s;
+    s.pairUntilSas();
+    // Ucet se doruci, ale zarizeni ho zahodi (nic nepodepise): podpis posle test sam.
+    std::vector<uint8_t> broken = s.seal(s.honestBox());
+    broken[broken.size() / 2] ^= 0x01;
+    s.relay.account_override = broken;
+    REQUIRE(s.approve().ok());
+    REQUIRE(sent<DeviceAddSigned>(*s.mac) == 0);
+    s.relay.drop(*s.pc);   // schvalujici zarizeni je offline: relay vrati PeerOffline
+    const Result<crypto::P256Signature> right =
+        secure::signKeyAgreementKeyForAccount(*s.mac->peer->keys, s.relay.text("realm"), s.relay.text("user_id"));
+    REQUIRE(right.ok());
+    const std::vector<uint8_t> id(s.pairing().begin(), s.pairing().end());
+    REQUIRE(ControlClientTestAccess::send(*s.mac->client, DeviceAddSigned{s.pairing(), right.value()}, id, s.relay.now_ms).ok());
+    s.relay.pump();
+    REQUIRE(failures(*s.mac, MessageType::DeviceAddSigned) == std::vector<ProtocolError>{ProtocolError::PeerOffline});
+    // Server odpovida klientovi (signed_failed): druhy pokus uz neprojde.
+    REQUIRE(ControlClientTestAccess::send(*s.mac->client, DeviceAddSigned{s.pairing(), right.value()}, id, s.relay.now_ms).ok());
+    s.relay.pump();
+    CHECK(failures(*s.mac, MessageType::DeviceAddSigned) ==
+          std::vector<ProtocolError>{ProtocolError::PeerOffline, ProtocolError::NotAllowed});
 }
 
 TEST_CASE("ap_control v4 relay: device_add_signed pred dorucenim uctu = not_allowed") {

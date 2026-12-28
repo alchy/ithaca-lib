@@ -424,3 +424,12 @@ SECTIONS += [
          "A ověřilo podpis dohodového klíče B pro vlastní účet; schválení může pokračovat"),
     ]),
 ]
+
+# Podezreni na podvrh pri pridani zarizeni verze 4 (jen na konec katalogu).
+SECTIONS += [
+    ("Podezření na podvrh při přidání zařízení (verze 4)", "Klient A. Podpis ani účet se nelogují.", [
+        ("device_add_signature_forged", "ERROR", "ap.service", PAIRING + [("new_device_id", "id32")],
+         "podpis dohodového klíče B v `device_add_signature` neplatí pro účet A, ač ho relay měl ověřit; "
+         "žádost se zamítá (možný podvrh relay, ne běžná chyba zařízení B)"),
+    ]),
+]

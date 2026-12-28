@@ -1561,11 +1561,9 @@ Status ControlServer::completeVersion4(const CommandResult& result, bool& handle
             replyResult(EmptyResult{});
             return okStatus();
         }
-        if (status == S::Expired) {
-            pairing_ = OperationState();
-        } else if (status == S::PeerOffline || status == S::Unavailable) {
-            pairing_.signed_sent = false;   // podpis relay neprevzal - zarizeni ho smi poslat znovu
-        }
+        // Jeden pokus i pri PeerOffline/Unavailable: klient pridani po chybe ukonci (signed_failed),
+        // server proto podpis znovu neprijme (dalsi device_add_signed = not_allowed).
+        if (status == S::Expired) pairing_ = OperationState();
         fail();
         return okStatus();
     }

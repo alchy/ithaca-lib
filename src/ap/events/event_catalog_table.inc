@@ -182,6 +182,7 @@ constexpr FieldRow kEventFields_107[] = {{"pairing_id", FieldType::Id16, -1}, {"
 constexpr FieldRow kEventFields_108[] = {{"pairing_id", FieldType::Id16, -1}, {"new_device_id", FieldType::Id32, -1}};
 constexpr FieldRow kEventFields_109[] = {{"pairing_id", FieldType::Id16, -1}};
 constexpr FieldRow kEventFields_110[] = {{"pairing_id", FieldType::Id16, -1}, {"new_device_id", FieldType::Id32, -1}};
+constexpr FieldRow kEventFields_111[] = {{"pairing_id", FieldType::Id16, -1}, {"new_device_id", FieldType::Id32, -1}};
 
 constexpr EventRow kEventRows[] = {
     {"control_connecting", log::Severity::Info, "ap.transport", kEventFields_0, 2},
@@ -295,4 +296,5 @@ constexpr EventRow kEventRows[] = {
     {"device_add_account_sent", log::Severity::Info, "ap.service", kEventFields_108, 2},
     {"device_add_key_signed", log::Severity::Info, "ap.service", kEventFields_109, 1},
     {"device_add_signature_received", log::Severity::Info, "ap.service", kEventFields_110, 2},
+    {"device_add_signature_forged", log::Severity::Error, "ap.service", kEventFields_111, 2},
 };

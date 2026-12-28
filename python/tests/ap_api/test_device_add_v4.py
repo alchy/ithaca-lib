@@ -102,6 +102,7 @@ class Version4FlowTests(unittest.TestCase):
         self.assertEqual(relay.commands.count("reject_device_add"), 1)
         self.assertNotIn("approve_device_add", relay.commands)
         self.assertTrue(any("key_agreement_signature_invalid" in entry.message for entry in self.pc.peer.log))
+        self.assertTrue(any("device_add_signature_forged" in entry.message for entry in self.pc.peer.log))
         self.assertEqual([event.end for event in ended(mac)], ["rejected"])
         self.assertFalse(mac.client.state().registered)
         self.assertEqual(relay.accounts[self.world["user_id"]]["signed_list"], held_list)

@@ -317,6 +317,14 @@ Klient. B = nové zařízení, A = schvalující zařízení. Účet (realm, use
 | `device_add_key_signed` | INFO | `ap.service` | `pairing_id` id16 | B ověřilo podpis účtu uživatelským klíčem z SAS a podepsalo dohodový klíč pro účet (`device_add_signed`) |
 | `device_add_signature_received` | INFO | `ap.service` | `pairing_id` id16, `new_device_id` id32 | A ověřilo podpis dohodového klíče B pro vlastní účet; schválení může pokračovat |
 
+### Podezření na podvrh při přidání zařízení (verze 4)
+
+Klient A. Podpis ani účet se nelogují.
+
+| Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
+|---|---|---|---|---|
+| `device_add_signature_forged` | ERROR | `ap.service` | `pairing_id` id16, `new_device_id` id32 | podpis dohodového klíče B v `device_add_signature` neplatí pro účet A, ač ho relay měl ověřit; žádost se zamítá (možný podvrh relay, ne běžná chyba zařízení B) |
+
 ### Výčty
 
 | Výčet | Hodnoty |

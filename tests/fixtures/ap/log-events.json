@@ -2661,6 +2661,21 @@
           "type": "id32"
         }
       ]
+    },
+    {
+      "event": "device_add_signature_forged",
+      "level": "ERROR",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        }
+      ]
     }
   ],
   "maximum_message_bytes": 2551,
@@ -3295,6 +3310,11 @@
       "channel": "ap.service",
       "level": "INFO",
       "message": "{\"event\":\"device_add_signature_received\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "ERROR",
+      "message": "{\"event\":\"device_add_signature_forged\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\"}"
     }
   ],
   "encoding_examples": [

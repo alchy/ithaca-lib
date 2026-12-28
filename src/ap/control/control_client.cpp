@@ -1754,6 +1754,9 @@ void ControlClient::handleSignature(const DeviceAddSignature& signature, uint64_
     const Status valid = secure::verifyKeyAgreementSignatureForAccount(
         request.signing_key, request.key_agreement_key, config_.realm, user_id_, signature.key_agreement_signature);
     if (!valid.ok()) {
+        // Relay podpis overuje pred predanim (device_add_signed), takze neplatny podpis tady znamena
+        // podvrh nebo chybu relay: samostatna udalost podezreni, ne bezne zamitnuti.
+        log(EventId::DeviceAddSignatureForged, {Field::bytes(request.pairing_id), Field::bytes(approval.new_device_id)});
         approval.refused = true;
         approval.decision_sent = sendRequest(DeviceAddReject{request.pairing_id}, idBytes(request.pairing_id), now_ms).ok();
         approval.approve = false;

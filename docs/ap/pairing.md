@@ -282,11 +282,14 @@ Pravidla, která hlídá knihovna sama:
   **`signed_failed`**.
 - **A** ověří ap-ka/2 od B pro **svůj** `realm` a `user_id`. Neplatný podpis = A žádost samo
   zamítne (`device_add_reject`, log `device_add_rejected` s důvodem
-  `key_agreement_signature_invalid`) a do seznamu nic nezapíše.
+  `key_agreement_signature_invalid`) a do seznamu nic nezapíše. Protože relay podpis před předáním
+  ověřil, zapíše A navíc **`device_add_signature_forged`** (ERROR): podezření na podvrh relay,
+  ne běžná chyba zařízení B.
 - **Relay** (`ControlServer`) přijme `device_add_account` jen od zařízení, které žádost otevřelo
   a dostalo reveal, a jen jednou; `device_add_signed` jen od B, po doručení účtu, s ap-ka/2
   platným pro `realm` spojení a `user_id` z `device_add_confirm` – jediný pokus (neplatný podpis
-  = `invalid`, další pokus = `not_allowed`). Podpis ověřuje podpisovým klíčem B z obalu relay
+  = `invalid`, další pokus = `not_allowed`; ani po výsledku `peer_offline` nebo `unavailable` se
+  podpis znovu nepřijme – B přidání stejně zahodí jako `signed_failed`). Podpis ověřuje podpisovým klíčem B z obalu relay
   (`signing_key` spojení B). `user_id` je účet, ke kterému relay žádost přiřadil, když ověřil kód
   z telefonu v `device_add_confirm`. Schválení (`device_add_approve`) přijme až poté, co vázanému A
   doručil podpis B (`device_add_signature`).
@@ -749,7 +752,8 @@ Knihovna zapisuje pevně pojmenované události ([`../protocols/ap-log-events.md
   `device_add_key_signed` (B podepsalo dohodovací klíč pro účet), `device_add_signature_received`
   (A ověřilo podpis B); dále (ERROR, jako výše) `device_add_discarded` s `reason` =
   `account_invalid` · `account_mismatch` · `signed_failed` (aplikace dostane `device_add_ended` se
-  stejným důvodem); `device_add_rejected` s `key_agreement_signature_invalid`; audit relay
+  stejným důvodem); `device_add_rejected` s `key_agreement_signature_invalid` a k němu `device_add_signature_forged`
+  (podezření na podvrh relay); audit relay
   `device_add` s kroky `account` a `signed`. `sealed`, `user_sig` ani `realm`/`user_id` z obsahu
   `sealed` se nelogují.
 

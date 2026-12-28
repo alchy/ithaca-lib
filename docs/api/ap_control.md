@@ -300,7 +300,8 @@ Aplikace volá **stejné metody jako ve verzi 2**; knihovna přidá kroky sama:
 - Odmítne-li relay `device_add_account` (`OperationFailed`, operace `device_add_account`), jde
   `approveDeviceAdd` zavolat znovu (stejná `nonce_a`, nové zapečetění).
 - Neplatný podpis B pro účet A: A žádost **samo zamítne** (`device_add_reject`, log
-  `device_add_rejected` s důvodem `key_agreement_signature_invalid`), aplikace dostane
+  `device_add_rejected` s důvodem `key_agreement_signature_invalid` a ERROR
+  `device_add_signature_forged` – relay podpis měl ověřit, jde o podezření na podvrh), aplikace dostane
   `DeviceAddDecided{approved = false}` a do seznamu se nic nezapíše.
 - Stav čekání na podpis drží automat jen v paměti spojení, stejně jako ve verzi 2. Podpis relay
   předá jen spojení, které účet poslalo; po ztrátě spojení A podpis nedostane, žádost na relay
@@ -318,7 +319,7 @@ pro který B podepsalo, skončí přidání událostí `DeviceAddEnded{end = Dis
 |---|---|
 | `account_invalid` | obsah od A nejde otevřít, nemá správný tvar, `realm` není realm B, `nonce_a` nesedí, nebo `user_sig` neplatí |
 | `account_mismatch` | výsledek přidání (`device_add_result` nebo schválený výsledek v `hello`) přišel pro párování, ve kterém B nepodepsalo, nebo se seznamem jiného účtu (`user_id`, `realm`) |
-| `signed_failed` | podpis nešel vytvořit nebo odeslat, nebo relay `device_add_signed` odpověděl chybou (jakoukoli – knihovna klienta podpis znovu neposílá, i když to `ControlServer` po `PeerOffline` a `Unavailable` dovolí) |
+| `signed_failed` | podpis nešel vytvořit nebo odeslat, nebo relay `device_add_signed` odpověděl chybou (jakoukoli – podpis jde poslat jen jednou; `ControlServer` ani klient ho neopakují) |
 
 Ostatní hodnoty `discard_reason` (verze 2: `not_confirmed`, `list_rejected`, `user_key_mismatch`,
 `unwrap_failed`, `commitment_lost`, `reveal_failed`, `sas_failed`) platí beze změny. Po zahození se přidání nedá dokončit; začíná se novou žádostí
@@ -339,7 +340,7 @@ neukládá ani neověřuje, jen předá obsah druhému zařízení a vrátí vý
 |---|---|---|
 | `Ok` | účet předán; další `device_add_account` téže žádosti `not_allowed` | podpis předán |
 | `Expired` | žádost zanikla | žádost zanikla |
-| `NotAllowed`, `PeerOffline`, `Unavailable` | A smí účet poslat znovu (`approveDeviceAdd`) | po `PeerOffline` a `Unavailable` smí spojení podpis poslat znovu, po `NotAllowed` ne; knihovna klienta ale po každé chybě přidání zahodí (`signed_failed`) | Relay musí oba
+| `NotAllowed`, `PeerOffline`, `Unavailable` | A smí účet poslat znovu (`approveDeviceAdd`) | podpis se znovu nepřijme (jeden pokus, další `device_add_signed` = `not_allowed`), stejně jako knihovna klienta, která po každé chybě přidání zahodí (`signed_failed`) | Relay musí oba
 příkazy obsloužit; bez nich se přidání zařízení nedokončí. Automat dál hlídá: `device_add_approve`
 přijme až po doručení `device_add_signature` tomuto spojení (jinak `not_allowed`),
 `device_add_account_delivered` předá B jen jednou a po reveal, `device_add_signature` předá jen
