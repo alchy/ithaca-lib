@@ -194,6 +194,8 @@ bool readSome(HANDLE stop, std::vector<uint8_t>& buffer, size_t& size) {
 
 Pozor: signalizovaný handle konzole může nést jen události bez znaku; `readInput` je přeskočí a blokuje do další klávesy. Kdo potřebuje stop vidět i tehdy, zahodí je před čtením sám (`PeekConsoleInputW` / `ReadConsoleInputW`).
 
+Zastavení čtecího vlákna: stop (událost s ručním resetem, `CreateEventW(nullptr, TRUE, FALSE, nullptr)`) zabere jen během čekání. Když vlákno už blokuje v `readInput` (roura bez dat, konzole po události bez znaku), jiné vlákno zavolá `CancelSynchronousIo` na handle čtecího vlákna (opakovaně, dokud vlákno neskončí – zrušení těsně před vstupem do čtení se mine); `readInput` pak vrátí 0 a vlákno podle stopu pozná, že nejde o konec vstupu. Handle konzole je `GetStdHandle(STD_INPUT_HANDLE)`; na handle roury se čekat nedá (je stále signalizovaný), z roury se proto čte rovnou. Jinde než na Windows je `inputBuffered` vždy `false` a čeká se přes `poll` na stdin spolu s vlastní rourou probuzení; `readInput` pak data má a neblokuje.
+
 ## Chyby
 
 - **Bez platného identifikátoru aplikace knihovna cestu nevydá**: `appDirs`, `configFile`, `configSubdir`,
