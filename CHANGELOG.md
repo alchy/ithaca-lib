@@ -75,6 +75,14 @@ Behaviour changes of the public API that callers should know about. Newest first
   device-name comparison the device list uses for replacement and rename (case-insensitive for
   ASCII, Latin-1 and Latin Extended-A, other characters exact). Add-only.
 
+### crypto/linux
+
+- **`PlatformSecretStore::deleteSecret` without a record file.** When the record file in
+  `metadata_dir` is missing, the call can no longer tell whether the secret was kept in Secret
+  Service. A locked or failing Secret Service now returns `Device` instead of `ok`, so an item is not
+  left behind while the caller believes it is deleted; retry after the keyring is unlocked. A system
+  without Secret Service (`Unsupported`) still returns `ok`. Signature unchanged.
+
 ### util
 
 - New `ScopedFlushDenormals` RAII guard in `ithaca/util/denormals.h`:
