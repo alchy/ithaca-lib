@@ -459,9 +459,15 @@ Vlákno: libovolné, souběžně; nic neblokuje kromě podpisu čipem (`DeviceKe
 | `signAddAccount(user_private_key, binding, realm, user_id)` → `Result<P256Signature>` | podpis účtu uživatelským klíčem (32 B skalár) – zařízení A | `InvalidArgument` (klíč, `realm`, `user_id`), `Internal` |
 | `verifyAddAccount(user_public_key, binding, realm, user_id, signature)` → `Status` | ověření na zařízení B | `VerificationFailed`, `InvalidArgument`, `Internal` |
 
-`AddAccountBinding{pairing_id (16 B), nonce_a (32 B), nonce_b (32 B), signing_key (65 B),
-key_agreement_key (65 B)}` – údaje párování; klíče jsou **nového** zařízení B. B je vyplní
-z vlastního stavu, ze zprávy bere jen `realm` a `user_id`.
+`AddAccountBinding{secure::PairingId pairing_id (16 B), secure::PairingNonce nonce_a (32 B),
+secure::PairingNonce nonce_b (32 B), crypto::P256PublicKey signing_key (65 B), crypto::P256PublicKey
+key_agreement_key (65 B)}` – údaje párování; klíče jsou **nového** zařízení B (`DeviceKeys::signingPublicKey()`,
+`keyAgreementPublicKey()`). B je vyplní z vlastního stavu (`nonce_a` z výzvy `device_add_challenged`), ze
+zprávy bere jen `realm` a `user_id`. Typy: `PairingId`, `PairingNonce` z `ithaca/ap/secure/pairing.h`
+(signatures.h ji vkládá), `crypto::P256PublicKey`, `crypto::P256Signature` z `ithaca/crypto/p256.h`;
+`user_private_key` je `crypto::ByteView` na 32 B skalár. `Result`/`Status` (`ok()`, `value()`,
+`error().code`, u `Status` přímo `code`): [společný oddíl primitiv](crypto.md#společné-pro-všechna-primitiva-výsledek-chyby-bajty-tajemství).
+Logování: funkce nic nelogují, výsledek loguje volající.
 
 <!-- doc-check
 namespace doc = ithaca::ap::secure;
@@ -497,10 +503,15 @@ from ithaca.ap import primitives
 import ithaca.ap.core as core
 
 keys = core.DeviceKeys.generate()
-info = keys.describe_for_account("ap", "u_0123456789abcdef0123456789abcdef")   # key_agreement_signature = ap-ka/2
+info = keys.describe_for_account("ap", "u_0123456789abcdef0123456789abcdef")   # Record s bytes: device_id,
+                                                  # signing_key, key_agreement_key, key_agreement_signature (ap-ka/2)
 primitives.verify_key_agreement_signature_for_account(info.signing_key, info.key_agreement_key, "ap",
                                                       "u_0123456789abcdef0123456789abcdef", info.key_agreement_signature)
-# Párování (bytes): A podepíše, B ověří (VerificationFailedError = odmítnout, nic nepodepisovat).
+# Párování (bytes): A podepíše, B ověří (ap.VerificationFailedError = odmítnout, nic nepodepisovat).
+# user_private_key (32 B) a user_public_key (65 B) jsou klíč uživatele z profilu účtu. Jen v testu je
+# nahradí identita zařízení: test = core.DeviceKeys.generate()
+#   user_private_key = test.serialize_for_tests()[:32]; user_public_key = test.describe().signing_key
+# pairing_id 16 B, nonce_a a nonce_b 32 B (bytes, např. os.urandom v testu).
 signature = primitives.sign_add_account(user_private_key, pairing_id, nonce_a, nonce_b, info.signing_key,
                                         info.key_agreement_key, "ap", "u_0123456789abcdef0123456789abcdef")
 primitives.verify_add_account(user_public_key, pairing_id, nonce_a, nonce_b, info.signing_key,
