@@ -155,7 +155,10 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
 
 Odpověď na `confirmDeviceAdd`, která dorazí až po `discardDeviceAdd()` (nebo patří jinému `pairing_id`),
 klient zahodí: nevznikne `pairing_code_ready` ani `operation_failed` a přidání zůstane ukončené
-(log `device_add_reply_ignored`).
+(log `device_add_reply_ignored`). Aplikace nic filtrovat nemusí – kontrolu dělá knihovna; po
+`discardDeviceAdd()` (vrací chybu jen tehdy, když žádné přidání neběží) přijde `device_add_ended`
+s `discarded` a další události tohoto přidání už ne. Log aplikace nečte; slouží k diagnostice, např.
+`{"event":"device_add_reply_ignored","pairing_id":"…","reason":"wrong_step"}` (WARNING, `ap.service`).
 
 Platnost žádosti: **5 minut** od `device_add_request` (`expires_at` v `device_add_started` a
 `device_add_requested`, sekundy od epochy). Po ní B dostane `device_add_ended` s důvodem
