@@ -680,6 +680,14 @@ while (auto event = client->nextEvent()) {            // z vlákna aplikace, nik
 Vrstvy: L6 `Registration` · L5 registrace, e-mail, 5min okno, 2FA · L4 uživatelský klíč, první
 seznam zařízení · L2 obal relay · L1 cesta ke službě · L0 identita v čipu.
 
+**Invariant: `user_id` se nikdy nepřidělí znovu** – ani po smazání účtu, uvolnění slotu nebo
+nedokončené registraci (krok 5). Relay si každé vydané `user_id` pamatuje (náhrobek) a nově
+vylosované kontroluje proti živým účtům i náhrobkům. Reset účtu (R3) `user_id` i slot zachová
+(tatáž osoba, nový uživatelský klíč a nový seznam verze 1). Důvod: podpis dohodového klíče ap-ka/2
+(A6) váže záznam zařízení na (`realm`, `user_id`) a po smazání účtu dál platí; kdyby `user_id`
+dostal jiný účet, šlo by staré zařízení zařadit do jeho seznamu. Povinnost relay viz
+[pairing.md](pairing.md) kap. 8.
+
 ### R2 – Přidání dalšího zařízení
 
 Nové zařízení vytvoří identitu → přihlásí se (e-mail + TOTP) → relay mu pošle **veřejný uživatelský
