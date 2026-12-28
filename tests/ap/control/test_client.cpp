@@ -295,11 +295,16 @@ TEST_CASE("ap_control client: registration continues after an outage") {
 TEST_CASE("ap_control client: the result of device add waits for the pairing code") {
     Scenario s;
     TestRelay& relay = s.relay;
+    // Pridani zarizeni jen ve verzi 4 (zavazek, ucet az po SAS).
+    relay.client_versions = {kControlProtocolVersion, kControlProtocolVersionPairingMailbox,
+                             kControlProtocolVersionInviteNotices, kControlProtocolVersionAccountBinding};
+    relay.server_versions = relay.client_versions;
     relay.addAccount(relay.bytes("signed_list_1"));
     relay.at(500);
     Connection& pc = s.registered("pc", "signed_list_1", "wrapped_for_pc");
     relay.at(540);
     Connection& mac = relay.open("mac", "mac");
+    mac.random.push(relay.bytes("nonce_b"));
     REQUIRE(mac.client->startDeviceAdd(relay.text("email"), relay.now_ms).ok());
     relay.pump();
 
@@ -318,9 +323,17 @@ TEST_CASE("ap_control client: the result of device add waits for the pairing cod
         REQUIRE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
         relay.pump();
         relay.at(600);
+        // PC zadost otevre a kod potvrdi; MacBook kod nepotvrdi.
+        pc.random.push(relay.bytes("nonce_a"));
+        REQUIRE(pc.client->claimDeviceAdd(relay.id16("pairing_id"), relay.now_ms).ok());
+        relay.pump();
+        REQUIRE(pc.client->confirmPairingSas(relay.id16("pairing_id"), relay.now_ms).ok());
+        pc.random.push(relay.bytes("account_seal_ephemeral_scalar"));
         pc.random.push(relay.bytes("wrap_ephemeral_scalar"));
         REQUIRE(pc.client->approveDeviceAdd(relay.id16("pairing_id"), relay.now_ms).ok());
         relay.pump();
+        REQUIRE(pc.last<DeviceAddDecided>() != nullptr);
+        CHECK(pc.last<DeviceAddDecided>()->approved);
         CHECK(mac.last<DeviceAddCompleted>() == nullptr);
         CHECK_FALSE(mac.client->isRegistered());
         CHECK(mac.client->deviceList() == nullptr);
@@ -334,12 +347,20 @@ TEST_CASE("ap_control client: the result of device add waits for the pairing cod
         CHECK_FALSE(mac.client->confirmPairingCode(relay.now_ms).ok());
         CHECK(mac.client->deviceList() == nullptr);
     }
-    SUBCASE("a request with a key agreement key the device did not sign is rejected by itself") {
+    SUBCASE("a request with a key agreement key the device did not commit to is rejected by itself") {
+        // Verze 4: zadost podpis nenese; vymenu klice odhali zavazek pri reveal.
         relay.pending_key_agreement_key = relay.peer("notebook").keys->keyAgreementPublicKey();
         REQUIRE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
         relay.pump();
-        CHECK(pc.last<DeviceAddRequested>() == nullptr);
-        CHECK(s.logged("pc", "\"reason\":\"key_agreement_signature_invalid\""));
+        REQUIRE(pc.last<DeviceAddRequested>() != nullptr);
+        pc.random.push(relay.bytes("nonce_a"));
+        REQUIRE(pc.client->claimDeviceAdd(relay.id16("pairing_id"), relay.now_ms).ok());
+        relay.pump();
+        CHECK(pc.last<PairingCommitMismatch>() != nullptr);
+        CHECK(pc.last<PairingSasReady>() == nullptr);
+        CHECK(s.logged("pc", "\"event\":\"pairing_commit_mismatch\""));
+        CHECK(std::find(relay.commands.begin(), relay.commands.end(), commandName(CommandBody{DeviceAddAccountCmd{}})) ==
+              relay.commands.end());
         const DeviceAddEnded* ended = mac.last<DeviceAddEnded>();
         REQUIRE(ended != nullptr);
         CHECK(ended->end == DeviceAddEnd::Rejected);
@@ -1033,6 +1054,10 @@ TEST_CASE("ap_control client GD1-3: relay smi vyjednat jen verzi z nabidky klien
 
 TEST_CASE("ap_control client: own device name before registration") {
     Scenario s;
+    // Pridani zarizeni jen ve verzi 4.
+    s.relay.client_versions = {kControlProtocolVersion, kControlProtocolVersionPairingMailbox,
+                               kControlProtocolVersionInviteNotices, kControlProtocolVersionAccountBinding};
+    s.relay.server_versions = s.relay.client_versions;
     Connection& pc = s.relay.open("pc", "pc");
     REQUIRE(pc.count<HelloCompleted>() == 1);
     const std::string original = pc.client->deviceInfo().device_name;
@@ -1085,6 +1110,7 @@ TEST_CASE("ap_control client: own device name before registration") {
         CHECK(pc.count<OperationFailed>() == 1);
     }
     SUBCASE("device add in progress") {
+        pc.random.push(s.relay.bytes("nonce_b"));
         REQUIRE(pc.client->startDeviceAdd(s.relay.text("email"), s.relay.now_ms).ok());
         CHECK(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).code == ErrorCode::InvalidArgument);
         CHECK(pc.client->deviceInfo().device_name == original);
