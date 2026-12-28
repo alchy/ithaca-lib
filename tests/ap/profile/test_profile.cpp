@@ -440,7 +440,10 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
     }
     SUBCASE("poskozeny seznam na disku je chyba") {
         writeText(dir.file("ap.device_list.cbor"), "garbage");
-        CHECK(openError(dir.str()).code == ErrorCode::VerificationFailed);
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::VerificationFailed);
+        // #557: chyba radi profil z doby pred verzi 4 (seznam ap-ka/1) zalozit znovu.
+        CHECK(error.message.find("must be created again") != std::string::npos);
     }
     SUBCASE("chybejici seznam na disku je chyba") {
         std::filesystem::remove(dir.path / "ap.device_list.cbor");
