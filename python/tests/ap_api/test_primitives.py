@@ -206,6 +206,38 @@ class GoldenVectorTests(unittest.TestCase):
         with self.assertRaises(ap.InvalidArgumentError):
             p.verify_key_agreement_signature(info.signing_key[:64], info.key_agreement_key, info.key_agreement_signature)
 
+    def test_key_agreement_signature_account_json(self):
+        document = load_fixture("key-agreement-signature-account.json")
+        for item in document["signatures"]:
+            device = item["device"]
+            keys = core.DeviceKeys.from_serialized(bytes.fromhex(device["signing_private_scalar"]
+                                                                 + device["key_agreement_private_scalar"]))
+            info = keys.describe_for_account(item["realm"], item["user_id"])
+            self.assertEqual(info.key_agreement_signature.hex(), item["key_agreement_signature"])
+            p.verify_key_agreement_signature_for_account(info.signing_key, info.key_agreement_key, item["realm"],
+                                                         item["user_id"], info.key_agreement_signature)
+        for item in document["negative"]:
+            with self.assertRaises(ap.VerificationFailedError, msg=item["description"]):
+                p.verify_key_agreement_signature_for_account(
+                    bytes.fromhex(item["signing_key"]), bytes.fromhex(item["key_agreement_key"]), item["realm"],
+                    item["user_id"], bytes.fromhex(item["key_agreement_signature"]))
+        with self.assertRaises(ap.InvalidArgumentError):
+            core.DeviceKeys.generate().describe_for_account("Ap", "u_" + "0" * 32)
+
+    def test_add_account_signature_json(self):
+        d = load_fixture("add-account-signature.json")
+        binding = [bytes.fromhex(d[k]) for k in ("pairing_id", "nonce_a", "nonce_b", "signing_key", "key_agreement_key")]
+        user_public_key = bytes.fromhex(d["user_public_key"])
+        signature = p.sign_add_account(bytes.fromhex(d["user_private_scalar"]), *binding, d["realm"], d["user_id"])
+        self.assertEqual(signature.hex(), d["signature"])
+        p.verify_add_account(user_public_key, *binding, d["realm"], d["user_id"], signature)
+        for item in d["negative"]:
+            with self.assertRaises(ap.VerificationFailedError, msg=item["description"]):
+                p.verify_add_account(user_public_key, *binding, item["realm"], item["user_id"],
+                                     bytes.fromhex(item["signature"]))
+        with self.assertRaises(ap.InvalidArgumentError):
+            p.verify_add_account(user_public_key, binding[0][:15], *binding[1:], d["realm"], d["user_id"], signature)
+
     def test_seal_round_trip_sizes(self):
         keys = core.DeviceKeys.generate()
         info = keys.describe()

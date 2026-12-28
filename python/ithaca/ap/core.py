@@ -256,6 +256,13 @@ class DeviceKeys(_Handle):
         """signing_key, key_agreement_key, key_agreement_signature, device_id."""
         return call_json(lib.ap_device_keys_describe, self.pointer)
 
+    def describe_for_account(self, realm: str, user_id: str) -> Record:
+        """Jako describe, ale key_agreement_signature je ap-ka/2 vazany na ucet (od 10700).
+
+        realm: [a-z][a-z0-9-]{0,31}; user_id: "u_" + 32 hex malymi. InvalidArgumentError = realm nebo user_id.
+        """
+        return call_json(lib.ap_device_keys_describe_for_account, self.pointer, text(realm), text(user_id))
+
     def delete_hardware(self) -> None:
         """Smaze klice ulozene ve vnejsim/HW ulozisti (u softwarovych klicu vyvola ApError / Unsupported)."""
         check(lib.ap_device_keys_delete_hardware(self.pointer))

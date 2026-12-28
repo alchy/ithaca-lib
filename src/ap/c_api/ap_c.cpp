@@ -627,6 +627,31 @@ Json sessionStateJson(const control::DeviceSession& session) {
                 {"bytes_received", session.bytesReceived()}};
 }
 
+// Udaje parovani pro ap-add-account/1 z bajtu C API (pevne delky).
+Result<secure::AddAccountBinding> addAccountBinding(const uint8_t* pairing_id, size_t pairing_id_size,
+                                                    const uint8_t* nonce_a, size_t nonce_a_size, const uint8_t* nonce_b,
+                                                    size_t nonce_b_size, const uint8_t* signing_key,
+                                                    size_t signing_key_size, const uint8_t* key_agreement_key,
+                                                    size_t key_agreement_key_size) {
+    const auto id = fixedArray<secure::kPairingIdSize>(pairing_id, pairing_id_size, "pairing_id");
+    if (!id.ok()) return id.error();
+    const auto a = fixedArray<secure::kPairingNonceSize>(nonce_a, nonce_a_size, "nonce_a");
+    if (!a.ok()) return a.error();
+    const auto b = fixedArray<secure::kPairingNonceSize>(nonce_b, nonce_b_size, "nonce_b");
+    if (!b.ok()) return b.error();
+    const auto signing = fixedArray<65>(signing_key, signing_key_size, "signing_key");
+    if (!signing.ok()) return signing.error();
+    const auto agreement = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
+    if (!agreement.ok()) return agreement.error();
+    secure::AddAccountBinding binding;
+    binding.pairing_id = id.value();
+    binding.nonce_a = a.value();
+    binding.nonce_b = b.value();
+    binding.signing_key = signing.value();
+    binding.key_agreement_key = agreement.value();
+    return binding;
+}
+
 }  // namespace
 
 extern "C" {
@@ -746,6 +771,24 @@ int32_t ap_device_keys_describe(const ap_device_keys* keys, ap_buffer* out_json)
     });
 }
 
+int32_t ap_device_keys_describe_for_account(const ap_device_keys* keys, const char* realm, const char* user_id,
+                                            ap_buffer* out_json) {
+    reset(out_json);
+    return guarded([&]() -> Status {
+        if (keys == nullptr) return invalid("keys is NULL");
+        if (realm == nullptr || user_id == nullptr) return invalid("realm or user_id is NULL");
+        const Result<secure::DeviceId> device_id = secure::deviceIdOf(keys->keys->signingPublicKey());
+        if (!device_id.ok()) return device_id.error();
+        const Result<crypto::P256Signature> signature =
+            secure::signKeyAgreementKeyForAccount(*keys->keys, realm, user_id);
+        if (!signature.ok()) return signature.error();
+        return give(out_json, Json{{"signing_key", hexOf(keys->keys->signingPublicKey())},
+                                   {"key_agreement_key", hexOf(keys->keys->keyAgreementPublicKey())},
+                                   {"key_agreement_signature", hexOf(signature.value())},
+                                   {"device_id", hexOf(device_id.value())}});
+    });
+}
+
 int32_t ap_device_keys_delete_hardware(ap_device_keys* keys) {
     return guarded([&]() -> Status {
         if (keys == nullptr) return invalid("keys is NULL");
@@ -804,6 +847,64 @@ int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t sig
         const auto proof = fixedArray<64>(signature, signature_size, "key_agreement_signature");
         if (!proof.ok()) return proof.error();
         return secure::verifyKeyAgreementSignature(signing.value(), agreement.value(), proof.value());
+    });
+}
+
+int32_t ap_verify_key_agreement_signature_for_account(const uint8_t* signing_key, size_t signing_key_size,
+                                                      const uint8_t* key_agreement_key, size_t key_agreement_key_size,
+                                                      const char* realm, const char* user_id, const uint8_t* signature,
+                                                      size_t signature_size) {
+    return guarded([&]() -> Status {
+        if (realm == nullptr || user_id == nullptr) return invalid("realm or user_id is NULL");
+        const auto signing = fixedArray<65>(signing_key, signing_key_size, "signing_key");
+        if (!signing.ok()) return signing.error();
+        const auto agreement = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
+        if (!agreement.ok()) return agreement.error();
+        const auto proof = fixedArray<64>(signature, signature_size, "key_agreement_signature");
+        if (!proof.ok()) return proof.error();
+        return secure::verifyKeyAgreementSignatureForAccount(signing.value(), agreement.value(), realm, user_id,
+                                                             proof.value());
+    });
+}
+
+int32_t ap_sign_add_account(const uint8_t* user_private_key, size_t user_private_key_size, const uint8_t* pairing_id,
+                            size_t pairing_id_size, const uint8_t* nonce_a, size_t nonce_a_size, const uint8_t* nonce_b,
+                            size_t nonce_b_size, const uint8_t* signing_key, size_t signing_key_size,
+                            const uint8_t* key_agreement_key, size_t key_agreement_key_size, const char* realm,
+                            const char* user_id, ap_buffer* out_signature) {
+    reset(out_signature);
+    return guarded([&]() -> Status {
+        if (out_signature == nullptr) return invalid("out_signature is NULL");
+        if (realm == nullptr || user_id == nullptr) return invalid("realm or user_id is NULL");
+        const auto private_key = fixedArray<32>(user_private_key, user_private_key_size, "user_private_key");
+        if (!private_key.ok()) return private_key.error();
+        const Result<secure::AddAccountBinding> binding =
+            addAccountBinding(pairing_id, pairing_id_size, nonce_a, nonce_a_size, nonce_b, nonce_b_size, signing_key,
+                              signing_key_size, key_agreement_key, key_agreement_key_size);
+        if (!binding.ok()) return binding.error();
+        const Result<crypto::P256Signature> signature =
+            secure::signAddAccount(ByteView(private_key.value()), binding.value(), realm, user_id);
+        if (!signature.ok()) return signature.error();
+        return give(out_signature, ByteView(signature.value()));
+    });
+}
+
+int32_t ap_verify_add_account(const uint8_t* user_public_key, size_t user_public_key_size, const uint8_t* pairing_id,
+                              size_t pairing_id_size, const uint8_t* nonce_a, size_t nonce_a_size,
+                              const uint8_t* nonce_b, size_t nonce_b_size, const uint8_t* signing_key,
+                              size_t signing_key_size, const uint8_t* key_agreement_key, size_t key_agreement_key_size,
+                              const char* realm, const char* user_id, const uint8_t* signature, size_t signature_size) {
+    return guarded([&]() -> Status {
+        if (realm == nullptr || user_id == nullptr) return invalid("realm or user_id is NULL");
+        const auto public_key = fixedArray<65>(user_public_key, user_public_key_size, "user_public_key");
+        if (!public_key.ok()) return public_key.error();
+        const Result<secure::AddAccountBinding> binding =
+            addAccountBinding(pairing_id, pairing_id_size, nonce_a, nonce_a_size, nonce_b, nonce_b_size, signing_key,
+                              signing_key_size, key_agreement_key, key_agreement_key_size);
+        if (!binding.ok()) return binding.error();
+        const auto proof = fixedArray<64>(signature, signature_size, "signature");
+        if (!proof.ok()) return proof.error();
+        return secure::verifyAddAccount(public_key.value(), binding.value(), realm, user_id, proof.value());
     });
 }
 

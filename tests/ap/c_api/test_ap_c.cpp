@@ -667,3 +667,87 @@ TEST_CASE("ap_c: ap_device_self_user_key a ap_device_profile_created (od 10300)"
     }
     std::filesystem::remove_all(tmp, ec);
 }
+
+namespace {
+
+// Hodnota pole "name" (hex) z JSON describe, prevedena na bajty.
+std::vector<uint8_t> hexField(const std::string& json, const std::string& name) {
+    const std::string key = "\"" + name + "\":\"";
+    const size_t start = json.find(key);
+    REQUIRE(start != std::string::npos);
+    const size_t from = start + key.size();
+    const std::string hex_text = json.substr(from, json.find('"', from) - from);
+    std::vector<uint8_t> out;
+    for (size_t index = 0; index + 1 < hex_text.size(); index += 2) {
+        out.push_back(static_cast<uint8_t>(std::stoi(hex_text.substr(index, 2), nullptr, 16)));
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("ap_c: ap-ka/2 a ap-add-account/1 - describe_for_account, overeni pro ucet, podpis uctu (od 10700)") {
+    constexpr const char* kRealm = "ap";
+    constexpr const char* kUserId = "u_0123456789abcdef0123456789abcdef";
+    constexpr const char* kOtherUserId = "u_fedcba9876543210fedcba9876543210";
+    ap_device_keys* keys = nullptr;
+    REQUIRE(ap_device_keys_generate(&keys) == AP_OK);
+    ap_buffer described{};
+    REQUIRE(ap_device_keys_describe_for_account(keys, kRealm, kUserId, &described) == AP_OK);
+    const std::string json = take(described);
+    const std::vector<uint8_t> signing = hexField(json, "signing_key");
+    const std::vector<uint8_t> agreement = hexField(json, "key_agreement_key");
+    const std::vector<uint8_t> signature = hexField(json, "key_agreement_signature");
+    REQUIRE(signing.size() == 65);
+    REQUIRE(signature.size() == 64);
+
+    CHECK(ap_verify_key_agreement_signature_for_account(signing.data(), signing.size(), agreement.data(), agreement.size(),
+                                                        kRealm, kUserId, signature.data(), signature.size()) == AP_OK);
+    CHECK(ap_verify_key_agreement_signature_for_account(signing.data(), signing.size(), agreement.data(), agreement.size(),
+                                                        kRealm, kOtherUserId, signature.data(),
+                                                        signature.size()) == AP_VERIFICATION_FAILED);
+    // Podpis ap-ka/1 (ap_device_keys_describe) pro ucet neplati.
+    REQUIRE(ap_device_keys_describe(keys, &described) == AP_OK);
+    const std::vector<uint8_t> legacy = hexField(take(described), "key_agreement_signature");
+    CHECK(ap_verify_key_agreement_signature_for_account(signing.data(), signing.size(), agreement.data(), agreement.size(),
+                                                        kRealm, kUserId, legacy.data(),
+                                                        legacy.size()) == AP_VERIFICATION_FAILED);
+    CHECK(ap_device_keys_describe_for_account(keys, "Ap", kUserId, &described) == AP_INVALID_ARGUMENT);
+    CHECK(described.data == nullptr);
+    CHECK(ap_device_keys_describe_for_account(keys, kRealm, nullptr, &described) == AP_INVALID_ARGUMENT);
+    CHECK(ap_verify_key_agreement_signature_for_account(signing.data(), signing.size(), agreement.data(), agreement.size(),
+                                                        nullptr, kUserId, signature.data(),
+                                                        signature.size()) == AP_INVALID_ARGUMENT);
+
+    // ap-add-account/1: uzivatelsky klic z ap_device_keys_serialize_for_tests (prvni skalar = soukromy klic P-256).
+    ap_buffer serialized{};
+    REQUIRE(ap_device_keys_serialize_for_tests(keys, &serialized) == AP_OK);
+    const std::vector<uint8_t> user_private(serialized.data, serialized.data + 32);
+    ap_buffer_free(&serialized);
+    const std::vector<uint8_t>& user_public = signing;   // verejny klic k prvnimu skalaru
+    const std::vector<uint8_t> pairing_id(16, 0x11);
+    const std::vector<uint8_t> nonce_a(32, 0x22);
+    std::vector<uint8_t> nonce_b(32, 0x33);
+    ap_buffer sig{};
+    REQUIRE(ap_sign_add_account(user_private.data(), user_private.size(), pairing_id.data(), pairing_id.size(),
+                                nonce_a.data(), nonce_a.size(), nonce_b.data(), nonce_b.size(), signing.data(),
+                                signing.size(), agreement.data(), agreement.size(), kRealm, kUserId, &sig) == AP_OK);
+    REQUIRE(sig.size == 64);
+    const std::vector<uint8_t> add(sig.data, sig.data + sig.size);
+    ap_buffer_free(&sig);
+    auto verify = [&](const std::vector<uint8_t>& b, const char* user_id, size_t pairing_size) {
+        return ap_verify_add_account(user_public.data(), user_public.size(), pairing_id.data(), pairing_size,
+                                     nonce_a.data(), nonce_a.size(), b.data(), b.size(), signing.data(), signing.size(),
+                                     agreement.data(), agreement.size(), kRealm, user_id, add.data(), add.size());
+    };
+    CHECK(verify(nonce_b, kUserId, 16) == AP_OK);
+    CHECK(verify(nonce_b, kOtherUserId, 16) == AP_VERIFICATION_FAILED);
+    nonce_b[0] ^= 1;
+    CHECK(verify(nonce_b, kUserId, 16) == AP_VERIFICATION_FAILED);
+    CHECK(verify(nonce_b, kUserId, 15) == AP_INVALID_ARGUMENT);
+    CHECK(ap_sign_add_account(user_private.data(), user_private.size(), pairing_id.data(), pairing_id.size(),
+                              nonce_a.data(), nonce_a.size(), nonce_b.data(), nonce_b.size(), signing.data(),
+                              signing.size(), agreement.data(), agreement.size(), kRealm, kUserId,
+                              nullptr) == AP_INVALID_ARGUMENT);
+    ap_device_keys_free(keys);
+}

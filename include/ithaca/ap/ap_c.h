@@ -96,7 +96,10 @@ extern "C" {
 // ap_connection_set_own_device_name, ap_device_set_own_device_name; casova mez
 // "list_confirm_timeout_ms" v "timing".
 // 10600 (jen pridava): ap_same_device_name - porovnani jmen zarizeni podle pravidla nahrazeni seznamu.
-#define AP_API_VERSION 10600
+// 10700 (jen pridava): podpis dohodoveho klice vazany na ucet (ap-ka/2) -
+// ap_device_keys_describe_for_account, ap_verify_key_agreement_signature_for_account; podpis uctu
+// pri pridani zarizeni (ap-add-account/1) - ap_sign_add_account, ap_verify_add_account.
+#define AP_API_VERSION 10700
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -182,6 +185,11 @@ AP_API int32_t ap_device_keys_from_callbacks(const ap_device_keys_callbacks* cal
 AP_API int32_t ap_device_keys_serialize_for_tests(const ap_device_keys* keys, ap_buffer* out_data);
 // JSON {"signing_key","key_agreement_key","key_agreement_signature","device_id"}.
 AP_API int32_t ap_device_keys_describe(const ap_device_keys* keys, ap_buffer* out_json);
+// Od 10700: jako ap_device_keys_describe, ale "key_agreement_signature" je ap-ka/2 vazany na ucet
+// (realm, user_id) - tento tvar patri do seznamu zarizeni a k parovani. realm: [a-z][a-z0-9-]{0,31},
+// user_id: "u_" + 32 hex malymi. Chyby: INVALID_ARGUMENT (NULL, realm nebo user_id mimo format), DEVICE.
+AP_API int32_t ap_device_keys_describe_for_account(const ap_device_keys* keys, const char* realm, const char* user_id,
+                                                   ap_buffer* out_json);
 // Smaze klice ulozene ve vnejsim/HW ulozisti (u softwarovych klicu nebo NULL callbacku vraci AP_UNSUPPORTED).
 AP_API int32_t ap_device_keys_delete_hardware(ap_device_keys* keys);
 AP_API void ap_device_keys_free(ap_device_keys* keys);
@@ -751,6 +759,32 @@ AP_API int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size
 AP_API int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t signing_key_size,
                                                  const uint8_t* key_agreement_key, size_t key_agreement_key_size,
                                                  const uint8_t* signature, size_t signature_size);
+// Od 10700: overi key_agreement_signature ap-ka/2 pro ucet (realm, user_id). AP_VERIFICATION_FAILED =
+// podpis neplati (i podpis ap-ka/1 nebo pro jiny ucet); AP_INVALID_ARGUMENT = klic neni bod, realm nebo
+// user_id mimo format nebo NULL.
+AP_API int32_t ap_verify_key_agreement_signature_for_account(const uint8_t* signing_key, size_t signing_key_size,
+                                                             const uint8_t* key_agreement_key,
+                                                             size_t key_agreement_key_size, const char* realm,
+                                                             const char* user_id, const uint8_t* signature,
+                                                             size_t signature_size);
+// Od 10700: podpis uctu pro nove zarizeni pri parovani (ap-add-account/1) soukromym klicem uzivatele
+// (32 B). pairing_id 16 B, nonce_a a nonce_b 32 B, signing_key a key_agreement_key noveho zarizeni 65 B.
+// out_signature = r || s (64 B). Chyby: INVALID_ARGUMENT (delky, NULL, realm, user_id, klic).
+AP_API int32_t ap_sign_add_account(const uint8_t* user_private_key, size_t user_private_key_size,
+                                   const uint8_t* pairing_id, size_t pairing_id_size, const uint8_t* nonce_a,
+                                   size_t nonce_a_size, const uint8_t* nonce_b, size_t nonce_b_size,
+                                   const uint8_t* signing_key, size_t signing_key_size,
+                                   const uint8_t* key_agreement_key, size_t key_agreement_key_size, const char* realm,
+                                   const char* user_id, ap_buffer* out_signature);
+// Od 10700: overi podpis ap-add-account/1 verejnym klicem uzivatele (65 B). Nove zarizeni predava
+// udaje z VLASTNIHO stavu parovani; ze zpravy jen realm a user_id. AP_VERIFICATION_FAILED = podpis
+// neplati; AP_INVALID_ARGUMENT = delky, NULL, klic neni bod, realm nebo user_id mimo format.
+AP_API int32_t ap_verify_add_account(const uint8_t* user_public_key, size_t user_public_key_size,
+                                     const uint8_t* pairing_id, size_t pairing_id_size, const uint8_t* nonce_a,
+                                     size_t nonce_a_size, const uint8_t* nonce_b, size_t nonce_b_size,
+                                     const uint8_t* signing_key, size_t signing_key_size,
+                                     const uint8_t* key_agreement_key, size_t key_agreement_key_size, const char* realm,
+                                     const char* user_id, const uint8_t* signature, size_t signature_size);
 // Otevre zapeceteni klici tohoto zarizeni. AP_VERIFICATION_FAILED = cizi, pozmenene nebo jina AAD.
 AP_API int32_t ap_open_from_device(const ap_device_keys* keys, const uint8_t* sealed, size_t sealed_size,
                                    const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext);

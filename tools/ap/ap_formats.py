@@ -25,6 +25,8 @@ CONTEXT_PAIR = b"ap-pair/1"
 CONTEXT_RELAY = b"ap/1 relay"
 CONTEXT_E2E = b"ap/1 e2e"
 CONTEXT_KEY_AGREEMENT = b"ap-ka/1"
+CONTEXT_KEY_AGREEMENT_ACCOUNT = b"ap-ka/2"
+CONTEXT_ADD_ACCOUNT = b"ap-add-account/1"
 CONTEXT_LIST = b"ap-list/1"
 CONTEXT_WRAP = b"ap-wrap/1"
 CONTEXT_SEAL = b"ap-seal/1"
@@ -141,6 +143,18 @@ def handshake_signature_input(context, role, handshake_hash):
 
 def key_agreement_signature_input(device_id, key_agreement_key):
     return CONTEXT_KEY_AGREEMENT + device_id + key_agreement_key
+
+
+def key_agreement_signature_input_for_account(device_id, key_agreement_key, realm, user_id):
+    """ap-ka/2: dohodovy klic vazany na ucet (realm, user_id); L(x) = delka 2 B big-endian + bajty."""
+    return (CONTEXT_KEY_AGREEMENT_ACCOUNT + device_id + key_agreement_key
+            + _prefixed(realm.encode("ascii")) + _prefixed(user_id.encode("ascii")))
+
+
+def add_account_signature_input(pairing_id, nonce_a, nonce_b, signing_key, key_agreement_key, realm, user_id):
+    """ap-add-account/1: ucet pro nove zarizeni B, podepisuje uzivatelsky klic (zarizeni A po SAS)."""
+    return (CONTEXT_ADD_ACCOUNT + pairing_id + nonce_a + nonce_b + signing_key + key_agreement_key
+            + _prefixed(realm.encode("ascii")) + _prefixed(user_id.encode("ascii")))
 
 
 def e2e_prologue(initiator_device_id, responder_device_id, application=""):

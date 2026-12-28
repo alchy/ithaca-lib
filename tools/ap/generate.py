@@ -239,6 +239,90 @@ def build_key_agreement(w):
     }
 
 
+def build_key_agreement_account(w):
+    def item(device):
+        message = fmt.key_agreement_signature_input_for_account(device.device_id, device.key_agreement_key,
+                                                                REALM, w.user_id)
+        return {"device": device.describe(), "realm": REALM, "user_id": w.user_id, "message": hexa(message),
+                "key_agreement_signature": hexa(fmt.ecdsa_sign(device.signing_private, message)), "valid": True}
+
+    def signed(device, realm, user_id):
+        return fmt.ecdsa_sign(device.signing_private,
+                              fmt.key_agreement_signature_input_for_account(device.device_id, device.key_agreement_key,
+                                                                            realm, user_id))
+
+    def negative(description, signature, realm=REALM, user_id=None):
+        return {"description": description, "signing_key": hexa(w.mac.signing_key),
+                "key_agreement_key": hexa(w.mac.key_agreement_key), "realm": realm, "user_id": user_id or w.user_id,
+                "key_agreement_signature": hexa(signature), "valid": False}
+
+    return {
+        "description": "key_agreement_signature ap-ka/2 = ECDSA-P256-SHA256(\"ap-ka/2\" || device_id || "
+                       "key_agreement_key || L(realm) || L(user_id)) podpisovym klicem zarizeni; L = delka 2 B "
+                       "big-endian + ASCII. ap-protocol.md, kap. 3.",
+        "fields": {
+            "device": "klice zarizeni (soukrome skalary jen pro test; v provozu jsou v cipu)",
+            "realm": "realm uctu ([a-z][a-z0-9-]{0,31})",
+            "user_id": "user_id uctu (\"u_\" + 32 hex)",
+            "message": "presne podepisovane bajty (7 + 32 + 65 + 2 + realm + 2 + 34 B)",
+            "key_agreement_signature": "r || s (64 B); deterministicky podle RFC 6979, cip podepisuje nahodne",
+            "valid": "ocekavany vysledek overeni klicem signing_key zarizeni pro dany ucet",
+        },
+        "signatures": [item(w.pc), item(w.mac)],
+        "negative": [
+            negative("podpis MacBooku pro jiny user_id, overeni pro user_id uctu",
+                     signed(w.mac, REALM, w.other_user_id)),
+            negative("podpis MacBooku pro jiny realm, overeni pro realm uctu", signed(w.mac, "other", w.user_id)),
+            negative("starsi podpis ap-ka/1 (bez uctu)", w.mac.key_agreement_signature),
+            negative("podpis ciziho klice pro ucet", fmt.ecdsa_sign(
+                w.stranger.signing_private,
+                fmt.key_agreement_signature_input_for_account(w.mac.device_id, w.mac.key_agreement_key, REALM,
+                                                              w.user_id))),
+        ],
+    }
+
+
+def build_add_account(w):
+    nonce_a = seed("pairing nonce a")
+    nonce_b = seed("pairing nonce b")
+    device = w.mac
+
+    def message(realm, user_id, pairing_id=None):
+        return fmt.add_account_signature_input(pairing_id or w.pairing_id, nonce_a, nonce_b, device.signing_key,
+                                               device.key_agreement_key, realm, user_id)
+
+    valid = message(REALM, w.user_id)
+
+    def negative(description, signature, user_id=None):
+        return {"description": description, "realm": REALM, "user_id": user_id or w.user_id,
+                "signature": hexa(signature), "valid": False}
+
+    return {
+        "description": "Podpis uctu pri pridani zarizeni = ECDSA-P256-SHA256(\"ap-add-account/1\" || pairing_id || "
+                       "nonce_a || nonce_b || signing_key || key_agreement_key || L(realm) || L(user_id)) "
+                       "soukromym klicem uzivatele; klice jsou noveho zarizeni B. ap-protocol.md, kap. 3.",
+        "fields": {
+            "user_public_key": "verejny klic uzivatele (65 B), ktery vstoupil do SAS",
+            "pairing_id": "16 B", "nonce_a": "32 B (z device_add_challenged)", "nonce_b": "32 B (B)",
+            "signing_key": "podpisovy klic B (65 B)", "key_agreement_key": "dohodovy klic B (65 B)",
+            "message": "presne podepisovane bajty (16 + 16 + 32 + 32 + 65 + 65 + 2 + realm + 2 + 34 B)",
+            "signature": "r || s (64 B), deterministicky podle RFC 6979",
+        },
+        "user_public_key": hexa(w.user_public_key), "user_private_scalar": "%064x" % w.user_scalar,
+        "pairing_id": hexa(w.pairing_id), "nonce_a": hexa(nonce_a), "nonce_b": hexa(nonce_b),
+        "signing_key": hexa(device.signing_key), "key_agreement_key": hexa(device.key_agreement_key),
+        "realm": REALM, "user_id": w.user_id, "message": hexa(valid),
+        "signature": hexa(fmt.ecdsa_sign(w.user_private, valid)),
+        "negative": [
+            negative("podpis jineho uzivatele", fmt.ecdsa_sign(w.other_user_private, valid)),
+            negative("podpis pro jiny user_id, overeni pro user_id uctu",
+                     fmt.ecdsa_sign(w.user_private, message(REALM, w.other_user_id))),
+            negative("podpis pro jine parovani (pairing_id)",
+                     fmt.ecdsa_sign(w.user_private, message(REALM, w.user_id, seed("other pairing id")[:16]))),
+        ],
+    }
+
+
 # --- Noise ---------------------------------------------------------------------------------------
 
 def transport(cipher, plaintext):
@@ -1246,6 +1330,8 @@ def build_all():
     return {
         "fingerprints.json": build_fingerprints(w),
         "key-agreement-signature.json": build_key_agreement(w),
+        "key-agreement-signature-account.json": build_key_agreement_account(w),
+        "add-account-signature.json": build_add_account(w),
         "pairing-sas.json": build_pairing_sas(w),
         "handshake-signatures.json": build_handshake_signatures(w, nk, nn),
         "noise-public.json": build_noise_public(),
