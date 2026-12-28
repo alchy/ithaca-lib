@@ -873,6 +873,11 @@ void ControlClient::handleHelloResult(const HelloResult& result, uint64_t now_ms
         }
         return;
     }
+    // Podpis pro ucet (ap-ka/2) plati jen pro parovani, ve kterem vznikl: jina zadost od relay ho nedostane.
+    if (pending.id != pairing_id_) {
+        pairing_signed_ = false;
+        pairing_account_user_id_.clear();
+    }
     pairing_id_ = pending.id;
     pairing_code_confirmed_ = false;
     pairing_result_.reset();
@@ -1470,6 +1475,9 @@ void ControlClient::tryCompleteDeviceAdd(uint64_t now_ms) {
     if (!pairing_result_.has_value() || !pairing_code_confirmed_) return;
     const DeviceAddResult result = std::move(*pairing_result_);
     pairing_result_.reset();
+    // Verze 4: seznam se prijme jen pro ucet, pro ktery toto zarizeni v tomto parovani podepsalo dohodovy klic
+    // (i kdyz vysledek prisel v `pending` po vypadku spojeni).
+    if (!pairing_signed_ || pairing_account_user_id_.empty()) return discardResult("account_mismatch");
 
     const Result<identity::SignedDeviceList> envelope = identity::decodeSignedDeviceList(result.device_list);
     if (!envelope.ok()) return discardResult("list_rejected");
