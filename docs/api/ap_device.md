@@ -92,7 +92,7 @@ session.value()->close();
 
 | Skupina | Metody |
 |---|---|
-| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay), `require_service_key_pin` (`true` = `connect()` odmítne TOFU bez předem nastaveného pinu), `invisible` (potlačí automatické odesílání `route_share` měření už před `connect()`), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `protocol_versions` (`std::vector<uint16_t>`, výchozí `{1}`; `{1, 2}` zapne párování se závazkem, schránku a push; `{1, 2, 3}` navíc box výsledku pozvánky a `contact_account_reset`, viz [`../ap/invite-notices.md`](../ap/invite-notices.md)), `require_pairing_commitment` (výchozí `false`; `true` = žádost o přidání bez závazku se odmítne i na spojení verze 1 – nové aplikace bez zařízení verze 1), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay s vlastním nenulovým `service_key` odlišným od primárního klíče i kanonické adresy `host:port`; podporuje i cold-start failover při síťovém výpadku primárního `compat`) |
+| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay), `require_service_key_pin` (`true` = `connect()` odmítne TOFU bez předem nastaveného pinu), `invisible` (potlačí automatické odesílání `route_share` měření už před `connect()`), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `protocol_versions` (`std::vector<uint16_t>`, výchozí `{1}`; `{1, 2}` zapne párování se závazkem, schránku a push; `{1, 2, 3}` navíc box výsledku pozvánky a `contact_account_reset`, viz [`../ap/invite-notices.md`](../ap/invite-notices.md); `{1, 2, 3, 4}` navíc přidání zařízení vázané na účet – **od `AP_API_VERSION` 10800 jde zařízení přidat jen s verzí 4**, viz [Verze 4](#verze-4-přidání-zařízení-vázané-na-účet)), `require_pairing_commitment` (výchozí `false`; `true` = žádost o přidání bez závazku se odmítne i na spojení verze 1 – nové aplikace bez zařízení verze 1), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay s vlastním nenulovým `service_key` odlišným od primárního klíče i kanonické adresy `host:port`; podporuje i cold-start failover při síťovém výpadku primárního `compat`) |
 | stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `selfUserKey()` → `Result<crypto::P256PublicKey>` a `profileCreated()` → `bool` (viz [Klíč vlastního účtu a první spuštění](#klíč-vlastního-účtu-a-první-spuštění)); `logger()` – logger událostí protokolu; `setSetting(key, value)` → `Status` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`, `connection.user_disconnected`); `signedDeviceList()` (od 10400); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `setOwnDeviceName(name)` (od 10500: jméno tohoto zařízení před registrací / přidáním, jen profil bez účtu; uloží nastavení `name` a běžícímu spojení ho předá – na rozdíl od `setSetting("name")` i za běžícího spojení; jméno 1–64 B UTF-8 bez řídicích znaků; aktuální hodnota `status().settings.name`; stejné jméno = nic (kromě případu po chybě `hello`, viz níže); odmítnutí hned (`InvalidArgument`) jméno nemění; když ho spojení odmítne, nastavení se vrátí; když spojení právě skončilo, jméno zůstává a ponese ho příští spojení (bez chyby); úspěšná změna za spojení pošle nové `hello`, takže přijde znovu `Connected`; skončí-li to `hello` chybou (`OperationFailed` s `operation = "hello"`), jméno zůstává, ale `registerAccount` / `requestDeviceAdd` skončí `InvalidArgument`, dokud se `setOwnDeviceName` nezavolá znovu – i se stejným jménem pošle nové `hello`; chyby `InvalidArgument` (účet, neplatné jméno, registrace / přidání běží – i přes výpadek spojení –, `hello` je na cestě), `Io` (zápis profilu); známé omezení: po `disconnect()` Device rozběhnutou registraci / přidání nezná (pozná ji až z dalšího `hello`), jméno tedy přijme a relay ji dál drží pod jménem z žádosti – stejně jako dřív `setSetting("name")` bez spojení), `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
@@ -445,7 +445,7 @@ Průvodci s příklady v C++ a Pythonu: [`../ap/pairing.md`](../ap/pairing.md) (
 | párování – nové zařízení | beze změny; `confirmPairingCode()` až po `pairing_sas_ready` | `pairing_code_ready` (+ `pairing_qr`), `pairing_sas_ready`, `device_add_ended` (+ důvod `commitment_lost`) |
 | push | `registerPush(platform, token)`, `unregisterPush()` | `push_registered`, `push_unregistered` |
 | schránka | `putMailbox(target, box, expires_in = 604800)`, `fetchMailbox(max_items = 64)`, `ackMailbox(item_ids)` | `mailbox_stored`, `mailbox_fetched`, `mailbox_acked`, `mailbox_available` |
-| zapečetění boxu | `sealToDevice(target, plaintext, aad)` (klíč cíle ze seznamu účtu / kontaktu), `openFromDevice(sealed, aad)` (klíče profilu); bez spojení, `const` | – |
+| zapečetění boxu | `sealToDevice(target, plaintext, aad)` (klíč cíle ze seznamu účtu / kontaktu; `key_agreement_signature` cíle musí platit pro jeho účet – ap-ka/2, viz [Verze 4](#verze-4-přidání-zařízení-vázané-na-účet)), `openFromDevice(sealed, aad)` (klíče profilu); bez spojení, `const` | – |
 | relace | `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` | – |
 
 #### Párování verze 2 – posloupnost na schvalujícím zařízení
@@ -477,6 +477,38 @@ stejné `nonce_a`) – kromě `already_resolved` a `expired`, kdy žádost skon�
 `commitment`, `pairing_sas`. Chyby metod jako u ostatních operací (`Io`, `InvalidArgument`,
 `Unsupported`); odmítnutí relay = `operation_failed`. Log: viz `pairing.md` kap. 6 a
 `mailbox.md` kap. 6 (SAS, nonce, QR, token a obsah boxu se nelogují).
+
+### Verze 4: přidání zařízení vázané na účet
+
+Od `AP_API_VERSION` 10800 jde zařízení přidat **jen s vyjednanou verzí 4**:
+`Options::protocol_versions` musí obsahovat 4 (např. `{1, 2, 3, 4}`) a relay ji musí vybrat
+(`DeviceStatus::protocol_version == 4`). Verze 4 obsahuje vše z verzí 2 a 3. Nové zařízení podepíše
+dohodový klíč až pro účet, do kterého se přidává (ap-ka/2), takže záznam zařízení nejde přenést do
+seznamu cizího účtu. Podrobně: [`../ap/pairing.md`](../ap/pairing.md), kap. 3a; automat:
+[ap_control](ap_control.md#verze-4-přidání-zařízení-vázané-na-účet).
+
+- **Pod verzí 4** vrátí `requestDeviceAdd(email)` nového zařízení `Unsupported` (nic se nepošle); relay postavený na knihovně odpoví na starou žádost `version_incompatible`.
+- **Schvalující zařízení A** volá stejné metody jako ve verzi 2 (`claimDeviceAdd`, `verifyPairingQr`
+  nebo `confirmPairingSas`, `approveDeviceAdd`). `approveDeviceAdd(pairing_id)` ve verzi 4 nejdřív
+  pošle novému zařízení účet (podepsaný uživatelským klíčem a zapečetěný pro jeho dohodový klíč);
+  **schválení odešle knihovna sama**, až dorazí podpis nového zařízení a platí pro účet A. Výsledek
+  je jako dřív `device_add_resolved`. Druhé `approveDeviceAdd` před příchodem podpisu vrátí
+  `InvalidArgument` – nevolat znovu, čekat na výsledek. Odmítne-li relay odeslání účtu
+  (`operation_failed`, `operation == "device_add_account"`), jde `approveDeviceAdd` zavolat znovu.
+  Neplatný podpis nového zařízení = knihovna žádost sama zamítne a do seznamu nic nezapíše.
+- **Nové zařízení B** nic nového nevolá (`confirmPairingCode()` jako ve verzi 2). Podepíše dohodový
+  klíč jen pro účet, jehož podpis ověří uživatelský klíč z krátkého kódu; výsledek přijme jen pro
+  tento účet. Jinak přidání skončí `device_add_ended` s `reason == "discarded"` (podrobný důvod
+  `account_invalid` · `account_mismatch` · `signed_failed` je v logu `device_add_discarded`).
+- **Kontakty:** `setContactPeers(peers)` bere `ContactPeer` (= `control::ContactPeer`) s poli
+  `device_id`, `signing_public_key`, `user_fp`, `key_agreement_public_key`, `key_agreement_signature`
+  a od 10800 **`realm` a `user_id`** – účet kontaktu z připnutého záznamu kontaktu (nikdy z pole
+  zprávy). `sealToDevice` kontaktu ověří `key_agreement_signature` jako ap-ka/2 pro tento účet;
+  bez podpisu, `realm` nebo `user_id` vrátí `NotFound`, s podpisem pro jiný účet (nebo bez účtu,
+  ap-ka/1) `VerificationFailed`. U zařízení vlastního účtu se podpis ověří pro účet drženého
+  seznamu.
+- **Starý profil:** seznam zařízení se záznamem bez účtu (ap-ka/1) knihovna nepřijme; takové
+  zařízení musí projít přidáním znovu.
 
 ### Přejmenování a odvolání
 
