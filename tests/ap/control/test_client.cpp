@@ -357,6 +357,22 @@ TEST_CASE("ap_control client: the result of device add waits for the pairing cod
         relay.pump();
         CHECK(back.last<DeviceAddRequested>() != nullptr);
     }
+    SUBCASE("a confirm reply that arrives after discard is ignored") {
+        REQUIRE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
+        REQUIRE(mac.client->discardDeviceAdd().ok());   // before the relay reply arrives
+        relay.pump();
+        CHECK(mac.last<DeviceAddCodeReady>() == nullptr);   // the late reply does not restart the pairing
+        CHECK_FALSE(mac.client->confirmPairingCode(relay.now_ms).ok());
+        CHECK_FALSE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
+        CHECK(s.logged("mac", "\"event\":\"device_add_reply_ignored\""));
+    }
+    SUBCASE("a confirm error that arrives after discard is not reported and does not reopen the code step") {
+        REQUIRE(mac.client->confirmDeviceAdd("000000", relay.now_ms).ok());
+        REQUIRE(mac.client->discardDeviceAdd().ok());
+        relay.pump();
+        CHECK(mac.last<OperationFailed>() == nullptr);
+        CHECK_FALSE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
+    }
     SUBCASE("a decision is sent once") {
         REQUIRE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
         relay.pump();
