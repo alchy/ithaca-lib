@@ -1,5 +1,5 @@
 // @component ap_control-tests
-// @purpose   Jedina definice pristupu testu k ControlClient (friend): stav parovani, kanal, obsluha challenge, oznameni a vysledky primo do klienta (relay, ktery pravidla nedodrzi). Sdilena vsemi testy, at nevznikne vic ruznych definic tehoz typu (ODR).
+// @purpose   Jedina definice pristupu testu k ControlClient (friend): stav parovani, kanal, obsluha challenge, libovolny pozadavek na drat, oznameni a vysledky primo do klienta (relay, ktery pravidla nedodrzi). Sdilena vsemi testy, at nevznikne vic ruznych definic tehoz typu (ODR).
 // @depends   ap_control, ap_secure
 #pragma once
 
@@ -7,6 +7,8 @@
 #include <ithaca/ap/secure/pairing.h>
 
 #include <cstdint>
+#include <utility>
+#include <vector>
 
 namespace ithaca::ap::control {
 
@@ -19,6 +21,10 @@ struct ControlClientTestAccess {
     // Oznameni primo do klienta, jako by ho poslal relay (bez gatingu verze na strane relay).
     static void notification(ControlClient& client, const Notification& notification, uint64_t now_ms) {
         client.handleNotification(notification, now_ms);
+    }
+    // Libovolny pozadavek na drat (relay ho dostane, i kdyz by ho automat sam neposlal).
+    static Result<uint32_t> send(ControlClient& client, RequestBody body, std::vector<uint8_t> id, uint64_t now_ms) {
+        return client.sendRequest(std::move(body), std::move(id), now_ms);
     }
     // Vysledek invite_status primo do klienta (bez kontroly verze na strane relay).
     static void statusResult(ControlClient& client, const InviteHandle& handle, const InviteStatusResult& result,

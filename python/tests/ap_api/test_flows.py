@@ -1,7 +1,7 @@
 """Toky ridiciho spojeni pres API Pythonu.
 
 @component ap-python-tests
-@purpose Test vsech jedenacti toku z control-flows.json (registrace, pridani zarizeni, spojeni, vypadek): ap.core.ControlClient proti ap.server.ControlServer v pameti, bajty zprav a log proti vektoru.
+@purpose Test vsech jedenacti toku z control-flows.json (registrace, pridani zarizeni ve verzi 4, spojeni, vypadek): ap.core.ControlClient proti ap.server.ControlServer v pameti, bajty zprav a log proti vektoru.
 @depends ap-python
 """
 from __future__ import annotations
@@ -12,6 +12,7 @@ from ithaca import ap
 import ithaca.ap.core as core
 import ithaca.ap.server as server
 from flow_relay import TestRelay, expected_flow, load_fixture
+from pairing_relay import PairingRelay
 
 
 class FlowTests(unittest.TestCase):
@@ -37,9 +38,23 @@ class FlowTests(unittest.TestCase):
         self.assertTrue(connection.client.state().registered)
         return connection
 
-    def start_device_add(self, name: str):
+    def version4(self) -> PairingRelay:
+        """Toky pridani zarizeni: vsechna spojeni i relay verze 1-4 (pridani zarizeni jen ve verzi 4)."""
+        self.relay = PairingRelay(self.fixture)
+        return self.relay
+
+    def claim(self, approver, device, pairing_key: str, nonce_a_key: str = "nonce_a") -> None:
+        """Schvalujici pocitac zadost otevre (nonce_a ze sveta); obe strany pak ukazuji stejny kratky kod."""
+        relay = self.relay
+        approver.client.push_random(relay.bytes(nonce_a_key))
+        approver.client.claim_device_add(relay.bytes(pairing_key), relay.now_ms)
+        relay.pump()
+        self.assertEqual(approver.last("pairing_sas_ready").pairing_sas, device.last("pairing_sas_ready").pairing_sas)
+
+    def start_device_add(self, name: str, nonce_b_key: str = "nonce_b"):
         relay = self.relay
         device = relay.open(name, name)
+        device.client.push_random(relay.bytes(nonce_b_key))
         device.client.start_device_add(self.world["email"], relay.now_ms)
         relay.pump()
         self.assertIsNotNone(device.last("device_add_created"))
@@ -96,7 +111,7 @@ class FlowTests(unittest.TestCase):
         self.check_flow("registration_throttled")
 
     def test_device_add_rejected(self):
-        relay = self.relay
+        relay = self.version4()
         relay.add_account(relay.bytes("signed_list_1"))
         relay.at(500)
         pc = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
@@ -111,7 +126,7 @@ class FlowTests(unittest.TestCase):
         self.check_flow("device_add_rejected")
 
     def test_device_add_expired(self):
-        relay = self.relay
+        relay = self.version4()
         relay.add_account(relay.bytes("signed_list_1"))
         relay.at(500)
         pc = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
@@ -128,7 +143,7 @@ class FlowTests(unittest.TestCase):
         self.check_flow("device_add_expired")
 
     def test_device_add_two_computers_stale_list(self):
-        relay = self.relay
+        relay = self.version4()
         relay.add_account(relay.bytes("signed_list_2"))
         relay.at(86000)
         pc = self.open_registered("pc", "signed_list_2", "wrapped_for_pc")
@@ -136,17 +151,29 @@ class FlowTests(unittest.TestCase):
         relay.at(86340)
         notebook = self.start_device_add("notebook")
         relay.at(86350)
-        phone = self.start_device_add("phone")
+        phone = self.start_device_add("phone", "nonce_b_2")
         for computer in (pc, mac):
             self.assertEqual(sum(1 for event in computer.events if event.event == "device_add_requested"), 2)
 
+        # PC otevre zadost Notebooku, MacBook zadost telefonu; druhy pocitac dostane device_add_claimed.
+        relay.at(86360)
+        self.claim(pc, notebook, "pairing_id")
+        self.assertIsNotNone(mac.last("device_add_claimed_elsewhere"))
+        relay.at(86370)
+        self.claim(mac, phone, "pairing_id_2", "nonce_a_2")
+        self.assertIsNotNone(pc.last("device_add_claimed_elsewhere"))
+        relay.at(86380)
+        pc.client.confirm_pairing_sas(relay.bytes("pairing_id"), relay.now_ms)
+        mac.client.confirm_pairing_sas(relay.bytes("pairing_id_2"), relay.now_ms)
+
         relay.hold = True
         relay.at(86400)
-        pc.client.push_random(relay.bytes("notebook_wrap_ephemeral_scalar"))
+        pc.client.push_random(relay.bytes("account_seal_ephemeral_scalar") + relay.bytes("notebook_wrap_ephemeral_scalar"))
         pc.client.approve_device_add(relay.bytes("pairing_id"), relay.now_ms)
         relay.pump()
         self.assertIsNotNone(pc.last("device_add_decided"))
         relay.at(86410)
+        mac.client.push_random(relay.bytes("account_seal_ephemeral_scalar_2"))
         mac.client.approve_device_add(relay.bytes("pairing_id_2"), relay.now_ms)
         relay.pump()
         # stale_list automat vyridi sam: ceka na device_list_update, uzivatele se znovu nepta.
@@ -175,19 +202,30 @@ class FlowTests(unittest.TestCase):
         self.check_flow("device_add_two_computers_stale_list")
 
     def test_pending_after_outage(self):
-        relay = self.relay
+        relay = self.version4()
         relay.add_account(relay.bytes("signed_list_1"))
         relay.at(500)
         pc = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
         relay.at(540)
         mac = self.start_device_add("mac")
-        relay.drop(mac)
-        self.assertEqual(mac.client.state().close_reason, "network")
+        relay.at(550)
+        self.claim(pc, mac, "pairing_id")
+        relay.at(560)
+        mac.client.confirm_pairing_code(relay.now_ms)
+        pc.client.confirm_pairing_sas(relay.bytes("pairing_id"), relay.now_ms)
+        # MacBook podepise dohodovy klic pro ucet, PC schvali; vysledek MacBooku relay doruci az po vypadku.
+        relay.hold = True
         relay.at(600)
-        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar"))
+        pc.client.push_random(relay.bytes("account_seal_ephemeral_scalar") + relay.bytes("wrap_ephemeral_scalar"))
         pc.client.approve_device_add(relay.bytes("pairing_id"), relay.now_ms)
         relay.pump()
+        self.assertTrue(pc.last("device_add_decided").approved)
+        relay.drop(mac)
+        self.assertEqual(mac.client.state().close_reason, "network")
+        relay.release()
+        self.assertIsNone(mac.last("device_add_completed"))
 
+        # Nove spojeni nezna nonce_b ani podpis tohoto parovani: schvalenou zadost z pending zahodi.
         relay.at(660)
         again = relay.open("mac-2", "mac")
         hello = again.last("hello_completed")
@@ -196,17 +234,11 @@ class FlowTests(unittest.TestCase):
         # Id rozpracovane operace: `pending_id` jsou bajty jako ostatni id; `pending.id` zustava hex text.
         self.assertEqual(hello.pending_id, relay.bytes("pairing_id"))
         self.assertEqual(hello.pending.id, self.world["pairing_id"])
-        # Vysledek se neprijme, dokud uzivatel nepotvrdi parovaci kod.
-        self.assertIsNotNone(again.last("device_add_code_ready"))
+        ended = again.last("device_add_ended")
+        self.assertEqual((ended.end, ended.discard_reason), ("discarded", "commitment_lost"))
         self.assertIsNone(again.last("device_add_completed"))
+        self.assertFalse(again.client.state().registered)
         self.assertEqual(again.server.state().device_state, "unregistered")
-        relay.at(670)
-        again.client.confirm_pairing_code(relay.now_ms)
-        relay.pump()
-        self.assertIsNotNone(again.last("device_add_completed"))
-        self.assertTrue(again.client.state().registered)
-        self.assertEqual(again.server.state().device_state, "registered")
-        self.assertNotIn(relay.bytes("pairing_id"), relay.pairings)
         self.check_flow("pending_after_outage")
 
     def registration(self, reset: bool):
@@ -240,7 +272,7 @@ class FlowTests(unittest.TestCase):
         self.check_flow("registration_reset" if reset else "registration")
 
     def test_device_add_approved(self):
-        relay, world = self.relay, self.world
+        relay, world = self.version4(), self.world
         relay.add_account(relay.bytes("signed_list_1"))
         relay.at(500)
         pc = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
@@ -253,10 +285,14 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(requested.pairing_code, mac.last("device_add_code_ready").pairing_code)
         self.assertEqual(requested.pairing_code,
                          core.pairing_code(mac.peer.keys.describe().signing_key, relay.bytes("user_public_key")))
+        relay.at(550)
+        self.claim(pc, mac, "pairing_id")
         relay.at(560)
         mac.client.confirm_pairing_code(relay.now_ms)
+        pc.client.confirm_pairing_sas(relay.bytes("pairing_id"), relay.now_ms)
         relay.at(600)
-        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar"))
+        # Verze 4: nejdriv zapeceteny ucet pro MacBook, po jeho podpisu (ap-ka/2) obaleni klice a schvaleni.
+        pc.client.push_random(relay.bytes("account_seal_ephemeral_scalar") + relay.bytes("wrap_ephemeral_scalar"))
         pc.client.approve_device_add(relay.bytes("pairing_id"), relay.now_ms)
         relay.pump()
         self.assertTrue(pc.last("device_add_decided").approved)
@@ -470,7 +506,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(pc.client.state().close_reason, "protocol_error")
 
     def test_discard_device_add_with_the_time_of_the_call(self):
-        relay = self.relay
+        relay = self.version4()
         relay.add_account(relay.bytes("signed_list_1"))
         relay.at(500)
         self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
