@@ -694,9 +694,9 @@ private:
         }
         if (handleVersion2(connection, command, device_id)) return;
         if (std::holds_alternative<GroupEdgesSyncCmd>(command.body)) {
-            CommandResult result;
-            result.status = group_edges_status;
-            REQUIRE(connection.server->complete(command.id, result, now_ms).ok());
+            CommandResult edges_result;   // ne `result`: zakryla by vysledek prikazu vyse (MSVC C4456)
+            edges_result.status = group_edges_status;
+            REQUIRE(connection.server->complete(command.id, edges_result, now_ms).ok());
             return;
         }
         // Pozvanky (jen invite_done a invite_status; verze 3 = box vysledku): relay si box zapamatuje.
@@ -706,10 +706,10 @@ private:
             return;
         }
         if (std::holds_alternative<InviteStatusCmd>(command.body)) {
-            CommandResult result;
-            result.invite_outcome = InviteOutcome::Done;
-            if (!invite_done_boxes.empty() && invite_done_boxes.back()) result.invite_box = *invite_done_boxes.back();
-            REQUIRE(connection.server->complete(command.id, result, now_ms).ok());
+            CommandResult status_result;   // ne `result` (MSVC C4456)
+            status_result.invite_outcome = InviteOutcome::Done;
+            if (!invite_done_boxes.empty() && invite_done_boxes.back()) status_result.invite_box = *invite_done_boxes.back();
+            REQUIRE(connection.server->complete(command.id, status_result, now_ms).ok());
             return;
         }
         if (std::holds_alternative<RefreshPresence>(command.body)) {

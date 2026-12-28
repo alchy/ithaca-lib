@@ -2046,7 +2046,7 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
 
     auto path = std::make_shared<SessionPath>(pathReporter(core_, accepted.value().session_id, device_id));
     if (direct) {
-        DirectFailure failure;
+        DirectFailure direct_failure;   // ne `failure`: zakryla by ConnectFailure vyse (MSVC C4457)
         std::unique_ptr<transport::UdpLink> found = core.direct->dial(
             device_id, accepted.value().session_id, relay,
             [&](const control::DeviceId& peer) -> Result<std::unique_ptr<connection::SessionConnection>> {
@@ -2054,7 +2054,7 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
                 if (!helper.ok()) return helper.error();
                 return link->openSession(helper.value());
             },
-            failure);
+            direct_failure);
         if (found) {
             path->decide(found->description(), "", "");
             auto holder = std::make_shared<std::unique_ptr<transport::UdpLink>>(std::move(found));
@@ -2062,7 +2062,7 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
                 return directOpener(std::move(*holder), std::move(relay_leg));
             };
         } else {
-            path->decide("relay", failure.reason, failure.detail);
+            path->decide("relay", direct_failure.reason, direct_failure.detail);
         }
     } else if (peer_account_fp.has_value()) {
         path->decide("relay", "not_eligible", "contact sessions use the relay unless direct path is explicitly enabled");
