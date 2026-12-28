@@ -30,7 +30,8 @@ SUPPORTED = (not LINUX) and platform.secret_backend() != "unsupported"
 UNSUPPORTED_PLATFORM = (not LINUX) and not SUPPORTED
 # Testy se skutecnym ulozistem OS (macOS Keychain, Windows DPAPI) jen na vyzadani; bezny beh do nej nezapisuje.
 OS_KEYSTORE = os.environ.get("ITHACA_TEST_OS_KEYSTORE") == "1"
-OS_KEYSTORE_SKIP = "uloziste OS jen na vyzadani (ITHACA_TEST_OS_KEYSTORE=1)" if SUPPORTED else "uloziste OS neni"
+OS_KEYSTORE_SKIP = ("uloziste OS jen na vyzadani (ITHACA_TEST_OS_KEYSTORE=1)" if SUPPORTED
+                    else "Linux: skutecny trezor se nepouziva (LinuxFileTests)" if LINUX else "uloziste OS neni")
 
 
 def no_session_bus() -> bool:

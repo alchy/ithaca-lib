@@ -5,7 +5,7 @@
 #include <ithaca/crypto/platform_secret_store.h>
 #include <ithaca/io/private_file.h>
 
-#include "platform_test_util.h"
+#include "os_keystore/os_keystore_test.h"
 
 #include <chrono>
 #include <cstdio>
@@ -43,8 +43,8 @@ struct Cleanup {
 int main() {
     // Priklad zapisuje do skutecneho uloziste OS: bezi jen na vyzadani (ITHACA_TEST_OS_KEYSTORE=1), jinak
     // vypise znacku a ctest ho hlasi jako Skipped.
-    if (!platform_test::osKeystoreOptIn()) {
-        (void)platform_test::announceOsKeystoreSkip(true);
+    if (!os_keystore_test::optedIn()) {
+        (void)os_keystore_test::announceSkipUnlessOptedIn();
         return 0;
     }
     const std::string suffix = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());

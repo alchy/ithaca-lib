@@ -10,10 +10,13 @@ flowchart LR
         n_tests_crypto_platform_linux_fake_secret_service_h["<b>fake_secret_service.h</b><br/>FakeSecretService<br/>setState()<br/>itemCount()<br/>values()<br/>failAfterProbe()<br/>wipeAll()<br/>probe()<br/>lookup()<br/>… +4"]:::c55
         n_tests_crypto_platform_linux_test_secret_file_cpp["<b>test_secret_file.cpp</b><br/>bytesOf()<br/>crypto::ByteView()<br/>modeOf()<br/>PrivateDir<br/>entryCount()<br/>dir()<br/>copy()<br/>content()"]:::c55
         n_tests_crypto_platform_linux_test_store_cpp["<b>test_store.cpp</b><br/>FakeService<br/>KeysFixture<br/>filesWith()<br/>readAll()<br/>in()<br/>directoryContains()<br/>modeOf()<br/>checkWorks()<br/>… +2"]:::c55
-        n_tests_crypto_platform_platform_test_util_h["<b>platform_test_util.h</b><br/>processId()<br/>_getpid()<br/>osKeystoreOptIn()<br/>announceOsKeystoreSkip()<br/>uniqueName()<br/>TempDir<br/>TempDir()"]:::c55
-        n_tests_crypto_platform_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>supported()<br/>Fixture<br/>filesIn()<br/>markerOf()<br/>readAll()<br/>in()<br/>scalarAccount()<br/>CHECK()"]:::c55
+        n_tests_crypto_platform_os_keystore_os_keystore_test_h["<b>os_keystore_test.h</b><br/>optedIn()<br/>storeAvailable()<br/>announceSkipUnlessOptedIn()"]:::c55
+        n_tests_crypto_platform_os_keystore_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>Fixture<br/>filesIn()<br/>markerOf()<br/>readAll()<br/>in()<br/>scalarAccount()<br/>CHECK()"]:::c55
+        n_tests_crypto_platform_os_keystore_test_secret_store_cpp["<b>test_secret_store.cpp</b><br/>Cleanup<br/>directoryContains()<br/>dir()<br/>replacement()<br/>seen()<br/>codes()"]:::c55
+        n_tests_crypto_platform_platform_test_util_h["<b>platform_test_util.h</b><br/>processId()<br/>_getpid()<br/>uniqueName()<br/>TempDir<br/>TempDir()"]:::c55
+        n_tests_crypto_platform_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>supported()"]:::c55
         n_tests_crypto_platform_test_pair_presence_cpp["<b>test_pair_presence.cpp</b>"]:::c55
-        n_tests_crypto_platform_test_secret_store_cpp["<b>test_secret_store.cpp</b><br/>supported()<br/>Cleanup<br/>directoryContains()<br/>secret()<br/>too_big()<br/>dir()<br/>replacement()<br/>seen()<br/>… +1"]:::c55
+        n_tests_crypto_platform_test_secret_store_cpp["<b>test_secret_store.cpp</b><br/>supported()<br/>secret()<br/>too_big()<br/>dir()"]:::c55
     end
     subgraph n_sg_crypto["crypto"]
         n_include_ithaca_crypto_hash_h["hash.h"]:::c52
@@ -32,7 +35,7 @@ flowchart LR
     n_tests_crypto_platform_example_crypto_platform_cpp --> n_include_ithaca_crypto_platform_device_keys_h
     n_tests_crypto_platform_example_crypto_platform_cpp --> n_include_ithaca_crypto_platform_secret_store_h
     n_tests_crypto_platform_example_crypto_platform_cpp --> n_include_ithaca_io_private_file_h
-    n_tests_crypto_platform_example_crypto_platform_cpp --> n_tests_crypto_platform_platform_test_util_h
+    n_tests_crypto_platform_example_crypto_platform_cpp --> n_tests_crypto_platform_os_keystore_os_keystore_test_h
     n_tests_crypto_platform_linux_fake_secret_service_h --> n_src_crypto_platform_secret_service_h
     n_tests_crypto_platform_linux_test_secret_file_cpp --> n_include_ithaca_io_private_file_h
     n_tests_crypto_platform_linux_test_secret_file_cpp --> n_src_crypto_platform_secret_file_posix_h
@@ -41,10 +44,16 @@ flowchart LR
     n_tests_crypto_platform_linux_test_store_cpp --> n_include_ithaca_io_private_file_h
     n_tests_crypto_platform_linux_test_store_cpp --> n_src_crypto_platform_linux_store_h
     n_tests_crypto_platform_linux_test_store_cpp --> n_tests_crypto_platform_linux_fake_secret_service_h
-    n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_crypto_hash_h
+    n_tests_crypto_platform_os_keystore_os_keystore_test_h --> n_include_ithaca_crypto_platform_secret_store_h
+    n_tests_crypto_platform_os_keystore_test_device_keys_cpp --> n_include_ithaca_crypto_hash_h
+    n_tests_crypto_platform_os_keystore_test_device_keys_cpp --> n_include_ithaca_crypto_platform_device_keys_h
+    n_tests_crypto_platform_os_keystore_test_device_keys_cpp --> n_include_ithaca_crypto_platform_secret_store_h
+    n_tests_crypto_platform_os_keystore_test_device_keys_cpp --> n_include_ithaca_io_private_file_h
+    n_tests_crypto_platform_os_keystore_test_device_keys_cpp --> n_tests_crypto_platform_os_keystore_os_keystore_test_h
+    n_tests_crypto_platform_os_keystore_test_secret_store_cpp --> n_include_ithaca_crypto_platform_secret_store_h
+    n_tests_crypto_platform_os_keystore_test_secret_store_cpp --> n_tests_crypto_platform_os_keystore_os_keystore_test_h
     n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_crypto_platform_device_keys_h
     n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_crypto_platform_secret_store_h
-    n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_io_private_file_h
     n_tests_crypto_platform_test_device_keys_cpp --> n_tests_crypto_platform_platform_test_util_h
     n_tests_crypto_platform_test_pair_presence_cpp --> n_src_crypto_platform_os_store_h
     n_tests_crypto_platform_test_secret_store_cpp --> n_include_ithaca_crypto_platform_secret_store_h
@@ -163,7 +172,10 @@ flowchart LR
 | `tests/crypto_platform/linux/fake_secret_service.h` | Fake Secret Service pro testy linuxoveho uloziste: polozky v pameti, prepinatelny stav (je / neni / zamceny) a pocitadla volani; skutecny trezor se v testech nikdy nepouzije. | crypto_platform | – | `FakeSecretService`, `setState()`, `itemCount()`, `values()`, `failAfterProbe()`, `wipeAll()`, `probe()`, `lookup()`, `clear()`, `stateStatus()`, `keyOf()`, `matches()` |
 | `tests/crypto_platform/linux/test_secret_file.cpp` | Test secret_file (POSIX zaklad souborove zalohy linux_file): prava 0600/0700, odmitnuti odkazu a volnych prav, zapis bez prepisu i s prepisem, soubeh, smazani s prepisem; bezi na macOS i Linuxu. | crypto_platform, io | – | `bytesOf()`, `crypto::ByteView()`, `modeOf()`, `PrivateDir`, `entryCount()`, `dir()`, `copy()`, `content()` |
 | `tests/crypto_platform/linux/test_store.cpp` | Test PlatformDeviceKeys a PlatformSecretStore s linuxovym adapterem a fake Secret Service: trezor -> linux_keyring, bez trezoru -> linux_file s duvodem, zamceny trezor = Device, nikdy tiche oslabeni u ulozenych dat. | crypto_platform, io | – | `FakeService`, `KeysFixture`, `filesWith()`, `readAll()`, `in()`, `directoryContains()`, `modeOf()`, `checkWorks()`, `SecretFixture`, `replacement()` |
-| `tests/crypto_platform/platform_test_util.h` | Pomocnici testu uloziste OS: docasna slozka, jedinecne jmeno sluzby (polozky Keychain se nepotkaji mezi behy) a volba "jen na vyzadani" (ITHACA_TEST_OS_KEYSTORE=1). | – | – | `processId()`, `_getpid()`, `osKeystoreOptIn()`, `announceOsKeystoreSkip()`, `uniqueName()`, `TempDir`, `TempDir()` |
-| `tests/crypto_platform/test_device_keys.cpp` | Test PlatformDeviceKeys (audit C-07): klice v ulozisti OS, ve slozce jen znacka bez tajemstvi, fail-closed pri chybejicim klici, osirelem klici a cizich pravech. | crypto_platform, crypto, io | – | `supported()`, `Fixture`, `filesIn()`, `markerOf()`, `readAll()`, `in()`, `scalarAccount()`, `CHECK()` |
+| `tests/crypto_platform/os_keystore/os_keystore_test.h` | Testy se skutecnym ulozistem OS jen na vyzadani (ITHACA_TEST_OS_KEYSTORE=1): je uloziste, je vyzadano, znacka pro ctest Skipped. | crypto_platform | – | `optedIn()`, `storeAvailable()`, `announceSkipUnlessOptedIn()` |
+| `tests/crypto_platform/os_keystore/test_device_keys.cpp` | Test PlatformDeviceKeys se skutecnym ulozistem OS, jen na vyzadani (audit C-07): ve slozce jen znacka bez tajemstvi, fail-closed pri chybejicim klici, osirelem klici a cizich pravech. | crypto_platform, crypto, io | – | `Fixture`, `filesIn()`, `markerOf()`, `readAll()`, `in()`, `scalarAccount()`, `CHECK()` |
+| `tests/crypto_platform/os_keystore/test_secret_store.cpp` | Test PlatformSecretStore se skutecnym ulozistem OS, jen na vyzadani: ulozeni, nacteni, smazani a soubezne loadOrCreateSecret (regrese WIP: prepis tajemstvi). | crypto_platform | – | `Cleanup`, `directoryContains()`, `dir()`, `replacement()`, `seen()`, `codes()` |
+| `tests/crypto_platform/platform_test_util.h` | Pomocnici testu uloziste OS: docasna slozka a jedinecne jmeno sluzby (polozky Keychain se nepotkaji mezi behy). | – | – | `processId()`, `_getpid()`, `uniqueName()`, `TempDir`, `TempDir()` |
+| `tests/crypto_platform/test_device_keys.cpp` | Test PlatformDeviceKeys bez zapisu do uloziste OS: neplatne volby, Unsupported bez uloziste, jmena uloziste. Testy se skutecnym ulozistem: os_keystore/test_device_keys.cpp. | crypto_platform | – | `supported()` |
 | `tests/crypto_platform/test_pair_presence.cpp` | Test vyhodnoceni paru klicu v cipu bez cipu (podvrzene vysledky otevreni): pulka paru = Format, ne NotFound. | crypto_platform | – | – |
-| `tests/crypto_platform/test_secret_store.cpp` | Test PlatformSecretStore: ulozeni, nacteni, smazani, fail-closed vstupy a soubezne loadOrCreateSecret (regrese WIP: prepis tajemstvi). | crypto_platform | – | `supported()`, `Cleanup`, `directoryContains()`, `secret()`, `too_big()`, `dir()`, `replacement()`, `seen()`, `codes()` |
+| `tests/crypto_platform/test_secret_store.cpp` | Test PlatformSecretStore bez zapisu do uloziste OS: jmeno backendu, fail-closed vstupy, Unsupported bez uloziste. Testy se skutecnym ulozistem: os_keystore/test_secret_store.cpp. | crypto_platform | – | `supported()`, `secret()`, `too_big()`, `dir()` |

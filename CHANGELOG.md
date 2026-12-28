@@ -95,13 +95,16 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### tests
 
-- **OS key store tests are opt-in (`os_keystore` label).** `test_crypto_platform_device_keys`,
-  `test_crypto_platform_secret_store`, `test_crypto_platform_example` and the Python
-  `test_platform.py` cases that write to the real OS store (macOS user Keychain, Windows DPAPI / CNG)
-  now run only with `ITHACA_TEST_OS_KEYSTORE=1`. Without it, ctest reports the three programs as
-  Skipped (they print `ITHACA_OS_KEYSTORE_SKIPPED`) and the Python cases are skipped with a reason.
-  Cases that do not touch the store still run. `ithaca-lib-run.sh` / `.ps1` pass `-LE os_keystore`
-  unless the variable is set. No library change.
+- **OS key store tests are opt-in (`os_keystore` label).** The cases that write to the real OS
+  store (macOS user Keychain, Windows DPAPI / CNG) moved to `tests/crypto_platform/os_keystore/`
+  (`test_crypto_platform_os_device_keys`, `test_crypto_platform_os_secret_store`). Together with
+  `test_crypto_platform_example` and the Python `test_platform.py` store cases, they now run only with
+  `ITHACA_TEST_OS_KEYSTORE=1`. Without it, ctest reports the three programs as Skipped (they print
+  `ITHACA_OS_KEYSTORE_SKIPPED`) and the Python cases are skipped with a reason.
+  `test_crypto_platform_device_keys` and `test_crypto_platform_secret_store` keep the cases that do
+  not touch the store and always run. `ithaca-lib-run.sh` / `.ps1` pass `-LE os_keystore` unless the
+  variable is set. A CI job that relied on these cases running by default (for example the
+  Windows platform workflow) now has to set `ITHACA_TEST_OS_KEYSTORE=1`. No library change.
 
 ### crypto/linux
 
