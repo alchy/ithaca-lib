@@ -1,4 +1,4 @@
-# ap – katalog zpráv (verze 1 až 3)
+# ap – katalog zpráv (verze 1 až 4)
 
 Zprávy mezi zařízením a `ap-relay` pro kroky 0 → V3.
 Návrh: [`../ap/design.md`](../ap/design.md) (vrstva A).
@@ -163,6 +163,9 @@ Schéma: `compat_response`, `realms_response`.
 | `device_add_result` | relay → nové zařízení (oznámení) | `pairing_id`, `outcome`, `device_list?`, `wrapped_user_key?` | – | – |
 | `device_add_resolved` | relay → ostatní počítače účtu (oznámení) | `pairing_id`, `outcome`, `resolved_by_device_id?` | – | – |
 
+- **Od verze 4 se zařízení přidává jen ve verzi 4 (kap. 11)**; `device_add_request` po spojení
+  nižší verze relay odmítne `version_incompatible`. Odstavce níže popisují verze 1–3 (podpis
+  ap-ka/1 v žádosti); knihovna od `AP_API_VERSION` 10800 ap-ka/1 nikde nepřijme.
 - `device_add_request`: `device_name` a `device_class` shodné s `hello`. Nové zařízení tu posílá
   svůj dohodový klíč a jeho podpis (`key_agreement_signature`, [`ap-protocol.md`](ap-protocol.md),
   kap. 3); relay podpis ověří klíčem `signing_key` z obalu relay (neplatný → `invalid`) a oba
@@ -344,3 +347,29 @@ a rozhraní: [`../ap/invite-notices.md`](../ap/invite-notices.md).
 - `contact_account_reset` je **neověřené tvrzení relay**: nenese nový klíč, kontakt se jen
   označí. Může přijít opakovaně.
 
+
+## 11. Verze 4: přidání zařízení vázané na účet
+
+Verze 4 obsahuje vše z verze 2 a 3 a **mění** přidání zařízení: záznam zařízení se podepisuje
+pro jeden účet (ap-ka/2). Zařízení jde přidat jen po spojení, které v `hello` vyjednalo verzi 4;
+`device_add_request` po nižší verzi = `version_incompatible`. Průběh, kryptografie a hrozby:
+[`../ap/pairing.md`](../ap/pairing.md), kap. 3a. Příklady v CBOR: `tests/fixtures/ap/messages.json`,
+pole `version_2` (zprávy verze 4 jsou na jeho konci).
+
+| Zpráva | Směr | Pole | Výsledek | Chyby |
+|---|---|---|---|---|
+| `device_add_request` | B → relay | `email`, `device_name`, `device_class`, `key_agreement_key`, `commit` – **bez** `key_agreement_signature` | `{pairing_id, expires_at}` | `invalid` (podpis navíc, chybí `commit`, klíč není bod), `version_incompatible` |
+| `device_add_pending` | relay → A | jako ve verzi 2, **bez** `key_agreement_signature` | – | – |
+| `device_add_account` | A → relay | `pairing_id`, `sealed` (83–512 B) | `{}` | `not_allowed` (žádost neotevřelo toto zařízení, chybí reveal, účet už poslán), `expired`, `already_resolved`, `peer_offline` (B nemá spojení), `unavailable` |
+| `device_add_account_delivered` | relay → B (oznámení) | `pairing_id`, `sealed` | – | – |
+| `device_add_signed` | B → relay | `pairing_id`, `key_agreement_signature` (ap-ka/2) | `{}` | `invalid` (podpis neplatí pro účet), `not_allowed` (před doručením účtu, druhý pokus), `expired`, `peer_offline`, `unavailable` |
+| `device_add_signature` | relay → A (oznámení) | `pairing_id`, `key_agreement_signature` | – | – |
+
+- `sealed` = zapečetěno pro dohodovací klíč B (`secure::sealToDevice`, AD = `"ap-add-account/1" ‖
+  pairing_id`), uvnitř CBOR `{realm, user_id, nonce_a, user_sig}`. Relay ho jen přeposílá.
+- `key_agreement_signature` v `device_add_signed` = ap-ka/2 pro `realm` spojení a `user_id`, ke
+  kterému relay žádost přiřadil při `device_add_confirm`. Relay ho ověří (jediný pokus) a uloží
+  k žádosti. A ho zapíše do záznamu B v seznamu zařízení.
+- `device_add_approve` relay přijme až po doručení `device_add_signature` vázanému A.
+- `device_add_account` smí poslat jen zařízení, které žádost otevřelo (`device_add_challenge`) a
+  dostalo `device_add_revealed`, a jen jednou.

@@ -45,6 +45,8 @@ BYTES_KEYS = frozenset({
     "test_root", "safety_code", "fingerprint", "handle", "box", "request_ref",
     # verze 2 ridicich zprav
     "commit", "nonce_a", "nonce_b", "tag", "item_id", "item_ids", "claimed_by_device_id",
+    # verze 4 (pridani zarizeni vazane na ucet)
+    "sealed",
 })
 
 

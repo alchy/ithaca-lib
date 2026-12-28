@@ -60,7 +60,7 @@ Každý podpis začíná kontextem, takže stejný klíč nikdy nepodepíše ste
 |---|---|---|
 | handshake obalu relay | podpisový klíč zařízení | `"ap/1 relay" ‖ 0x00 ‖ role ‖ 0x00 ‖ h` |
 | handshake ap obalu | podpisový klíč zařízení | `"ap/1 e2e" ‖ 0x00 ‖ role ‖ 0x00 ‖ h` |
-| `key_agreement_signature` (ap-ka/1, zastaralý) | podpisový klíč zařízení | `"ap-ka/1" ‖ device_id ‖ key_agreement_key` (7 + 32 + 65 B) |
+| `key_agreement_signature` (ap-ka/1, **neplatný** od `AP_API_VERSION` 10800) | podpisový klíč zařízení | `"ap-ka/1" ‖ device_id ‖ key_agreement_key` (7 + 32 + 65 B) |
 | `key_agreement_signature` vázaný na účet (ap-ka/2) | podpisový klíč zařízení | `"ap-ka/2" ‖ device_id ‖ key_agreement_key ‖ L(realm) ‖ L(user_id)` |
 | seznam zařízení | uživatelský klíč | `"ap-list/1" ‖ list_bytes` ([registry](ap-registry.md)) |
 | účet pro nové zařízení při párování | uživatelský klíč | `"ap-add-account/1" ‖ pairing_id ‖ nonce_a ‖ nonce_b ‖ signing_key ‖ key_agreement_key ‖ L(realm) ‖ L(user_id)` |
@@ -71,6 +71,11 @@ Každý podpis začíná kontextem, takže stejný klíč nikdy nepodepíše ste
 - `key_agreement_signature` váže dohodový klíč k identitě zařízení: `device_id` je otisk
   podpisového klíče, kterým se podpis ověřuje. Varianta ap-ka/2 navíc váže klíč na účet
   (`realm`, `user_id`): záznam podepsaný pro jiný účet se v seznamu tohoto účtu neověří.
+  **Od `AP_API_VERSION` 10800 platí jen ap-ka/2.** Podpis ap-ka/1 se nepřijme nikde (seznam
+  zařízení, obalení, zapečetění) a ověřuje se se stejnou chybou jako neplatný podpis
+  (`VerificationFailed`); záznam bez účtu by šel přenést do seznamu cizího účtu. Zařízení
+  podepisuje ap-ka/2 při registraci pro svůj nový účet a při párování (verze 4,
+  [`../ap/pairing.md`](../ap/pairing.md), kap. 3a) až po ověření podpisu účtu.
 - `L(x)` = délka 2 B big-endian ‖ bajty `x` (ASCII). `realm` = `[a-z][a-z0-9-]{0,31}`, `user_id` =
   `"u_"` + 32 hex malými (stejně jako v seznamu zařízení); jiný tvar se nepodepíše ani neověří.
 - Pevné délky: `device_id` 32 B, klíče P-256 SEC1 nekomprimované 65 B (`0x04 ‖ X ‖ Y`),
@@ -273,7 +278,8 @@ Datová noha nemá obal relay; `session_token` je jen brána, zařízení proká
 ## 8. Obalení tajemství
 
 Tajemství pro jedno zařízení (v MVP uživatelský klíč). Obaluje se **jen** na dohodový klíč, jehož
-`key_agreement_signature` odesílatel ověřil podpisovým klíčem příjemce.
+`key_agreement_signature` (ap-ka/2 pro účet, do kterého tajemství patří) odesílatel ověřil
+podpisovým klíčem příjemce.
 
 ```
 e, E          jednorázový pár P-256 odesílatele (pro každé obalení nový)
@@ -315,7 +321,8 @@ výstup      = 0x01 ‖ E (65 B) ‖ AES-256-GCM(klíč, nonce = 12 nul, AAD = p
 - Přidružená data se nešifrují ani neukládají – příjemce je musí znát sám a předat tatáž. Aplikace
   do nich dává vše, co svazuje box s kontextem (popisek formátu, `device_id` odesílatele…), aby
   prostředník nemohl box přesunout jinam.
-- Odesílatel zapečetí jen na dohodový klíč, jehož `key_agreement_signature` ověřil.
+- Odesílatel zapečetí jen na dohodový klíč, jehož `key_agreement_signature` ověřil jako ap-ka/2
+  pro účet příjemce (vlastní seznam zařízení, u kontaktu `realm` a `user_id` z připnutého záznamu).
 - **Zapečetění neříká, kdo ho vyrobil** a příjemce nemá dopřednou bezpečnost (jeho dohodový klíč je
   dlouhodobý). Odesílatele musí ověřit obsah (podpis uvnitř dat); data mají krátkou dobu života.
 - **Otevření:** příjemce zkontroluje verzi a že `E` je platný bod, spočítá totéž se svým dohodovým
@@ -334,7 +341,7 @@ v Pythonu, ne implementace protokolu.
 |---|---|
 | `fingerprints.json` | otisky, zobrazení, párovací kód |
 | `handshake-signatures.json` | podpisy handshaku – oba kontexty, obě role |
-| `key-agreement-signature.json` | `key_agreement_signature` (ap-ka/1), i neplatné |
+| `key-agreement-signature.json` | `key_agreement_signature` ap-ka/1 – bajty podpisu pro kontrolu formátu; od 10800 všechny `valid: false` |
 | `key-agreement-signature-account.json` | `key_agreement_signature` ap-ka/2 vázaný na účet, i neplatné (jiný účet, ap-ka/1, cizí klíč) |
 | `add-account-signature.json` | podpis účtu při párování (ap-add-account/1), i neplatné (jiný uživatel, jiný účet, jiné párování) |
 | `noise-public.json` | veřejné vektory Noise NN a NK (cacophony) |
