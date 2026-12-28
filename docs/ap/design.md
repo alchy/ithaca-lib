@@ -474,12 +474,11 @@ role téže logiky.
   z jiného zařízení rozpracovanou nezruší (obě doběhnou odkazem nebo lhůtou). Má-li e-mail už
   **aktivní účet**, je to **reset účtu** (R3).
 - **Limity (Redis `INCR` + TTL):** registrace 5 za hodinu na IP, 3 za hodinu na e-mail
-  z jedné adresy a nejvýš 6 za hodinu na e-mail (dvě cizí sítě tak mohou majiteli zahájení
-  registrace na hodinu zdržet; jeho už zahájenou registraci nezruší); přidání
-  zařízení 5 za hodinu na IP (**mez žádostí jen podle e-mailu tu není** – cizí člověk by jí zablokoval
-  přidání majiteli účtu; kódy hlídá blokace na dvojici e-mail × zařízení níže a měkká mez 30 špatných
-  kódů za hodinu na e-mail, po které se ověřování kódů pro e-mail na 15 minut zamkne; útočník ji může
-  obnovovat, zámek ruší správce relay); `compat` a `realms`
+  z jedné adresy a nejvýš 6 za hodinu na e-mail (už zahájenou registraci jiná žádost nezruší);
+  přidání zařízení 5 za hodinu na IP (**mez žádostí jen podle e-mailu tu není**; kódy hlídá blokace
+  na dvojici e-mail × zařízení níže a měkká mez 30 špatných kódů za hodinu na e-mail, po které se
+  ověřování kódů pro e-mail na 15 minut zamkne; zámek lze obnovit dalšími špatnými kódy a správce
+  relay ho může zrušit); `compat` a `realms`
   60 za minutu na IP; neregistrované řídicí spojení nejvýš 35 minut. Zásah meze jde do auditu
   s polem `limit`, je-li znám realm; jinak do provozního logu (`request_throttled`).
 - **Neodeslaný e-mail:** zařízení dostane `unavailable` s `retry_after`, relay zapíše auditní
