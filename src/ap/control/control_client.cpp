@@ -1201,11 +1201,13 @@ void ControlClient::completeRegistration() {
     account.realm = config_.realm;
     auto keeper = std::make_unique<identity::DeviceListKeeper>(account, config_.logger);
     const Result<identity::ListVerdict> verdict = keeper->accept(new_signed_list_, identity::ListSource::Local);
-    const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(*config_.device_keys);
+    const Result<crypto::P256Signature> signature =
+        secure::signKeyAgreementKeyForAccount(*config_.device_keys, config_.realm, registration_user_id_);
     Result<std::vector<uint8_t>> wrapped = makeError(ErrorCode::Internal, "user key was not wrapped");
     if (signature.ok()) {
-        wrapped = secure::wrapUserKey(new_user_private_key_.view(), registration_user_id_, config_.device_keys->signingPublicKey(),
-                                      config_.device_keys->keyAgreementPublicKey(), signature.value(), config_.random);
+        wrapped = secure::wrapUserKey(new_user_private_key_.view(), config_.realm, registration_user_id_,
+                                      config_.device_keys->signingPublicKey(), config_.device_keys->keyAgreementPublicKey(),
+                                      signature.value(), config_.random);
     }
     new_user_private_key_ = crypto::SecretBytes();
     if (!verdict.ok() || verdict.value() != identity::ListVerdict::Accepted || !wrapped.ok()) {

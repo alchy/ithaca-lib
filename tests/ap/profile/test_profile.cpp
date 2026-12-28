@@ -71,7 +71,8 @@ struct TestAccount {
         Result<crypto::P256KeyPair> pair = crypto::p256GenerateKeyPair();
         REQUIRE(pair.ok());
         user = pair.take();
-        const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(device.deviceKeys());
+        const Result<crypto::P256Signature> signature =
+            secure::signKeyAgreementKeyForAccount(device.deviceKeys(), realm, kUserId);
         REQUIRE(signature.ok());
         identity::NewDevice entry;
         entry.name = name;
@@ -82,7 +83,7 @@ struct TestAccount {
             identity::createFirstDeviceList(kUserId, realm, entry, 1700000000, user.private_key.view());
         REQUIRE_MESSAGE(list.ok(), errorText(list.error()));
         const Result<std::vector<uint8_t>> wrapped = secure::wrapUserKey(
-            user.private_key.view(), kUserId, entry.signing_key, entry.key_agreement_key, entry.key_agreement_signature);
+            user.private_key.view(), realm, kUserId, entry.signing_key, entry.key_agreement_key, entry.key_agreement_signature);
         REQUIRE(wrapped.ok());
         account.user_id = kUserId;
         account.user_public_key = user.public_key;
