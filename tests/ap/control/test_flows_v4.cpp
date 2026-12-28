@@ -406,7 +406,7 @@ TEST_CASE("ap_control v4: nove zarizeni odmitne seznam jineho uctu (account_mism
 //   3. tryCompleteDeviceAdd - user_id a realm seznamu = ucet, pro ktery B podepsalo
 //      (pred podpisem je pairing_account_user_id_ prazdne, takze tato vrstva zachyti totez).
 // Vypnuti jedne nebo dvou vrstev se proto navenek neprojevi; testy zabiji jen vypnuti vsech tri
-// (mutacni kontrola). Vrstvu 2 samostatne zabiji test reset podpisu pri hello pending jineho parovani.
+// (mutacni kontrola). Reset podpisu pri hello pending jineho parovani hlida samostatny test (k).
 TEST_CASE("ap_control v4: schvaleny vysledek pred podpisem dohodoveho klice se zahodi (account_mismatch)") {
     Scenario s;
     s.pairUntilSas();
