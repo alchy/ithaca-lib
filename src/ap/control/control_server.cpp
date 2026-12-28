@@ -1163,7 +1163,13 @@ Status ControlServer::completeCommand(const CommandResult& result) {
             return badCall("status does not belong to invite_fetch");
         }
         if (status == S::Ok) {
-            const InviteFetchResult reply{result.invite_box, result.expires_in};
+            InviteFetchResult reply{result.invite_box, result.expires_in, std::nullopt};
+            // Verze 4: ucet tvurce ze zaznamu relay je povinny (klient verze 4 vysledek bez nej odmitne);
+            // nizsi verze pole nezna a nedostane ho.
+            if (protocol_version_ >= kControlProtocolVersionAccountBinding) {
+                if (!validUserId(result.invite_peer_user_id)) return badCall("invite_fetch result needs peer_user_id on version 4");
+                reply.peer_user_id = result.invite_peer_user_id;
+            }
             if (!encodeResult(0, reply).ok()) return badCall("invite_fetch result is outside the schema");
             replyResult(reply);
             return okStatus();
@@ -1616,6 +1622,17 @@ Status ControlServer::notify(const Notification& notification) {
     if (!notificationFits(notification)) return badCall("device in this state must not get this notification");
     Result<std::vector<uint8_t>> encoded = encodeNotification(notification);
     if (!encoded.ok()) return encoded.error();
+    // Verze 4: invite_request nese ucet prijemce podle relay (povinny); nizsi verze pole nezna.
+    if (const auto* invite_request = std::get_if<InviteRequest>(&notification); invite_request != nullptr) {
+        if (protocol_version_ >= kControlProtocolVersionAccountBinding) {
+            if (!invite_request->peer_user_id) return badCall("invite_request needs peer_user_id on version 4");
+        } else if (invite_request->peer_user_id) {
+            InviteRequest stripped = *invite_request;
+            stripped.peer_user_id.reset();
+            encoded = encodeNotification(Notification{std::move(stripped)});
+            if (!encoded.ok()) return encoded.error();
+        }
+    }
     // Spojeni verze 2 box vysledku pozvanky nezna: posle se invite_result bez nej (jako ve verzi 2).
     if (const auto* invite_result = std::get_if<InviteResult>(&notification);
         invite_result != nullptr && invite_result->box && protocol_version_ < kControlProtocolVersionInviteNotices) {

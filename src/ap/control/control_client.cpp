@@ -612,7 +612,11 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             break;
         case MessageType::InviteFetch: {
             const InviteFetchResult& fetched = std::get<InviteFetchResult>(result);
-            emit(InviteFetched{handleFromBytes(request.id), fetched.box, fetched.expires_in});
+            // Verze 4: ucet tvurce podle relay je povinny (aplikace ho porovna s uctem v boxu); pod verzi 4
+            // se pole ignoruje.
+            if (version4() && !fetched.peer_user_id) return rejectMessage("invalid");
+            emit(InviteFetched{handleFromBytes(request.id), fetched.box, fetched.expires_in,
+                               version4() ? *fetched.peer_user_id : std::string()});
             break;
         }
         case MessageType::InviteAccept: {
@@ -976,7 +980,10 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         finish(byeCloseReason(bye->reason), std::nullopt);
     } else if (const auto* invite_req = std::get_if<InviteRequest>(&notification)) {
         if (!registered_) return;
-        emit(InviteRequestReceived{invite_req->handle, invite_req->box, invite_req->expires_in});
+        // Verze 4: ucet prijemce podle relay je povinny; pod verzi 4 se pole ignoruje.
+        if (version4() && !invite_req->peer_user_id) return rejectMessage("invalid");
+        emit(InviteRequestReceived{invite_req->handle, invite_req->box, invite_req->expires_in,
+                                   version4() ? *invite_req->peer_user_id : std::string()});
     } else if (const auto* invite_res = std::get_if<InviteResult>(&notification)) {
         if (!registered_) return;
         emit(InviteResultReceived{invite_res->handle, invite_res->outcome, version3() ? invite_res->box : std::nullopt});

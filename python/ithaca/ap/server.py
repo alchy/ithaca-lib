@@ -50,6 +50,7 @@ RESULT_FIELDS = frozenset({
     "retry_after", "limit", "user_id", "email", "id", "registration_code", "expires_at", "account", "realm_policy",
     "pending", "user_public_key", "account_reset", "session_token", "leg_node",
     "handle", "box", "expires_in", "outcome",
+    "peer_user_id",   # verze 4: invite_fetch {box, expires_in, peer_user_id}
     "item_id", "items", "more",   # verze 2: mailbox_put {item_id, expires_at}, mailbox_fetch {items, more}
 })
 

@@ -206,6 +206,7 @@ struct InviteFetched {
     InviteHandle         handle{};
     std::vector<uint8_t> box;
     uint32_t             expires_in = 0;
+    std::string          peer_user_id;   // verze 4: ucet tvurce podle relay; pod verzi 4 prazdne
 };
 struct InviteAccepted {
     InviteHandle handle{};
@@ -227,6 +228,7 @@ struct InviteRequestReceived {
     InviteHandle         handle{};
     std::vector<uint8_t> box;
     uint32_t             expires_in = 0;
+    std::string          peer_user_id;   // verze 4: ucet prijemce podle relay; pod verzi 4 prazdne
 };
 struct InviteResultReceived {
     InviteHandle  handle{};

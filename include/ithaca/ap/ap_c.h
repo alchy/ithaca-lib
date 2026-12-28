@@ -108,7 +108,11 @@ extern "C" {
 // version_incompatible).
 // 10900 (jen pridava): ap_device_connect_to_retry_after - typovany duvod odmitnuti spojeni a pocet
 // sekund, po ktere relay zada dalsi pokus nezkouset (retry_after u throttled a unavailable).
-#define AP_API_VERSION 10900
+// 11000 (zdokumentovana bezpecnostni vyjimka z add-only, CHANGELOG): ve verzi 4 ridicich zprav nese
+// vysledek invite_fetch a oznameni invite_request ucet protejsku podle relay ("peer_user_id"). Relay
+// (ap_server_*) ho na spojeni verze 4 musi poslat; klient verze 4 vysledek nebo oznameni bez nej
+// odmitne jako neplatne. Udalosti invite_fetched / invite_request_received nesou "peer_user_id".
+#define AP_API_VERSION 11000
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
