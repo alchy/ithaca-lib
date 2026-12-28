@@ -454,6 +454,9 @@ private:
                 }
                 result.pending = pending;
             }
+            if (pending_override.has_value() && connection.peer->device_id == pending_override_device) {
+                result.pending = pending_override;
+            }
             return complete(connection, command, result);
         }
         if (const auto* store = std::get_if<StoreDeviceList>(&command.body)) {
@@ -891,6 +894,9 @@ public:
     size_t                                   mailbox_counter = 0;
     size_t                                   push_wakes = 0;
     size_t presence_refreshes = 0;
+    // Test: relay v hello zarizeni `pending_override_device` vrati tento pending (napr. jine parovani).
+    std::optional<Pending>               pending_override;
+    DeviceId                             pending_override_device{};
     // Test: relay podstrci v device_add_pending jiny dohodovy klic (podpis pak neplati).
     std::optional<crypto::P256PublicKey> pending_key_agreement_key;
 
