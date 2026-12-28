@@ -77,16 +77,16 @@ Result<crypto::P256Signature> signKeyAgreementKey(crypto::DeviceKeys& device_key
     return device_keys.sign(keyAgreementSignatureInput(device_id.value(), device_keys.keyAgreementPublicKey()));
 }
 
+// Podpis bez uctu (ap-ka/1) uz nikde neplati: zaznam zarizeni musi byt vazany na ucet (ap-ka/2,
+// verifyKeyAgreementSignatureForAccount). Vraci vzdy VerificationFailed - stejne jako neplatny podpis,
+// aby stary tvar nesel od neplatneho rozlisit.
 Status verifyKeyAgreementSignature(const crypto::P256PublicKey& signing_key,
                                    const crypto::P256PublicKey& key_agreement_key,
                                    const crypto::P256Signature& key_agreement_signature) {
-    const Result<DeviceId> device_id = deviceIdOf(signing_key);
-    if (!device_id.ok()) return device_id.error();
-    // Dohodovy klic musi byt platny bod (jinak by se na nej pozdeji obalovalo tajemstvi).
-    const Result<crypto::P256PublicKey> parsed = crypto::p256ParsePublicKey(key_agreement_key);
-    if (!parsed.ok()) return parsed.error();
-    return crypto::p256Verify(signing_key, keyAgreementSignatureInput(device_id.value(), key_agreement_key),
-                              key_agreement_signature);
+    (void)signing_key;
+    (void)key_agreement_key;
+    (void)key_agreement_signature;
+    return makeError(ErrorCode::VerificationFailed, "key agreement signature is not bound to an account");
 }
 
 Result<std::vector<uint8_t>> keyAgreementSignatureInputForAccount(const DeviceId& device_id,
