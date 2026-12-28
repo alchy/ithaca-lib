@@ -87,6 +87,8 @@ if(ITHACA_LIB_WITH_AP)
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:ithaca_ap_shared>")
     # Rozsireni C API (ap_c_extension.h) proti objektove knihovne ithaca::ap_c (bez sdilene knihovny).
     ithaca_add_test(test_ap_c_extension "${CMAKE_CURRENT_SOURCE_DIR}/c_api/test_ap_c_extension.cpp" ithaca::ap_c)
+    # JSON udalosti fasady (vnitrni deviceEventJson, stejna cesta jako ap_device_wait_events).
+    ithaca_add_test(test_ap_c_event_json "${CMAKE_CURRENT_SOURCE_DIR}/c_api/test_ap_c_event_json.cpp" ithaca::ap_c)
 
     # Katalog udalosti v knihovne (event_id.h, event_catalog_table.inc) musi odpovidat log-events.json.
     ithaca_find_python(ITHACA_LIB_PYTHON)

@@ -13,6 +13,27 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- **Device add ends when the control connection ends (`AP_API_VERSION` 11100).** This covers a
+  network drop, `Device::disconnect()`, and a protocol or handshake failure. The new device keeps
+  the commitment nonce only in the connection that sent the request, so a pending device add can no
+  longer complete once that connection is gone. The library now reports the end right away:
+  `device_add_ended` with `reason` `commitment_lost` is queued before the disconnect event, also for
+  a request the relay has not answered yet (`pairing_id` is then all zeros). The client state machine
+  reports it as `DeviceAddEnded` with `discard_reason` `link_closed`. This applies to control
+  protocol version 2 and later; in version 1 the request still resumes from the `hello` reply. The
+  `Device` facade reports one end per device add: after reconnecting it reports no further end of the
+  same add (neither `commitment_lost` nor `rejected` from the `hello` reply; same `pairing_id`, or
+  any when the relay had not accepted the request). An end of a different add is still reported. The state machine of the next connection
+  still reports `commitment_lost` if the relay lists the request in the `hello` reply. Previously
+  nothing was reported when the relay had already ended the request, and `status().pending` silently
+  went back to `none`. A pending registration that the relay no longer reports in the `hello` reply
+  now ends with `registration_ended` (`expired`).
+- **`device_add_started` carries `pairing_id` (add-only, 11100).** `device::DeviceAddStarted::pairing_id`,
+  C event field `"pairing_id"` (hex), Python `bytes`.
+- **Replies to a discarded device add request are ignored (11100).** After `discardDeviceAdd` and a
+  new `device_add_request`, the reply (or error) to the earlier request is dropped and logged as
+  `device_add_reply_ignored` with `reason` `stale_request`, so the code from the phone always goes to
+  the latest request.
 - **Relay-attested peer account for invites (`AP_API_VERSION` 11000, documented exception to the
   add-only rule).** On control protocol version 4 the `invite_fetch` result carries `peer_user_id`
   (the account of the invite creator, from the relay's invite record) and the `invite_request`

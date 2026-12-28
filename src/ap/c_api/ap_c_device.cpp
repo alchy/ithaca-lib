@@ -115,7 +115,9 @@ Json eventJson(const device::Event& event) {
                 return out;
             },
             [](const device::RegistrationEnded& ended) { return Json{{"reason", ended.reason}}; },
-            [](const device::DeviceAddStarted& started) { return Json{{"expires_at", started.expires_at}}; },
+            [](const device::DeviceAddStarted& started) {
+                return Json{{"expires_at", started.expires_at}, {"pairing_id", hexOf(started.pairing_id)}};
+            },
             [](const device::PairingCodeReady& ready) {
                 Json out = Json::object();
                 putCode(out, "pairing_code", ready.pairing_code);
@@ -298,6 +300,9 @@ Status giveSession(Result<std::unique_ptr<device::Session>> session, ap_device_s
 }
 
 }  // namespace
+
+// Vnitrni: JSON udalosti fasady pro testy (device_handles.h).
+Json c_api::deviceEventJson(const device::Event& event) { return eventJson(event); }
 
 extern "C" {
 

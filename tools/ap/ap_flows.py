@@ -639,8 +639,8 @@ def flow_connect(env):
 def flow_pending_after_outage(env):
     w, t = env.w, env.time
     flow = Flow(env, "pending_after_outage",
-                "Vypadek pri pridani zarizeni (verze 4): MacBook podepise dohodovy klic pro ucet a ztrati spojeni, "
-                "PC-pracovna mezitim schvali. Nove spojeni MacBooku nezna nonce_b ani podpis parovani: schvalenou "
+                "Vypadek pri pridani zarizeni (verze 4): MacBook podepise dohodovy klic pro ucet a ztrati spojeni "
+                "(pridani hned zahodi: link_closed), PC-pracovna mezitim schvali. Nove spojeni MacBooku nezna nonce_b ani podpis parovani: schvalenou "
                 "zadost z pole pending zahodi (commitment_lost) a nic neulozi.")
     pairing = w.pairing_id
     registered_start(env, flow, "pc", w.list1, version=V4)
@@ -650,6 +650,8 @@ def flow_pending_after_outage(env):
     account_exchange(env, flow, "pc", "mac", pairing, env.nonce_a, env.nonce_b, env.seal_ephemeral)
     request_id = approve(env, flow, "pc", pairing, w.mac, w.list2, w.wrapped_for_mac)
     approve_accepted(env, flow, "pc", request_id, pairing, w.mac, w.list2)
+    # Konec spojeni ukonci rozpracovane pridani hned (nonce_b znalo jen toto spojeni).
+    flow.device_log("mac", "device_add_discarded", pairing_id=pairing, reason="link_closed")
     flow.audit("mac", "disconnect", "", "ok", reason="network")
     flow.connect("mac-2", "mac")
     flow.hello("mac-2", version=V4,

@@ -76,6 +76,7 @@ class DeviceRelay:
         self.account_override = None    # test: relay podstrci novemu zarizeni jiny zapeceteny ucet
         self.signature_override = None  # test: relay podstrci schvalujicimu jiny podpis ap-ka/2
         self.open_session_refusal = None  # test: (stav, retry_after) - relay odmitne open_session (limit, vypadek)
+        self.hello_reports_rejected = False  # test: `hello.pending` hlasi i zamitnute pridani (state rejected)
         self.seen = {}            # device_id -> device_info (posledni hello)
         self.online = set()       # device_id zarizeni s dokoncenym hello (cte i test)
         self.failures = []
@@ -236,7 +237,7 @@ class DeviceRelay:
                 fields["pending"] = {"kind": "registration", "id": registration["id"], "state": registration["state"],
                                      "expires_at": registration["expires_at"],
                                      "user_id": registration["user_id"] if registration["state"] == "waiting_account_init" else None}
-            elif pairing is not None and pairing["state"] != "rejected":
+            elif pairing is not None and (pairing["state"] != "rejected" or self.hello_reports_rejected):
                 pending = {"kind": "device_add", "id": pairing["id"], "state": pairing["state"],
                            "expires_at": pairing["expires_at"]}
                 if pairing["state"] in ("waiting_approval", "approved"):

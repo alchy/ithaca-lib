@@ -310,7 +310,7 @@ Klient, nové zařízení. Odpověď, která už nepatří probíhajícímu při
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `device_add_reply_ignored` | WARNING | `ap.service` | `pairing_id` id16, `reason` výčet device_add_reply_ignore | odpověď relay na `device_add_confirm` se ignoruje: `other_pairing` = patří jinému párování než probíhajícímu, `wrong_step` = přišla mimo krok odeslaného kódu (např. po `discardDeviceAdd`); `pairing_id` = id z požadavku |
+| `device_add_reply_ignored` | WARNING | `ap.service` | `pairing_id` id16, `reason` výčet device_add_reply_ignore | odpověď relay na `device_add_confirm` se ignoruje: `other_pairing` = patří jinému párování než probíhajícímu, `wrong_step` = přišla mimo krok odeslaného kódu (např. po `discardDeviceAdd`); `pairing_id` = id z požadavku. `stale_request` = odpověď na starší `device_add_request`, kterou `discardDeviceAdd` zahodil a nahradila ji nová žádost (`pairing_id` z odpovědi, u chyby nuly) |
 
 ### Přidání zařízení vázané na účet (verze 4)
 
@@ -351,7 +351,7 @@ Klient A. Podpis ani účet se nelogují.
 | registration_step | `register` · `confirm` · `account_init` |
 | device_add_step | `request` · `confirm` · `result` · `challenge` · `reveal` · `account` · `signed` |
 | device_add_outcome | `approved` · `rejected` · `expired` |
-| device_add_discard | `not_confirmed` · `list_rejected` · `user_key_mismatch` · `unwrap_failed` · `commitment_lost` · `reveal_failed` · `sas_failed` · `account_invalid` · `account_mismatch` · `signed_failed` |
+| device_add_discard | `not_confirmed` · `list_rejected` · `user_key_mismatch` · `unwrap_failed` · `commitment_lost` · `reveal_failed` · `sas_failed` · `account_invalid` · `account_mismatch` · `signed_failed` · `link_closed` |
 | device_add_rejection | `user_rejected` · `device_id_mismatch` · `key_agreement_signature_invalid` · `pending_conflict` · `commitment_missing` · `sas_failed` |
 | session_refusal | `role_client` · `unknown_device` · `self` |
 | message_rejection | `invalid` · `unknown_type` · `too_large` · `unexpected_reply` |
@@ -366,7 +366,7 @@ Klient A. Podpis ani účet se nelogují.
 | push_wake_reason | `mailbox` · `device_add` · `incoming_session` |
 | mailbox_operation | `push_register` · `push_unregister` · `mailbox_put` · `mailbox_fetch` · `mailbox_ack` |
 | device_add_pending_ignore | `duplicate` · `finished` · `limit` |
-| device_add_reply_ignore | `other_pairing` · `wrong_step` |
+| device_add_reply_ignore | `other_pairing` · `wrong_step` · `stale_request` |
 | audit_device_add_expiry | `""` · `deadline` · `replaced` · `link_closed` |
 
 <!-- END katalog -->
