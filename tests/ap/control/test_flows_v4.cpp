@@ -498,7 +498,8 @@ TEST_CASE("ap_control v4 relay: device_add_signed pro jiny ucet nebo ap-ka/1 = i
     }
     SUBCASE("ap-ka/1") { wrong = secure::signKeyAgreementKey(*s.mac->peer->keys); }
     REQUIRE(wrong.ok());
-    const std::vector<uint8_t> id(s.pairing().begin(), s.pairing().end());
+    const Id16 pairing = s.pairing();   // kopie: begin/end jedne hodnoty, ne dvou docasnych
+    const std::vector<uint8_t> id(pairing.begin(), pairing.end());
     REQUIRE(ControlClientTestAccess::send(*s.mac->client, DeviceAddSigned{s.pairing(), wrong.value()}, id, s.relay.now_ms).ok());
     s.relay.pump();
     CHECK(failures(*s.mac, MessageType::DeviceAddSigned) == std::vector<ProtocolError>{ProtocolError::Invalid});
@@ -530,7 +531,8 @@ TEST_CASE("ap_control v4 relay: device_add_signed s vysledkem PeerOffline se zno
     const Result<crypto::P256Signature> right =
         secure::signKeyAgreementKeyForAccount(*s.mac->peer->keys, s.relay.text("realm"), s.relay.text("user_id"));
     REQUIRE(right.ok());
-    const std::vector<uint8_t> id(s.pairing().begin(), s.pairing().end());
+    const Id16 pairing = s.pairing();   // kopie: begin/end jedne hodnoty, ne dvou docasnych
+    const std::vector<uint8_t> id(pairing.begin(), pairing.end());
     REQUIRE(ControlClientTestAccess::send(*s.mac->client, DeviceAddSigned{s.pairing(), right.value()}, id, s.relay.now_ms).ok());
     s.relay.pump();
     REQUIRE(failures(*s.mac, MessageType::DeviceAddSigned) == std::vector<ProtocolError>{ProtocolError::PeerOffline});
@@ -547,7 +549,8 @@ TEST_CASE("ap_control v4 relay: device_add_signed pred dorucenim uctu = not_allo
     const Result<crypto::P256Signature> right =
         secure::signKeyAgreementKeyForAccount(*s.mac->peer->keys, s.relay.text("realm"), s.relay.text("user_id"));
     REQUIRE(right.ok());
-    const std::vector<uint8_t> id(s.pairing().begin(), s.pairing().end());
+    const Id16 pairing = s.pairing();   // kopie: begin/end jedne hodnoty, ne dvou docasnych
+    const std::vector<uint8_t> id(pairing.begin(), pairing.end());
     REQUIRE(ControlClientTestAccess::send(*s.mac->client, DeviceAddSigned{s.pairing(), right.value()}, id, s.relay.now_ms).ok());
     s.relay.pump();
     CHECK(failures(*s.mac, MessageType::DeviceAddSigned) == std::vector<ProtocolError>{ProtocolError::NotAllowed});
