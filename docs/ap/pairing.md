@@ -127,7 +127,7 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
   a uživatel začne znovu (`requestDeviceAdd`). Žádost verze 1 se po restartu naváže jako dřív.
   Žádost se závazkem je vázaná na spojení B, které ji založilo: **skončí-li toto spojení, relay
   žádost ukončí jako vypršelou** (A dostane `device_add_resolved`, `outcome == "expired"`), protože
-  B bez `nonce_b` žádné nové `device_add_challenged` nedokončí. Při **výpadku spojení za běhu** vydá
+  B bez `nonce_b` žádné nové `device_add_challenged` nedokončí. Při **výpadku spojení za běhu** (i po `disconnect()`) vydá
   knihovna B `commitment_lost` hned při konci spojení (od `AP_API_VERSION` 11000; automat hlásí
   `discard_reason` `link_closed`), i když relay na žádost ještě neodpověděl (`pairing_id` jsou pak nuly);
   po novém připojení se týž konec už nehlásí. **Po restartu aplikace** vydá `commitment_lost` hned po

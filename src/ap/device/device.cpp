@@ -260,7 +260,9 @@ public:
     std::optional<secure::Fingerprint> pairing_code;
     std::optional<control::Id16> pairing_id;   // B: vlastni zadost o pridani (status().pairing_id)
     // B: konec pridani uz ohlasen pri konci spojeni (link_closed -> commitment_lost). Stejny konec, ktery
-    // nove spojeni vyda z `hello.pending` (commitment_lost), se pak aplikaci nehlasi podruhe.
+    // nove spojeni vyda z `hello.pending` (commitment_lost), se pak aplikaci nehlasi podruhe. Nuluje se
+    // potlacenim, novou zadosti (DeviceAddCreated) a `hello` bez pridani v `pending`; `hello` s pridanim
+    // ve stavu rejected ho nenuluje (konec pak neprijde), az dalsi zadost.
     bool                 add_end_reported = false;
     // Registrace rozpracovana podle posledni udalosti automatu (pending RegistrationWaiting*). Na rozdil
     // od `pending` ji disconnect() nenuluje: dalsi `hello`, ktere ji uz nehlasi, ji ukonci (expired).

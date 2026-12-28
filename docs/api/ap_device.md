@@ -375,7 +375,7 @@ s prázdným id (`register`, `device_add_request`, `hello`, `mailbox_fetch`, `pu
 jeden rozpracovaný stejného druhu, takže se párují jménem `operation`. Nové zařízení B si `pairing_id`
 ukládat nemusí: za běhu ho má ve `status().pairing_id` a konec žádosti nese `pairing_id` přímo
 v události (`device_add_ended` i `commitment_lost` hned po restartu, kdy `status().pairing_id` už je
-prázdné). Výpadek spojení za běhu (od 11000): rozpracované přidání skončí hned při konci spojení
+prázdné). Výpadek spojení za běhu i `disconnect()` (od 11000): rozpracované přidání skončí hned při konci spojení
 (`device_add_ended` s `commitment_lost` ve frontě před `connection_changed` s `connected` false), i když
 relay na žádost ještě neodpověděl (pak `pairing_id` nuly); po novém připojení se týž konec nehlásí znovu.
 Po restartu B rozhodne první `connected` (`device::Connected`). Pořadí je pevné: `status().pairing_id`

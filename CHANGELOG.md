@@ -6,13 +6,15 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
-- **Device add ends when the control connection ends (`AP_API_VERSION` 11000).** The new device
+- **Device add ends when the control connection ends (`AP_API_VERSION` 11000).** This covers a
+  network drop, `Device::disconnect()`, and a protocol or handshake failure. The new device
   keeps the commitment nonce only in the connection that sent the request, so a pending device add
   can no longer complete once that connection is gone. The library now reports the end right away:
   `device_add_ended` with `reason` `commitment_lost` is queued before the disconnect event, also for
   a request the relay has not answered yet (`pairing_id` is then all zeros). The client state machine
-  reports it as `DeviceAddEnded` with `discard_reason` `link_closed`. The same end is not reported a
-  second time after reconnecting. Previously nothing was reported when the relay had already ended
+  reports it as `DeviceAddEnded` with `discard_reason` `link_closed`. The `Device` facade does not report the
+  same end a second time after reconnecting. The state machine of the next connection still
+  reports `commitment_lost` if the relay lists the request in the `hello` reply. Previously nothing was reported when the relay had already ended
   the request, and `status().pending` silently went back to `none`. A pending registration that the
   relay no longer reports in the `hello` reply now ends with `registration_ended` (`expired`).
 - **`device_add_started` carries `pairing_id` (add-only).** `device::DeviceAddStarted::pairing_id`,
