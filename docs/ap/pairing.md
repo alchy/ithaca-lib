@@ -774,12 +774,15 @@ Audit relay verze 4 (`ControlServer`, událost `device_add`, pole kroku a výsle
 
 | Krok | Výsledek | Kdy |
 |---|---|---|
-| `account` | `not_allowed` | kontrola `ControlServer`: posílá zařízení, které žádost neotevřelo nebo nedostalo reveal, nebo účet už jednou dostal výsledek `ok` (první `ok` další pokusy ukončí); neregistrované spojení |
+| `account` | `expired` · `already_resolved` · `not_allowed` | kontrola žádosti v `ControlServer` (jako u `approve`): žádost neexistuje nebo vypršela, už je rozhodnutá, nebo posílající zařízení není počítač v seznamu účtu, nebo žádost se závazkem otevřelo jiné zařízení |
+| `account` | `not_allowed` | kontrola `ControlServer`: posílá zařízení, které žádost neotevřelo nebo nedostalo reveal, nebo účet už jednou dostal výsledek `ok` (první `ok` další pokusy ukončí) |
 | `account` | `ok` · `expired` · `not_allowed` · `peer_offline` · `unavailable` | výsledek příkazu `DeviceAddAccountCmd` od relay (B offline = `peer_offline`); po jiném výsledku než `ok` smí A účet poslat znovu (`approveDeviceAdd()`), po `expired` je žádost pryč |
 | `signed` | `expired` | na tomto spojení B neběží žádost s tímto `pairing_id` |
-| `signed` | `not_allowed` | špatný krok (bez reveal nebo bez doručeného účtu), druhý pokus, registrované spojení |
+| `signed` | `not_allowed` | špatný krok (bez reveal nebo bez doručeného účtu), druhý pokus |
 | `signed` | `invalid` | podpis ap-ka/2 neplatí pro `realm` spojení a `user_id` z `device_add_confirm` |
 | `signed` | `ok` · `expired` · `not_allowed` · `peer_offline` · `unavailable` | výsledek příkazu `DeviceAddSignedCmd` od relay |
+
+Bez auditu jen odpoví `not_allowed`: `device_add_account` na neregistrovaném spojení a `device_add_signed` na registrovaném spojení (zprávu poslala nesprávná strana).
 
 Odpověď relay na `device_add_signed` jiná než výsledek `ok` (`invalid`, `expired`, `not_allowed`,
 `peer_offline`, `unavailable`) znamená pro B konec přidání: B zapíše `device_add_failed` s krokem
@@ -831,7 +834,7 @@ spojení). Uživatel drží obě zařízení v ruce a vidí obě obrazovky. Úto
 - `device_add_approve` u žádosti se závazkem přijmout jen od vázaného zařízení a jen po reveal.
 - `device_add_confirm` žádosti se závazkem: není-li online žádný počítač účtu s verzí 2 →
   `peer_offline` (B to hned ukáže; žádosti verze 1 se to netýká). U žádosti verze 4 platí totéž
-  pro počítače s verzí 4: `device_add_pending` bez podpisu dostanou jen spojení verze 4.
+  pro počítače s verzí 4: `device_add_pending` bez podpisu dohodového klíče dostanou jen spojení verze 4.
 - Skončí-li spojení B, které žádost se závazkem založilo, žádost ukončit jako `expired`
   (`device_add_resolved` ostatním počítačům); `device_add_approve` přišlé potom odmítnout
   `expired` (zabrání zařízení v seznamu bez klíče).
