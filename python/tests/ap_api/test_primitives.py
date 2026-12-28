@@ -195,16 +195,23 @@ class GoldenVectorTests(unittest.TestCase):
                                    bytes.fromhex(item["associated_data"]))
 
     def test_verify_key_agreement_signature_before_seal(self):
-        info = core.DeviceKeys.generate().describe()
-        p.verify_key_agreement_signature(info.signing_key, info.key_agreement_key, info.key_agreement_signature)
+        user_id = "u_0123456789abcdef0123456789abcdef"
+        info = core.DeviceKeys.generate().describe_for_account("ap", user_id)
+        p.verify_key_agreement_signature_for_account(info.signing_key, info.key_agreement_key, "ap", user_id,
+                                                     info.key_agreement_signature)
         broken = bytes([info.key_agreement_signature[0] ^ 1]) + info.key_agreement_signature[1:]
         with self.assertRaises(ap.VerificationFailedError):
-            p.verify_key_agreement_signature(info.signing_key, info.key_agreement_key, broken)
-        other = core.DeviceKeys.generate().describe()
+            p.verify_key_agreement_signature_for_account(info.signing_key, info.key_agreement_key, "ap", user_id, broken)
+        other = core.DeviceKeys.generate().describe_for_account("ap", user_id)
         with self.assertRaises(ap.VerificationFailedError):
-            p.verify_key_agreement_signature(info.signing_key, other.key_agreement_key, info.key_agreement_signature)
+            p.verify_key_agreement_signature_for_account(info.signing_key, other.key_agreement_key, "ap", user_id,
+                                                         info.key_agreement_signature)
         with self.assertRaises(ap.InvalidArgumentError):
-            p.verify_key_agreement_signature(info.signing_key[:64], info.key_agreement_key, info.key_agreement_signature)
+            p.verify_key_agreement_signature_for_account(info.signing_key[:64], info.key_agreement_key, "ap", user_id,
+                                                         info.key_agreement_signature)
+        # Zastarale overeni bez uctu (ap-ka/1) neprijme nic, ani platny podpis pro ucet.
+        with self.assertRaises(ap.VerificationFailedError):
+            p.verify_key_agreement_signature(info.signing_key, info.key_agreement_key, info.key_agreement_signature)
 
     def test_key_agreement_signature_account_json(self):
         document = load_fixture("key-agreement-signature-account.json")

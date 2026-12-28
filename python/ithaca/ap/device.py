@@ -171,8 +171,9 @@ class Device(_Handle):
 
     def set_contact_peers(self, peers: list) -> None:
         """Nastavi overena zarizeni kontaktu: [{"device_id":bytes,"signing_key":bytes,"key_agreement_key":bytes,
-        "key_agreement_signature":bytes,"user_fp":bytes}]. seal_to_device kontaktu vyzaduje podpis dohodoveho klice
-        (bez nej NotFoundError, s neplatnym VerificationFailedError)."""
+        "key_agreement_signature":bytes,"realm":str,"user_id":str,"user_fp":bytes}]. realm a user_id jsou ucet
+        kontaktu z pripnuteho zaznamu. seal_to_device kontaktu vyzaduje podpis dohodoveho klice pro tento ucet
+        (ap-ka/2; bez podpisu nebo uctu NotFoundError, s neplatnym VerificationFailedError)."""
         check(lib.ap_device_set_contact_peers(self.pointer, *json_argument(list(peers))))
 
     def delete_hardware_keys(self) -> None:
