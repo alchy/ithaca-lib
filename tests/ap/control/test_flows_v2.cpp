@@ -395,6 +395,28 @@ TEST_CASE("ap_control v2: konec spojeni ukonci rozpracovane pridani hned (link_c
     (void)pc;
 }
 
+TEST_CASE("ap_control v1: zadost obnovena z hello.pending pri konci spojeni nekonci (bez zavazku pokracuje)") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+    Connection& mac = s.startDeviceAdd("mac");
+    const Id16 pairing_id = mac.last<DeviceAddCreated>()->pairing_id;
+    s.relay.drop(mac);
+    // Totez zarizeni se vrati s protokolem jen verze 1: relay zadost hlasi v `hello.pending`, automat
+    // verze 1 ji prevezme (zavazek ve verzi 1 neni) a konec spojeni ji neukonci.
+    s.relay.client_versions = {kControlProtocolVersion};
+    Connection& again = s.relay.open("mac-2", "mac");
+    const HelloCompleted* hello = again.last<HelloCompleted>();
+    REQUIRE(hello != nullptr);
+    REQUIRE(hello->pending.has_value());
+    CHECK(hello->pending->id == pairing_id);
+    CHECK(again.last<DeviceAddEnded>() == nullptr);
+    s.relay.drop(again);
+    CHECK(again.last<DeviceAddEnded>() == nullptr);
+    CHECK_FALSE(logged(again.peer->log, "link_closed"));
+    (void)pc;
+}
+
 TEST_CASE("ap_control v2: konec spojeni pred odpovedi relay na device_add_request ukonci zadost (pairing_id nuly)") {
     Scenario s;
     s.relay.addAccount(s.relay.bytes("signed_list_1"));

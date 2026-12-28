@@ -377,7 +377,9 @@ ukládat nemusí: za běhu ho má ve `status().pairing_id` a konec žádosti nes
 v události (`device_add_ended` i `commitment_lost` hned po restartu, kdy `status().pairing_id` už je
 prázdné). Výpadek spojení za běhu i `disconnect()` (od 11100): rozpracované přidání skončí hned při konci spojení
 (`device_add_ended` s `commitment_lost` ve frontě před `connection_changed` s `connected` false), i když
-relay na žádost ještě neodpověděl (pak `pairing_id` nuly); po novém připojení se týž konec nehlásí znovu.
+relay na žádost ještě neodpověděl (pak `pairing_id` nuly); po novém připojení se žádný další konec téhož
+přidání nehlásí (ani `rejected` z odpovědi na `hello`). Jen protokol verze 2 a vyšší; ve verzi 1 žádost po
+výpadku pokračuje.
 Po restartu B rozhodne první `connected` (`device::Connected`). Pořadí je pevné: `status().pairing_id`
 je doplněné už ve chvíli, kdy je `connected` ve frontě; je-li vyplněné, žádost pokračuje. Skončila-li
 žádost za výpadku (`commitment_lost`, `rejected`), knihovna zařadí `device_add_ended` do fronty

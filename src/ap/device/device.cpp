@@ -259,10 +259,10 @@ public:
     std::mutex           own_name_mutex;     // setOwnDeviceName: profil a spojeni v jednom poradi
     std::optional<secure::Fingerprint> pairing_code;
     std::optional<control::Id16> pairing_id;   // B: vlastni zadost o pridani (status().pairing_id)
-    // B: konec pridani uz ohlasen pri konci spojeni (link_closed -> commitment_lost). Stejny konec, ktery
-    // nove spojeni vyda z `hello.pending` (commitment_lost), se pak aplikaci nehlasi podruhe. Nuluje se
-    // potlacenim, novou zadosti (DeviceAddCreated) a `hello` bez pridani v `pending`; `hello` s pridanim
-    // ve stavu rejected ho nenuluje (konec pak neprijde), az dalsi zadost.
+    // B: konec pridani uz ohlasen pri konci spojeni (link_closed -> commitment_lost). Jakykoli dalsi konec
+    // tehoz pridani, ktery nove spojeni vyda z `hello.pending` (commitment_lost i rejected), se aplikaci
+    // nehlasi: jedno pridani = jeden konec. Nuluje se potlacenim, novou zadosti (requestDeviceAdd,
+    // DeviceAddCreated) a `hello` bez pridani v `pending`.
     bool                 add_end_reported = false;
     // Registrace rozpracovana podle posledni udalosti automatu (pending RegistrationWaiting*). Na rozdil
     // od `pending` ji disconnect() nenuluje: dalsi `hello`, ktere ji uz nehlasi, ji ukonci (expired).
@@ -740,11 +740,11 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 pairing_sas.clear();
                 // Verze 2: zadost se zavazkem po vypadku spojeni (nonce_b je jen v pameti) = "commitment_lost":
                 // hned pri konci spojeni (link_closed) nebo po restartu z `hello.pending`. Po link_closed
-                // se druhy konec tehoz pridani z noveho spojeni uz nehlasi.
+                // se zadny dalsi konec tehoz pridani z noveho spojeni (commitment_lost, rejected) nehlasi.
                 const bool link_closed = ended.end == control::DeviceAddEnd::Discarded && ended.discard_reason == "link_closed";
                 const bool lost = link_closed || (ended.end == control::DeviceAddEnd::Discarded &&
                                                   ended.discard_reason == "commitment_lost");
-                if (lost && !link_closed && add_end_reported) {
+                if (!link_closed && add_end_reported) {
                     add_end_reported = false;
                     return;
                 }
@@ -1674,7 +1674,9 @@ Status Device::cancelRegistration() {
     return operate(*core_, [](connection::ControlConnection& link) { return link.cancelRegistration(); });
 }
 Status Device::requestDeviceAdd(std::string_view email) {
-    return operate(*core_, [&](connection::ControlConnection& link) { return link.startDeviceAdd(email); });
+    // Nova zadost: konec predchozi uz nepotlacovat (ani kdyby skoncila drive nez DeviceAddCreated).
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.startDeviceAdd(email); },
+                   [&] { core_->add_end_reported = false; });
 }
 Status Device::confirmDeviceAdd(std::string_view totp_code) {
     return operate(*core_, [&](connection::ControlConnection& link) { return link.confirmDeviceAdd(totp_code); });

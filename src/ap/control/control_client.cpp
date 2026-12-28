@@ -1317,7 +1317,8 @@ bool ControlClient::addRequestReplyCurrent(const OutstandingRequest& request, co
 // pridani uz nejde dokoncit - ani zadost, na kterou relay jeste neodpovedel. Konec se ohlasi hned,
 // pred ConnectionClosed (link_closed); relay zadost po konci spojeni sam ukonci (docs/ap/pairing.md).
 void ControlClient::endDeviceAddOnClose() {
-    if (device_add_step_ == DeviceAddStep::None) return;
+    // Verze 1 zavazek nema: zadost po vypadku pokracuje z `hello.pending` (WaitingCode, CodeSent...).
+    if (device_add_step_ == DeviceAddStep::None || protocol_version_ < kControlProtocolVersionPairingMailbox) return;
     discardResult("link_closed");
 }
 

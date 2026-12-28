@@ -642,6 +642,7 @@ private:
     // device_add_reply_ignored (stale_request) a vrati false.
     bool   addRequestReplyCurrent(const OutstandingRequest& request, const Id16& pairing_id);
     // Konec spojeni: rozpracovane pridani tohoto zarizeni skonci (DeviceAddEnded, discard link_closed).
+    // Jen od verze 2 (kControlProtocolVersionPairingMailbox); ve verzi 1 zadost pokracuje z `hello.pending`.
     void   endDeviceAddOnClose();
     void   pairingCodeKnown(const crypto::P256PublicKey& user_public_key);
     void   tryCompleteDeviceAdd(uint64_t now_ms);

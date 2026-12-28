@@ -301,6 +301,9 @@ Status giveSession(Result<std::unique_ptr<device::Session>> session, ap_device_s
 
 }  // namespace
 
+// Vnitrni: JSON udalosti fasady pro testy (device_handles.h).
+Json c_api::deviceEventJson(const device::Event& event) { return eventJson(event); }
+
 extern "C" {
 
 // ---- Zarizeni --------------------------------------------------------------------------------------

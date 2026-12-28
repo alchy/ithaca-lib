@@ -453,6 +453,33 @@ class DeviceFlow(unittest.TestCase):
         mac.request_device_add(EMAIL)
         self.assertNotEqual(mac_seen.wait("device_add_started").pairing_id, own_pairing_id)
 
+    def test_link_loss_end_not_repeated_by_rejected_hello(self):
+        # Jedno pridani = jeden konec: po link_closed (commitment_lost) fasada nehlasi ani `rejected`,
+        # ktery nove spojeni vyda z `hello.pending` pro totez pridani.
+        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        register(pc, Watch(pc))
+        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac_seen = Watch(mac)
+        mac.connect()
+        mac.wait_connected(20000)
+        mac.request_device_add(EMAIL)
+        mac_seen.wait("device_add_started")
+        own_pairing_id = mac.status().pairing_id
+        mac.disconnect()
+        ended = mac_seen.wait("device_add_ended")
+        self.assertEqual((ended.reason, ended.pairing_id), ("commitment_lost", own_pairing_id))
+        pairing = RELAY.pairings[bytes(own_pairing_id)]   # testovaci relay zadost po vypadku drzi
+        pairing["state"] = "rejected"   # mezitim zamitnuto; relay ho v `hello` jeste hlasi
+        RELAY.hello_reports_rejected = True
+        self.addCleanup(setattr, RELAY, "hello_reports_rejected", False)
+        mac.connect()
+        mac.wait_connected(20000)
+        mac_seen.wait("connected")
+        time.sleep(0.5)
+        mac_seen.seen.extend(mac.wait_events(200))
+        later = [event.event for event in mac_seen.seen[mac_seen.position:]]
+        self.assertNotIn("device_add_ended", later)
+
     def test_registration_gone_after_outage_ends_expired(self):
         # Od 11100: registraci, kterou relay po vypadku v odpovedi na `hello` uz nehlasi, fasada ukonci
         # (registration_ended expired); jinak by aplikace cekala na kod navzdy.
