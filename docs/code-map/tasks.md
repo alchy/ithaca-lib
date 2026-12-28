@@ -13,7 +13,7 @@ flowchart LR
         n_include_ithaca_tasks_thread_rules_h["<b>thread_rules.h</b><br/>threadLimitFrom()<br/>defaultThreadLimit()<br/>markGuiThread()<br/>clearGuiThread()<br/>isGuiThread()"]:::c87
         n_src_tasks_job_manager_cpp["<b>job_manager.cpp</b><br/>Record<br/>isActive()<br/>JobManager<br/>infoLocked()<br/>lockHolderLocked()<br/>runningOfKindLocked()<br/>takeThreadsLocked()<br/>cancelQueuedLocked()<br/>… +38"]:::c87
         n_src_tasks_service_cpp["<b>service.cpp</b><br/>ServiceCore<br/>wake()<br/>jobs_()<br/>ServiceCore::start()<br/>lock()<br/>okStatus()<br/>ServiceCore::pause()<br/>ServiceCore::resume()<br/>… +7"]:::c87
-        n_src_tasks_thread_rules_cpp["<b>thread_rules.cpp</b><br/>threadLimitFrom()<br/>defaultThreadLimit()<br/>isGuiThread()"]:::c87
+        n_src_tasks_thread_rules_cpp["<b>thread_rules.cpp</b><br/>threadLimitFrom()<br/>util::workerBudgetFrom()<br/>defaultThreadLimit()<br/>util::workerBudget()<br/>isGuiThread()"]:::c87
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c50
@@ -50,6 +50,9 @@ flowchart LR
     end
     subgraph n_sg_testkit["testkit"]
         n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c89
+    end
+    subgraph n_sg_util["util"]
+        n_include_ithaca_util_parallel_h["parallel.h"]:::c94
     end
     subgraph n_sg_workflow["workflow"]
         n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c102
@@ -92,6 +95,7 @@ flowchart LR
     n_src_tasks_service_cpp --> n_include_ithaca_tasks_service_h
     n_src_tasks_service_cpp --> n_include_ithaca_tasks_thread_rules_h
     n_src_tasks_thread_rules_cpp --> n_include_ithaca_tasks_thread_rules_h
+    n_src_tasks_thread_rules_cpp --> n_include_ithaca_util_parallel_h
     n_tests_process_example_process_cpp --> n_include_ithaca_tasks_job_manager_h
     n_tests_process_example_process_cpp --> n_include_ithaca_tasks_service_h
     n_tests_process_test_process_job_cpp --> n_include_ithaca_tasks_job_manager_h
@@ -227,4 +231,4 @@ flowchart LR
 | `include/ithaca/tasks/thread_rules.h` | Pravidla vlaken: strop pracovnich vlaken projektu (polovina jader) a oznaceni GUI vlakna. | – | any | `threadLimitFrom()`, `defaultThreadLimit()`, `markGuiThread()`, `clearGuiThread()`, `isGuiThread()` |
 | `src/tasks/job_manager.cpp` | Implementace spravce uloh: fronta, rozpocet vlaken, zamky dat, vlakna uloh, doruceni vysledku. | log | any | `Record`, `isActive()`, `JobManager`, `infoLocked()`, `lockHolderLocked()`, `runningOfKindLocked()`, `takeThreadsLocked()`, `cancelQueuedLocked()`, `scheduleLocked()`, `runJobThread()`, `JobContext`, `JobManager::Core::scheduleLocked()`, `JobManager::Core::runJobThread()`, `JobContext::setTotal()`, `lock()`, `JobContext::setDone()`, `JobContext::step()`, `JobContext::setPhase()`, `JobContext::setMessage()`, `JobContext::setValue()`, `JobContext::setLogPath()`, `JobContext::progress()`, `JobContext::logPath()`, `JobContext::requestCancel()`, `JobContext::setCancelHook()`, `JobContext::idleBegin()`, `JobContext::idleEnd()`, `cancelledResult()`, `failedResult()`, `JobManager::setMaxParallel()`, `JobManager::maxParallel()`, `JobManager::setKindLimit()`, `JobManager::setAbandonTimeoutMs()`, `JobManager::submit()`, `JobManager::cancel()`, `JobManager::cancelAll()`, `JobManager::dismiss()`, `JobManager::list()`, `JobManager::lockOf()`, `JobManager::pump()`, `Delivery`, `JobManager::idle()`, `JobManager::requestShutdown()`, `JobManager::waitShutdown()`, `JobManager::usedThreads()`, `JobManager::peakThreads()` |
 | `src/tasks/service.cpp` | Smycka a zivotni cyklus sluzby: start, pauza, pokracovani, stop, tik, stav. | – | any | `ServiceCore`, `wake()`, `jobs_()`, `ServiceCore::start()`, `lock()`, `okStatus()`, `ServiceCore::pause()`, `ServiceCore::resume()`, `ServiceCore::stop()`, `ServiceCore::status()`, `ServiceCore::stopAndWait()`, `ServiceCore::jobId()`, `ServiceCore::notePublished()`, `ServiceCore::sleepUntilWake()`, `ServiceCore::run()` |
-| `src/tasks/thread_rules.cpp` | Strop pracovnich vlaken (polovina jader, ITHACA_JOBS) a oznaceni GUI vlakna. | – | any | `threadLimitFrom()`, `defaultThreadLimit()`, `isGuiThread()` |
+| `src/tasks/thread_rules.cpp` | Strop pracovnich vlaken (polovina jader, ITHACA_JOBS) a oznaceni GUI vlakna. | util | any | `threadLimitFrom()`, `util::workerBudgetFrom()`, `defaultThreadLimit()`, `util::workerBudget()`, `isGuiThread()` |

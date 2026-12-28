@@ -63,7 +63,15 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 - 1 až 64 zařízení seřazených vzestupně podle `device_id`, žádné `device_id` dvakrát,
 - u každého zařízení: jméno 1–64 bajtů platného UTF-8 bez řídicích znaků, třída `computer` nebo
   `phone`, oba klíče jsou platné body P-256, `device_id` je otisk `signing_key`, a
-  **`key_agreement_signature` platí** – dohodový klíč tedy opravdu patří zařízení.
+  **`key_agreement_signature` platí pro účet seznamu** – je to podpis ap-ka/2 nad `realm` a `user_id`
+  tohoto seznamu ([`ap_secure`](ap_secure.md#podpisy-vázané-na-účet-signaturesh-ap-ka2-a-ap-add-account1)).
+  Dohodový klíč tedy patří zařízení a zařízení patří do tohoto účtu. Od `AP_API_VERSION` 10800 se
+  záznam s podpisem bez účtu (ap-ka/1) nebo s podpisem pro jiný účet nepřijme: takový záznam by šel
+  přenést do seznamu cizího účtu. Seznam s takovým záznamem je neplatný (`Format`, v pravidlech
+  přijetí `invalid`). Držený seznam uložený před 10800 se záznamem ap-ka/1 proto také neplatí:
+  `acceptDeviceList` s ním vrátí `InvalidArgument` a profil s ním neotevře (`VerificationFailed`,
+  [ap_device](ap_device.md#verze-4-přidání-zařízení-vázané-na-účet)); zařízení se do účtu přidá
+  znovu. Všechna zařízení účtu proto potřebují knihovnu od 10800 současně.
 
 ### Pravidla přijetí
 
@@ -90,8 +98,10 @@ seznam. `ListDecision` vedle verdiktu vrací přijaté bajty, hash a rozebraný 
 
 Dělá jen počítač, který drží uživatelský klíč. `addDeviceToList`:
 
-- před podpisem **ověří `key_agreement_signature` nového zařízení** – bez toho by relay uměla
-  podstrčit vlastní dohodový klíč a dostat obalený uživatelský klíč,
+- před podpisem **ověří `key_agreement_signature` nového zařízení pro účet drženého seznamu**
+  (ap-ka/2 nad jeho `realm` a `user_id`) – bez toho by relay uměla podstrčit vlastní dohodový klíč
+  a dostat obalený uživatelský klíč, nebo vložit záznam zařízení podepsaný pro jiný účet;
+  `createFirstDeviceList` ověřuje totéž pro `realm` a `user_id`, které dostane,
 - verze = držená + 1, `previous_list_hash` = hash drženého seznamu, nové zařízení má
   `added_at = issued_at`, ostatní záznamy se přenesou beze změny,
 - záznam se **stejným jménem** jako nové zařízení (bez rozdílu velikosti písmen) nebo se stejným
@@ -165,8 +175,8 @@ v C++ chybu nehlásí: porovná se jen platný začátek jména (C API neplatné
 | `parseDeviceList`, `decodeSignedDeviceList` | `Format` | bajty nejsou platný seznam / obal |
 | `encodeDeviceList` | `InvalidArgument` | obsah by příjemce odmítl |
 | `acceptDeviceList` | `InvalidArgument` | držený seznam není platný (chyba volajícího) |
-| `createFirstDeviceList`, `addDeviceToList` | `InvalidArgument` | jméno, `user_id`, `realm`, čas nebo klíč nesplňují formát; držený seznam není platný; seznam je plný; neplatný soukromý klíč |
-| `createFirstDeviceList`, `addDeviceToList` | `VerificationFailed` | `key_agreement_signature` nového zařízení neplatí – nic se nepodepíše |
+| `createFirstDeviceList`, `addDeviceToList` | `InvalidArgument` | jméno, `user_id`, `realm`, čas nebo klíč nesplňují formát (klíč nového zařízení není bod); držený seznam není platný; seznam je plný; neplatný soukromý klíč |
+| `createFirstDeviceList`, `addDeviceToList` | `VerificationFailed` | `key_agreement_signature` nového zařízení neplatí pro účet seznamu (podpis bez účtu ap-ka/1, podpis pro jiný `realm` nebo `user_id`, podpis jiným klíčem než `signing_key` zařízení) – nic se nepodepíše |
 | všechny | `Internal` | selhání kryptografické knihovny |
 
 Výsledek pravidel přijetí **není chyba**: je v `ListDecision::verdict` (resp. návratové hodnotě
@@ -180,12 +190,14 @@ dvěma zařízeními, kde si strany seznam vymění).
 <!-- doc-check
 #include <ithaca/crypto/p256.h>
 ithaca::crypto::P256KeyPair user_key;
-ithaca::ap::identity::NewDevice computer, laptop;
+ithaca::crypto::DeviceKeys& computer_keys = *static_cast<ithaca::crypto::DeviceKeys*>(nullptr);
+ithaca::ap::identity::NewDevice laptop;
 uint64_t now_seconds;
 -->
 ```cpp
 #include <ithaca/ap/identity/device_list.h>
 #include <ithaca/ap/identity/device_list_keeper.h>
+#include <ithaca/ap/secure/signatures.h>
 
 using namespace ithaca;
 using namespace ithaca::ap;
@@ -195,8 +207,18 @@ account.user_public_key = user_key.public_key;
 account.user_id = "u_0123456789abcdef0123456789abcdef";
 account.realm = "ap";
 
+// Záznam zařízení: klíče z portu DeviceKeys a podpis dohodového klíče PRO TENTO ÚČET (ap-ka/2).
+identity::NewDevice computer;
+computer.name = "Pracovní počítač";
+computer.device_class = identity::DeviceClass::Computer;
+computer.signing_key = computer_keys.signingPublicKey();
+computer.key_agreement_key = computer_keys.keyAgreementPublicKey();
+computer.key_agreement_signature =
+    secure::signKeyAgreementKeyForAccount(computer_keys, account.realm, account.user_id).take();
+
 // Registrace: počítač podepíše první seznam; přidání: nová verze s notebookem.
-// `computer` a `laptop` jsou identity::NewDevice (jméno, klíče, key_agreement_signature).
+// `laptop` je identity::NewDevice nového zařízení; jeho key_agreement_signature (ap-ka/2 pro tento
+// účet) poslalo nové zařízení při párování (verze 4, docs/ap/pairing.md kap. 3a).
 const identity::SignedListResult first = identity::createFirstDeviceList(
     account.user_id, account.realm, computer, now_seconds, user_key.private_key.view()).take();
 const identity::SignedListResult second = identity::addDeviceToList(

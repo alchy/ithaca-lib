@@ -31,6 +31,7 @@ flowchart LR
     end
     subgraph n_sg_ap_control["ap_control"]
         n_include_ithaca_ap_control_messages_h["messages.h"]:::c9
+        n_src_ap_control_control_client_cpp["control_client.cpp"]:::c9
         n_src_ap_control_messages_cpp["messages.cpp"]:::c9
     end
     subgraph n_sg_ap_device["ap_device"]
@@ -74,6 +75,7 @@ flowchart LR
     n_src_ap_codec_cbor_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_codec_text_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_control_control_client_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_device_candidates_h --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_device_direct_cpp --> n_include_ithaca_ap_codec_cbor_h
