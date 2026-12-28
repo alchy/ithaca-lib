@@ -112,7 +112,10 @@ extern "C" {
 // vysledek invite_fetch a oznameni invite_request ucet protejsku podle relay ("peer_user_id"). Relay
 // (ap_server_*) ho na spojeni verze 4 musi poslat; klient verze 4 vysledek nebo oznameni bez nej
 // odmitne jako neplatne. Udalosti invite_fetched / invite_request_received nesou "peer_user_id".
-#define AP_API_VERSION 11000
+// 11100 (jen pridava): udalost device_add_started nese "pairing_id"; konec spojeni ukonci rozpracovane
+// pridani tohoto zarizeni hned (device_add_ended "commitment_lost", u automatu discard_reason "link_closed");
+// odpoved na zahozenou starsi device_add_request se ignoruje (log device_add_reply_ignored stale_request).
+#define AP_API_VERSION 11100
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0

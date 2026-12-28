@@ -638,6 +638,11 @@ private:
     // Odpoved na device_add_confirm patri probihajicimu parovani (stejne pairing_id, krok CodeSent)?
     // Jinak zaloguje device_add_reply_ignored a vrati false.
     bool   confirmReplyCurrent(const OutstandingRequest& request);
+    // Odpoved na device_add_request patri posledni odeslane zadosti (krok Requested)? Jinak zaloguje
+    // device_add_reply_ignored (stale_request) a vrati false.
+    bool   addRequestReplyCurrent(const OutstandingRequest& request, const Id16& pairing_id);
+    // Konec spojeni: rozpracovane pridani tohoto zarizeni skonci (DeviceAddEnded, discard link_closed).
+    void   endDeviceAddOnClose();
     void   pairingCodeKnown(const crypto::P256PublicKey& user_public_key);
     void   tryCompleteDeviceAdd(uint64_t now_ms);
     Status revealIfChallenged(uint64_t now_ms);
@@ -713,6 +718,9 @@ private:
 
     // Pridani zarizeni (nove zarizeni).
     DeviceAddStep         device_add_step_ = DeviceAddStep::None;
+    // request_id posledni odeslane device_add_request: odpoved (i chyba) na starsi zadost, zahozenou
+    // discardDeviceAdd() a nahrazenou novou, se ignoruje (kod by jinak sel ke stare zadosti).
+    uint32_t              device_add_request_id_ = 0;
     Id16                  pairing_id_{};
     crypto::P256PublicKey pairing_user_public_key_{};
     bool                  pairing_code_confirmed_ = false;

@@ -366,6 +366,73 @@ TEST_CASE("ap_control v2: po vypadku spojeni nove zarizeni zadost se zavazkem za
     (void)pc;
 }
 
+// Index posledni udalosti daneho typu ve fronte spojeni (events.size() = zadna).
+template <typename Event>
+size_t lastIndex(const Connection& connection) {
+    for (size_t index = connection.events.size(); index > 0; --index) {
+        if (std::holds_alternative<Event>(connection.events[index - 1])) return index - 1;
+    }
+    return connection.events.size();
+}
+
+TEST_CASE("ap_control v2: konec spojeni ukonci rozpracovane pridani hned (link_closed) pred ConnectionClosed") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+    Connection& mac = s.startDeviceAdd("mac");   // ceka na porovnani kodu (WaitingApproval po kodu)
+    const Id16 pairing_id = mac.last<DeviceAddCreated>()->pairing_id;
+    s.relay.drop(mac);
+    REQUIRE(mac.count<DeviceAddEnded>() == 1);
+    const DeviceAddEnded* ended = mac.last<DeviceAddEnded>();
+    CHECK(ended->end == DeviceAddEnd::Discarded);
+    CHECK(ended->discard_reason == "link_closed");
+    CHECK(ended->pairing_id == pairing_id);
+    CHECK(lastIndex<DeviceAddEnded>(mac) < lastIndex<ConnectionClosed>(mac));
+    CHECK(logged(mac.peer->log, "link_closed"));
+    // Druhy konec transportu uz nic nevyda (automat je zavreny).
+    mac.client->transportClosed(CloseReason::Network);
+    CHECK(mac.count<DeviceAddEnded>() == 1);
+    (void)pc;
+}
+
+TEST_CASE("ap_control v2: konec spojeni pred odpovedi relay na device_add_request ukonci zadost (pairing_id nuly)") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& mac = s.relay.open("mac", "mac");
+    mac.random.push(ByteView(nonceOf(0xB0)));
+    REQUIRE(mac.client->startDeviceAdd(s.relay.text("email"), s.relay.now_ms).ok());
+    s.relay.drop(mac);   // zadost odesla, odpoved relay neprisla
+    CHECK(mac.last<DeviceAddCreated>() == nullptr);
+    const DeviceAddEnded* ended = mac.last<DeviceAddEnded>();
+    REQUIRE(ended != nullptr);
+    CHECK(ended->discard_reason == "link_closed");
+    CHECK(ended->pairing_id == Id16{});
+    CHECK(lastIndex<DeviceAddEnded>(mac) < lastIndex<ConnectionClosed>(mac));
+}
+
+TEST_CASE("ap_control v2: odpoved na zahozenou starsi device_add_request se ignoruje (stale_request)") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");   // schvalujici pocitac online
+    (void)pc;
+    Connection& mac = s.relay.open("mac", "mac");
+    mac.random.push(ByteView(nonceOf(0xB0)));
+    REQUIRE(mac.client->startDeviceAdd(s.relay.text("email"), s.relay.now_ms).ok());
+    REQUIRE(mac.client->discardDeviceAdd(s.relay.now_ms).ok());   // pred odpovedi relay
+    mac.random.push(ByteView(nonceOf(0xB1)));
+    REQUIRE(mac.client->startDeviceAdd(s.relay.text("email"), s.relay.now_ms).ok());
+    s.relay.pump();   // relay odpovi na obe zadosti v poradi odeslani
+    REQUIRE(mac.count<DeviceAddCreated>() == 1);
+    CHECK(mac.last<DeviceAddCreated>()->pairing_id == s.relay.id16("pairing_id_2"));
+    CHECK(logged(mac.peer->log, "stale_request"));
+    // Kod z telefonu jde k nove zadosti.
+    REQUIRE(mac.client->confirmDeviceAdd(s.relay.text("device_add_totp"), s.relay.now_ms).ok());
+    s.relay.pump();
+    const DeviceAddCodeReady* ready = mac.last<DeviceAddCodeReady>();
+    REQUIRE(ready != nullptr);
+    CHECK(ready->pairing_id == s.relay.id16("pairing_id_2"));
+}
+
 TEST_CASE("ap_control v2: schvalena zadost se zavazkem se po vypadku B nedokonci (commitment_lost)") {
     Scenario s;
     s.relay.addAccount(s.relay.bytes("signed_list_1"));

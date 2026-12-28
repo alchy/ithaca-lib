@@ -18,7 +18,7 @@ constexpr const char* kEnumValues_list_action[] = {"none", "send", "receive"};
 constexpr const char* kEnumValues_registration_step[] = {"register", "confirm", "account_init"};
 constexpr const char* kEnumValues_device_add_step[] = {"request", "confirm", "result", "challenge", "reveal", "account", "signed"};
 constexpr const char* kEnumValues_device_add_outcome[] = {"approved", "rejected", "expired"};
-constexpr const char* kEnumValues_device_add_discard[] = {"not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost", "reveal_failed", "sas_failed", "account_invalid", "account_mismatch", "signed_failed"};
+constexpr const char* kEnumValues_device_add_discard[] = {"not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost", "reveal_failed", "sas_failed", "account_invalid", "account_mismatch", "signed_failed", "link_closed"};
 constexpr const char* kEnumValues_device_add_rejection[] = {"user_rejected", "device_id_mismatch", "key_agreement_signature_invalid", "pending_conflict", "commitment_missing", "sas_failed"};
 constexpr const char* kEnumValues_session_refusal[] = {"role_client", "unknown_device", "self"};
 constexpr const char* kEnumValues_message_rejection[] = {"invalid", "unknown_type", "too_large", "unexpected_reply"};
@@ -33,7 +33,7 @@ constexpr const char* kEnumValues_push_platform[] = {"fcm", "apns"};
 constexpr const char* kEnumValues_push_wake_reason[] = {"mailbox", "device_add", "incoming_session"};
 constexpr const char* kEnumValues_mailbox_operation[] = {"push_register", "push_unregister", "mailbox_put", "mailbox_fetch", "mailbox_ack"};
 constexpr const char* kEnumValues_device_add_pending_ignore[] = {"duplicate", "finished", "limit"};
-constexpr const char* kEnumValues_device_add_reply_ignore[] = {"other_pairing", "wrong_step"};
+constexpr const char* kEnumValues_device_add_reply_ignore[] = {"other_pairing", "wrong_step", "stale_request"};
 constexpr const char* kEnumValues_audit_device_add_expiry[] = {"", "deadline", "replaced", "link_closed"};
 
 constexpr EnumRow kEnumRows[] = {
@@ -54,7 +54,7 @@ constexpr EnumRow kEnumRows[] = {
     {"registration_step", kEnumValues_registration_step, 3},
     {"device_add_step", kEnumValues_device_add_step, 7},
     {"device_add_outcome", kEnumValues_device_add_outcome, 3},
-    {"device_add_discard", kEnumValues_device_add_discard, 10},
+    {"device_add_discard", kEnumValues_device_add_discard, 11},
     {"device_add_rejection", kEnumValues_device_add_rejection, 6},
     {"session_refusal", kEnumValues_session_refusal, 3},
     {"message_rejection", kEnumValues_message_rejection, 4},
@@ -69,7 +69,7 @@ constexpr EnumRow kEnumRows[] = {
     {"push_wake_reason", kEnumValues_push_wake_reason, 3},
     {"mailbox_operation", kEnumValues_mailbox_operation, 5},
     {"device_add_pending_ignore", kEnumValues_device_add_pending_ignore, 3},
-    {"device_add_reply_ignore", kEnumValues_device_add_reply_ignore, 2},
+    {"device_add_reply_ignore", kEnumValues_device_add_reply_ignore, 3},
     {"audit_device_add_expiry", kEnumValues_audit_device_add_expiry, 4},
 };
 

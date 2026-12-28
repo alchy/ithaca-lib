@@ -259,6 +259,14 @@ public:
     std::mutex           own_name_mutex;     // setOwnDeviceName: profil a spojeni v jednom poradi
     std::optional<secure::Fingerprint> pairing_code;
     std::optional<control::Id16> pairing_id;   // B: vlastni zadost o pridani (status().pairing_id)
+    // B: konec pridani uz ohlasen pri konci spojeni (link_closed -> commitment_lost). Stejny konec, ktery
+    // nove spojeni vyda z `hello.pending` (commitment_lost), se pak aplikaci nehlasi podruhe. Nuluje se
+    // potlacenim, novou zadosti (DeviceAddCreated) a `hello` bez pridani v `pending`; `hello` s pridanim
+    // ve stavu rejected ho nenuluje (konec pak neprijde), az dalsi zadost.
+    bool                 add_end_reported = false;
+    // Registrace rozpracovana podle posledni udalosti automatu (pending RegistrationWaiting*). Na rozdil
+    // od `pending` ji disconnect() nenuluje: dalsi `hello`, ktere ji uz nehlasi, ji ukonci (expired).
+    bool                 registration_open = false;
     std::string          pairing_qr;         // verze 2 (nove zarizeni)
     std::string          pairing_sas;        // verze 2 (nove zarizeni), az po PairingSasReady
     uint16_t             protocol_version = 0;
@@ -574,6 +582,13 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 connected = true;
                 protocol_version = hello.protocol_version;
                 const bool registered = hello.device_state == control::DeviceState::Registered;
+                const bool held_registration = registration_open;
+                const bool relay_registration =
+                    hello.pending.has_value() && hello.pending->kind == control::PendingKind::Registration;
+                // Konec pridani z teto zpravy hlasi automat (commitment_lost) jen pri zadosti v `hello.pending`.
+                if (!hello.pending.has_value() || hello.pending->kind != control::PendingKind::DeviceAdd) {
+                    add_end_reported = false;
+                }
                 pending = PendingOperation::None;
                 pairing_code.reset();
                 pairing_id.reset();
@@ -598,6 +613,9 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                     if (!status.ok()) push(StorageFailed{"account", status.message});
                 }
                 push(Connected{registered});
+                // Registrace rozpracovana pred vypadkem, kterou relay v `hello` uz nehlasi, skoncila u relay
+                // (vyprsela). Bez teto udalosti by aplikace cekala na e-mail nebo kod navzdy.
+                if (held_registration && !registered && !relay_registration) push(RegistrationEnded{"expired"});
                 if (hello.registration_lost) {
                     revocation_work = collectAccountLostLocked();
                     push(AccountLost{});
@@ -688,7 +706,8 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             [&](const control::DeviceAddCreated& created) {
                 pending = PendingOperation::DeviceAddWaitingCode;
                 pairing_id = created.pairing_id;
-                push(DeviceAddStarted{created.expires_at});
+                add_end_reported = false;
+                push(DeviceAddStarted{created.expires_at, created.pairing_id});
             },
             [&](const control::DeviceAddCodeReady& ready) {
                 pending = PendingOperation::DeviceAddWaitingPairing;
@@ -719,10 +738,20 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 pairing_code.reset();
                 pairing_qr.clear();
                 pairing_sas.clear();
-                // Verze 2: zadost se zavazkem po vypadku spojeni (nonce_b je jen v pameti) = "commitment_lost".
+                // Verze 2: zadost se zavazkem po vypadku spojeni (nonce_b je jen v pameti) = "commitment_lost":
+                // hned pri konci spojeni (link_closed) nebo po restartu z `hello.pending`. Po link_closed
+                // se druhy konec tehoz pridani z noveho spojeni uz nehlasi.
+                const bool link_closed = ended.end == control::DeviceAddEnd::Discarded && ended.discard_reason == "link_closed";
+                const bool lost = link_closed || (ended.end == control::DeviceAddEnd::Discarded &&
+                                                  ended.discard_reason == "commitment_lost");
+                if (lost && !link_closed && add_end_reported) {
+                    add_end_reported = false;
+                    return;
+                }
+                add_end_reported = link_closed;
                 push(DeviceAddEnded{ended.end == control::DeviceAddEnd::Rejected  ? "rejected"
                                     : ended.end == control::DeviceAddEnd::Expired ? "expired"
-                                    : ended.discard_reason == "commitment_lost"   ? "commitment_lost"
+                                    : lost                                        ? "commitment_lost"
                                                                                   : "discarded",
                                     ended.pairing_id});
             },
@@ -825,6 +854,10 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             [&](const control::ContactAccountResetReceived& ev) { push(ev); },
         },
         event);
+    if (!std::holds_alternative<control::ConnectionClosed>(event)) {
+        registration_open = pending == PendingOperation::RegistrationWaitingEmail ||
+                            pending == PendingOperation::RegistrationWaitingCode;
+    }
     lock.unlock();
     revocation_work.execute();
 }

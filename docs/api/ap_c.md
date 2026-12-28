@@ -193,6 +193,16 @@ Kontrola u volajícího: `ap_api_version() >= 10500`. Jen přidává (kromě př
 |---|---|
 | verze 3 řídicích zpráv | `int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);` (starší, beze změny: `int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size);` a záložní dotaz `int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);`, který verzi 3 nepotřebuje) – dokončení pozvánky s neprůhledným boxem výsledku pro příjemce (1–256 B). Bez vyjednané verze 3 (volba `"protocol_versions": [1, 2, 3]`) `AP_UNSUPPORTED`; prázdný nebo delší box `AP_INVALID_ARGUMENT`. Události `invite_result_received` a `invite_status_received` (stejná jména pro `ap_device` i automat) nesou `"box"` (hex; jen u `outcome` `done`, když ho tvůrce poslal). Nová událost `contact_account_reset` (`ap_device`) / `contact_account_reset_received` (automat) s `"user_id"` – neověřené tvrzení relay, může přijít opakovaně. Relay (`ap_server_*`): příkaz `invite_done` nese `"box"` (hex), oznámení `contact_account_reset` (`user_id`) a `invite_result` s `"box"` přes `ap_server_notify`. Událost `operation_failed` u `group_edges_sync` nese `"remove"` (bool, příznak odmítnutého požadavku). Změna chování relay C API: pole `"box"` ve výsledku příkazu `invite_status` se dřív ignorovalo; od 10500 se kontroluje (jen `outcome` `done`, 1–256 B, jinak chyba) a spojení verze 3 se předá. Podrobně viz [`../ap/invite-notices.md`](../ap/invite-notices.md). |
 
+### Obsah verze 11100
+
+Kontrola u volajícího: `ap_api_version() >= 11100`. Jen přidává; jedna změna chování (níže).
+
+| Oblast | Co přibylo |
+|---|---|
+| přidání zařízení – nové zařízení B | Událost `device_add_started` (`ap_device_wait_events`) nese navíc `"pairing_id"` (hex) – id žádosti, kterou relay přijal (C++ `device::DeviceAddStarted::pairing_id`, Python `bytes`). |
+| změna chování: konec spojení | Rozpracované přidání tohoto zařízení skončí hned při konci řídicího spojení (výpadek sítě, `ap_device_disconnect`, chyba protokolu nebo handshaku), ne až po novém připojení: `device_add_ended` s `"reason":"commitment_lost"` přijde před `connection_changed` se `connected` false. Platí i pro žádost, na kterou relay ještě neodpověděl (`"pairing_id"` jsou pak nuly). Automat (`ap_client_*`) hlásí totéž jako `device_add_ended` s `"discard_reason":"link_closed"`. Fasáda `ap_device` po novém připojení konec téhož přidání už nehlásí podruhé. Automat je pro každé spojení nový, takže pokud relay v odpovědi na `hello` žádost ještě hlásí, nový automat vydá ještě `device_add_ended` s `"discard_reason":"commitment_lost"` (jako po restartu). Dřív knihovna po výpadku, kdy relay žádost mezitím ukončil, nevydala nic a `status().pending` se tiše vrátilo na `none`. Rozpracovaná registrace, kterou relay v odpovědi na `hello` už nehlásí, skončí `registration_ended` s `"reason":"expired"`. |
+| odpověď na zahozenou žádost | `discardDeviceAdd` + nová `device_add_request` dřív, než relay odpověděl na první: odpověď (i chyba) na první žádost se ignoruje (log `device_add_reply_ignored`, `reason` `stale_request`), takže kód z telefonu jde vždy k poslední žádosti. |
+
 ### Obsah verze 11000
 
 Kontrola u volajícího: `ap_api_version() >= 11000`. **Zdokumentovaná bezpečnostní výjimka z pravidla

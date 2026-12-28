@@ -45,7 +45,8 @@ ENUMS = {
     "device_add_step": ["request", "confirm", "result", "challenge", "reveal", "account", "signed"],
     "device_add_outcome": ["approved", "rejected", "expired"],
     "device_add_discard": ["not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost",
-                           "reveal_failed", "sas_failed", "account_invalid", "account_mismatch", "signed_failed"],
+                           "reveal_failed", "sas_failed", "account_invalid", "account_mismatch", "signed_failed",
+                           "link_closed"],
     "device_add_rejection": ["user_rejected", "device_id_mismatch", "key_agreement_signature_invalid",
                              "pending_conflict", "commitment_missing", "sas_failed"],
     "session_refusal": ["role_client", "unknown_device", "self"],
@@ -63,7 +64,7 @@ ENUMS = {
     "push_wake_reason": ["mailbox", "device_add", "incoming_session"],
     "mailbox_operation": ["push_register", "push_unregister", "mailbox_put", "mailbox_fetch", "mailbox_ack"],
     "device_add_pending_ignore": ["duplicate", "finished", "limit"],
-    "device_add_reply_ignore": ["other_pairing", "wrong_step"],
+    "device_add_reply_ignore": ["other_pairing", "wrong_step", "stale_request"],
     # Pridano na konec (interni cisla vyctu v tabulce C++ se nemeni). Proc zadost skoncila krokem expired:
     # lhuta vyprsela, zarizeni zalozilo novou operaci, spojeni zadatele se zavazkem skoncilo; "" = jiny krok
     # (ap-log-events.md kap. 4).
@@ -413,7 +414,8 @@ SECTIONS += [
         ("device_add_reply_ignored", "WARNING", "ap.service", PAIRING + [("reason", "enum:device_add_reply_ignore")],
          "odpověď relay na `device_add_confirm` se ignoruje: `other_pairing` = patří jinému párování než "
          "probíhajícímu, `wrong_step` = přišla mimo krok odeslaného kódu (např. po `discardDeviceAdd`); "
-         "`pairing_id` = id z požadavku"),
+         "`pairing_id` = id z požadavku. `stale_request` = odpověď na starší `device_add_request`, kterou "
+         "`discardDeviceAdd` zahodil a nahradila ji nová žádost (`pairing_id` z odpovědi, u chyby nuly)"),
     ]),
 ]
 
