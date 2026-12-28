@@ -421,6 +421,9 @@ struct InviteCreateResult {
 struct InviteFetchResult {
     std::vector<uint8_t> box;                           // 1..16384 B
     uint32_t             expires_in = 0;
+    // Verze 4: ucet tvurce pozvanky ("u_" + 32 hex) podle relay - z jeho zaznamu pozvanky, ne z boxu.
+    // Kodek ho cte i zapisuje volitelne; ve verzi 4 ho relay posila vzdy a klient bez nej vysledek odmitne.
+    std::optional<std::string> peer_user_id{};
     bool operator==(const InviteFetchResult&) const = default;
 };
 struct InviteAcceptResult {
@@ -537,6 +540,9 @@ struct InviteRequest {
     InviteHandle         handle{};
     std::vector<uint8_t> box;                           // 1..16384 B
     uint32_t             expires_in = 0;
+    // Verze 4: ucet prijemce, ktery pozvanku prijal ("u_" + 32 hex) podle relay - z overeneho spojeni,
+    // ne z boxu. Kodek volitelne; ve verzi 4 ho relay posila vzdy a klient bez nej oznameni odmitne.
+    std::optional<std::string> peer_user_id{};
     bool operator==(const InviteRequest&) const = default;
 };
 struct InviteResult {

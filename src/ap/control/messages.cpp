@@ -244,6 +244,14 @@ public:
         out = value->asBytes();
     }
 
+    // Nepovinny ucet protejsku pozvanky (verze 4): "u_" + 32 hex malymi.
+    void optionalUserId(std::string_view key, std::optional<std::string>& out) {
+        if (!has(key)) return;
+        std::string value;
+        text(key, value, validUserId);
+        if (ok_) out = std::move(value);
+    }
+
     // Nepovinny box vysledku pozvanky (verze 3): 1..256 B.
     void optionalResultBox(std::string_view key, std::optional<std::vector<uint8_t>>& out) {
         if (!has(key)) return;
@@ -803,6 +811,7 @@ CborValue resultValue(const ResultBody& result) {
         void operator()(const InviteFetchResult& m) const {
             map.set("box", CborValue::bytes(m.box));
             map.set("expires_in", number(m.expires_in));
+            if (m.peer_user_id) map.set("peer_user_id", text(*m.peer_user_id));   // verze 4
         }
         void operator()(const InviteAcceptResult& m) const { map.set("expires_in", number(m.expires_in)); }
         void operator()(const InviteStatusResult& m) const {
@@ -890,6 +899,7 @@ bool readResult(MessageType request_type, const CborValue& value, ResultBody& ou
             InviteFetchResult m;
             fields.inviteBox("box", m.box);
             fields.number("expires_in", 1, kInviteExpiresInMax, m.expires_in);
+            fields.optionalUserId("peer_user_id", m.peer_user_id);   // verze 4
             out = std::move(m);
             break;
         }
@@ -1052,6 +1062,7 @@ CborValue notificationValue(const Notification& notification) {
             map.set("handle", bytes(m.handle));
             map.set("box", CborValue::bytes(m.box));
             map.set("expires_in", number(m.expires_in));
+            if (m.peer_user_id) map.set("peer_user_id", text(*m.peer_user_id));   // verze 4
         }
         void operator()(const InviteResult& m) const {
             map.set("handle", bytes(m.handle));
@@ -1203,6 +1214,7 @@ bool readNotification(MessageType type, Fields& fields, Notification& out) {
             fields.bytes("handle", m.handle);
             fields.inviteBox("box", m.box);
             fields.number("expires_in", 1, kInviteExpiresInMax, m.expires_in);
+            fields.optionalUserId("peer_user_id", m.peer_user_id);   // verze 4
             out = std::move(m);
             break;
         }

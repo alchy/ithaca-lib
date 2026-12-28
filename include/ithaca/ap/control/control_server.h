@@ -381,6 +381,9 @@ struct CommandResult {
     std::vector<uint8_t> invite_box;
     uint32_t             expires_in = 0;
     InviteOutcome        invite_outcome = InviteOutcome::Pending;
+    // invite_fetch (verze 4): ucet tvurce pozvanky ("u_" + 32 hex) ze zaznamu pozvanky u relay (JSON
+    // "peer_user_id"). Na spojeni verze 4 povinny, nizsi verze ho nedostane.
+    std::string          invite_peer_user_id;
     // Pole pro vysledky prikazu mailbox_* (verze 2).
     MailboxItemId            mailbox_item_id{};
     std::vector<MailboxItem> mailbox_items;

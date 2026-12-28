@@ -406,6 +406,7 @@ Json clientEventJson(const ClientEvent& event) {
         value["handle"] = hexOf(inv_fetch->handle);
         value["box"] = hexOf(inv_fetch->box);
         value["expires_in"] = inv_fetch->expires_in;
+        if (!inv_fetch->peer_user_id.empty()) value["peer_user_id"] = inv_fetch->peer_user_id;   // verze 4
     } else if (const auto* inv_accept = std::get_if<InviteAccepted>(&event)) {
         value["handle"] = hexOf(inv_accept->handle);
         value["expires_in"] = inv_accept->expires_in;
@@ -422,6 +423,7 @@ Json clientEventJson(const ClientEvent& event) {
         value["handle"] = hexOf(inv_req->handle);
         value["box"] = hexOf(inv_req->box);
         value["expires_in"] = inv_req->expires_in;
+        if (!inv_req->peer_user_id.empty()) value["peer_user_id"] = inv_req->peer_user_id;   // verze 4
     } else if (const auto* inv_res = std::get_if<InviteResultReceived>(&event)) {
         value["handle"] = hexOf(inv_res->handle);
         value["outcome"] = inviteOutcomeName(inv_res->outcome);
@@ -718,6 +720,7 @@ Result<CommandResult> commandResultFromJson(const Json& value) {
     result.leg_node = reader.textOr("leg_node", "");
     (void)reader.optionalFixed("handle", result.invite_handle);
     result.invite_box = reader.bytesOr("box");
+    result.invite_peer_user_id = reader.textOr("peer_user_id", "");   // invite_fetch, verze 4
     result.expires_in = static_cast<uint32_t>(std::min<uint64_t>(reader.numberOr("expires_in", 0), UINT32_MAX));
     const std::string outcome_name = reader.textOr("outcome", "");
     if (!outcome_name.empty()) {
@@ -836,6 +839,7 @@ Result<Notification> notificationFromJson(const Json& value) {
         message.handle = reader.fixed<8>("handle");
         message.box = reader.bytes("box");
         message.expires_in = static_cast<uint32_t>(std::min<uint64_t>(reader.number("expires_in"), UINT32_MAX));
+        if (reader.has("peer_user_id")) message.peer_user_id = reader.text("peer_user_id");   // verze 4 (overi kodek)
         notification = std::move(message);
     } else if (type == "invite_result") {
         InviteResult message;

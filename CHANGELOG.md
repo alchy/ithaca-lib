@@ -6,6 +6,24 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- **Relay-attested peer account for invites (`AP_API_VERSION` 11000, documented exception to the
+  add-only rule).** On control protocol version 4 the `invite_fetch` result carries `peer_user_id`
+  (the account of the invite creator, from the relay's invite record) and the `invite_request`
+  notification carries `peer_user_id` (the account of the recipient, from its authenticated
+  connection). The device list inside an invite box is verified only with the peer's own user key;
+  applications can compare its `user_id` with `peer_user_id` and refuse the invite when they differ.
+  - New members: `control::InviteFetchResult::peer_user_id`, `control::InviteRequest::peer_user_id`
+    (`std::optional<std::string>`), `CommandResult::invite_peer_user_id`, and `peer_user_id`
+    (`std::string`, empty below version 4) in the `InviteFetched` and `InviteRequestReceived`
+    events. C API and Python events `invite_fetched` / `invite_request_received` gain
+    `"peer_user_id"`; Python `server.RESULT_FIELDS` gains `"peer_user_id"`.
+  - Behaviour change: a version 4 client treats an `invite_fetch` result or an `invite_request`
+    without a valid `peer_user_id` as an invalid message and closes the connection, and
+    `ControlServer` refuses to send either without it on version 4 (caller error). A relay and its
+    clients must therefore be upgraded together. Connections below version 4 are unchanged: the
+    field is not sent, and a well-formed value is ignored if present (a malformed one fails decoding
+    in every version).
+
 - **`retry_after` from a refused device connection (`AP_API_VERSION` 10900, add-only).**
   `Device::connectTo(..., ConnectFailure& failure, uint32_t& retry_after)`, C
   `ap_device_connect_to_retry_after` and Python `err.retry_after` on `connect_to` errors return the

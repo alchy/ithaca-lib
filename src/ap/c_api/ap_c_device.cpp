@@ -155,7 +155,9 @@ Json eventJson(const device::Event& event) {
             },
             [](const device::InviteCancelCompleted& ev) { return Json{{"handle", hexOf(ev.handle)}}; },
             [](const device::InviteFetched& ev) {
-                return Json{{"handle", hexOf(ev.handle)}, {"box", hexOf(ev.box)}, {"expires_in", ev.expires_in}};
+                Json out = {{"handle", hexOf(ev.handle)}, {"box", hexOf(ev.box)}, {"expires_in", ev.expires_in}};
+                if (!ev.peer_user_id.empty()) out["peer_user_id"] = ev.peer_user_id;   // verze 4
+                return out;
             },
             [](const device::InviteAccepted& ev) {
                 return Json{{"handle", hexOf(ev.handle)}, {"expires_in", ev.expires_in}};
@@ -169,7 +171,9 @@ Json eventJson(const device::Event& event) {
                 return out;
             },
             [](const device::InviteRequestReceived& ev) {
-                return Json{{"handle", hexOf(ev.handle)}, {"box", hexOf(ev.box)}, {"expires_in", ev.expires_in}};
+                Json out = {{"handle", hexOf(ev.handle)}, {"box", hexOf(ev.box)}, {"expires_in", ev.expires_in}};
+                if (!ev.peer_user_id.empty()) out["peer_user_id"] = ev.peer_user_id;   // verze 4
+                return out;
             },
             [](const device::InviteResultReceived& ev) {
                 Json out = {{"handle", hexOf(ev.handle)}, {"outcome", control::inviteOutcomeName(ev.outcome)}};

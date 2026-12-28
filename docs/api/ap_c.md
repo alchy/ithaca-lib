@@ -193,6 +193,20 @@ Kontrola u volajícího: `ap_api_version() >= 10500`. Jen přidává (kromě př
 |---|---|
 | verze 3 řídicích zpráv | `int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);` (starší, beze změny: `int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size);` a záložní dotaz `int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);`, který verzi 3 nepotřebuje) – dokončení pozvánky s neprůhledným boxem výsledku pro příjemce (1–256 B). Bez vyjednané verze 3 (volba `"protocol_versions": [1, 2, 3]`) `AP_UNSUPPORTED`; prázdný nebo delší box `AP_INVALID_ARGUMENT`. Události `invite_result_received` a `invite_status_received` (stejná jména pro `ap_device` i automat) nesou `"box"` (hex; jen u `outcome` `done`, když ho tvůrce poslal). Nová událost `contact_account_reset` (`ap_device`) / `contact_account_reset_received` (automat) s `"user_id"` – neověřené tvrzení relay, může přijít opakovaně. Relay (`ap_server_*`): příkaz `invite_done` nese `"box"` (hex), oznámení `contact_account_reset` (`user_id`) a `invite_result` s `"box"` přes `ap_server_notify`. Událost `operation_failed` u `group_edges_sync` nese `"remove"` (bool, příznak odmítnutého požadavku). Změna chování relay C API: pole `"box"` ve výsledku příkazu `invite_status` se dřív ignorovalo; od 10500 se kontroluje (jen `outcome` `done`, 1–256 B, jinak chyba) a spojení verze 3 se předá. Podrobně viz [`../ap/invite-notices.md`](../ap/invite-notices.md). |
 
+### Obsah verze 11000
+
+Kontrola u volajícího: `ap_api_version() >= 11000`. **Zdokumentovaná bezpečnostní výjimka z pravidla
+„jen přidává“** (CHANGELOG): žádná funkce se nemění, ale klient verze 4 řídicích zpráv nově vyžaduje
+od relay účet protějšku pozvánky. Relay i klienti se proto nasazují společně.
+
+| Oblast | Co se mění |
+|---|---|
+| události `invite_fetched`, `invite_request_received` | navíc `"peer_user_id"` (text `"u_"` + 32 hex): účet tvůrce, resp. příjemce pozvánky tak, jak ho zná relay. Ve verzi nižší než 4 pole chybí. Aplikace ho porovná s `user_id` podepsaného seznamu v boxu pozvánky a při neshodě pozvánku odmítne. |
+| relay (`ap_server_*`) | výsledek příkazu `invite_fetch` nese pole `"peer_user_id"` (účet tvůrce ze záznamu pozvánky), oznámení `invite_request` pole `"peer_user_id"` (účet příjemce z jeho ověřeného spojení). Na spojení verze 4 jsou povinná: bez nich nebo s jiným tvarem vrátí `ap_server_complete` a `ap_server_notify` chybu volajícího (`AP_INVALID_ARGUMENT`). `ap_server_offer_notification` vrátí `AP_INVALID_ARGUMENT` jen tehdy, když oznámení do spojení patří (spojení je otevřené po `hello` a stav zařízení oznámení dovoluje); jinak vrátí `false` a zkontroluje jen kódování (pole jiného tvaru = chyba kódování, chybějící pole se nekontroluje). Nižší verze pole nedostane. |
+| klient verze 4 | výsledek `invite_fetch` nebo oznámení `invite_request` bez `peer_user_id` je neplatná zpráva: spojení skončí (`invalid`). |
+
+Průběh a pravidla: [`../protocols/ap-messages.md`](../protocols/ap-messages.md) kap. 11.1.
+
 ### Obsah verze 10900
 
 Kontrola u volajícího: `ap_api_version() >= 10900`. Jen přidává.
