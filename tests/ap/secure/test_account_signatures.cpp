@@ -120,6 +120,13 @@ TEST_CASE("ap-add-account/1: kazda zmena udaju parovani podpis zneplatni") {
     CHECK(changed([](AddAccountBinding& b) { b.nonce_a[31] ^= 1; }));
     CHECK(changed([](AddAccountBinding& b) { b.nonce_b[0] ^= 1; }));
     CHECK(changed([](AddAccountBinding& b) { std::swap(b.signing_key, b.key_agreement_key); }));
+
+    // Klic uzivatele mimo krivku = InvalidArgument (ne VerificationFailed).
+    crypto::P256PublicKey off_curve = user_public_key;
+    off_curve[64] ^= 0x01;
+    const Status invalid_key = verifyAddAccount(off_curve, binding, realm, user_id, signature);
+    CHECK_FALSE(invalid_key.ok());
+    CHECK(invalid_key.code == ErrorCode::InvalidArgument);
 }
 
 TEST_CASE("realm a user_id mimo format = InvalidArgument pred podpisem i overenim") {

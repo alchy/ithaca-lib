@@ -146,13 +146,18 @@ def key_agreement_signature_input(device_id, key_agreement_key):
 
 
 def key_agreement_signature_input_for_account(device_id, key_agreement_key, realm, user_id):
-    """ap-ka/2: dohodovy klic vazany na ucet (realm, user_id); L(x) = delka 2 B big-endian + bajty."""
+    """ap-ka/2: dohodovy klic vazany na ucet (realm, user_id); L(x) = delka 2 B big-endian + bajty.
+
+    Referencni vystup pro generator vektoru: NEOVERUJE tvar realm a user_id ani delky klicu (to dela
+    knihovna; zaporne vektory tak jde vyrobit i z neplatnych vstupu)."""
     return (CONTEXT_KEY_AGREEMENT_ACCOUNT + device_id + key_agreement_key
             + _prefixed(realm.encode("ascii")) + _prefixed(user_id.encode("ascii")))
 
 
 def add_account_signature_input(pairing_id, nonce_a, nonce_b, signing_key, key_agreement_key, realm, user_id):
-    """ap-add-account/1: ucet pro nove zarizeni B, podepisuje uzivatelsky klic (zarizeni A po SAS)."""
+    """ap-add-account/1: ucet pro nove zarizeni B, podepisuje uzivatelsky klic (zarizeni A po SAS).
+
+    Referencni vystup pro generator vektoru: NEOVERUJE tvar realm a user_id ani delky (to dela knihovna)."""
     return (CONTEXT_ADD_ACCOUNT + pairing_id + nonce_a + nonce_b + signing_key + key_agreement_key
             + _prefixed(realm.encode("ascii")) + _prefixed(user_id.encode("ascii")))
 

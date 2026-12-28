@@ -151,6 +151,9 @@ Result<crypto::P256Signature> signAddAccount(ByteView user_private_key, const Ad
 
 Status verifyAddAccount(const crypto::P256PublicKey& user_public_key, const AddAccountBinding& binding,
                         std::string_view realm, std::string_view user_id, const crypto::P256Signature& signature) {
+    // Klic uzivatele musi byt platny bod (dokumentovane InvalidArgument, ne VerificationFailed).
+    const Result<crypto::P256PublicKey> parsed = crypto::p256ParsePublicKey(user_public_key);
+    if (!parsed.ok()) return parsed.error();
     Result<std::vector<uint8_t>> input = addAccountSignatureInput(binding, realm, user_id);
     if (!input.ok()) return input.error();
     return crypto::p256Verify(user_public_key, input.value(), signature);

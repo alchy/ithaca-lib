@@ -876,14 +876,16 @@ int32_t ap_sign_add_account(const uint8_t* user_private_key, size_t user_private
     return guarded([&]() -> Status {
         if (out_signature == nullptr) return invalid("out_signature is NULL");
         if (realm == nullptr || user_id == nullptr) return invalid("realm or user_id is NULL");
-        const auto private_key = fixedArray<32>(user_private_key, user_private_key_size, "user_private_key");
+        // Pohled na pamet volajiciho (bez kopie soukromeho klice, kterou by bylo treba nulovat).
+        const Result<ByteView> private_key = view(user_private_key, user_private_key_size);
         if (!private_key.ok()) return private_key.error();
+        if (private_key.value().size() != 32) return invalid("user_private_key must be 32 bytes");
         const Result<secure::AddAccountBinding> binding =
             addAccountBinding(pairing_id, pairing_id_size, nonce_a, nonce_a_size, nonce_b, nonce_b_size, signing_key,
                               signing_key_size, key_agreement_key, key_agreement_key_size);
         if (!binding.ok()) return binding.error();
         const Result<crypto::P256Signature> signature =
-            secure::signAddAccount(ByteView(private_key.value()), binding.value(), realm, user_id);
+            secure::signAddAccount(private_key.value(), binding.value(), realm, user_id);
         if (!signature.ok()) return signature.error();
         return give(out_signature, ByteView(signature.value()));
     });
