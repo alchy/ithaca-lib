@@ -26,7 +26,7 @@ flowchart LR
     n_ap_profile["<b>ap_profile</b><br/>3 souboru"]:::c19
     n_ap_profile_tests["<b>ap_profile-tests</b><br/>1 souboru"]:::c20
     n_ap_secure["<b>ap_secure</b><br/>26 souboru"]:::c21
-    n_ap_secure_tests["<b>ap_secure-tests</b><br/>11 souboru"]:::c22
+    n_ap_secure_tests["<b>ap_secure-tests</b><br/>12 souboru"]:::c22
     n_ap_testkit["<b>ap_testkit</b><br/>2 souboru"]:::c23
     n_ap_transport["<b>ap_transport</b><br/>24 souboru"]:::c24
     n_ap_transport_tests["<b>ap_transport-tests</b><br/>9 souboru"]:::c25
@@ -98,8 +98,8 @@ flowchart LR
     n_third_party_tests["<b>third_party-tests</b><br/>8 souboru"]:::c91
     n_tools["<b>tools</b><br/>11 souboru"]:::c92
     n_tools_tests["<b>tools/tests</b><br/>2 souboru"]:::c93
-    n_util["<b>util</b><br/>23 souboru"]:::c94
-    n_util_tests["<b>util-tests</b><br/>10 souboru"]:::c95
+    n_util["<b>util</b><br/>26 souboru"]:::c94
+    n_util_tests["<b>util-tests</b><br/>12 souboru"]:::c95
     n_view["<b>view</b><br/>15 souboru"]:::c96
     n_view_tests["<b>view-tests</b><br/>12 souboru"]:::c97
     n_view3d["<b>view3d</b><br/>2 souboru"]:::c98
@@ -147,16 +147,16 @@ flowchart LR
     n_ap_connection_tests -->|13| n_ap_transport
     n_ap_connection_tests -->|2| n_crypto
     n_ap_connection_tests -->|2| n_net
-    n_ap_control -->|2| n_ap_codec
+    n_ap_control -->|3| n_ap_codec
     n_ap_control -->|4| n_ap_events
     n_ap_control -->|4| n_ap_identity
-    n_ap_control -->|19| n_ap_secure
+    n_ap_control -->|21| n_ap_secure
     n_ap_control -->|4| n_core
     n_ap_control -->|7| n_crypto
     n_ap_control -->|3| n_log
     n_ap_control_tests -->|10| n_ap_control
     n_ap_control_tests -->|2| n_ap_identity
-    n_ap_control_tests -->|12| n_ap_secure
+    n_ap_control_tests -->|13| n_ap_secure
     n_ap_control_tests -->|4| n_crypto
     n_ap_device -->|4| n_ap_codec
     n_ap_device -->|6| n_ap_connection
@@ -222,9 +222,9 @@ flowchart LR
     n_ap_secure -->|2| n_log
     n_ap_secure_tests -->|1| n_ap_codec
     n_ap_secure_tests -->|1| n_ap_identity
-    n_ap_secure_tests -->|26| n_ap_secure
+    n_ap_secure_tests -->|27| n_ap_secure
     n_ap_secure_tests -->|2| n_core
-    n_ap_secure_tests -->|9| n_crypto
+    n_ap_secure_tests -->|10| n_crypto
     n_ap_testkit -->|1| n_ap_connection
     n_ap_testkit -->|1| n_ap_control
     n_ap_testkit -->|1| n_ap_device
@@ -370,6 +370,7 @@ flowchart LR
     n_tasks -->|2| n_core
     n_tasks -->|6| n_hooks
     n_tasks -->|1| n_log
+    n_tasks -->|1| n_util
     n_tasks_tests -->|3| n_core
     n_tasks_tests -->|4| n_hooks
     n_tasks_tests -->|10| n_tasks
@@ -390,7 +391,7 @@ flowchart LR
     n_tools_tests -->|1| n_tools
     n_util -->|2| n_core
     n_util_tests -->|1| n_core
-    n_util_tests -->|17| n_util
+    n_util_tests -->|19| n_util
     n_view -->|2| n_core
     n_view -->|3| n_hooks
     n_view_tests -->|1| n_core
@@ -554,7 +555,7 @@ flowchart LR
 | `ap_profile` | 3 | [ap_profile.md](ap_profile.md) |
 | `ap_profile-tests` | 1 | [ap_profile-tests.md](ap_profile-tests.md) |
 | `ap_secure` | 26 | [ap_secure.md](ap_secure.md) |
-| `ap_secure-tests` | 11 | [ap_secure-tests.md](ap_secure-tests.md) |
+| `ap_secure-tests` | 12 | [ap_secure-tests.md](ap_secure-tests.md) |
 | `ap_testkit` | 2 | [ap_testkit.md](ap_testkit.md) |
 | `ap_transport` | 24 | [ap_transport.md](ap_transport.md) |
 | `ap_transport-tests` | 9 | [ap_transport-tests.md](ap_transport-tests.md) |
@@ -626,8 +627,8 @@ flowchart LR
 | `third_party-tests` | 8 | [third_party-tests.md](third_party-tests.md) |
 | `tools` | 11 | [tools.md](tools.md) |
 | `tools/tests` | 2 | [tools-tests.md](tools-tests.md) |
-| `util` | 23 | [util.md](util.md) |
-| `util-tests` | 10 | [util-tests.md](util-tests.md) |
+| `util` | 26 | [util.md](util.md) |
+| `util-tests` | 12 | [util-tests.md](util-tests.md) |
 | `view` | 15 | [view.md](view.md) |
 | `view-tests` | 12 | [view-tests.md](view-tests.md) |
 | `view3d` | 2 | [view3d.md](view3d.md) |

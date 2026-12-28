@@ -40,9 +40,8 @@ std::vector<uint8_t> keyAgreementSignatureInput(const DeviceId& device_id, const
 // pridani). Chyba: Device, Internal.
 Result<crypto::P256Signature> signKeyAgreementKey(crypto::DeviceKeys& device_keys);
 
-// Overi key_agreement_signature: podpis klicem `signing_key` nad dohodovym klicem a device_id =
-// otisk `signing_key`. Chyba: VerificationFailed (podpis neplati), InvalidArgument (klic neni
-// platny bod P-256), Internal.
+// ZASTARALE: podpis bez uctu (ap-ka/1) uz neplati. Vraci vzdy VerificationFailed (stejna chyba jako
+// neplatny podpis), at je podpis jakykoli. Pouzijte verifyKeyAgreementSignatureForAccount.
 Status verifyKeyAgreementSignature(const crypto::P256PublicKey& signing_key,
                                    const crypto::P256PublicKey& key_agreement_key,
                                    const crypto::P256Signature& key_agreement_signature);

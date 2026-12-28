@@ -32,7 +32,7 @@ Záznam zařízení (mapa):
 | `signing_key` | bajty, 65 | podpisový klíč zařízení (P-256) |
 | `device_class` | `computer` · `phone` | třída zařízení |
 | `key_agreement_key` | bajty, 65 | dohodový klíč zařízení (P-256) |
-| `key_agreement_signature` | bajty, 64 | `ECDSA("ap-ka/1" ‖ device_id ‖ key_agreement_key)` klíčem `signing_key` |
+| `key_agreement_signature` | bajty, 64 | `ECDSA("ap-ka/2" ‖ device_id ‖ key_agreement_key ‖ L(realm) ‖ L(user_id))` klíčem `signing_key`, `realm` a `user_id` tohoto seznamu ([ap-protocol.md](ap-protocol.md), kap. 3); od `AP_API_VERSION` 10800 se podpis bez účtu (ap-ka/1) nepřijme |
 
 Žádná další pole. `list_bytes` kóduje **jen ten, kdo podepisuje** (jádro knihovny); všichni ostatní
 pracují s přijatými bajty a nikdy je nekódují znovu.
@@ -67,7 +67,7 @@ Seznam je **platný**, když projde vše:
 4. `version` = 1 právě tehdy, když `previous_list_hash` jsou samé nuly;
 5. `devices` jsou seřazená vzestupně podle `device_id` a žádné id se neopakuje;
 6. u každého zařízení: `signing_key` i `key_agreement_key` jsou platné body, `device_id` je otisk
-   `signing_key` a `key_agreement_signature` platí.
+   `signing_key` a `key_agreement_signature` platí jako ap-ka/2 pro `realm` a `user_id` seznamu.
 
 Podpis (2) se ověřuje **před** rozborem obsahu (3–6).
 
@@ -115,8 +115,8 @@ Podepisuje počítač účtu, který drží uživatelský klíč:
 - **Nahrazení (R3):** má-li některý záznam stejné jméno jako nové zařízení (porovnání po
   normalizaci NFC a bez rozdílu velikosti písmen), v nové verzi chybí. Shodu určuje podepisující
   počítač sám; `replaces_device_id` od relay je jen nápověda.
-- Před podpisem počítač ověří `key_agreement_signature` nového zařízení a že `device_id` je otisk
-  jeho `signing_key`.
+- Před podpisem počítač ověří `key_agreement_signature` nového zařízení jako ap-ka/2 pro svůj
+  `realm` a `user_id` a že `device_id` je otisk jeho `signing_key`.
 - Když relay `device_add_approve` odmítne chybou `stale_list` (mezitím přijal jinou verzi), počítač
   vezme seznam z `device_list_update` a podepíše novou verzi nad ním.
 

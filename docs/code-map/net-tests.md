@@ -7,7 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_net_tests["net-tests"]
         n_tests_net_example_net_cpp["<b>example_net.cpp</b>"]:::c77
-        n_tests_net_test_listen_error_cpp["<b>test_listen_error.cpp</b><br/>connectsAndAccepts()"]:::c77
+        n_tests_net_test_listen_error_cpp["<b>test_listen_error.cpp</b><br/>connectsAndAccepts()<br/>readable()"]:::c77
         n_tests_net_test_punch_cpp["<b>test_punch.cpp</b><br/>meet()"]:::c77
         n_tests_net_test_route_cpp["<b>test_route.cpp</b>"]:::c77
         n_tests_net_test_socket_cpp["<b>test_socket.cpp</b><br/>sendAll()<br/>receiveExactly()<br/>data()"]:::c77
@@ -142,7 +142,7 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/net/example_net.cpp` | Prekladany priklad ze stranky docs/api/net.md: naslouchani na 127.0.0.1, spojeni, neblokujici odeslani a prijem s cekanim; naslouchani s druhem chyby (ListenOptions, ListenError). | net | – | – |
-| `tests/net/test_listen_error.cpp` | Test naslouchani s volbami (TcpListener::listen + ListenOptions): druh chyby obsazeneho portu, neplatne a cizi adresy, jmena, dual-stack "::" a cista funkce listenErrorFromSystem. | net | – | `connectsAndAccepts()` |
+| `tests/net/test_listen_error.cpp` | Test naslouchani s volbami (TcpListener::listen + ListenOptions): druh chyby obsazeneho portu, neplatne a cizi adresy, jmena, dual-stack "::" a cista funkce listenErrorFromSystem a popisovac naslouchani pro cizi smycku (handle + accept(0)). | net | – | `connectsAndAccepts()`, `readable()` |
 | `tests/net/test_punch.cpp` | Zkouska prime cesty UDP na vlastnim pocitaci: dve strany se najdou; cizi token neodpovida. | net, core | test | `meet()` |
 | `tests/net/test_route.cpp` | Mereni cesty: meze voleb, neprelozitelne jmeno, zpetna smycka (IPv4 i IPv6), zruseni a text adresy. | net, core | test | – |
 | `tests/net/test_socket.cpp` | Test soketu TCP na 127.0.0.1: spojeni, prenos obema smery, radny konec, odmitnute spojeni, budik prerusi cekani i spojovani. | net | – | `sendAll()`, `receiveExactly()`, `data()` |

@@ -339,7 +339,7 @@ a fuzzing); nic jiného.
   svázané s výsledkem), AES-256-GCM. Příjemce po rozbalení ověří, že veřejná část rozbaleného
   uživatelského klíče = `user_public_key`, ze kterého počítal párovací kód (relay nepodstrčí
   cizí obal). Obaluje se **jen** na dohodový klíč, jehož `key_agreement_signature`
-  odesílatel ověřil podpisovým klíčem příjemce (L4).
+  odesílatel ověřil podpisovým klíčem příjemce pro účet, do kterého klíč patří (ap-ka/2, L4).
 - **Klíče médií** – HKDF z ap obalu pro datagramy L3 (explicitní nonce, okno proti přehrání).
 - Formát `docs/protocols/ap-protocol.md`; zlaté vektory; **fuzzing je podmínka vydání**.
 
@@ -404,8 +404,9 @@ v nadřazené aplikaci mimo `ithaca-lib`. Jak se rozhodly otevřené body:
   a hashuje jen `list_bytes`**, nikdy podpis; zlaté vektory a test, že dva podpisy téhož seznamu
   jsou bajtově shodné. `version` = verze seznamu (jen roste),
   `previous_list_hash` = SHA-256 bajtů předchozí verze (řetěz, první seznam 32 nul),
-  `key_agreement_signature` = `ECDSA-P256-SHA256("ap-ka/1" ‖ device_id ‖ key_agreement_key)`
-  podpisovým klíčem čipu. **Obal:** CBOR pole `[list_bytes, signature]` – podpis se ověřuje nad
+  `key_agreement_signature` = `ECDSA-P256-SHA256("ap-ka/2" ‖ device_id ‖ key_agreement_key ‖
+  L(realm) ‖ L(user_id))` podpisovým klíčem čipu – podpis váže záznam na účet seznamu, takže ho
+  nejde přenést do seznamu cizího účtu (do `AP_API_VERSION` 10800 ap-ka/1 bez účtu, dnes neplatí). **Obal:** CBOR pole `[list_bytes, signature]` – podpis se ověřuje nad
   přijatými bajty, **nikdy se nekóduje znovu**; pole `devices` seřazené podle `device_id`.
 - **Pravidla přijetí seznamu:** podpis se ověřuje vždy a jako první, proti `user_public_key`
   uloženému v profilu; vyšší `version` → přijmout, přičemž u verze **o 1 vyšší** musí navazovat
@@ -414,7 +415,8 @@ v nadřazené aplikaci mimo `ithaca-lib`. Jak se rozhodly otevřené body:
   varování v UI, nic se nemění); nižší → odmítnout. Proti zadržení a vrácení seznamu relayem:
   zařízení si **uvnitř ap obalu vymění `(version, hash)`** a novější seznam si předají přímo;
   `hello` nese aktuální seznam zařízení a relay převezme vyšší platný (i po obnově Redisu ze
-  zálohy). Při schválení přidání schvalující počítač **ověří `key_agreement_signature`**
+  zálohy). Při schválení přidání schvalující počítač **ověří `key_agreement_signature`** (ap-ka/2
+  pro svůj účet; nové zařízení ho podepíše až po ověření účtu, [pairing.md](pairing.md) kap. 3a)
   podpisovým klíčem, jehož otisk uživatel porovnal, a **sám** ze svého seznamu určí, které
   zařízení se nahrazuje (údaj od relay je jen nápověda); podpisový klíč nového zařízení kryje
   párovací kód, který uživatel porovnal. Uživatelský klíč je odemčený jen po

@@ -41,7 +41,8 @@ inline constexpr std::string_view kWrapPurposeUserKey = "user-key";
 
 // Obali tajemstvi pro zarizeni s danym id a dohodovym klicem. Ucel: text [a-z0-9./-], 1-64 znaku;
 // user_id ASCII. Nahoda z portu da jednorazovy klic (nullptr = system).
-// POZOR: volajici musi mit overeny key_agreement_signature prijemce (verifyKeyAgreementSignature).
+// POZOR: volajici musi mit overeny key_agreement_signature prijemce pro ucet
+// (verifyKeyAgreementSignatureForAccount).
 // Chyba: InvalidArgument (prazdne nebo prilis dlouhe tajemstvi, spatny ucel nebo user_id,
 // dohodovy klic neni platny bod), Internal.
 Result<std::vector<uint8_t>> wrapSecret(ByteView secret, std::string_view user_id, const DeviceId& recipient_device_id,

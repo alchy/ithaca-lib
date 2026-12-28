@@ -173,6 +173,12 @@ TEST_CASE("wrapUserKey bez realm (zastarale): vzdy VerificationFailed, nic se ne
         REQUIRE_FALSE(wrapped.ok());
         CHECK(wrapped.error().code == ErrorCode::VerificationFailed);
     }
+    // I pri spatne delce klice je chyba stejna (zastarala funkce nic nekontroluje ani neobali).
+    const Result<std::vector<uint8_t>> short_key =
+        wrapUserKey(std::vector<uint8_t>(31, 1), fixture.user_id, recipient->signingPublicKey(),
+                    recipient->keyAgreementPublicKey(), signKeyAgreementKey(*recipient).value());
+    REQUIRE_FALSE(short_key.ok());
+    CHECK(short_key.error().code == ErrorCode::VerificationFailed);
 }
 
 TEST_CASE("wrapSecret / unwrapSecret: meze, ucel a nahoda") {

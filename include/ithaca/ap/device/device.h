@@ -527,11 +527,12 @@ public:
 
     // Zapeceteni boxu pro cil schranky klici, ktere zarizeni uz drzi (secure::sealToDevice, tvar
     // ap-protocol.md kap. 8.1; vysledek = plaintext + secure::kSealToDeviceOverheadBytes). Cil:
-    // zarizeni z drzeneho seznamu uctu (overi key_agreement_signature a device_id ze signing_key)
-    // nebo kontakt z setContactPeers s key_agreement_public_key. Obsah i associated_data urcuje
-    // aplikace (knihovna jejich tvar nepredepisuje); prijemce musi predat tataz associated_data.
-    // Chyba: NotFound (cil neni v seznamu ani mezi kontakty, nebo kontakt nema dohodovy klic),
-    // VerificationFailed (podpis dohodoveho klice v seznamu neplati), InvalidArgument (data nad mez),
+    // zarizeni z drzeneho seznamu uctu (overi key_agreement_signature ap-ka/2 pro ucet seznamu a
+    // device_id ze signing_key) nebo kontakt z setContactPeers s key_agreement_public_key (overi
+    // ap-ka/2 pro realm a user_id kontaktu). Obsah i associated_data urcuje aplikace (knihovna jejich
+    // tvar nepredepisuje); prijemce musi predat tataz associated_data.
+    // Chyba: NotFound (cil neni v seznamu ani mezi kontakty, nebo kontakt nema dohodovy klic, podpis,
+    // realm nebo user_id), VerificationFailed (podpis dohodoveho klice neplati pro ucet), InvalidArgument (data nad mez),
     // Internal. Spojeni nepotrebuje. Vlakno: libovolne mimo RT.
     Result<std::vector<uint8_t>> sealToDevice(const control::DeviceId& target_device_id, control::ByteView plaintext,
                                               control::ByteView associated_data) const;

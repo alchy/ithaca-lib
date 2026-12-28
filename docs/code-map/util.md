@@ -11,21 +11,24 @@ flowchart LR
         n_include_ithaca_util_console_input_h["<b>console_input.h</b><br/>readInput()<br/>readInputLine()<br/>inputBuffered()"]:::c94
         n_include_ithaca_util_crash_handler_h["<b>crash_handler.h</b><br/>Options<br/>PreviousRun<br/>install()<br/>markCleanExit()<br/>writeTestReport()"]:::c94
         n_include_ithaca_util_crc32_h["<b>crc32.h</b><br/>crc32Update()"]:::c94
-        n_include_ithaca_util_denormals_h["<b>denormals.h</b><br/>enableFlushDenormals()<br/>volatile()"]:::c94
+        n_include_ithaca_util_denormals_h["<b>denormals.h</b><br/>readArm64Fpcr()<br/>volatile()<br/>writeArm64Fpcr()<br/>enableFlushDenormals()<br/>ScopedFlushDenormals"]:::c94
         n_include_ithaca_util_endian_h["<b>endian.h</b><br/>putBe16()<br/>putBe32()<br/>putBe64()<br/>getBe16()<br/>getBe32()<br/>getBe64()<br/>putLe16()<br/>putLe32()<br/>… +4"]:::c94
         n_include_ithaca_util_i18n_h["<b>i18n.h</b><br/>setLang()<br/>lang()<br/>langKey()<br/>langFromKey()<br/>add()<br/>addDefault()<br/>addScoped()<br/>tr()<br/>… +3"]:::c94
         n_include_ithaca_util_iso_time_h["<b>iso_time.h</b><br/>nowMicros()<br/>microsToIso()<br/>nowIso()"]:::c94
-        n_include_ithaca_util_parallel_h["<b>parallel.h</b><br/>parallelFor()<br/>loaderWorkers()<br/>std::clamp()"]:::c94
+        n_include_ithaca_util_parallel_h["<b>parallel.h</b><br/>workerBudget()<br/>parallelFor()<br/>loaderWorkers()"]:::c94
         n_include_ithaca_util_rt_priority_h["<b>rt_priority.h</b><br/>RtAudioStatus<br/>RtAudioParams<br/>enableRealtimeAudio()<br/>disableRealtimeAudio()"]:::c94
+        n_include_ithaca_util_rt_retire_queue_h["<b>rt_retire_queue.h</b><br/>RtRetireQueue<br/>push()<br/>collect()"]:::c94
         n_include_ithaca_util_sysinfo_h["<b>sysinfo.h</b><br/>systemTotalRamBytes()<br/>systemAvailableRamBytes()"]:::c94
+        n_include_ithaca_util_triple_buffer_h["<b>triple_buffer.h</b><br/>TripleBuffer<br/>TripleBuffer()<br/>publish()<br/>prepareWrite()<br/>commitWrite()<br/>hasPending()<br/>consume()<br/>read()<br/>… +1"]:::c94
         n_include_ithaca_util_utf8_path_h["<b>utf8_path.h</b><br/>u8path()<br/>std::filesystem::path()<br/>u8str()<br/>std::string()<br/>processIsUtf8()<br/>requireProcessUtf8()<br/>ConsoleUtf8"]:::c94
         n_src_util_audio_thread_cpp["<b>audio_thread.cpp</b><br/>setupAudioThreadOnce()"]:::c94
         n_src_util_config_dir_cpp["<b>config_dir.cpp</b><br/>envValue()<br/>joinPath()<br/>u8str()<br/>tryDirectory()<br/>checkSuffix()<br/>checkDirs()<br/>defaultConfigDirCandidates()<br/>resolveConfigDir()<br/>… +4"]:::c94
-        n_src_util_console_input_cpp["<b>console_input.cpp</b><br/>wipe()<br/>PendingInput<br/>stdinIsConsole()<br/>encodeUtf8()<br/>fillFromConsoleLocked()<br/>charLength()<br/>dropTakenLocked()<br/>readLocked()<br/>… +4"]:::c94
+        n_src_util_console_input_cpp["<b>console_input.cpp</b><br/>wipe()<br/>PendingInput<br/>stdinIsConsole()<br/>encodeUtf8()<br/>fillFromConsoleLocked()<br/>charLength()<br/>dropTakenLocked()<br/>readLocked()<br/>… +5"]:::c94
         n_src_util_crash_handler_cpp["<b>crash_handler.cpp</b><br/>Out<br/>ok()<br/>write()<br/>printf()<br/>close()<br/>makeReportBaseName()<br/>openOut()<br/>writeStack()<br/>… +14"]:::c94
         n_src_util_crc32_cpp["<b>crc32.cpp</b><br/>tables()<br/>readLe32()<br/>crc32Update()"]:::c94
         n_src_util_i18n_cpp["<b>i18n.cpp</b><br/>storage()<br/>commonMap()<br/>scopedMap()<br/>keepText()<br/>langFromKey()<br/>add()<br/>addDefault()<br/>key()<br/>… +3"]:::c94
         n_src_util_iso_time_cpp["<b>iso_time.cpp</b><br/>nowMicros()<br/>daysToCivil()<br/>microsToIso()<br/>std::string()"]:::c94
+        n_src_util_parallel_cpp["<b>parallel.cpp</b><br/>parseWorkerBudgetEnv()<br/>workerBudget()"]:::c94
         n_src_util_rt_priority_cpp["<b>rt_priority.cpp</b><br/>enableRealtimeAudio()<br/>disableRealtimeAudio()"]:::c94
         n_src_util_sysinfo_cpp["<b>sysinfo.cpp</b><br/>systemTotalRamBytes()<br/>systemAvailableRamBytes()"]:::c94
         n_src_util_utf8_path_cpp["<b>utf8_path.cpp</b><br/>processIsUtf8()<br/>requireProcessUtf8()"]:::c94
@@ -86,6 +89,9 @@ flowchart LR
         n_src_process_executable_path_cpp["executable_path.cpp"]:::c82
         n_src_process_process_common_cpp["process_common.cpp"]:::c82
     end
+    subgraph n_sg_tasks["tasks"]
+        n_src_tasks_thread_rules_cpp["thread_rules.cpp"]:::c87
+    end
     subgraph n_sg_testkit["testkit"]
         n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c89
     end
@@ -97,7 +103,9 @@ flowchart LR
         n_tests_util_test_crc32_cpp["test_crc32.cpp"]:::c95
         n_tests_util_test_endian_cpp["test_endian.cpp"]:::c95
         n_tests_util_test_i18n_cpp["test_i18n.cpp"]:::c95
+        n_tests_util_test_rt_retire_queue_cpp["test_rt_retire_queue.cpp"]:::c95
         n_tests_util_test_system_cpp["test_system.cpp"]:::c95
+        n_tests_util_test_triple_buffer_cpp["test_triple_buffer.cpp"]:::c95
         n_tests_util_test_utf8_path_cpp["test_utf8_path.cpp"]:::c95
     end
     n_include_ithaca_io_prefs_h --> n_include_ithaca_util_config_dir_h
@@ -133,6 +141,7 @@ flowchart LR
     n_src_log_log_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_process_executable_path_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_process_process_common_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_tasks_thread_rules_cpp --> n_include_ithaca_util_parallel_h
     n_src_util_audio_thread_cpp --> n_include_ithaca_util_audio_thread_h
     n_src_util_audio_thread_cpp --> n_include_ithaca_util_denormals_h
     n_src_util_config_dir_cpp --> n_include_ithaca_util_config_dir_h
@@ -145,6 +154,7 @@ flowchart LR
     n_src_util_crc32_cpp --> n_include_ithaca_util_crc32_h
     n_src_util_i18n_cpp --> n_include_ithaca_util_i18n_h
     n_src_util_iso_time_cpp --> n_include_ithaca_util_iso_time_h
+    n_src_util_parallel_cpp --> n_include_ithaca_util_parallel_h
     n_src_util_rt_priority_cpp --> n_include_ithaca_util_rt_priority_h
     n_src_util_sysinfo_cpp --> n_include_ithaca_util_sysinfo_h
     n_src_util_utf8_path_cpp --> n_include_ithaca_util_utf8_path_h
@@ -165,12 +175,14 @@ flowchart LR
     n_tests_util_test_crc32_cpp --> n_include_ithaca_util_crc32_h
     n_tests_util_test_endian_cpp --> n_include_ithaca_util_endian_h
     n_tests_util_test_i18n_cpp --> n_include_ithaca_util_i18n_h
+    n_tests_util_test_rt_retire_queue_cpp --> n_include_ithaca_util_rt_retire_queue_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_audio_thread_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_denormals_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_iso_time_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_parallel_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_rt_priority_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_sysinfo_h
+    n_tests_util_test_triple_buffer_cpp --> n_include_ithaca_util_triple_buffer_h
     n_tests_util_test_utf8_path_cpp --> n_include_ithaca_util_utf8_path_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -287,21 +299,24 @@ flowchart LR
 | `include/ithaca/util/console_input.h` | Cteni standardniho vstupu v UTF-8 nezavisle na kodove strance konzole (Windows: ReadConsoleW). | – | any (stdin cte naraz jedno vlakno; funkce se vzajemne vylucuji) | `readInput()`, `readInputLine()`, `inputBuffered()` |
 | `include/ithaca/util/crash_handler.h` | Obsluha padu aplikace: zprava o padu se zasobnikem a poslednimi zaznamy logu. | core | any | `Options`, `PreviousRun`, `install()`, `markCleanExit()`, `writeTestReport()` |
 | `include/ithaca/util/crc32.h` | Kontrolni soucet CRC-32 (IEEE 802.3, jako zlib a PNG), rychla varianta slicing-by-8. | – | any | `crc32Update()` |
-| `include/ithaca/util/denormals.h` | Vypnuti denormalnich cisel (flush-to-zero) na aktualnim vlakne - pro audio vlakno. | – | audio | `enableFlushDenormals()`, `volatile()` |
+| `include/ithaca/util/denormals.h` | Vypnuti denormalnich cisel (flush-to-zero) na aktualnim vlakne - trvale i RAII rozsahem. | – | audio | `readArm64Fpcr()`, `volatile()`, `writeArm64Fpcr()`, `enableFlushDenormals()`, `ScopedFlushDenormals` |
 | `include/ithaca/util/endian.h` | Zapis a cteni celych cisel bez znamenka (16, 32, 64 bitu) do bajtoveho bufferu v poradi big-endian a little-endian, nezavisle na poradi bajtu procesoru a na zarovnani. | – | any | `putBe16()`, `putBe32()`, `putBe64()`, `getBe16()`, `getBe32()`, `getBe64()`, `putLe16()`, `putLe32()`, `putLe64()`, `getLe16()`, `getLe32()`, `getLe64()` |
 | `include/ithaca/util/i18n.h` | Mechanismus prekladu textu rozhrani: anglicky text je klic, tr() vrati preklad. | – | gui | `setLang()`, `lang()`, `langKey()`, `langFromKey()`, `add()`, `addDefault()`, `addScoped()`, `tr()`, `clearForTests()`, `Scope`, `Scope()` |
 | `include/ithaca/util/iso_time.h` | Aktualni cas: mikrosekundy od roku 1970 a text ISO 8601 (metadata souboru, logy). | – | any | `nowMicros()`, `microsToIso()`, `nowIso()` |
-| `include/ithaca/util/parallel.h` | Jednoduchy fork-join: rozdeli indexy 0..n-1 mezi nekolik vlaken a pocka na ne. | – | worker | `parallelFor()`, `loaderWorkers()`, `std::clamp()` |
+| `include/ithaca/util/parallel.h` | Jednoduchy fork-join (parallelFor) a jednotny rozpocet pracovnich vlaken (ITHACA_JOBS). | – | worker | `workerBudget()`, `parallelFor()`, `loaderWorkers()` |
 | `include/ithaca/util/rt_priority.h` | Real-time priorita audio vlakna na macOS a Windows. | – | audio | `RtAudioStatus`, `RtAudioParams`, `enableRealtimeAudio()`, `disableRealtimeAudio()` |
+| `include/ithaca/util/rt_retire_queue.h` | Bezzamkova fronta odlozeneho uvolnovani ukazatelu (RT-SAFE push, ne-RT collect). | – | any | `RtRetireQueue`, `push()`, `collect()` |
 | `include/ithaca/util/sysinfo.h` | Dotazy na pamet pocitace: celkova a prave volna fyzicka RAM. | – | any | `systemTotalRamBytes()`, `systemAvailableRamBytes()` |
+| `include/ithaca/util/triple_buffer.h` | Wait-free SPSC trojity buffer (TripleBuffer) pro predavani nejnovejsiho snimku bez zamku. | – | any | `TripleBuffer`, `TripleBuffer()`, `publish()`, `prepareWrite()`, `commitWrite()`, `hasPending()`, `consume()`, `read()`, `current()` |
 | `include/ithaca/util/utf8_path.h` | Jediny prevod mezi cestou v UTF-8 (std::string) a std::filesystem::path. | – | any | `u8path()`, `std::filesystem::path()`, `u8str()`, `std::string()`, `processIsUtf8()`, `requireProcessUtf8()`, `ConsoleUtf8` |
 | `src/util/audio_thread.cpp` | Jednorazove nastaveni audio vlakna (denormaly, RT priorita) bez logovani. | – | audio | `setupAudioThreadOnce()` |
 | `src/util/config_dir.cpp` | Urceni a priprava spolecne slozky konfigurace a skladani jmen souboru aplikace. | – | any | `envValue()`, `joinPath()`, `u8str()`, `tryDirectory()`, `checkSuffix()`, `checkDirs()`, `defaultConfigDirCandidates()`, `resolveConfigDir()`, `isValidAppId()`, `appDirs()`, `configFile()`, `configSubdir()` |
-| `src/util/console_input.cpp` | Cteni standardniho vstupu v UTF-8: Windows konzole pres ReadConsoleW, jinak bajty beze zmeny. | – | any (stdin cte naraz jedno vlakno; g_mutex) | `wipe()`, `PendingInput`, `stdinIsConsole()`, `encodeUtf8()`, `fillFromConsoleLocked()`, `charLength()`, `dropTakenLocked()`, `readLocked()`, `readConsoleLineLocked()`, `readInput()`, `lock()`, `readInputLine()`, `inputBuffered()` |
+| `src/util/console_input.cpp` | Cteni standardniho vstupu v UTF-8: Windows konzole pres ReadConsoleW, jinak bajty beze zmeny. | – | any (stdin cte naraz jedno vlakno; g_mutex) | `wipe()`, `PendingInput`, `stdinIsConsole()`, `encodeUtf8()`, `fillFromConsoleLocked()`, `charLength()`, `dropTakenLocked()`, `readLocked()`, `readConsoleLineLocked()`, `inputBuffered()`, `lock()`, `readInput()`, `readInputLine()` |
 | `src/util/crash_handler.cpp` | Obsluha padu: signaly / SEH / std::terminate, zapis zpravy o padu bez alokaci. | – | any | `Out`, `ok()`, `write()`, `printf()`, `close()`, `makeReportBaseName()`, `openOut()`, `writeStack()`, `writeMinidump()`, `writeReport()`, `onTerminate()`, `onSehException()`, `onAbortSignal()`, `onPureCall()`, `onInvalidParameter()`, `onSignal()`, `isOwnReport()`, `pruneReports()`, `newestReportSince()`, `install()`, `markCleanExit()`, `writeTestReport()` |
 | `src/util/crc32.cpp` | Vypocet CRC-32 metodou slicing-by-8 (8 tabulek, 8 bajtu na krok). | – | any | `tables()`, `readLe32()`, `crc32Update()` |
 | `src/util/i18n.cpp` | Preklad textu rozhrani: tabulky registrovane aplikaci, aktivni jazyk, oblasti. | – | gui | `storage()`, `commonMap()`, `scopedMap()`, `keepText()`, `langFromKey()`, `add()`, `addDefault()`, `key()`, `addScoped()`, `tr()`, `clearForTests()` |
 | `src/util/iso_time.cpp` | Aktualni cas v mikrosekundach a prevod na text ISO 8601 v UTC. | – | any | `nowMicros()`, `daysToCivil()`, `microsToIso()`, `std::string()` |
+| `src/util/parallel.cpp` | Jednotny vypocet rozpoctu pracovnich vlaken z promenne prostredi ITHACA_JOBS a poctu jader. | – | any | `parseWorkerBudgetEnv()`, `workerBudget()` |
 | `src/util/rt_priority.cpp` | Nastaveni real-time priority audio vlakna (macOS Mach, Windows MMCSS). | – | audio | `enableRealtimeAudio()`, `disableRealtimeAudio()` |
 | `src/util/sysinfo.cpp` | Dotazy na fyzickou pamet pocitace pro macOS a Windows. | – | any | `systemTotalRamBytes()`, `systemAvailableRamBytes()` |
 | `src/util/utf8_path.cpp` | Overeni, ze proces pracuje s uzkymi retezci v UTF-8 (Windows: manifest), hlaska pri selhani a konzole v UTF-8. | – | any | `processIsUtf8()`, `requireProcessUtf8()` |

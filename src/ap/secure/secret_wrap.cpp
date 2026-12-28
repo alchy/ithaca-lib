@@ -159,19 +159,14 @@ Result<std::vector<uint8_t>> wrapUserKey(ByteView user_private_key, std::string_
                                          const crypto::P256PublicKey& recipient_key_agreement_key,
                                          const crypto::P256Signature& recipient_key_agreement_signature,
                                          RandomSource* random) {
-    if (user_private_key.size() != crypto::kP256PrivateKeySize) {
-        return makeError(ErrorCode::InvalidArgument, "user private key must have 32 bytes");
-    }
-    // Obaluje se jen na dohodovy klic s overenym podpisem prijemce.
-    const Status signature =
-        verifyKeyAgreementSignature(recipient_signing_key, recipient_key_agreement_key, recipient_key_agreement_signature);
-    if (!signature.ok()) {
-        if (signature.code == ErrorCode::Internal) return signature;
-        return makeError(ErrorCode::VerificationFailed, "recipient key_agreement_signature is not valid");
-    }
-    const Result<DeviceId> device_id = deviceIdOf(recipient_signing_key);
-    if (!device_id.ok()) return device_id.error();
-    return wrapSecret(user_private_key, user_id, device_id.value(), kWrapPurposeUserKey, recipient_key_agreement_key, random);
+    // Zastarale: bez uctu nejde overit podpis ap-ka/2, proto se nikdy nic neobali (vzdy VerificationFailed).
+    (void)user_private_key;
+    (void)user_id;
+    (void)recipient_signing_key;
+    (void)recipient_key_agreement_key;
+    (void)recipient_key_agreement_signature;
+    (void)random;
+    return makeError(ErrorCode::VerificationFailed, "recipient key_agreement_signature is not bound to an account");
 }
 
 Result<crypto::SecretBytes> unwrapUserKey(ByteView wrapped_user_key, std::string_view user_id,
