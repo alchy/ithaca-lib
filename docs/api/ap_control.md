@@ -187,7 +187,7 @@ nepíše. Seznam přijatý v relaci patří uložit a předat automatu řídicí
 | `VerifyDeviceAddCode` | `device_add_confirm` | ověří TOTP účtu, rozešle `device_add_pending` počítačům | `Ok` (`user_id`, `user_public_key`, `email`) · `BadCode` · `Expired` · `NotAllowed` · `Throttled` · `PeerOffline` |
 | `ApproveDeviceAdd` | `device_add_approve` prošlo kontrolami (ve verzi 4 až po doručení `device_add_signature` tomuto spojení) | atomicky rozhodne a uloží seznam, rozešle výsledek | `Ok` (`email`) · `Expired` · `AlreadyResolved` · `StaleList` · `NotAllowed` · `Invalid` |
 | `RejectDeviceAdd` | `device_add_reject` | rozhodne, rozešle výsledek | `Ok` (`email`) · `Expired` · `AlreadyResolved` · `NotAllowed` |
-| `DeviceAddAccountCmd{realm, user_id, pairing_id, sealed}` (verze 4) | `device_add_account` od zařízení, které žádost otevřelo a dostalo reveal, jen jednou | ověří, že párování je svázané s tímto zařízením, a pošle novému zařízení `device_add_account_delivered{pairing_id, sealed}` (obsah `sealed` je pro relay neprůhledný) | `Ok` · `Expired` · `NotAllowed` · `PeerOffline` (nové zařízení nemá spojení) |
+| `DeviceAddAccountCmd{realm, user_id, pairing_id, sealed}` (verze 4) | `device_add_account` od zařízení, které žádost otevřelo a dostalo reveal; po výsledku `Ok` už ne (po jiném výsledku smí A účet poslat znovu) | ověří, že párování je svázané s tímto zařízením, a pošle novému zařízení `device_add_account_delivered{pairing_id, sealed}` (obsah `sealed` je pro relay neprůhledný) | `Ok` · `Expired` · `NotAllowed` · `PeerOffline` (nové zařízení nemá spojení) |
 | `DeviceAddSignedCmd{realm, user_id, pairing_id, key_agreement_signature}` (verze 4) | `device_add_signed` od nového zařízení po doručení účtu; automat už ověřil ap-ka/2 pro `realm` spojení a `user_id` z `device_add_confirm` | uloží podpis k žádosti a pošle svázanému schvalujícímu zařízení `device_add_signature{pairing_id, key_agreement_signature}` | `Ok` · `Expired` · `NotAllowed` · `PeerOffline` (schvalující zařízení nemá spojení) |
 | `OpenSession` | `connect` (cíl není volající sám a je buď v drženém seznamu účtu, nebo je `application` v `cross_account_applications`) | ověří roli, hranu kontaktu a přítomnost cíle, vydá tokeny, cíli pošle `incoming_session` | `Ok` (`id`, `session_token`, `leg_node`) · `NotAllowed` · `PeerOffline` |
 | `InviteCreateCmd`, `InviteCancelCmd`, `InviteFetchCmd`, `InviteAcceptCmd`, `InviteDoneCmd`, `InviteRejectCmd`, `InviteStatusCmd`, `ContactRemoveCmd` | `invite_*`, `contact_remove` | správa pozvánek a kontaktových hran na relay; verze 3: `InviteDoneCmd::box` (box výsledku), `CommandResult::invite_box` u `invite_status` (jen `Done`; spojení nižší verze ho nedostane) | `Ok` · `InviteInvalid` · `InviteExpired` · `ContactLimit` · `NotAllowed` · `Throttled` |
@@ -223,7 +223,7 @@ Podrobně: [`../ap/pairing.md`](../ap/pairing.md), [`../ap/mailbox.md`](../ap/ma
 
 | `ControlClient` | Výsledek (událost) | Chyby hned |
 |---|---|---|
-| `startDeviceAdd` (beze změny) – u verze 2 vylosuje `nonce_b` a pošle `commit`; od 10800 jen na spojení verze 4 | `DeviceAddCodeReady{pairing_code, pairing_qr}` | jako dřív; pod verzí 4 `Unsupported` |
+| `startDeviceAdd` (beze změny) – u verze 2 vylosuje `nonce_b` a pošle `commit`; od 10800 jen na spojení verze 4 | `DeviceAddCodeReady{pairing_code, pairing_qr}` | jako dřív; bez vyjednané verze 4 (spojení verze 1–3) `Unsupported` |
 | `claimDeviceAdd(pairing_id, now_ms)` | `PairingSasReady{approver=true}` · `PairingCommitMismatch` · `OperationFailed` | `InvalidArgument` (stav, neznámá žádost, bez závazku, už otevřená, zamítnutá knihovnou), `Unsupported`, `Internal` (náhoda). `nonce_a` se pro `pairing_id` losuje jen jednou; opakování po chybě relay pošle totéž |
 | `verifyPairingQr(pairing_id, qr, now_ms)` | – (výsledek je návratová hodnota; shoda žádost označí jako ověřenou, neshoda natrvalo zablokuje schválení) | `InvalidArgument`, `Format`, `Unsupported`, `VerificationFailed` |
 | `confirmPairingSas(pairing_id, now_ms)` | – (log `pairing_sas_confirmed`) | `InvalidArgument` (neznámá žádost, bez závazku, před `PairingSasReady`, po neshodě QR, už rozhodnutá) |
@@ -293,14 +293,18 @@ Aplikace volá **stejné metody jako ve verzi 2**; knihovna přidá kroky sama:
 
 | `ControlClient` | Ve verzi 4 | Chyby hned |
 |---|---|---|
-| `startDeviceAdd(email, now_ms)` (nové zařízení B) | pošle `device_add_request` se závazkem, **bez** `key_agreement_signature` | `Unsupported` pod verzí 4; ostatní jako dřív |
-| `approveDeviceAdd(pairing_id, now_ms)` (schvalující A) | **první volání** podepíše účet uživatelským klíčem (ap-add-account/1), zapečetí ho pro dohodový klíč B a pošle `device_add_account`. Schválení (`device_add_approve` s novou verzí seznamu a obaleným klíčem) odešle automat **sám**, až přijde `device_add_signature` a podpis B platí pro účet tohoto zařízení. Výsledek: `DeviceAddDecided` | jako ve verzi 2; **druhé volání před příchodem podpisu** `InvalidArgument`; žádost bez závazku `InvalidArgument` |
+| `startDeviceAdd(email, now_ms)` (nové zařízení B) | pošle `device_add_request` se závazkem, **bez** `key_agreement_signature` | `Unsupported` bez vyjednané verze 4 (spojení verze 1–3); ostatní jako dřív |
+| `approveDeviceAdd(pairing_id, now_ms)` (schvalující A) | **první volání** podepíše účet uživatelským klíčem (ap-add-account/1), zapečetí ho pro dohodový klíč B a pošle `device_add_account`. Schválení (`device_add_approve` s novou verzí seznamu a obaleným klíčem) odešle automat **sám**, až přijde `device_add_signature` a podpis B platí pro účet tohoto zařízení. První volání tedy jen odešle účet; `DeviceAddDecided{approved = true}` přijde až po potvrzení schválení relayem, `DeviceAddDecided{approved = false}` po zamítnutí. Aplikace po podpisu nic dalšího nevolá | jako ve verzi 2; **druhé volání před příchodem podpisu** `InvalidArgument`; žádost bez závazku `InvalidArgument` |
 | `confirmPairingCode()` (B) | beze změny; B přijme výsledek jen pro účet, pro který podepsalo | jako ve verzi 2 |
 
 - Odmítne-li relay `device_add_account` (`OperationFailed`, operace `device_add_account`), jde
   `approveDeviceAdd` zavolat znovu (stejná `nonce_a`, nové zapečetění).
 - Neplatný podpis B pro účet A: A žádost **samo zamítne** (`device_add_reject`, log
-  `device_add_rejected` s důvodem `key_agreement_signature_invalid`) a do seznamu nic nezapíše.
+  `device_add_rejected` s důvodem `key_agreement_signature_invalid`), aplikace dostane
+  `DeviceAddDecided{approved = false}` a do seznamu se nic nezapíše.
+- Stav čekání na podpis drží automat jen v paměti spojení, stejně jako ve verzi 2. Podpis relay
+  předá jen spojení, které účet poslalo; po ztrátě spojení A podpis nedostane, žádost na relay
+  vyprší (B dostane `DeviceAddEnded` s `expired`) a přidání se začíná znovu.
 - Nepodaří-li se po příchodu podpisu podepsat nebo odeslat schválení: `OperationFailed` (operace
   `device_add_approve`, kód `invalid`); `approveDeviceAdd` jde zavolat znovu.
 
@@ -314,20 +318,28 @@ pro který B podepsalo, skončí přidání událostí `DeviceAddEnded{end = Dis
 |---|---|
 | `account_invalid` | obsah od A nejde otevřít, nemá správný tvar, `realm` není realm B, `nonce_a` nesedí, nebo `user_sig` neplatí |
 | `account_mismatch` | výsledek přidání (`device_add_result` nebo schválený výsledek v `hello`) přišel pro párování, ve kterém B nepodepsalo, nebo se seznamem jiného účtu (`user_id`, `realm`) |
-| `signed_failed` | podpis nešel vytvořit nebo odeslat, nebo relay `device_add_signed` odmítl (podpis se posílá jen jednou) |
+| `signed_failed` | podpis nešel vytvořit nebo odeslat, nebo relay `device_add_signed` odpověděl chybou (jakoukoli – knihovna klienta podpis znovu neposílá, i když to `ControlServer` po `PeerOffline` a `Unavailable` dovolí) |
 
 Ostatní hodnoty `discard_reason` (verze 2: `not_confirmed`, `list_rejected`, `user_key_mismatch`,
-`unwrap_failed`, `commitment_lost`, `reveal_failed`, `sas_failed`) platí beze změny.
+`unwrap_failed`, `commitment_lost`, `reveal_failed`, `sas_failed`) platí beze změny. Po zahození se přidání nedá dokončit; začíná se novou žádostí
+(`startDeviceAdd`, nový kód).
 
 **`ControlServer`** (relay) – nové zprávy a příkazy (přidané na konec `CommandBody`):
 
 | Zpráva od zařízení | Automat ověří | Příkaz pro relay | Relay pak pošle |
 |---|---|---|---|
 | `device_add_account{pairing_id, sealed}` (A) | zařízení je registrované, žádost otevřelo (`device_add_challenge`), dostalo reveal a účet ještě neposlalo; jinak `not_allowed` | `DeviceAddAccountCmd{realm, user_id, pairing_id, sealed}` | B: `device_add_account_delivered{pairing_id, sealed}` |
-| `device_add_signed{pairing_id, key_agreement_signature}` (B) | žádost tohoto spojení (jinak `expired`), čeká na schválení, reveal a účet doručeny, první pokus (jinak `not_allowed`); podpis je ap-ka/2 pro `realm` spojení a `user_id` z `device_add_confirm` (jinak `invalid`, další pokus `not_allowed`) | `DeviceAddSignedCmd{realm, user_id, pairing_id, key_agreement_signature}` | svázanému A: `device_add_signature{pairing_id, key_agreement_signature}` |
+| `device_add_signed{pairing_id, key_agreement_signature}` (B) | žádost tohoto spojení (jinak `expired`), čeká na schválení, reveal a účet doručeny, podpis od tohoto spojení ještě není rozpracovaný (jinak `not_allowed`); podpis je ap-ka/2 pro `realm` spojení a `user_id` z `device_add_confirm` (jinak `invalid`, další pokus `not_allowed`) | `DeviceAddSignedCmd{realm, user_id, pairing_id, key_agreement_signature}` | svázanému A: `device_add_signature{pairing_id, key_agreement_signature}` |
 
-Výsledky obou příkazů: `Ok` · `Expired` · `NotAllowed` · `PeerOffline` · `Unavailable` (u
-`DeviceAddSignedCmd` po `PeerOffline` a `Unavailable` smí B podpis poslat znovu). Relay musí oba
+Výsledky obou příkazů: `Ok` · `Expired` · `NotAllowed` · `PeerOffline` · `Unavailable`. Relay nic
+neukládá ani neověřuje, jen předá obsah druhému zařízení a vrátí výsledek; ověření dělá automat
+(`ControlServer` před příkazem, `ControlClient` u příjemce). Co výsledek znamená pro opakování:
+
+| Výsledek | `DeviceAddAccountCmd` | `DeviceAddSignedCmd` |
+|---|---|---|
+| `Ok` | účet předán; další `device_add_account` téže žádosti `not_allowed` | podpis předán |
+| `Expired` | žádost zanikla | žádost zanikla |
+| `NotAllowed`, `PeerOffline`, `Unavailable` | A smí účet poslat znovu (`approveDeviceAdd`) | po `PeerOffline` a `Unavailable` smí spojení podpis poslat znovu, po `NotAllowed` ne; knihovna klienta ale po každé chybě přidání zahodí (`signed_failed`) | Relay musí oba
 příkazy obsloužit; bez nich se přidání zařízení nedokončí. Automat dál hlídá: `device_add_approve`
 přijme až po doručení `device_add_signature` tomuto spojení (jinak `not_allowed`),
 `device_add_account_delivered` předá B jen jednou a po reveal, `device_add_signature` předá jen
@@ -347,10 +359,10 @@ bool forwardToApprover(const DeviceAddSignedCmd& signed_key);
 // (offerNotification s DeviceAddAccountDelivered / DeviceAddSignature).
 CommandResult result;                                     // status Ok
 if (const auto* account = std::get_if<DeviceAddAccountCmd>(&command.body)) {
+    // jen předat; Expired / NotAllowed vrací relay podle vlastního stavu žádosti
     if (!forwardToNewDevice(*account)) result.status = CommandStatus::PeerOffline;
     server->complete(command.id, result, now_ms);
 } else if (const auto* signed_key = std::get_if<DeviceAddSignedCmd>(&command.body)) {
-    // uložit signed_key->key_agreement_signature k žádosti pairing_id
     if (!forwardToApprover(*signed_key)) result.status = CommandStatus::PeerOffline;
     server->complete(command.id, result, now_ms);
 }
