@@ -1493,7 +1493,8 @@ void ControlClient::handleDeviceAddResult(const DeviceAddResult& result, uint64_
         return;
     }
     // Bez klice uctu z `device_add_confirm` neni parovaci kod - vysledek nejde prijmout.
-    if (device_add_step_ != DeviceAddStep::WaitingApproval) return discardResult("not_confirmed");
+    // Neni to zruseni uzivatelem (not_confirmed), ale vysledek mimo krok: vlastni duvod (aplikace ukaze chybu).
+    if (device_add_step_ != DeviceAddStep::WaitingApproval) return discardResult("result_unexpected");
     // Verze 4: schvaleni plati jen pro ucet, pro ktery toto zarizeni podepsalo dohodovy klic.
     if (!pairing_signed_) return discardResult("account_mismatch");
     pairing_result_ = result;
@@ -1801,10 +1802,12 @@ void ControlClient::handleSignature(const DeviceAddSignature& signature, uint64_
     if (!approval.approve_requested) return;
     const Status sent = signAndSendApproval(approval, now_ms);
     if (sent.ok()) return;
-    // Schvaleni nejde podepsat ani odeslat: aplikace to musi videt (jde zkusit approveDeviceAdd znovu).
+    // Schvaleni nejde podepsat ani odeslat: aplikace to musi videt. Zadost zustava a jde zkusit
+    // approveDeviceAdd znovu, proto kod unavailable (opakovatelne) - ne invalid, ktery po chybe relay
+    // zadost konci (approvals_ se maze).
     approval.approve_requested = false;
-    log(EventId::DeviceAddApproveFailed, {Field::bytes(request.pairing_id), Field::text(protocolErrorName(ProtocolError::Invalid))});
-    emit(OperationFailed{MessageType::DeviceAddApprove, ErrorInfo{ProtocolError::Invalid, 0}, idBytes(request.pairing_id)});
+    log(EventId::DeviceAddApproveFailed, {Field::bytes(request.pairing_id), Field::text(protocolErrorName(ProtocolError::Unavailable))});
+    emit(OperationFailed{MessageType::DeviceAddApprove, ErrorInfo{ProtocolError::Unavailable, 0}, idBytes(request.pairing_id)});
 }
 
 // Verze 4, nove zarizeni: ucet od schvalujiciho zarizeni. Dohodovy klic se podepise pro ucet (ap-ka/2)

@@ -351,7 +351,7 @@ Klient A. Podpis ani účet se nelogují.
 | registration_step | `register` · `confirm` · `account_init` |
 | device_add_step | `request` · `confirm` · `result` · `challenge` · `reveal` · `account` · `signed` |
 | device_add_outcome | `approved` · `rejected` · `expired` |
-| device_add_discard | `not_confirmed` · `list_rejected` · `user_key_mismatch` · `unwrap_failed` · `commitment_lost` · `reveal_failed` · `sas_failed` · `account_invalid` · `account_mismatch` · `signed_failed` · `link_closed` |
+| device_add_discard | `not_confirmed` · `list_rejected` · `user_key_mismatch` · `unwrap_failed` · `commitment_lost` · `reveal_failed` · `sas_failed` · `account_invalid` · `account_mismatch` · `signed_failed` · `link_closed` · `result_unexpected` |
 | device_add_rejection | `user_rejected` · `device_id_mismatch` · `key_agreement_signature_invalid` · `pending_conflict` · `commitment_missing` · `sas_failed` |
 | session_refusal | `role_client` · `unknown_device` · `self` |
 | message_rejection | `invalid` · `unknown_type` · `too_large` · `unexpected_reply` |

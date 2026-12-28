@@ -200,7 +200,8 @@
       "account_invalid",
       "account_mismatch",
       "signed_failed",
-      "link_closed"
+      "link_closed",
+      "result_unexpected"
     ],
     "device_add_rejection": [
       "user_rejected",
