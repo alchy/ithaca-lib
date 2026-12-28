@@ -145,7 +145,8 @@ dev.unregister_push() -> None
 dev.mailbox_put(target_device_id: bytes, box: bytes, expires_in: int = 604800) -> None
 dev.mailbox_fetch(max_items: int = 64) -> None
 dev.mailbox_ack(item_ids: list[bytes]) -> None
-dev.connect_to(device_id: bytes, application: str, timeout_ms: int = 30000, *, typed_failure: bool = True) -> ap.Session
+dev.connect_to(device_id: bytes, application: str, timeout_ms: int = 30000, *, typed_failure: bool = True,
+               with_retry_after: bool = True) -> ap.Session   # od 10900: err.retry_after; False = bez retry_after
 ```
 
 <!-- doc-check: skip: výpis podpisů -->
@@ -237,10 +238,61 @@ se stejným obsahem; jména logu jsou pevná podle katalogu [`ap-log-events.md`]
 - C++: `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` – `failure`
   je vždy vyplněné: `None` (úspěch), `NotConnected`, `Invalid`, `InProgress`, **`PeerOffline`**,
   `NotAllowed`, `Throttled`, `Unavailable`, `Timeout`, `Other`; `connectFailureName()` → `"peer_offline"`.
-  Původní `connectTo` bez `failure` se nemění (cíl offline = `ErrorCode::NotFound`).
+  Původní `connectTo` bez `failure` se nemění (cíl offline = `ithaca::ErrorCode::NotFound`).
 - Python: `dev.connect_to(...)` při offline cíli vyhodí **`ap.PeerOfflineError`** (podtřída
   `ap.NotFoundError`); každá chyba `connect_to` nese `err.failure` (`"peer_offline"`, `"timeout"`, …).
 - C API: `ap_device_connect_to_failure(..., int32_t* out_failure)`, `ap_connect_failure_name(code)`.
+- Od `AP_API_VERSION` 10900: `connectTo(device_id, application, timeout_ms, ConnectFailure& failure,
+  uint32_t& retry_after)` / Python `err.retry_after` / C `ap_device_connect_to_retry_after(...,
+  int32_t* out_failure, uint32_t* out_retry_after)` – sekundy, po které relay žádá další spojení
+  nezkoušet (jen u `Throttled` a `Unavailable`, jinak 0). Limit relay na otevírání relací platí pro
+  celé zařízení: aplikace počká se všemi cíli, ne jen s tímto. Relay ithaca hlásí překročený limit
+  i výpadek jako `Unavailable` (u `open_session` jádro relay `throttled` nepřipouští).
+  - Knihovna čekání nevynucuje: předčasný `connectTo` jde k relay a ten ho nejspíš znovu odmítne
+    (`Unavailable` s novým `retry_after`). Čekání hlídá aplikace.
+  - `retry_after` je v **sekundách**; převod na ms (× 1000) dělá volající.
+  - C++: chyba je `session.error()` (`ithaca::Error`, pole `code` = `ithaca::ErrorCode::Busy` u `Throttled`
+    a `Unavailable`, pole `message` = anglický text); typovaný důvod je jen `failure`.
+  - C: kód je `AP_BUSY`, `*out_failure` 6 (`throttled`) nebo 7 (`unavailable`; celý výčet 0–9 a jména
+    přes `const char* ap_connect_failure_name(int32_t)` viz `ap_c.md`), `*out_retry_after` v sekundách.
+    Při chybě zůstane `*out_session` `NULL`; text chyby dá `ap_last_error(ap_buffer*)`.
+  - Python: `err.failure` (text) a `err.retry_after` (celé sekundy, `int`) má každá chyba `connect_to`
+    s `typed_failure=True` (výchozí); s `typed_failure=False` chyba ani jedno nenese.
+  - Relaci po úspěchu zavírá volající jako u každého `connectTo`: C++ `session.value()->close()` (vrací
+    `void`) / zánik `unique_ptr`, C `void ap_device_session_free(ap_device_session*)`, Python
+    `session.close()` nebo `with`.
+  - Python: chyby `connect_to` jsou `ap.ApError` (základní třída; `str(err)` = anglický text) nebo její
+    podtřídy (`ap.PeerOfflineError` ⊂ `ap.NotFoundError`); argument, který nejde převést na `bytes`
+    nebo `str`, vyhodí běžnou chybu Pythonu (`TypeError`) ještě před voláním knihovny.
+
+<!-- doc-check
+ithaca::ap::device::Device& me = *static_cast<ithaca::ap::device::Device*>(nullptr);
+ithaca::ap::control::DeviceId peer_device_id{};
+-->
+```cpp
+#include <ithaca/ap/device/device.h>
+using namespace ithaca::ap;
+
+device::ConnectFailure failure = device::ConnectFailure::None;
+uint32_t retry_after = 0;   // sekundy
+auto session = me.connectTo(peer_device_id, "notes", 30000, failure, retry_after);
+if (!session.ok() && retry_after > 0) {
+    // Throttled / Unavailable: dalsi connectTo (k jakemukoli cili) nejdriv za retry_after s
+}
+```
+
+```python
+import time
+from ithaca import ap
+
+def connect_or_wait(dev: ap.Device, peer_device_id: bytes) -> ap.Session | None:
+    try:
+        return dev.connect_to(peer_device_id, "notes", 30000)
+    except ap.ApError as error:
+        if getattr(error, "retry_after", 0) > 0:
+            time.sleep(error.retry_after)   # limit relay plati pro cele zarizeni
+        return None
+```
 
 ### 3a. Zapečetění a otevření boxu fasádou
 

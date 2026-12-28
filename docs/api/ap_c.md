@@ -27,7 +27,7 @@ zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné
 
 **Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10800`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
 důvod spojení – [Obsah verze 10100](#obsah-verze-10100); 10200: potvrzení krátkého kódu a
-`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500); 10600: shoda jmen zařízení – [Obsah verze 10600](#obsah-verze-10600); 10700: podpisy vázané na účet – [Obsah verze 10700](#obsah-verze-10700); 10800: záznam zařízení platí jen pro svůj účet, přidání zařízení ve verzi 4 – **zdokumentovaná bezpečnostní výjimka**, mění chování stávajících funkcí – [Obsah verze 10800](#obsah-verze-10800)). Funkci označenou „od N“
+`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500); 10600: shoda jmen zařízení – [Obsah verze 10600](#obsah-verze-10600); 10700: podpisy vázané na účet – [Obsah verze 10700](#obsah-verze-10700); 10800: záznam zařízení platí jen pro svůj účet, přidání zařízení ve verzi 4 – **zdokumentovaná bezpečnostní výjimka**, mění chování stávajících funkcí – [Obsah verze 10800](#obsah-verze-10800); 10900: `retry_after` z odmítnutého spojení – [Obsah verze 10900](#obsah-verze-10900)). Funkci označenou „od N“
 volejte jen po kontrole `ap_api_version() >= N`.
 Funkce konkrétních koncových aplikací (vzdálená správa, chat aj.) v této hlavičce nejsou;
 aplikace je může přidat do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
@@ -144,7 +144,7 @@ v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10800`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu, `10400` seznam zařízení účtu, `10500` řídicí zprávy verze 3, `10600` shoda jmen zařízení, `10700` podpisy vázané na účet, `10800` bezpečnostní výjimka z pravidla „jen přidává“ (záznam zařízení vázaný na účet) – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200), [Obsah verze 10300](#obsah-verze-10300), [Obsah verze 10500](#obsah-verze-10500), [Obsah verze 10600](#obsah-verze-10600), [Obsah verze 10700](#obsah-verze-10700) a [Obsah verze 10800](#obsah-verze-10800));
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10900`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu, `10400` seznam zařízení účtu, `10500` řídicí zprávy verze 3, `10600` shoda jmen zařízení, `10700` podpisy vázané na účet, `10800` bezpečnostní výjimka z pravidla „jen přidává“ (záznam zařízení vázaný na účet), `10900` `retry_after` z odmítnutého spojení – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200), [Obsah verze 10300](#obsah-verze-10300), [Obsah verze 10500](#obsah-verze-10500), [Obsah verze 10600](#obsah-verze-10600), [Obsah verze 10700](#obsah-verze-10700), [Obsah verze 10800](#obsah-verze-10800) a [Obsah verze 10900](#obsah-verze-10900));
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí. **Pozor:** štítky „1.1.0“ – „1.3.0“ u skupin funkcí
@@ -192,6 +192,32 @@ Kontrola u volajícího: `ap_api_version() >= 10500`. Jen přidává (kromě př
 | Oblast | Co přibylo |
 |---|---|
 | verze 3 řídicích zpráv | `int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);` (starší, beze změny: `int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size);` a záložní dotaz `int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);`, který verzi 3 nepotřebuje) – dokončení pozvánky s neprůhledným boxem výsledku pro příjemce (1–256 B). Bez vyjednané verze 3 (volba `"protocol_versions": [1, 2, 3]`) `AP_UNSUPPORTED`; prázdný nebo delší box `AP_INVALID_ARGUMENT`. Události `invite_result_received` a `invite_status_received` (stejná jména pro `ap_device` i automat) nesou `"box"` (hex; jen u `outcome` `done`, když ho tvůrce poslal). Nová událost `contact_account_reset` (`ap_device`) / `contact_account_reset_received` (automat) s `"user_id"` – neověřené tvrzení relay, může přijít opakovaně. Relay (`ap_server_*`): příkaz `invite_done` nese `"box"` (hex), oznámení `contact_account_reset` (`user_id`) a `invite_result` s `"box"` přes `ap_server_notify`. Událost `operation_failed` u `group_edges_sync` nese `"remove"` (bool, příznak odmítnutého požadavku). Změna chování relay C API: pole `"box"` ve výsledku příkazu `invite_status` se dřív ignorovalo; od 10500 se kontroluje (jen `outcome` `done`, 1–256 B, jinak chyba) a spojení verze 3 se předá. Podrobně viz [`../ap/invite-notices.md`](../ap/invite-notices.md). |
+
+### Obsah verze 10900
+
+Kontrola u volajícího: `ap_api_version() >= 10900`. Jen přidává.
+
+| Oblast | Co přibylo |
+|---|---|
+| odmítnuté spojení | `int32_t ap_device_connect_to_retry_after(ap_device* device, const uint8_t* device_id, size_t size, const char* application, int32_t timeout_ms, ap_device_session** out_session, int32_t* out_failure, uint32_t* out_retry_after);` – jako `ap_device_connect_to_failure`; `*out_retry_after` navíc dostane počet sekund, po které relay žádá další pokus o spojení nezkoušet (1–86 400 jen u důvodu 6 `throttled` a 7 `unavailable`, jinak 0, i při `AP_OK`). Limit relay na otevírání relací platí pro **celé zařízení**, ne jen pro jeden cíl: aplikace má po odmítnutí počkat se všemi spojeními. Hodnota je táž jako `"retry_after"` v události `operation_failed` (`"operation":"connect"`), ale přijde spolu s výsledkem volání, takže nezávisí na pořadí událostí. `*out_failure`: 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline, 5 not_allowed, 6 throttled, 7 unavailable, 8 timeout, 9 other (jméno: `const char* ap_connect_failure_name(int32_t)`). Při chybě zůstane `*out_session` `NULL`; text chyby `ap_last_error`. Kontrola verze: funkce `uint32_t ap_api_version(void) >= 10900` (makro `AP_API_VERSION` = verze hlavičky). `AP_INVALID_ARGUMENT` = NULL `device`, `device_id` (jiná délka než 32 B), `application`, `out_session`, `out_failure` nebo `out_retry_after`; ostatní chyby jako u `ap_device_connect_to`. |
+
+Příklad (C):
+
+<!-- doc-check
+ap_device* device = NULL;
+const uint8_t peer_id[32] = {0};
+-->
+```c
+#include <ithaca/ap/ap_c.h>
+
+ap_device_session* session = NULL;
+int32_t  failure = 0;
+uint32_t retry_after = 0;
+int32_t  code = ap_device_connect_to_retry_after(device, peer_id, 32, "notes", 30000, &session, &failure, &retry_after);
+if (code == AP_BUSY && retry_after > 0) {
+    /* relay je pretizeny nebo omezuje: dalsi spojeni (k jakemukoli cili) nejdriv za retry_after s */
+}
+```
 
 ### Obsah verze 10800
 
@@ -297,7 +323,7 @@ done:
 }
 ```
 
-## Funkce (248)
+## Funkce (249)
 
 | Skupina | Funkce |
 |---|---|
@@ -317,7 +343,7 @@ done:
 | párování se závazkem (verze 2) | `ap_pairing_commit`, `ap_pairing_verify_commit`, `ap_pairing_sas`, `ap_pairing_qr_text`, `ap_pairing_qr_parse`, `ap_pairing_qr_verify` – vstupy JSON s bajty v hex (`pairing_id`, `signing_key`, `key_agreement_key`, `user_public_key`, `nonce_a`, `nonce_b`, `commit`); chyby `AP_FORMAT`, `AP_UNSUPPORTED`, `AP_INVALID_ARGUMENT` (QR jiné žádosti), `AP_VERIFICATION_FAILED` (podvrh) |
 | verze 2 – automat, spojení, fasáda | `ap_{client,connection,device}_claim_device_add`, `…_verify_pairing_qr`, `…_confirm_pairing_sas` (od 10200; schválení žádosti se závazkem bez ověřeného QR jen po něm), volba `"require_pairing_commitment"` (konfigurace klienta / options `ap_device_open`), klíč `"key_agreement_signature"` v `ap_device_set_contact_peers` (bez něj, a od 10800 i bez `"realm"` a `"user_id"`, `ap_device_seal_to_device` kontaktu = `AP_NOT_FOUND`), `…_register_push`, `…_unregister_push`, `…_mailbox_put`, `…_mailbox_fetch`, `…_mailbox_ack` (`item_ids` = zřetězená 16B id); bez vyjednané verze 2 `AP_UNSUPPORTED` |
 | zapečetění boxu fasádou | `ap_device_seal_to_device` (klíč cíle ze seznamu účtu / kontaktu), `ap_device_open_from_device` (klíče profilu) – [mailbox.md kap. 3a](../ap/mailbox.md#3a-zapečetění-a-otevření-boxu-fasádou) |
-| typovaný důvod spojení | `ap_device_connect_to_failure` (`*out_failure`: 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline, 5 not_allowed, 6 throttled, 7 unavailable, 8 timeout, 9 other), `ap_connect_failure_name` |
+| typovaný důvod spojení | `ap_device_connect_to_failure` (`*out_failure`: 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline, 5 not_allowed, 6 throttled, 7 unavailable, 8 timeout, 9 other), `ap_device_connect_to_retry_after` (navíc `*out_retry_after`, od 10900), `ap_connect_failure_name` |
 | nad sítí – compat | `ap_relay_compat` |
 | nad sítí – řídicí spojení | `ap_connection_open`, `ap_connection_free`, `ap_connection_close`, `ap_connection_wait_events`, `ap_connection_take_log`, `ap_connection_state`, `ap_connection_reconnect_now`, `ap_connection_start_registration`, `ap_connection_confirm_registration`, `ap_connection_cancel_registration`, `ap_connection_start_device_add`, `ap_connection_confirm_device_add`, `ap_connection_confirm_pairing_code`, `ap_connection_discard_device_add`, `ap_connection_approve_device_add`, `ap_connection_reject_device_add`, `ap_connection_connect`, `ap_connection_send_hello`, `ap_connection_accept_peer_device_list`, `ap_connection_open_session` |
 | nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait` (po probuzení je poslední událost `{"event":"woken"}`), `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close`, `ap_session_connection_wake` (od 10100) |

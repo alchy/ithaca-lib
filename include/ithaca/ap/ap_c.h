@@ -106,7 +106,9 @@ extern "C" {
 // ridici zpravy verze 4 (pridani zarizeni vazane na ucet: device_add_account, device_add_signed,
 // device_add_account_delivered, device_add_signature; device_add_request pod verzi 4 =
 // version_incompatible).
-#define AP_API_VERSION 10800
+// 10900 (jen pridava): ap_device_connect_to_retry_after - typovany duvod odmitnuti spojeni a pocet
+// sekund, po ktere relay zada dalsi pokus nezkouset (retry_after u throttled a unavailable).
+#define AP_API_VERSION 10900
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -868,6 +870,13 @@ AP_API int32_t ap_device_mailbox_ack(ap_device* device, const uint8_t* item_ids,
 AP_API int32_t ap_device_connect_to_failure(ap_device* device, const uint8_t* device_id, size_t size,
                                             const char* application, int32_t timeout_ms,
                                             ap_device_session** out_session, int32_t* out_failure);
+// Jako ap_device_connect_to_failure; *out_retry_after navic dostane pocet sekund, po ktere relay
+// zada dalsi pokus o spojeni nezkouset (1 .. 86 400 jen u duvodu 6 throttled a 7 unavailable, jinak 0,
+// i pri AP_OK). Limit relay na otevirani relaci plati pro cele zarizeni. (od 10900)
+AP_API int32_t ap_device_connect_to_retry_after(ap_device* device, const uint8_t* device_id, size_t size,
+                                                const char* application, int32_t timeout_ms,
+                                                ap_device_session** out_session, int32_t* out_failure,
+                                                uint32_t* out_retry_after);
 // Jmeno duvodu z ap_device_connect_to_failure ("peer_offline"); staticky retezec, neuvolnuje se.
 AP_API const char* ap_connect_failure_name(int32_t failure);
 

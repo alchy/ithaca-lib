@@ -215,6 +215,7 @@ struct ConnectWaiter {
     std::optional<control::ConnectAccepted> accepted;
     Error                                  error;
     ConnectFailure                         failure = ConnectFailure::None;   // typovany duvod odmitnuti relay
+    uint32_t                               retry_after = 0;   // s; z odmitnuti relay (throttled, unavailable), jinak 0
 };
 
 struct IncomingEntry {
@@ -642,6 +643,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                                                      : code == control::ProtocolError::Unavailable ? ConnectFailure::Unavailable
                                                      : code == control::ProtocolError::NotAllowed  ? ConnectFailure::NotAllowed
                                                                                                    : ConnectFailure::Other;
+                            waiter->second.retry_after = failed.error.retry_after;
                             waiter->second.error =
                                 makeError(mapped, std::string("relay refused the connection: ") + control::protocolErrorName(code));
                             changed.notify_all();
@@ -1898,10 +1900,11 @@ Status Device::forgetServiceKey() {
 }
 
 Result<control::ConnectAccepted> Device::requestConnect(const control::DeviceId& device_id, std::string_view application,
-                                                   int timeout_ms, ConnectFailure* failure) {
+                                                   int timeout_ms, ConnectFailure* failure, uint32_t* retry_after) {
     DeviceCore& core = *core_;
     ConnectFailure ignored = ConnectFailure::None;
     ConnectFailure& why = failure != nullptr ? *failure : ignored;
+    if (retry_after != nullptr) *retry_after = 0;
     std::shared_ptr<connection::ControlConnection> link;
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
@@ -1945,6 +1948,7 @@ Result<control::ConnectAccepted> Device::requestConnect(const control::DeviceId&
     }
     if (!result.accepted.has_value()) {
         why = result.failure != ConnectFailure::None ? result.failure : ConnectFailure::Other;
+        if (retry_after != nullptr) *retry_after = result.retry_after;
         return result.error;
     }
 
@@ -2005,6 +2009,13 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
 
 Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& device_id, std::string_view application,
                                                    int timeout_ms, ConnectFailure& failure) {
+    uint32_t ignored = 0;
+    return connectTo(device_id, application, timeout_ms, failure, ignored);
+}
+
+Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& device_id, std::string_view application,
+                                                   int timeout_ms, ConnectFailure& failure, uint32_t& retry_after) {
+    retry_after = 0;
     failure = ConnectFailure::Other;
     if (application == kDirectApplication) {
         failure = ConnectFailure::Invalid;
@@ -2025,7 +2036,7 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
             }
         }
     }
-    const Result<control::ConnectAccepted> accepted = requestConnect(device_id, application, timeout_ms, &failure);
+    const Result<control::ConnectAccepted> accepted = requestConnect(device_id, application, timeout_ms, &failure, &retry_after);
     if (!accepted.ok()) return accepted.error();
     failure = ConnectFailure::Other;   // dalsi chyby: otevreni relace
     std::shared_ptr<connection::ControlConnection> link;

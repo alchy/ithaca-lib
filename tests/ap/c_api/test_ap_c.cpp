@@ -674,6 +674,38 @@ TEST_CASE("ap_c: ap_device_self_user_key a ap_device_profile_created (od 10300)"
     std::filesystem::remove_all(tmp, ec);
 }
 
+TEST_CASE("ap_c: ap_device_connect_to_retry_after - argumenty a odmitnuti bez spojeni (od 10900)") {
+    CHECK(ap_api_version() >= 10900u);
+    const uint8_t       target[32] = {7};
+    ap_device_session*  session = nullptr;
+    int32_t             failure = -1;
+    uint32_t            retry_after = 99;
+    CHECK(ap_device_connect_to_retry_after(nullptr, target, sizeof target, "chat", 0, &session, &failure, &retry_after) ==
+          AP_INVALID_ARGUMENT);
+    CHECK(failure == 9);   // other
+    CHECK(retry_after == 0u);
+
+    const std::filesystem::path tmp = std::filesystem::temp_directory_path() / "ithaca_test_ap_c_connect_retry_after";
+    std::error_code ec;
+    std::filesystem::remove_all(tmp, ec);
+    const std::string opts = std::string(R"({"profile":")") + tmp.generic_string() + R"(","log":false})";
+    ap_device* device = nullptr;
+    REQUIRE_MESSAGE(ap_device_open(bytes(opts), opts.size(), &device) == AP_OK, lastError());
+    CHECK(ap_device_connect_to_retry_after(device, target, sizeof target, "chat", 0, &session, &failure, nullptr) ==
+          AP_INVALID_ARGUMENT);
+    CHECK(ap_device_connect_to_retry_after(device, target, 31, "chat", 0, &session, &failure, &retry_after) ==
+          AP_INVALID_ARGUMENT);
+    CHECK(failure == 2);   // invalid
+    retry_after = 99;
+    CHECK(ap_device_connect_to_retry_after(device, target, sizeof target, "chat", 0, &session, &failure, &retry_after) ==
+          AP_IO);   // bez spojeni s relay
+    CHECK(failure == 1);   // not_connected
+    CHECK(retry_after == 0u);
+    CHECK(session == nullptr);
+    ap_device_free(device);
+    std::filesystem::remove_all(tmp, ec);
+}
+
 namespace {
 
 // Hodnota pole "name" (hex) z JSON describe, prevedena na bajty.

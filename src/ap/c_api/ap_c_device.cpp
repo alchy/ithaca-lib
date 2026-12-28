@@ -710,6 +710,30 @@ int32_t ap_device_connect_to_failure(ap_device* device, const uint8_t* device_id
     });
 }
 
+int32_t ap_device_connect_to_retry_after(ap_device* device, const uint8_t* device_id, size_t size, const char* application,
+                                         int32_t timeout_ms, ap_device_session** out_session, int32_t* out_failure,
+                                         uint32_t* out_retry_after) {
+    if (out_failure != nullptr) *out_failure = static_cast<int32_t>(device::ConnectFailure::Other);
+    if (out_retry_after != nullptr) *out_retry_after = 0;
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_session == nullptr || out_failure == nullptr || out_retry_after == nullptr) {
+            return invalid("out_session, out_failure or out_retry_after is NULL");
+        }
+        *out_session = nullptr;
+        *out_failure = static_cast<int32_t>(device::ConnectFailure::Invalid);
+        const Result<control::DeviceId> id = fixedArray<32>(device_id, size, "device_id");
+        if (!id.ok()) return id.error();
+        if (application == nullptr) return invalid("application is NULL");
+        device::ConnectFailure failure = device::ConnectFailure::None;
+        uint32_t               retry_after = 0;
+        Result<std::unique_ptr<device::Session>> session =
+            target.connectTo(id.value(), application, timeout_ms, failure, retry_after);
+        *out_failure = static_cast<int32_t>(failure);
+        *out_retry_after = retry_after;
+        return giveSession(std::move(session), out_session);
+    });
+}
+
 const char* ap_connect_failure_name(int32_t failure) {
     if (failure < 0 || failure > static_cast<int32_t>(device::ConnectFailure::Other)) return "";
     return device::connectFailureName(static_cast<device::ConnectFailure>(failure));

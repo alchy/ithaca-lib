@@ -591,6 +591,11 @@ public:
     // Totez; `failure` navic rekne typovane proc (napr. PeerOffline -> nechat zpravu ve schrance).
     Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
                                                ConnectFailure& failure);
+    // Totez; `retry_after` navic dostane pocet sekund, po ktere relay zada dalsi pokus nezkouset
+    // (jen u failure Throttled a Unavailable, 1 .. 86 400; jinak 0). Limit relay na otevirani relaci
+    // plati pro cele zarizeni, ne jen pro tento cil. Od AP_API_VERSION 10900.
+    Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
+                                               ConnectFailure& failure, uint32_t& retry_after);
     // Prijme prichozi relaci z udalosti IncomingSession. Chyba: NotFound (zadost neni nebo vyprsela), Io,
     // VerificationFailed (jako u connectTo: protejsek uz relaci mit nesmi; relace se zavre).
     Result<std::unique_ptr<Session>> acceptIncoming(const control::Id16& session_id);
@@ -609,7 +614,7 @@ private:
     void disconnectInternal(bool clear_pin_mismatch);
     // connect pres relay a cekani na odpoved (bez otevreni relace).
     Result<control::ConnectAccepted> requestConnect(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
-                                                    ConnectFailure* failure = nullptr);
+                                                    ConnectFailure* failure = nullptr, uint32_t* retry_after = nullptr);
     explicit Device(std::shared_ptr<DeviceCore> core);
 
     std::shared_ptr<DeviceCore> core_;
