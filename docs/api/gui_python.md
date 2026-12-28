@@ -10,7 +10,7 @@ Balíček Pythonu `python/ithaca/gui` (`from ithaca import gui`) nad sdílenou k
 v Pythonu bez nutnosti znát C++, SDL3, OpenGL nebo Dear ImGui:
 
 - **stejný klidný vzhled a písma** jako v nativních C++ aplikacích nad knihovnou (zabudovaná písma
-  Inter a JetBrains Mono, 8 produkčních tmavých i světlých motivů bez oslnění očí);
+  Inter a JetBrains Mono, 10 produkčních tmavých i světlých motivů bez oslnění očí);
 - **žádný překladač při instalaci v Pythonu** – vazba běží přes `cffi` v režimu ABI přímo proti
   deklaracím v `gui_c.h`;
 - **bezpečnostní funkce z krabice** – nativní ochrana okna proti screenshotům a screen-recorderům,
@@ -144,7 +144,7 @@ def draw(ui: gui.Ui) -> None:
 
 ## Klidné tmavé a světlé motivy
 
-Knihovna obsahuje 8 produkčních motivů navržených pro dlouhodobou práci (4 tmavé a 4 světlé) a 6
+Knihovna obsahuje 10 produkčních motivů navržených pro dlouhodobou práci (5 tmavých a 5 světlých) a 6
 uměleckých motivů `n1`, `m1`, `s1`, `m2`, `m3`, `m4`:
 
 | Klíč motivu | Varianta | Charakteristika |
@@ -153,6 +153,7 @@ uměleckých motivů `n1`, `m1`, `s1`, `m2`, `m3`, `m4`:
 | `"nocturno_dark"` / `"nocturno_light"` | tmavý / světlý | Chladnější noční / denní tón s ocelově modrým akcentem |
 | `"niceday_dark"` / `"niceday_light"` | tmavý / světlý | Přírodní šalvějově zelený akcent |
 | `"slate_dark"` / `"slate_light"` | tmavý / světlý | Neutrální břidlicový zeleno-modrý akcent |
+| `"autumn_dark"` / `"autumn_light"` | tmavý / světlý | Tmavě modré plátno `#0B334D` s měděným akcentem, nebo světlé modrošedé plátno `#D7E1E7` s mahagonovým akcentem `#452207` |
 
 **Ochrana zraku u světlých motivů:** Žádný z produkčních světlých motivů (`*_light`) nepoužívá
 ostrou čistou bílou `#FFFFFF` – jas všech ploch a pozadí je zastropován na `#EEEEEE` (`0xEE`), což

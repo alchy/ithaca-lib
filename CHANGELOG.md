@@ -4,6 +4,13 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ## Unreleased
 
+### gui
+
+- **Two new production themes (add-only).** `ThemeId::AutumnDark` (`"autumn_dark"`, index 14) and
+  `ThemeId::AutumnLight` (`"autumn_light"`, index 15) are appended at the end; `kThemeCount` is now 16.
+  Existing indexes, keys and the library default (`N1`) are unchanged. The light variant keeps the
+  0xEE brightness ceiling.
+
 ### ap
 
 - **Clearer error for a profile from before control protocol version 4.** When the profile's own device

@@ -1,10 +1,10 @@
 // @component gui
-// @purpose   Tabulka motivu (N1..M4 a 8 klidnych produkcnich motivu), prevod roli barev a styl ovladacu ImGui.
+// @purpose   Tabulka motivu (N1..M4 a 10 klidnych produkcnich motivu), prevod roli barev a styl ovladacu ImGui.
 // @depends   view
 // @thread    gui
 //
-// Palety N1..M4 jsou prevzate beze zmeny hodnot z ithaca-legacy (lib/ui/theme.cpp). Osm produkcnich
-// motivu (Terracotta, Nocturno, NiceDay, Slate v tmave i svetle variante) drzi klidny kontrast;
+// Palety N1..M4 jsou prevzate beze zmeny hodnot z ithaca-legacy (lib/ui/theme.cpp). Deset produkcnich
+// motivu (Terracotta, Nocturno, NiceDay, Slate, Autumn v tmave i svetle variante) drzi klidny kontrast;
 // svetle varianty maji na vsech kanalech R, G, B strop jasu 0xEE (zadna cista #FFFFFF).
 #include "theme_internal.h"
 
@@ -83,6 +83,14 @@ const ThemeDef kThemes[kThemeCount] = {
     {"slate_light", "SLATE LIGHT",
      {0x363A3C, 0xE1E4E5, 0xE1E4E5, 0xE1E4E5, 0xECEEEE, 0xE5E8E9, 0xC6CCCE, 0x2B3033, 0x171A1C, 0x4A5154, 0x6C7478,
       0x426E72, 0x436885, 0x9A681C, 0x9C4E5A, 0x685A92, 0x2E7A50, 0x9C802A, 0x991B1B, 0x588589, 0x4C7B7F, false}},
+    // AutumnDark: tmave modre platno, temer cerne karty, ocelove sede linky, medeny akcent.
+    {"autumn_dark", "AUTUMN DARK",
+     {0x08131D, 0x0B334D, 0x0B334D, 0x0B334D, 0x102030, 0x0E273A, 0x384E5D, 0xDDE3E7, 0xFFFFFF, 0xBAC7CE, 0x8BA2AD,
+      0xD49869, 0x7FA3B5, 0xD4A259, 0xC7838E, 0x9A8DC4, 0x5BB982, 0xD9A756, 0xD97777, 0x8C4F25, 0xDBA881, true}},
+    // AutumnLight: svetle modrosede platno, mahagonovy akcent, text temer cerny (strop jasu <= 0xEE).
+    {"autumn_light", "AUTUMN LIGHT",
+     {0x34434B, 0xD7E1E7, 0xD7E1E7, 0xD7E1E7, 0xE8EDEE, 0xE0E7EA, 0xB6C6CE, 0x1F2E38, 0x102030, 0x35434A, 0x4B606A,
+      0x452207, 0x3F6275, 0x9A681C, 0x9C4E5A, 0x685A92, 0x166534, 0x92400E, 0x991B1B, 0x7A4A28, 0x5A3418, false}},
 };
 
 ThemeId g_theme = ThemeId::N1;

@@ -131,6 +131,8 @@ class QrAndThemesTests(unittest.TestCase):
             "niceday_light",
             "slate_dark",
             "slate_light",
+            "autumn_dark",
+            "autumn_light",
         ):
             self.assertIn(key, available)
 

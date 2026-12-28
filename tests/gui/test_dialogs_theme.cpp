@@ -61,7 +61,7 @@ TEST_CASE("motivy: klic tam a zpet, tmavy a svetly motiv") {
     CHECK(static_cast<int>(gui::ThemeId::M2) == 3);
     CHECK(static_cast<int>(gui::ThemeId::M3) == 4);
     CHECK(static_cast<int>(gui::ThemeId::M4) == 5);
-    CHECK(gui::kThemeCount == 14);
+    CHECK(gui::kThemeCount == 16);
 
     for (int i = 0; i < gui::kThemeCount; ++i) {
         const gui::ThemeId id = static_cast<gui::ThemeId>(i);
@@ -77,6 +77,10 @@ TEST_CASE("motivy: klic tam a zpet, tmavy a svetly motiv") {
     CHECK(gui::themeFromKey("niceday_light") == gui::ThemeId::NiceDayLight);
     CHECK(gui::themeFromKey("slate_dark") == gui::ThemeId::SlateDark);
     CHECK(gui::themeFromKey("slate_light") == gui::ThemeId::SlateLight);
+    CHECK(gui::themeFromKey("autumn_dark") == gui::ThemeId::AutumnDark);
+    CHECK(gui::themeFromKey("autumn_light") == gui::ThemeId::AutumnLight);
+    CHECK(static_cast<int>(gui::ThemeId::AutumnDark) == 14);
+    CHECK(static_cast<int>(gui::ThemeId::AutumnLight) == 15);
 
     gui::setTheme(gui::ThemeId::N1);                   // bez kontextu ImGui jen prepne paletu
     CHECK(gui::isDarkTheme());
@@ -87,6 +91,7 @@ TEST_CASE("motivy: klic tam a zpet, tmavy a svetly motiv") {
     const gui::ThemeId dark_themes[] = {
         gui::ThemeId::TerracottaDark, gui::ThemeId::NocturnoDark,
         gui::ThemeId::NiceDayDark,    gui::ThemeId::SlateDark,
+        gui::ThemeId::AutumnDark,
     };
     for (const gui::ThemeId id : dark_themes) {
         gui::setTheme(id);
@@ -102,6 +107,7 @@ TEST_CASE("motivy: nove svetle motivy maji strop jasu <= 0xEE a zadnou #FFFFFF v
         gui::ThemeId::NocturnoLight,
         gui::ThemeId::NiceDayLight,
         gui::ThemeId::SlateLight,
+        gui::ThemeId::AutumnLight,
     };
 
     auto check_rgb = [](const char* theme_name, const char* role_name, unsigned rgb) {
