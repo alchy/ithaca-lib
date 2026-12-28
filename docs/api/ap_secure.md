@@ -216,30 +216,34 @@ Vše ze `seal.h` (včetně `kSealToDeviceOverheadBytes`) je ve jmenném prostoru
 Výsledky (`Result`), `SecretBytes` a mapování chyb popisuje
 [společný oddíl primitiv](crypto.md#společné-pro-všechna-primitiva-výsledek-chyby-bajty-tajemství).
 
-**Kontrolní seznam odesílatele:** (1) `key_agreement_signature` příjemce ověřen **pro účet
-příjemce** (ap-ka/2) – `sealToDevice` sám ověří jen to, že klíč je bod křivky, podpis ne. Klíče i
-podpis jsou v záznamu zařízení ze seznamu zařízení; účet (`realm`, `user_id`) je účet tohoto seznamu,
-u kontaktu účet z připnutého záznamu kontaktu (nikdy hodnota ze zprávy relay). Ověřuje se touto funkcí:
-`Status secure::verifyKeyAgreementSignatureForAccount(const crypto::P256PublicKey& signing_key, const crypto::P256PublicKey& key_agreement_key, std::string_view realm, std::string_view user_id, const crypto::P256Signature& key_agreement_signature)`
-(`ithaca/ap/secure/signatures.h`; `VerificationFailed` = podpis neplatí pro tento účet), Python
-`primitives.verify_key_agreement_signature_for_account(signing_key, key_agreement_key, realm, user_id, signature)`
-(výjimka `ap.VerificationFailedError`), C
-`ap_verify_key_agreement_signature_for_account(signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)`.
-Funkce bez účtu (`verifyKeyAgreementSignature`, `verify_key_agreement_signature`,
-`ap_verify_key_agreement_signature`) od `AP_API_VERSION` 10800 vrací vždy `VerificationFailed` –
-nepoužívat;
-(2) data ≤ 16 MiB (box tedy ≤ 16 MiB + 82 B); (3) příjemce umí sestavit **tatáž** přidružená data;
-(4) `device_id` i klíč pocházejí z ověřeného seznamu zařízení a **`device_id` patří k `signing_key`**:
-`verifyKeyAgreementSignatureForAccount` váže podpis na otisk `signing_key`, ale `device_id`, který předáte do
-`sealToDevice`, neporovnává – to udělá volající:
-- C++ `Result<DeviceId> secure::deviceIdOf(const crypto::P256PublicKey& signing_key)` (`ithaca/ap/secure/fingerprint.h`),
-  výsledek porovnat `==` s `device_id`;
-- Python `ithaca.ap.core.fingerprint(role: str, key: bytes) -> bytes` s `role="device"` (otisk podpisového
-  klíče zařízení = `device_id`, 32 B), porovnat `==`;
-- C `int32_t ap_fingerprint(const char* role, const uint8_t* key, size_t key_size, ap_buffer* out_fingerprint)`
-  s `role` `"device"`; výsledek (32 B) porovnat `memcmp`. `verifyKeyAgreementSignatureForAccount` vrací `VerificationFailed`
-(podpis neplatí pro účet) nebo `InvalidArgument` (klíč není bod, tvar `realm` nebo `user_id`, v C/Pythonu
-i špatná délka).
+**Kontrolní seznam odesílatele** (všechny body před každým `sealToDevice`):
+
+1. **`key_agreement_signature` příjemce je ověřen pro účet příjemce** (ap-ka/2). `sealToDevice` sám
+   ověří jen to, že klíč je bod křivky, podpis ne. Klíče i podpis jsou v záznamu zařízení ze seznamu
+   zařízení; účet (`realm`, `user_id`) je účet tohoto seznamu, u kontaktu účet z připnutého záznamu
+   kontaktu (nikdy hodnota ze zprávy relay). Ověřuje se:
+   - C++ `Status secure::verifyKeyAgreementSignatureForAccount(const crypto::P256PublicKey& signing_key, const crypto::P256PublicKey& key_agreement_key, std::string_view realm, std::string_view user_id, const crypto::P256Signature& key_agreement_signature)`
+     (`ithaca/ap/secure/signatures.h`);
+   - Python `primitives.verify_key_agreement_signature_for_account(signing_key, key_agreement_key, realm, user_id, signature)`
+     (výjimka `ap.VerificationFailedError`);
+   - C `ap_verify_key_agreement_signature_for_account(signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)`.
+
+   Chyby: `VerificationFailed` (podpis neplatí pro účet) nebo `InvalidArgument` (klíč není bod, tvar
+   `realm` nebo `user_id`, v C/Pythonu i špatná délka). Funkce bez účtu (`verifyKeyAgreementSignature`,
+   `verify_key_agreement_signature`, `ap_verify_key_agreement_signature`) od `AP_API_VERSION` 10800
+   vrací vždy `VerificationFailed` – nepoužívat.
+2. Data ≤ 16 MiB (box tedy ≤ 16 MiB + 82 B).
+3. Příjemce umí sestavit **tatáž** přidružená data.
+4. `device_id` i klíč pocházejí z ověřeného seznamu zařízení a **`device_id` patří k `signing_key`**.
+   Ověření podpisu váže podpis na otisk `signing_key`, ale `device_id`, který předáte do
+   `sealToDevice`, neporovnává – to udělá volající:
+   - C++ `Result<DeviceId> secure::deviceIdOf(const crypto::P256PublicKey& signing_key)` (`ithaca/ap/secure/fingerprint.h`),
+     výsledek porovnat `==` s `device_id`;
+   - Python `ithaca.ap.core.fingerprint(role: str, key: bytes) -> bytes` s `role="device"` (otisk podpisového
+     klíče zařízení = `device_id`, 32 B), porovnat `==`;
+   - C `int32_t ap_fingerprint(const char* role, const uint8_t* key, size_t key_size, ap_buffer* out_fingerprint)`
+     s `role` `"device"`; výsledek (32 B) porovnat `memcmp`.
+
 `crypto::P256Signature` = `std::array<uint8_t, 64>` (surový podpis r‖s).
 
 Odkud údaje: záznam zařízení (`signing_key`, `key_agreement_key`, `key_agreement_signature`, `device_id`)
@@ -493,8 +497,11 @@ Od `AP_API_VERSION` 10800 je to jediný platný podpis dohodového klíče – s
 účtu (ap-ka/1) říkal jen „patří zařízení `device_id`“, takže záznam zařízení by šel přenést do
 seznamu cizího účtu; nepřijme se nikde (viz [Zastaralé funkce bez účtu](#zastaralé-funkce-bez-účtu-ap-ka1)).
 Při párování nového zařízení B zařízení A po potvrzeném SAS podepíše
-**uživatelským klíčem**, do kterého účtu B patří (**ap-add-account/1**); B podpis ověří klíčem
-uživatele ze svého SAS dřív, než podepíše ap-ka/2. Přesné bajty: [`ap-protocol.md`, kap. 3](../protocols/ap-protocol.md).
+**uživatelským klíčem**, do kterého účtu B patří (**ap-add-account/1**). B podpis ověří veřejným
+uživatelským klíčem (`user_public_key`), který dostalo v odpovědi relay na `device_add_confirm` a
+který vstupuje do výpočtu SAS – shoda krátkého kódu na obou obrazovkách tedy potvrdila, že je
+pravý. Teprve potom B podepíše ap-ka/2. `AP_API_VERSION` je číslo verze rozhraní knihovny
+(`ithaca/ap/ap_c.h`: hlavní × 10000 + menší × 100 + oprava); „od 10800“ = od knihovny s touto verzí. Přesné bajty: [`ap-protocol.md`, kap. 3](../protocols/ap-protocol.md).
 Vlákno: libovolné, souběžně; nic neblokuje kromě podpisu čipem (`DeviceKeys::sign`).
 
 `realm` = `[a-z][a-z0-9-]{0,31}`, `user_id` = `"u_"` + 32 hex malými (tvar ze seznamu zařízení).
@@ -515,8 +522,16 @@ key_agreement_key (65 B)}` – údaje párování; klíče jsou **nového** zař
 `keyAgreementPublicKey()`). B je vyplní z vlastního stavu (`nonce_a` z výzvy `device_add_challenged`), ze
 zprávy bere jen `realm` a `user_id`. Typy: `PairingId`, `PairingNonce` z `ithaca/ap/secure/pairing.h`
 (signatures.h ji vkládá), `crypto::P256PublicKey`, `crypto::P256Signature` z `ithaca/crypto/p256.h`;
-`user_private_key` je `crypto::ByteView` na 32 B skalár. `Result`/`Status` (`ok()`, `value()`,
-`error().code`, u `Status` přímo `code`): [společný oddíl primitiv](crypto.md#společné-pro-všechna-primitiva-výsledek-chyby-bajty-tajemství).
+`user_private_key` je `crypto::ByteView` na 32 B skalár; `crypto::DeviceKeys` (port klíčů zařízení,
+v testu `crypto::SoftwareDeviceKeys`) je v `ithaca/crypto/device_keys.h`. Klíče a podpis ze záznamu
+zařízení jsou pole bajtů (`std::array<uint8_t, 65>` / `<uint8_t, 64>`); z bajtů ze sítě se zkopírují
+(`std::copy`) po kontrole délky. Chyba `Device` = selhal čip s klíči zařízení (smí se zopakovat).
+`Result`/`Status` (`ithaca/core/result.h`; `ok()`, `value()`, `error().code`, u `Status` přímo
+`code`; `Status` je typ chyby, takže `return status;` i `return result.error();` vrátí chybu jako
+libovolný `Result<T>`): [společný oddíl primitiv](crypto.md#společné-pro-všechna-primitiva-výsledek-chyby-bajty-tajemství).
+**Python:** podpis vlastního klíče pro účet dává `DeviceKeys.describe_for_account(realm, user_id)`
+(pole `key_agreement_signature`), ověření `primitives.verify_key_agreement_signature_for_account`;
+`wrapUserKey` Python ani C API nemají (uživatelský klíč obaluje automat řídicího spojení sám).
 Logování: funkce nic nelogují, výsledek loguje volající.
 
 <!-- doc-check
@@ -563,7 +578,8 @@ info = keys.describe_for_account("ap", "u_0123456789abcdef0123456789abcdef")   #
 primitives.verify_key_agreement_signature_for_account(info.signing_key, info.key_agreement_key, "ap",
                                                       "u_0123456789abcdef0123456789abcdef", info.key_agreement_signature)
 # Párování (bytes): A podepíše, B ověří (ap.VerificationFailedError = odmítnout, nic nepodepisovat).
-# user_private_key (32 B) a user_public_key (65 B) jsou klíč uživatele z profilu účtu. Jen v testu je
+# user_private_key (32 B) = klíč uživatele z profilu účtu na A; user_public_key (65 B) = klíč, který B
+# dostalo od relay v device_add_confirm a ověřilo shodou SAS. Jen v testu je
 # nahradí identita zařízení: test = core.DeviceKeys.generate()
 #   user_private_key = test.serialize_for_tests()[:32]; user_public_key = test.describe().signing_key
 # pairing_id 16 B, nonce_a a nonce_b 32 B (bytes, např. os.urandom v testu).
@@ -597,9 +613,10 @@ if (rc == AP_VERIFICATION_FAILED) { /* párování ukončit, nic nepodepisovat *
 
 ### Zastaralé funkce bez účtu (ap-ka/1)
 
-Od `AP_API_VERSION` 10800 platí jen podpis vázaný na účet. Funkce pro podpis bez účtu zůstaly, aby
-starý kód šel přeložit, ale **nic neověří ani neobalí**. Chyba je stejná jako u neplatného podpisu,
-takže starý podpis od neplatného rozlišit nejde.
+Od `AP_API_VERSION` 10800 platí jen podpis vázaný na účet. Funkce bez účtu zůstaly, aby starý kód
+šel přeložit. **Ověření a obalení bez účtu vždy selže** stejnou chybou jako neplatný podpis (starý
+podpis od neplatného rozlišit nejde). Podpis a vstupní bajty bez účtu se dál vyrobí, ale takový
+podpis nikde neprojde; popis klíčů bez účtu podpis už nevrací.
 
 | Zastaralé | Chování od 10800 | Náhrada |
 |---|---|---|
@@ -609,8 +626,9 @@ takže starý podpis od neplatného rozlišit nejde.
 | `signKeyAgreementKey(keys)`, `keyAgreementSignatureInput(…)` | podepíší / vrátí bajty ap-ka/1, který se nikde nepřijme | `signKeyAgreementKeyForAccount`, `keyAgreementSignatureInputForAccount` |
 | C `ap_device_keys_describe`, Python `DeviceKeys.describe()` | JSON / záznam bez `key_agreement_signature` | `ap_device_keys_describe_for_account`, `describe_for_account(realm, user_id)` |
 
-Zařízení, jehož záznam nese ap-ka/1, musí aktualizovat knihovnu a projít přidáním znovu
-([`pairing.md`, kap. 3a](../ap/pairing.md)).
+Uložený seznam zařízení z dřívější verze, jehož záznam nese ap-ka/1, se už nepřijme (pravidla
+přijetí `invalid`) a na takový záznam se nic nezapečetí ani neobalí (`VerificationFailed`). Zařízení
+musí aktualizovat knihovnu a projít přidáním znovu ([`pairing.md`, kap. 3a](../ap/pairing.md)).
 
 ## Chyby
 
