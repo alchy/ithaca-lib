@@ -586,6 +586,8 @@ začít znovu.
 | `mailbox_fetched` | `MailboxFetched` | verze 2: položky schránky | `items` [`item_id`, `from_device_id`, `box`, `stored_at`, `expires_at`], `more` |
 | `mailbox_acked` | `MailboxAcked` | verze 2: položky smazány | `item_ids` |
 | `mailbox_available` | `MailboxAvailable` | verze 2: ve schránce čekají položky – `fetchMailbox()` | `pending_items` |
+| `invite_fetched` | `InviteFetched` | příjemce pozvánky: box tvůrce (odpověď na `fetchInvite`) | `handle`, `box`, `expires_in`, `peer_user_id` (verze 4, od 11000: účet tvůrce podle relay; aplikace ho porovná s `user_id` seznamu v boxu; pod verzí 4 prázdné) |
+| `invite_request_received` | `InviteRequestReceived` | tvůrce pozvánky: příjemce ji přijal | `handle`, `box`, `expires_in`, `peer_user_id` (verze 4, od 11000: účet příjemce podle relay; jako výše) |
 | `invite_result_received` | `InviteResultReceived` | příjemce pozvánky: tvůrce ji dokončil nebo odmítl, nebo vypršela | `handle` (8 B), `outcome` (`done` · `rejected` · `expired`), `box` (verze 3: `std::optional<std::vector<uint8_t>>`, 1–256 B, jen u `done` a jen když ho tvůrce poslal) |
 | `invite_status_received` | `InviteStatusReceived` | odpověď na `queryInviteStatus` (záloha, když `invite_result_received` nedošla) | `handle`, `outcome` (`pending` · `done` · `rejected` · `expired`), `expires_in` (s, jen u `pending`), `box` (verze 3, jako výše) |
 | `contact_account_reset` | `ContactAccountResetReceived` | verze 3 (od 10500): účet kontaktu si obnovil identitu – neověřené tvrzení relay, kontakt jen označit; může přijít opakovaně ([invite-notices](../ap/invite-notices.md)) | `user_id` |

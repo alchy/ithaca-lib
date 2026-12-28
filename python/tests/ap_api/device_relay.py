@@ -484,7 +484,8 @@ class DeviceRelay:
             invite = self.invites.get(command.handle)
             if invite is None or invite["outcome"] != "pending":
                 return done("invite_invalid")
-            return done(box=invite["box"], expires_in=300)
+            # Verze 4: ucet tvurce ze zaznamu pozvanky (nizsi verzi ho jadro relay vynecha).
+            return done(box=invite["box"], expires_in=300, peer_user_id=invite["creator"])
         if name == "invite_accept":
             invite = self.invites.get(command.handle)
             if invite is None or invite["outcome"] != "pending" or invite["accepter"] is not None:
@@ -492,7 +493,8 @@ class DeviceRelay:
             invite["accepter"] = command.user_id
             done(expires_in=300)
             self._notify_user(invite["creator"], {"type": "invite_request", "handle": command.handle,
-                                                  "box": command.box, "expires_in": 300})
+                                                  "box": command.box, "expires_in": 300,
+                                                  "peer_user_id": command.user_id})   # verze 4: ucet prijemce
             return None
         if name == "invite_done":
             invite = self.invites.get(command.handle)

@@ -703,6 +703,16 @@ private:
             REQUIRE(connection.server->complete(command.id, edges_result, now_ms).ok());
             return;
         }
+        // invite_fetch: pevny box a ucet tvurce (verze 4 ho jadro relay vyzaduje).
+        if (std::holds_alternative<InviteFetchCmd>(command.body)) {
+            CommandResult fetch_result;   // ne `result` (MSVC C4456)
+            fetch_result.invite_box = invite_fetch_box;
+            fetch_result.expires_in = 300;
+            fetch_result.invite_peer_user_id = invite_peer_user_id;
+            const Status completed = connection.server->complete(command.id, fetch_result, now_ms);
+            if (!completed.ok()) invite_fetch_refusals.push_back(completed.message);
+            return;
+        }
         // Pozvanky (jen invite_done a invite_status; verze 3 = box vysledku): relay si box zapamatuje.
         if (const auto* invite_done = std::get_if<InviteDoneCmd>(&command.body)) {
             invite_done_boxes.push_back(invite_done->box);
@@ -880,6 +890,9 @@ private:
 public:
     // Verze 2 (stav relay pro testy).
     std::vector<std::optional<std::vector<uint8_t>>> invite_done_boxes;   // box kazdeho invite_done v poradi
+    std::vector<uint8_t> invite_fetch_box = std::vector<uint8_t>(48, 0x5A);            // box_a pro invite_fetch
+    std::string          invite_peer_user_id = "u_00112233445566778899aabbccddeeff";   // ucet tvurce pro invite_fetch
+    std::vector<std::string> invite_fetch_refusals;   // chyby ControlServer::complete u invite_fetch
     CommandStatus                            group_edges_status = CommandStatus::Ok;   // odpoved na group_edges_sync
     size_t                                   pending_delivered = 0;   // device_add_pending dorucene schvalovatelum
     std::optional<secure::PairingNonce>      reveal_override;

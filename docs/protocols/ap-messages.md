@@ -377,3 +377,24 @@ pole `version_2` (zprávy verze 4 jsou na jeho konci).
 - `device_add_approve` relay přijme až po doručení `device_add_signature` vázanému A.
 - `device_add_account` smí poslat jen zařízení, které žádost otevřelo (`device_add_challenge`) a
   dostalo `device_add_revealed`, a jen jednou.
+
+### 11.1 Účet protějšku pozvánky (od `AP_API_VERSION` 11000)
+
+Ve verzi 4 relay připojí k pozvánce účet protějšku tak, jak ho zná sám:
+
+| Zpráva | Směr | Pole | Povinné |
+|---|---|---|---|
+| výsledek `invite_fetch` | relay → příjemce | + `peer_user_id` = účet tvůrce pozvánky (`"u_"` + 32 hex malými) | ve verzi 4 ano |
+| `invite_request` | relay → tvůrce (oznámení) | + `peer_user_id` = účet příjemce, který pozvánku přijal | ve verzi 4 ano |
+
+- Relay bere účet jen ze svých záznamů: účet tvůrce ze záznamu pozvánky (zapsaný při
+  `invite_create` z ověřeného spojení), účet příjemce z ověřeného spojení, které poslalo
+  `invite_accept`. Nikdy ne z boxu ani z jiného pole zprávy.
+- Box pozvánky nese podepsaný seznam zařízení. Seznam podepisuje jen klíč uživatele protějšku,
+  takže jeho `user_id` relay nijak nepotvrzuje. Aplikace má po otevření boxu porovnat `user_id`
+  seznamu s `peer_user_id` a při neshodě pozvánku odmítnout.
+- Klient verze 4 výsledek `invite_fetch` nebo oznámení `invite_request` bez `peer_user_id` (nebo
+  s hodnotou jiného tvaru) odmítne jako neplatné a spojení ukončí (`invalid`). `ControlServer` ve
+  verzi 4 výsledek ani oznámení bez platného `peer_user_id` neodešle (chyba volajícího).
+- Spojení s nižší verzí pole nedostane; když ho přesto dostane, klient ho ignoruje. Bez pole mají
+  zprávy stejné bajty jako dříve.

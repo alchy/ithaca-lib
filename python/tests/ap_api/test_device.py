@@ -818,6 +818,29 @@ class DeviceFlow(unittest.TestCase):
         completed = watch.wait("registration_completed")
         return device, watch, completed.user_id
 
+    def test_invite_events_carry_peer_account_on_version_4(self):
+        # Verze 4: invite_fetched nese ucet tvurce a invite_request_received ucet prijemce podle relay;
+        # pod verzi 4 pole chybi.
+        anna, anna_watch, anna_id = self._registered("inv4-anna", "anna_v4@firma.cz", VERSION4)
+        bert, bert_watch, bert_id = self._registered("inv4-bert", "bert_v4@firma.cz", VERSION4)
+        handle = os.urandom(8)
+        anna.invite_create(handle, b"box-a")
+        anna_watch.wait("invite_created")
+        bert.invite_fetch(handle)
+        fetched = bert_watch.wait("invite_fetched")
+        self.assertEqual(fetched.box, b"box-a")
+        self.assertEqual(fetched.peer_user_id, anna_id)
+        bert.invite_accept(handle, b"box-b")
+        bert_watch.wait("invite_accepted")
+        self.assertEqual(anna_watch.wait("invite_request_received").peer_user_id, bert_id)
+
+        carl, carl_watch, _ = self._registered("inv3-carl", "carl_v3@firma.cz", [1, 2, 3])
+        other = os.urandom(8)
+        anna.invite_create(other, b"box-a2")
+        anna_watch.wait("invite_created")
+        carl.invite_fetch(other)
+        self.assertNotIn("peer_user_id", carl_watch.wait("invite_fetched"))
+
     def test_invite_result_box_and_contact_account_reset_need_version_3(self):
         # Verze 3 ridicich zprav: box vysledku pozvanky (invite_done -> invite_result / invite_status)
         # a oznameni contact_account_reset. Zarizeni ve verzi 2 ani jedno nedostane.

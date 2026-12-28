@@ -26,6 +26,14 @@ struct ControlClientTestAccess {
     static Result<uint32_t> send(ControlClient& client, RequestBody body, std::vector<uint8_t> id, uint64_t now_ms) {
         return client.sendRequest(std::move(body), std::move(id), now_ms);
     }
+    // Vysledek invite_fetch primo do klienta (bez kontroly verze na strane relay).
+    static void fetchResult(ControlClient& client, const InviteHandle& handle, const InviteFetchResult& result,
+                            uint64_t now_ms) {
+        ControlClient::OutstandingRequest request;
+        request.type = MessageType::InviteFetch;
+        request.id.assign(handle.begin(), handle.end());
+        client.handleResult(request, ResultBody{result}, now_ms);
+    }
     // Vysledek invite_status primo do klienta (bez kontroly verze na strane relay).
     static void statusResult(ControlClient& client, const InviteHandle& handle, const InviteStatusResult& result,
                              uint64_t now_ms) {
