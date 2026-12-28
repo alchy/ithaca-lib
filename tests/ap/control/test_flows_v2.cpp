@@ -412,7 +412,7 @@ TEST_CASE("ap_control v1: zadost obnovena z hello.pending pri konci spojeni neko
     CHECK(hello->pending->id == pairing_id);
     CHECK(again.last<DeviceAddEnded>() == nullptr);
     s.relay.drop(again);
-    CHECK(again.last<DeviceAddEnded>() == nullptr);   // log zarizeni sdili obe spojeni, proto jen udalost
+    CHECK(again.last<DeviceAddEnded>() == nullptr);   // udalosti spojeni `again` (log zarizeni sdili obe spojeni)
     (void)pc;
 }
 

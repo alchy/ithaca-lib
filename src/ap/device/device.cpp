@@ -260,10 +260,12 @@ public:
     std::optional<secure::Fingerprint> pairing_code;
     std::optional<control::Id16> pairing_id;   // B: vlastni zadost o pridani (status().pairing_id)
     // B: konec pridani uz ohlasen pri konci spojeni (link_closed -> commitment_lost). Jakykoli dalsi konec
-    // tehoz pridani, ktery nove spojeni vyda z `hello.pending` (commitment_lost i rejected), se aplikaci
-    // nehlasi: jedno pridani = jeden konec. Nuluje se potlacenim, novou zadosti (requestDeviceAdd,
+    // tehoz pridani (stejne pairing_id, nebo nuly, kdyz relay zadost pred koncem spojeni neprijal), ktery
+    // nove spojeni vyda z `hello.pending` (commitment_lost i rejected), se aplikaci nehlasi: jedno
+    // pridani = jeden konec. Konec jineho pridani se hlasi. Nuluje se potlacenim, novou zadosti (requestDeviceAdd,
     // DeviceAddCreated) a `hello` bez pridani v `pending`.
     bool                 add_end_reported = false;
+    control::Id16        add_end_reported_id{};   // pairing_id ohlaseneho konce (nuly = relay zadost neprijal)
     // Registrace rozpracovana podle posledni udalosti automatu (pending RegistrationWaiting*). Na rozdil
     // od `pending` ji disconnect() nenuluje: dalsi `hello`, ktere ji uz nehlasi, ji ukonci (expired).
     bool                 registration_open = false;
@@ -585,7 +587,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 const bool held_registration = registration_open;
                 const bool relay_registration =
                     hello.pending.has_value() && hello.pending->kind == control::PendingKind::Registration;
-                // Konec pridani z teto zpravy hlasi automat (commitment_lost) jen pri zadosti v `hello.pending`.
+                // Konec pridani z teto zpravy hlasi automat (commitment_lost, rejected) jen pri zadosti v `hello.pending`.
                 if (!hello.pending.has_value() || hello.pending->kind != control::PendingKind::DeviceAdd) {
                     add_end_reported = false;
                 }
@@ -744,11 +746,13 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 const bool link_closed = ended.end == control::DeviceAddEnd::Discarded && ended.discard_reason == "link_closed";
                 const bool lost = link_closed || (ended.end == control::DeviceAddEnd::Discarded &&
                                                   ended.discard_reason == "commitment_lost");
-                if (!link_closed && add_end_reported) {
+                const bool same_add = add_end_reported_id == control::Id16{} || add_end_reported_id == ended.pairing_id;
+                if (!link_closed && add_end_reported && same_add) {
                     add_end_reported = false;
                     return;
                 }
                 add_end_reported = link_closed;
+                add_end_reported_id = ended.pairing_id;
                 push(DeviceAddEnded{ended.end == control::DeviceAddEnd::Rejected  ? "rejected"
                                     : ended.end == control::DeviceAddEnd::Expired ? "expired"
                                     : lost                                        ? "commitment_lost"
@@ -1674,7 +1678,7 @@ Status Device::cancelRegistration() {
     return operate(*core_, [](connection::ControlConnection& link) { return link.cancelRegistration(); });
 }
 Status Device::requestDeviceAdd(std::string_view email) {
-    // Nova zadost: konec predchozi uz nepotlacovat (ani kdyby skoncila drive nez DeviceAddCreated).
+    // Pojistka: nova zadost konec predchozi uz nepotlaci (DeviceAddCreated stav nuluje take).
     return operate(*core_, [&](connection::ControlConnection& link) { return link.startDeviceAdd(email); },
                    [&] { core_->add_end_reported = false; });
 }

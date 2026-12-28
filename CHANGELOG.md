@@ -15,7 +15,8 @@ Behaviour changes of the public API that callers should know about. Newest first
   reports it as `DeviceAddEnded` with `discard_reason` `link_closed`. This applies to control
   protocol version 2 and later; in version 1 the request still resumes from the `hello` reply. The
   `Device` facade reports one end per device add: after reconnecting it reports no further end of the
-  same add (neither `commitment_lost` nor `rejected` from the `hello` reply). The state machine of the next connection
+  same add (neither `commitment_lost` nor `rejected` from the `hello` reply; same `pairing_id`, or
+  any when the relay had not accepted the request). An end of a different add is still reported. The state machine of the next connection
   still reports `commitment_lost` if the relay lists the request in the `hello` reply. Previously
   nothing was reported when the relay had already ended the request, and `status().pending` silently
   went back to `none`. A pending registration that the relay no longer reports in the `hello` reply

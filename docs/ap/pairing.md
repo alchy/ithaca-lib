@@ -131,7 +131,8 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
   knihovna B `commitment_lost` hned při konci spojení (od `AP_API_VERSION` 11100; automat hlásí
   `discard_reason` `link_closed`), i když relay na žádost ještě neodpověděl (`pairing_id` jsou pak nuly);
   po novém připojení fasáda žádný další konec téhož přidání nehlásí (ani `commitment_lost`, ani `rejected`
-  z odpovědi na `hello`). Platí jen pro protokol verze 2 a vyšší: ve verzi 1 závazek není a žádost po
+  z odpovědi na `hello`; tatáž žádost = stejné `pairing_id`, nebo jakákoli, když relay žádost před koncem
+  spojení nepřijal). Konec jiné žádosti se hlásí. Platí jen pro protokol verze 2 a vyšší: ve verzi 1 závazek není a žádost po
   výpadku pokračuje z `hello.pending`. **Po restartu aplikace** vydá `commitment_lost` hned po
   novém připojení (relay v odpovědi na `hello` hlásí rozpracovanou žádost, kterou B bez `nonce_b` nedokončí). **Platí i pro žádost už schválenou**
   (relay ji v `hello` hlásí jako `approved`): výsledek schválení B po výpadku nepřijme, protože
