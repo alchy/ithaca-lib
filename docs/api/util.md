@@ -172,6 +172,7 @@ Vlákna: stdin čte najednou jedno vlákno, funkce se vzájemně vylučují jedn
 
 Čtecí vlákno na Windows konzoli (stop = událost, kterou nastaví jiné vlákno):
 
+<!-- doc-check: skip - jen Windows (windows.h) -->
 ```cpp
 #include <ithaca/util/console_input.h>
 
