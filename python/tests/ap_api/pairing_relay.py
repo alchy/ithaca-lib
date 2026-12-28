@@ -39,6 +39,7 @@ class PairingRelay(TestRelay):
         self.counter = 0
         # Zlovolny relay (testy): jiny zapeceteny ucet pro B, jiny podpis pro A, jine nonce_b pro A.
         self.account_override = None
+        self.account_rewrite = None   # funkce (pairing_id, sealed) -> sealed, ktery relay doruci novemu zarizeni
         self.signature_override = None
         self.reveal_override = None
         self.last_sealed_account = None
@@ -197,6 +198,8 @@ class PairingRelay(TestRelay):
             done()
             self.last_sealed_account = raw(command.sealed)
             sealed = self.account_override if self.account_override is not None else self.last_sealed_account
+            if self.account_rewrite is not None:
+                sealed = self.account_rewrite(command.pairing_id, sealed)
             self._notify(target, {"type": "device_add_account_delivered", "pairing_id": command.pairing_id,
                                   "sealed": sealed})
             return None
