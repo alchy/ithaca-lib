@@ -10,6 +10,9 @@ knihovny. Chova se jako relay ze specifikace v rozsahu, ktery testy potrebuji:
 
   * e-mail "potvrdi" hned po zadosti o registraci (uzivatel jako by kliknul na odkaz),
   * kody z telefonu jsou pevne: REGISTRATION_TOTP a DEVICE_ADD_TOTP,
+  * pridani zarizeni jen ve verzi 4 (jako C++ TestRelay handleVersion2 / handleVersion4): zadost se
+    zavazkem bez podpisu, challenge a reveal, ucet zapeceteny pro nove zarizeni (device_add_account)
+    a jeho podpis ap-ka/2 (device_add_signed); zadost resi jen zarizeni, ktere ji otevrelo,
   * novejsi seznam bez nektereho zarizeni = odvolani: jeho spojeni dostane `bye` s duvodem revoked,
   * kazda relace ma vlastni uzel nohy, takze se relace mezi sebou nepletou.
 
@@ -68,6 +71,10 @@ class DeviceRelay:
         self.accounts = {}        # user_id -> {user_id, email, user_public_key, signed_list, hash, devices}
         self.registrations = {}   # device_id -> {...}
         self.pairings = {}        # pairing_id -> {...}
+        self.bound = {}           # pairing_id -> device_id schvalujiciho zarizeni, ktere zadost otevrelo
+        self.commands = []        # jmena prikazu jadra v poradi (cte test)
+        self.account_override = None    # test: relay podstrci novemu zarizeni jiny zapeceteny ucet
+        self.signature_override = None  # test: relay podstrci schvalujicimu jiny podpis ap-ka/2
         self.seen = {}            # device_id -> device_info (posledni hello)
         self.online = set()       # device_id zarizeni s dokoncenym hello (cte i test)
         self.failures = []
@@ -83,8 +90,9 @@ class DeviceRelay:
     # --- obsluha spojeni (vlakno serveru) ---
 
     async def __call__(self, websocket) -> None:
-        # Verze 1-3: zarizeni bez nabidky vyssi verze dal jedou ve verzi 1 (vychozi ap.Device).
-        connection = _Connection(self.relay.create_connection("127.0.0.1", now_ms(), protocol_versions=[1, 2, 3]),
+        # Verze 1-4: zarizeni bez nabidky vyssi verze dal jedou ve verzi 1 (vychozi ap.Device); pridat
+        # zarizeni jde jen ve verzi 4.
+        connection = _Connection(self.relay.create_connection("127.0.0.1", now_ms(), protocol_versions=[1, 2, 3, 4]),
                                  websocket)
         self.connections.append(connection)
         automaton = connection.automaton
@@ -173,6 +181,9 @@ class DeviceRelay:
         return [other for other in self.connections
                 if other is not excluding and other.online and other.state().user_id == user_id]
 
+    def _online_device(self, device_id: bytes):
+        return next((other for other in self.connections if other.online and other.device_id == device_id), None)
+
     def _computers(self, user_id: str, excluding=None):
         return [other for other in self._members(user_id, excluding)
                 if self.seen[other.device_id]["device_class"] == "computer"]
@@ -204,6 +215,7 @@ class DeviceRelay:
         device_id = connection.device_id
         now = now_ms() // 1000
         automaton = connection.automaton
+        self.commands.append(name)
 
         def done(status="ok", **fields):
             automaton.complete(command.id, server.result(status, **fields), now_ms())
@@ -298,9 +310,11 @@ class DeviceRelay:
             old = self._pairing_of_device(device_id)
             if old is not None:
                 del self.pairings[old["id"]]
+            # Verze 4: zadost nese zavazek, podpis dohodoveho klice az pro ucet (device_add_signed).
             pairing = {"id": os.urandom(16), "device_id": device_id, "signing_key": command.signing_key,
-                       "key_agreement_key": command.key_agreement_key,
-                       "key_agreement_signature": command.key_agreement_signature, "device_name": command.device_name,
+                       "key_agreement_key": command.key_agreement_key, "commit": command.get("commit"),
+                       "key_agreement_signature": command.get("key_agreement_signature"),
+                       "device_name": command.device_name,
                        "device_class": command.device_class, "email": command.email, "user_id": "",
                        "state": "waiting_code", "requested_at": now, "expires_at": now + 300,
                        "signed_list": b"", "wrapped_user_key": b""}
@@ -325,7 +339,7 @@ class DeviceRelay:
                     "type": "device_add_pending", "pairing_id": pairing["id"], "device_name": pairing["device_name"],
                     "device_class": pairing["device_class"], "signing_key": pairing["signing_key"],
                     "key_agreement_key": pairing["key_agreement_key"],
-                    "key_agreement_signature": pairing["key_agreement_signature"],
+                    "key_agreement_signature": pairing["key_agreement_signature"], "commit": pairing["commit"],
                     "requested_at": pairing["requested_at"], "expires_at": pairing["expires_at"],
                     "client_address": "127.0.0.1"})
             return None
@@ -373,6 +387,63 @@ class DeviceRelay:
                     other.notify({"type": "device_add_resolved", "pairing_id": pairing["id"], "outcome": "rejected",
                                   "resolved_by_device_id": device_id})
             del self.pairings[pairing["id"]]
+            return None
+        # --- verze 2: otevreni zadosti se zavazkem (stav sdileny mezi spojenimi) ---
+        if name == "device_add_challenge":
+            pairing = self.pairings.get(command.pairing_id)
+            if pairing is None:
+                return done("expired")
+            if pairing["state"] != "waiting_approval" or self.bound.get(pairing["id"], device_id) != device_id:
+                return done("already_resolved")
+            target = self._online_device(pairing["device_id"])
+            if target is None:
+                return done("peer_offline")
+            self.bound[pairing["id"]] = device_id     # v provozu atomicky (SET NX)
+            done()
+            target.notify({"type": "device_add_challenged", "pairing_id": pairing["id"], "nonce_a": command.nonce_a})
+            for other in self._members(command.user_id, connection):
+                other.notify({"type": "device_add_claimed", "pairing_id": pairing["id"],
+                              "claimed_by_device_id": device_id})
+            return None
+        if name == "device_add_reveal":
+            pairing = self.pairings.get(command.pairing_id)
+            approver = self._online_device(self.bound[command.pairing_id]) \
+                if pairing is not None and command.pairing_id in self.bound else None
+            if pairing is None:
+                return done("expired")
+            if approver is None:
+                return done("peer_offline")
+            done()
+            approver.notify({"type": "device_add_revealed", "pairing_id": pairing["id"], "nonce_b": command.nonce_b})
+            return None
+        # --- verze 4: ucet pro nove zarizeni a jeho podpis ap-ka/2 (relay jen predava, overuji automaty) ---
+        if name == "device_add_account":
+            pairing = self.pairings.get(command.pairing_id)
+            target = self._online_device(pairing["device_id"]) if pairing is not None else None
+            if pairing is None:
+                return done("expired")
+            if self.bound.get(pairing["id"]) != device_id:
+                return done("not_allowed")       # ucet posila jen zarizeni, ktere zadost otevrelo
+            if target is None:
+                return done("peer_offline")
+            done()
+            sealed = self.account_override if self.account_override is not None else command.sealed
+            target.notify({"type": "device_add_account_delivered", "pairing_id": pairing["id"], "sealed": sealed})
+            return None
+        if name == "device_add_signed":
+            pairing = self.pairings.get(command.pairing_id)
+            approver = self._online_device(self.bound[command.pairing_id]) \
+                if pairing is not None and command.pairing_id in self.bound else None
+            if pairing is None:
+                return done("expired")
+            if approver is None:
+                return done("peer_offline")
+            done()
+            pairing["key_agreement_signature"] = command.key_agreement_signature
+            signature = self.signature_override if self.signature_override is not None \
+                else command.key_agreement_signature
+            approver.notify({"type": "device_add_signature", "pairing_id": pairing["id"],
+                             "key_agreement_signature": signature})
             return None
         if name == "open_session":
             target = next((other for other in self._members(command.user_id)
