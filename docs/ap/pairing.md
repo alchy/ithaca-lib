@@ -285,6 +285,19 @@ Pravidla, která hlídá knihovna sama:
   = `invalid`, další pokus = `not_allowed`). Schválení (`device_add_approve`) přijme až po
   doručení podpisu A.
 
+**Výpadek spojení B po schválení (verze 4).** Stav párování B (`nonce_b`, podpis pro účet) je jen
+v paměti spojení. Když spojení B skončí poté, co relay schválení přijal, ale dřív, než B dostalo
+`device_add_result`, B po novém připojení žádost zahodí (`device_add_ended`, důvod
+`commitment_lost`) a nic si neuloží. V seznamu účtu ale B už je, i když nemá uživatelský klíč. Je to
+stejné úzké okno jako ve verzi 2 (kap. 3). **Náprava:**
+
+1. A ukáže v seznamu zařízení (`devices()`) i toto zařízení. UI na A ho nesmí skrýt, protože
+   jinak by ho uživatel nemohl odvolat.
+2. Uživatel na A zařízení odvolá (`revoke`).
+3. Na B se párování zopakuje od začátku (`requestDeviceAdd`).
+
+Knihovna sama nic neodvolává: rozhodnutí patří uživateli na A.
+
 **Hrozby, které verze 4 zavírá:** relay ani kontakt nemohou vložit záznam zařízení do seznamu
 cizího účtu (podpis platí jen pro jeden `realm` + `user_id`); relay nemůže B podstrčit jiný účet,
 než jehož uživatelský klíč B ověřilo krátkým kódem (`user_sig`), ani přehrát `user_sig` z jiného
