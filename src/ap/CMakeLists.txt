@@ -108,6 +108,7 @@ if(ITHACA_LIB_WITH_AP)
     # s /W4 cile (MSVC D9025 "overriding /W4 with /w"). Objekty se prilinkuji do ithaca_ap_transport.
     add_library(ithaca_3p_kcp OBJECT "${ITHACA_LIB_SOURCE_DIR}/3rd-party/kcp/ikcp.c")
     ithaca_3p_silence(ithaca_3p_kcp)
+    set_target_properties(ithaca_3p_kcp PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
     target_link_libraries(ithaca_ap_transport PRIVATE ithaca_3p_kcp)
     if(WIN32)
         target_link_libraries(ithaca_ap_transport PRIVATE secur32)
