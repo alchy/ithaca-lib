@@ -470,11 +470,13 @@ role téže logiky.
   E-mail se ukládá malými písmeny a je **jedinečný v realmu**. **Registrace otevřená všem**
   (rozsah se nepředpokládá velký): ověření e-mailu, limity, služba neprozradí existenci účtu,
   smazání účtu smaže registr, schránku, obalená tajemství i data na ithaca-drive; logy metadat
-  30 dní. Nová registrace téhož e-mailu nahradí rozpracovanou (stará → `expired`); má-li e-mail už
+  30 dní. Nová registrace téhož e-mailu z téhož zařízení nahradí rozpracovanou (stará → `expired`);
+  z jiného zařízení rozpracovanou nezruší (obě doběhnou odkazem nebo lhůtou). Má-li e-mail už
   **aktivní účet**, je to **reset účtu** (R3).
-- **Limity (Redis `INCR` + TTL):** registrace 5 za hodinu na IP a 3 za hodinu na e-mail; přidání
+- **Limity (Redis `INCR` + TTL):** registrace 5 za hodinu na IP, 3 za hodinu na e-mail
+  z jedné adresy a nejvýš 10 za hodinu na e-mail; přidání
   zařízení 5 za hodinu na IP (**mez jen podle e-mailu tu není** – cizí člověk by jí zablokoval
-  přidání majiteli účtu; kódy hlídá blokace na dvojici účet × zařízení níže); `compat` a `realms`
+  přidání majiteli účtu; kódy hlídá blokace na dvojici e-mail × zařízení níže); `compat` a `realms`
   60 za minutu na IP; neregistrované řídicí spojení nejvýš 35 minut. Zásah meze jde do auditu
   s polem `limit`, je-li znám realm; jinak do provozního logu (`request_throttled`).
 - **Neodeslaný e-mail:** zařízení dostane `unavailable` s `retry_after`, relay zapíše auditní

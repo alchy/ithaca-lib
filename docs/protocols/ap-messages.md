@@ -187,7 +187,7 @@ Schéma: `compat_response`, `realms_response`.
   žádosti (počítač podle něj ukáže odpočet a žádost sám uklidí). Platí první rozhodnutí, ostatní
   dostanou `device_add_resolved`. `resolved_by_device_id` = počítač, který rozhodl; u výsledku
   `expired` nerozhodl nikdo a pole **chybí**.
-- **Meze přidání:** kódy z telefonu se počítají na dvojici účet × zařízení, žádosti podle adresy.
+- **Meze přidání:** kódy z telefonu se počítají na dvojici e-mail × zařízení (i když účet neexistuje), žádosti podle adresy.
   Mez jen podle e-mailu tu není – cizí člověk by jí uměl zablokovat přidání majiteli účtu.
 - `outcome` = `approved` · `rejected` · `expired`. Při `approved` nese `device_add_result` seznam
   a (počítači) zamčený uživatelský klíč; u ostatních výsledků žádné pole navíc. Nové zařízení je
