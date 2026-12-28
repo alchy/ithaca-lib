@@ -6,6 +6,10 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- **Clearer error for a profile from before control protocol version 4.** When the profile's own device
+  list does not verify for the account, `Profile` / `Device` open fails as before (`VerificationFailed`,
+  "profile is damaged"); the message now adds that a profile created before version 4 (ap-ka/1 device
+  list) cannot be migrated and must be created again. Code unchanged.
 - **`device_add_ended` carries `detail` (add-only, `AP_API_VERSION` 11200).** `device::DeviceAddEnded::detail`
   and the `"detail"` field of the C event hold the state machine's discard reason. With `reason`
   `discarded`, `not_confirmed` means the user discarded the add; any other value (`account_invalid`,
