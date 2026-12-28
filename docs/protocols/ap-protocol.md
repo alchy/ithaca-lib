@@ -60,16 +60,30 @@ Každý podpis začíná kontextem, takže stejný klíč nikdy nepodepíše ste
 |---|---|---|
 | handshake obalu relay | podpisový klíč zařízení | `"ap/1 relay" ‖ 0x00 ‖ role ‖ 0x00 ‖ h` |
 | handshake ap obalu | podpisový klíč zařízení | `"ap/1 e2e" ‖ 0x00 ‖ role ‖ 0x00 ‖ h` |
-| `key_agreement_signature` | podpisový klíč zařízení | `"ap-ka/1" ‖ device_id ‖ key_agreement_key` (10 + 32 + 65 B) |
+| `key_agreement_signature` (ap-ka/1, zastaralý) | podpisový klíč zařízení | `"ap-ka/1" ‖ device_id ‖ key_agreement_key` (7 + 32 + 65 B) |
+| `key_agreement_signature` vázaný na účet (ap-ka/2) | podpisový klíč zařízení | `"ap-ka/2" ‖ device_id ‖ key_agreement_key ‖ L(realm) ‖ L(user_id)` |
 | seznam zařízení | uživatelský klíč | `"ap-list/1" ‖ list_bytes` ([registry](ap-registry.md)) |
+| účet pro nové zařízení při párování | uživatelský klíč | `"ap-add-account/1" ‖ pairing_id ‖ nonce_a ‖ nonce_b ‖ signing_key ‖ key_agreement_key ‖ L(realm) ‖ L(user_id)` |
 
 - `role` = `init` (kdo handshake začal) nebo `resp`; `h` = **konečný** hash handshaku Noise (32 B,
   po poslední zprávě handshaku). Vstup podpisu handshaku má tedy 51 B (relay) nebo 49 B (e2e).
 - V obalu relay podepisuje jen zařízení (`init`); relay nic nepodepisuje.
 - `key_agreement_signature` váže dohodový klíč k identitě zařízení: `device_id` je otisk
-  podpisového klíče, kterým se podpis ověřuje.
+  podpisového klíče, kterým se podpis ověřuje. Varianta ap-ka/2 navíc váže klíč na účet
+  (`realm`, `user_id`): záznam podepsaný pro jiný účet se v seznamu tohoto účtu neověří.
+- `L(x)` = délka 2 B big-endian ‖ bajty `x` (ASCII). `realm` = `[a-z][a-z0-9-]{0,31}`, `user_id` =
+  `"u_"` + 32 hex malými (stejně jako v seznamu zařízení); jiný tvar se nepodepíše ani neověří.
+- Pevné délky: `device_id` 32 B, klíče P-256 SEC1 nekomprimované 65 B (`0x04 ‖ X ‖ Y`),
+  `pairing_id` 16 B, `nonce_a` a `nonce_b` 32 B.
+- Podpis účtu při párování dělá zařízení A (už v účtu) po potvrzeném SAS; `signing_key` a
+  `key_agreement_key` jsou klíče nového zařízení B. B sestaví podepisované bajty z **vlastního**
+  stavu párování (`pairing_id`, `nonce_a` z výzvy, svoje `nonce_b` a klíče), ze zprávy bere jen
+  `realm` a `user_id`, a ověřuje klíčem uživatele, který vstoupil do SAS. Teprve potom podepíše ap-ka/2.
+- Uživatelský klíč podepisuje jen kontexty `ap-list/1` a `ap-add-account/1`. Každý nový podpis
+  uživatelským klíčem musí mít vlastní kontext, který není předponou žádného jiného.
 
-Vektory: `handshake-signatures.json`, `key-agreement-signature.json`.
+Vektory: `handshake-signatures.json`, `key-agreement-signature.json`,
+`key-agreement-signature-account.json`, `add-account-signature.json`.
 
 ## 4. Obal relay – `Noise_NK_25519_ChaChaPoly_SHA256`
 
@@ -320,7 +334,9 @@ v Pythonu, ne implementace protokolu.
 |---|---|
 | `fingerprints.json` | otisky, zobrazení, párovací kód |
 | `handshake-signatures.json` | podpisy handshaku – oba kontexty, obě role |
-| `key-agreement-signature.json` | `key_agreement_signature`, i neplatné |
+| `key-agreement-signature.json` | `key_agreement_signature` (ap-ka/1), i neplatné |
+| `key-agreement-signature-account.json` | `key_agreement_signature` ap-ka/2 vázaný na účet, i neplatné (jiný účet, ap-ka/1, cizí klíč) |
+| `add-account-signature.json` | podpis účtu při párování (ap-add-account/1), i neplatné (jiný uživatel, jiný účet, jiné párování) |
 | `noise-public.json` | veřejné vektory Noise NN a NK (cacophony) |
 | `noise-nk.json` | obal relay: handshake, ověřovací rámec, řídicí zprávy, výměna klíče |
 | `noise-nn.json` | ap obal: handshake, ověřovací rámce, výměna stavu seznamu, data, zavírací rámec, negativní případy |

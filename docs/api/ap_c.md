@@ -25,9 +25,9 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 Volba `default_realm` v `ap_device_open` určuje realm nového profilu (volí aplikace; bez ní vychozí realm knihovny `ap`). Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
 zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné jméno aplikace nezná).
 
-**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10600`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
+**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10700`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
 důvod spojení – [Obsah verze 10100](#obsah-verze-10100); 10200: potvrzení krátkého kódu a
-`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500); 10600: shoda jmen zařízení – [Obsah verze 10600](#obsah-verze-10600)). Funkci označenou „od N“
+`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500); 10600: shoda jmen zařízení – [Obsah verze 10600](#obsah-verze-10600); 10700: podpisy vázané na účet – [Obsah verze 10700](#obsah-verze-10700)). Funkci označenou „od N“
 volejte jen po kontrole `ap_api_version() >= N`.
 Funkce konkrétních koncových aplikací (vzdálená správa, chat aj.) v této hlavičce nejsou;
 aplikace je může přidat do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
@@ -144,7 +144,7 @@ v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10600`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu, `10400` seznam zařízení účtu, `10500` řídicí zprávy verze 3, `10600` shoda jmen zařízení – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200), [Obsah verze 10300](#obsah-verze-10300), [Obsah verze 10500](#obsah-verze-10500) a [Obsah verze 10600](#obsah-verze-10600));
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10700`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu, `10400` seznam zařízení účtu, `10500` řídicí zprávy verze 3, `10600` shoda jmen zařízení, `10700` podpisy vázané na účet – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200), [Obsah verze 10300](#obsah-verze-10300), [Obsah verze 10500](#obsah-verze-10500), [Obsah verze 10600](#obsah-verze-10600) a [Obsah verze 10700](#obsah-verze-10700));
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí. **Pozor:** štítky „1.1.0“ – „1.3.0“ u skupin funkcí
@@ -192,6 +192,20 @@ Kontrola u volajícího: `ap_api_version() >= 10500`. Jen přidává (kromě př
 | Oblast | Co přibylo |
 |---|---|
 | verze 3 řídicích zpráv | `int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);` (starší, beze změny: `int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size);` a záložní dotaz `int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);`, který verzi 3 nepotřebuje) – dokončení pozvánky s neprůhledným boxem výsledku pro příjemce (1–256 B). Bez vyjednané verze 3 (volba `"protocol_versions": [1, 2, 3]`) `AP_UNSUPPORTED`; prázdný nebo delší box `AP_INVALID_ARGUMENT`. Události `invite_result_received` a `invite_status_received` (stejná jména pro `ap_device` i automat) nesou `"box"` (hex; jen u `outcome` `done`, když ho tvůrce poslal). Nová událost `contact_account_reset` (`ap_device`) / `contact_account_reset_received` (automat) s `"user_id"` – neověřené tvrzení relay, může přijít opakovaně. Relay (`ap_server_*`): příkaz `invite_done` nese `"box"` (hex), oznámení `contact_account_reset` (`user_id`) a `invite_result` s `"box"` přes `ap_server_notify`. Událost `operation_failed` u `group_edges_sync` nese `"remove"` (bool, příznak odmítnutého požadavku). Změna chování relay C API: pole `"box"` ve výsledku příkazu `invite_status` se dřív ignorovalo; od 10500 se kontroluje (jen `outcome` `done`, 1–256 B, jinak chyba) a spojení verze 3 se předá. Podrobně viz [`../ap/invite-notices.md`](../ap/invite-notices.md). |
+
+### Obsah verze 10700
+
+Kontrola u volajícího: `ap_api_version() >= 10700`. Jen přidává; stávající funkce se nemění.
+
+| Oblast | Co přibylo |
+|---|---|
+| podpis dohodového klíče vázaný na účet (ap-ka/2) | `int32_t ap_device_keys_describe_for_account(const ap_device_keys* keys, const char* realm, const char* user_id, ap_buffer* out_json);` – JSON jako `ap_device_keys_describe`, `"key_agreement_signature"` je ap-ka/2 pro účet. `int32_t ap_verify_key_agreement_signature_for_account(signing_key, 65, key_agreement_key, 65, const char* realm, const char* user_id, signature, 64);` – `AP_VERIFICATION_FAILED` = neplatí (i ap-ka/1 nebo jiný účet). `realm` = `[a-z][a-z0-9-]{0,31}`, `user_id` = `"u_"` + 32 hex malými, texty zakončené nulou; jiný tvar nebo NULL = `AP_INVALID_ARGUMENT`. |
+| podpis účtu při párování (ap-add-account/1) | `int32_t ap_sign_add_account(user_private_key, 32, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, const char* realm, const char* user_id, ap_buffer* out_signature);` – zařízení A, soukromý klíč uživatele, výstup 64 B. `int32_t ap_verify_add_account(user_public_key, 65, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64);` – nové zařízení B s údaji z vlastního stavu párování. Klíče `signing_key` a `key_agreement_key` jsou nového zařízení. Chybná délka = `AP_INVALID_ARGUMENT`. |
+
+Funkce jsou čisté (bez spojení), vlákno libovolné. Python: `core.DeviceKeys.describe_for_account`,
+`primitives.verify_key_agreement_signature_for_account`, `primitives.sign_add_account`,
+`primitives.verify_add_account`. Přesné bajty a pravidla: [ap_secure](ap_secure.md#podpisy-vázané-na-účet-signaturesh-ap-ka2-a-ap-add-account1),
+[ap-protocol.md kap. 3](../protocols/ap-protocol.md).
 
 ### Obsah verze 10600
 
@@ -261,12 +275,12 @@ done:
 }
 ```
 
-## Funkce (244)
+## Funkce (248)
 
 | Skupina | Funkce |
 |---|---|
 | obecné | `ap_api_version`, `ap_buffer_free`, `ap_last_error`, `ap_last_error_json`, `ap_error_name` |
-| klíče zařízení (SW i HW callbacky) a P-256 | `ap_device_keys_generate`, `ap_device_keys_from_serialized`, `ap_device_keys_from_callbacks` (vtable `ap_device_keys_callbacks` včetně volitelného `delete_keys`; při selhání vytvoření se `destroy` nevolá), `ap_device_keys_serialize_for_tests`, `ap_device_keys_describe`, `ap_device_keys_delete_hardware`, `ap_device_keys_free`, `ap_p256_der_to_raw64` |
+| klíče zařízení (SW i HW callbacky) a P-256 | `ap_device_keys_generate`, `ap_device_keys_from_serialized`, `ap_device_keys_from_callbacks` (vtable `ap_device_keys_callbacks` včetně volitelného `delete_keys`; při selhání vytvoření se `destroy` nevolá), `ap_device_keys_serialize_for_tests`, `ap_device_keys_describe`, `ap_device_keys_describe_for_account` (od 10700), `ap_device_keys_delete_hardware`, `ap_device_keys_free`, `ap_p256_der_to_raw64` |
 | klíč služby | `ap_service_key_generate`, `ap_service_public_key` |
 | otisky a seznam | `ap_fingerprint`, `ap_fingerprint_text`, `ap_pairing_code`, `ap_device_list_describe` |
 | log | `ap_event_encode`, `ap_relay_line`, `ap_email_hint`, `ap_event_catalog`; katalog aplikace (od 10100) `ap_app_catalog_create`, `ap_app_catalog_encode`, `ap_app_catalog_free` – [ap_events](ap_events.md#vlastní-katalog-aplikace) |
@@ -689,6 +703,9 @@ z Pythonu je volá `ithaca.ap.primitives` ([ap_python](ap_python.md#12-primitiva
 | `ap_seal_to_device_overhead_bytes()` | `secure::kSealToDeviceOverheadBytes` (82) |
 | `ap_seal_to_device(plaintext, size, associated_data, size, recipient_device_id, 32, key_agreement_key, 65, out_sealed)` | `secure::sealToDevice` |
 | `ap_verify_key_agreement_signature(signing_key, 65, key_agreement_key, 65, signature, 64)` | `secure::verifyKeyAgreementSignature` (před zapečetěním) |
+| `ap_verify_key_agreement_signature_for_account(signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)` (od 10700) | `secure::verifyKeyAgreementSignatureForAccount` |
+| `ap_sign_add_account(user_private_key, 32, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, out_signature)` (od 10700) | `secure::signAddAccount` |
+| `ap_verify_add_account(user_public_key, 65, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)` (od 10700) | `secure::verifyAddAccount` |
 | `ap_open_from_device(keys, sealed, size, associated_data, size, out_plaintext)` | `secure::openFromDevice` |
 | `ap_read_private_file(path, max_size, out_data)`, `ap_shred_file(path)` | `io::readPrivateFile`, `io::shredFile` (cesta UTF-8) |
 

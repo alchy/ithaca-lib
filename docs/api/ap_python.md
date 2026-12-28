@@ -709,6 +709,9 @@ používat víc vláken najednou.
 | `SEAL_TO_DEVICE_OVERHEAD_BYTES` | `int` = 82 | |
 | `seal_to_device(plaintext, associated_data, recipient_device_id, key_agreement_key)` | `bytes` | `recipient_device_id` 32 B, `key_agreement_key` 65 B; `len = len(plaintext) + 82` ([ap_secure](ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice)) |
 | `verify_key_agreement_signature(signing_key, key_agreement_key, signature)` | `None` | ověří dohodový klíč příjemce před `seal_to_device`; neplatný podpis `VerificationFailedError`, klíč není bod nebo špatná délka `InvalidArgumentError` |
+| `verify_key_agreement_signature_for_account(signing_key, key_agreement_key, realm, user_id, signature)` | `None` | jako výše pro podpis ap-ka/2 vázaný na účet (od 10700); ap-ka/1 nebo jiný účet `VerificationFailedError`, `realm`/`user_id` mimo tvar `InvalidArgumentError` |
+| `sign_add_account(user_private_key, pairing_id, nonce_a, nonce_b, signing_key, key_agreement_key, realm, user_id)` | `bytes` (64) | podpis účtu pro nové zařízení při párování (ap-add-account/1), soukromý klíč uživatele 32 B (od 10700) |
+| `verify_add_account(user_public_key, pairing_id, nonce_a, nonce_b, signing_key, key_agreement_key, realm, user_id, signature)` | `None` | ověření na novém zařízení z vlastního stavu párování (od 10700); `VerificationFailedError` = odmítnout |
 | `open_from_device(keys, sealed, associated_data)` | `bytes` | `keys` = `ithaca.ap.core.DeviceKeys` |
 | `read_private_file(path, max_size)` / `shred_file(path)` | `bytes` / `None` | `path` = `str` nebo `pathlib.Path`; fail-closed čtení a skartace ([io](io.md#soukromý-soubor-čtení-a-skartace)) |
 

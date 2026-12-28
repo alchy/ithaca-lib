@@ -6,6 +6,18 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- New account-bound key agreement signature (ap-ka/2: `"ap-ka/2" || device_id ||
+  key_agreement_key || L(realm) || L(user_id)`) and add-account signature made with the user key
+  when a new device is paired (ap-add-account/1). C++ `secure::signKeyAgreementKeyForAccount`,
+  `verifyKeyAgreementSignatureForAccount`, `keyAgreementSignatureInputForAccount`,
+  `AddAccountBinding`, `addAccountSignatureInput`, `signAddAccount`, `verifyAddAccount`
+  (`ithaca/ap/secure/signatures.h`); C API `ap_device_keys_describe_for_account`,
+  `ap_verify_key_agreement_signature_for_account`, `ap_sign_add_account`, `ap_verify_add_account`
+  (`AP_API_VERSION` 10700); Python `DeviceKeys.describe_for_account`,
+  `primitives.verify_key_agreement_signature_for_account`, `sign_add_account`, `verify_add_account`;
+  golden vectors `key-agreement-signature-account.json`, `add-account-signature.json`. Add-only:
+  existing functions are unchanged.
+
 - `ControlClient` (new device B): a `device_add_confirm` reply that arrives after
   `discardDeviceAdd()`, or belongs to another `pairing_id`, is now ignored. Before, a late success
   re-opened the discarded pairing (`pairing_code_ready`, `confirmPairingCode` accepted) and a late

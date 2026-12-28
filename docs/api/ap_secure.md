@@ -22,8 +22,9 @@ proto běží v klientu, v testech nad pamětí i (později přes C API) v relay
   (`encodeFrame`, `FrameAssembler`, `FrameCipher` s výměnou klíče po 65 536 rámcích), ověřovací
   rámec a jeho kontroly v závazném pořadí (`checkAuthFrame`), rámec stavu seznamu.
 - **Otisky** klíčů, `device_id`, párovací kód a jejich zobrazení (64 hex, 16 skupin po 4).
-- **Podpisy s kontextem**: podpis handshaku (`ap/1 relay`, `ap/1 e2e`) a podpis dohodového
-  klíče (`ap-ka/1`).
+- **Podpisy s kontextem**: podpis handshaku (`ap/1 relay`, `ap/1 e2e`), podpis dohodového
+  klíče (`ap-ka/1`; vázaný na účet `ap-ka/2`) a podpis účtu pro nové zařízení při párování
+  (`ap-add-account/1`).
 - **Obalení tajemství** pro jedno zařízení (jednorázový P-256 + ECDH, HKDF-SHA256, AES-256-GCM)
   a obalený uživatelský klíč s **povinnou kontrolou** `user_public_key`.
 
@@ -53,7 +54,7 @@ proto běží v klientu, v testech nad pamětí i (později přes C API) v relay
 | `ithaca/ap/secure/types.h` | `Fingerprint`, `DeviceId`, `HandshakeHash`, `SessionId`, `Envelope`, `HandshakeRole`, `HandshakeFailure`, `ChannelState`, meze rámců, `kHandshakeTimeoutMs` |
 | `ithaca/ap/secure/random_source.h` | port `RandomSource`, `systemRandomSource()`, `QueuedRandomSource` (jen testy a vektory) |
 | `ithaca/ap/secure/fingerprint.h` | `deviceIdOf`, `userKeyFingerprint`, `serviceKeyFingerprint`, `pairingCode`, `fingerprintDisplay`, `fingerprintHex`, `fingerprintShort` |
-| `ithaca/ap/secure/signatures.h` | `handshakeSignatureInput`, `keyAgreementSignatureInput`, `signKeyAgreementKey`, `verifyKeyAgreementSignature` |
+| `ithaca/ap/secure/signatures.h` | `handshakeSignatureInput`, `keyAgreementSignatureInput`, `signKeyAgreementKey`, `verifyKeyAgreementSignature`; vázané na účet `keyAgreementSignatureInputForAccount`, `signKeyAgreementKeyForAccount`, `verifyKeyAgreementSignatureForAccount`; párování `AddAccountBinding`, `addAccountSignatureInput`, `signAddAccount`, `verifyAddAccount` |
 | `ithaca/ap/secure/noise.h` | `NoisePattern`, `NoiseCipher`, `NoiseTransport`, `NoiseHandshake` |
 | `ithaca/ap/secure/frame.h` | `encodeFrame`, `FrameAssembler`, `FrameCipher` |
 | `ithaca/ap/secure/auth_frame.h` | `AuthFrame`, `encodeAuthFrame`, `decodeAuthFrame`, `checkAuthFrame`, `ListState`, `encodeListStateFrame`, `decodeListStateFrame` |
@@ -438,6 +439,96 @@ sas = core.pairing_sas(pairing_id, signing_key, key_agreement_key, user_public_k
 parsed = core.parse_pairing_qr(qr)        # Record(version=1, pairing_id=b"...", tag=b"...")
 ```
 
+### Podpisy vázané na účet (`signatures.h`, ap-ka/2 a ap-add-account/1)
+
+Podpis dohodového klíče ap-ka/1 říká jen „tento dohodový klíč patří zařízení `device_id`“. Varianta
+**ap-ka/2** dodává „v účtu (`realm`, `user_id`)“: záznam zařízení podepsaný pro jiný účet se v seznamu
+tohoto účtu neověří. Při párování nového zařízení B zařízení A po potvrzeném SAS podepíše
+**uživatelským klíčem**, do kterého účtu B patří (**ap-add-account/1**); B podpis ověří klíčem
+uživatele ze svého SAS dřív, než podepíše ap-ka/2. Přesné bajty: [`ap-protocol.md`, kap. 3](../protocols/ap-protocol.md).
+Vlákno: libovolné, souběžně; nic neblokuje kromě podpisu čipem (`DeviceKeys::sign`).
+
+`realm` = `[a-z][a-z0-9-]{0,31}`, `user_id` = `"u_"` + 32 hex malými (tvar ze seznamu zařízení).
+
+| Funkce | Co dělá | Chyby |
+|---|---|---|
+| `keyAgreementSignatureInputForAccount(device_id, key_agreement_key, realm, user_id)` → `Result<std::vector<uint8_t>>` | přesné bajty ap-ka/2 | `InvalidArgument` (`realm`, `user_id`) |
+| `signKeyAgreementKeyForAccount(DeviceKeys&, realm, user_id)` → `Result<P256Signature>` | podpis vlastního dohodového klíče pro účet | `InvalidArgument`, `Device`, `Internal` |
+| `verifyKeyAgreementSignatureForAccount(signing_key, key_agreement_key, realm, user_id, signature)` → `Status` | ověření záznamu zařízení pro účet | `VerificationFailed` (neplatí, i ap-ka/1 nebo jiný účet), `InvalidArgument` (klíč není bod, `realm`, `user_id`), `Internal` |
+| `addAccountSignatureInput(binding, realm, user_id)` → `Result<std::vector<uint8_t>>` | přesné bajty ap-add-account/1 | `InvalidArgument` |
+| `signAddAccount(user_private_key, binding, realm, user_id)` → `Result<P256Signature>` | podpis účtu uživatelským klíčem (32 B skalár) – zařízení A | `InvalidArgument` (klíč, `realm`, `user_id`), `Internal` |
+| `verifyAddAccount(user_public_key, binding, realm, user_id, signature)` → `Status` | ověření na zařízení B | `VerificationFailed`, `InvalidArgument`, `Internal` |
+
+`AddAccountBinding{pairing_id (16 B), nonce_a (32 B), nonce_b (32 B), signing_key (65 B),
+key_agreement_key (65 B)}` – údaje párování; klíče jsou **nového** zařízení B. B je vyplní
+z vlastního stavu, ze zprávy bere jen `realm` a `user_id`.
+
+<!-- doc-check
+namespace doc = ithaca::ap::secure;
+ithaca::crypto::DeviceKeys& keys = *static_cast<ithaca::crypto::DeviceKeys*>(nullptr);
+ithaca::crypto::P256PublicKey peer_signing_key, peer_key_agreement_key, user_public_key;
+ithaca::crypto::P256Signature peer_signature, received_signature;
+ithaca::crypto::ByteView user_private_key;
+doc::PairingId pairing_id; doc::PairingNonce nonce_a, nonce_b;
+std::string realm, user_id;
+-->
+```cpp
+#include <ithaca/ap/secure/signatures.h>
+using namespace ithaca;        // Result, Status, ErrorCode
+using namespace ithaca::ap;    // secure::
+
+// Záznam vlastního zařízení do seznamu účtu (realm, user_id):
+Result<crypto::P256Signature> mine = secure::signKeyAgreementKeyForAccount(keys, realm, user_id);
+
+// Záznam cizího zařízení ze seznamu účtu – ověřit dřív, než se na jeho klíč cokoli zapečetí:
+if (Status ok = secure::verifyKeyAgreementSignatureForAccount(peer_signing_key, peer_key_agreement_key, realm,
+                                                              user_id, peer_signature);
+    !ok.ok()) { /* záznam odmítnout */ }
+
+// Párování: A podepíše účet pro B, B ověří z vlastního stavu.
+secure::AddAccountBinding binding{pairing_id, nonce_a, nonce_b, keys.signingPublicKey(), keys.keyAgreementPublicKey()};
+Result<crypto::P256Signature> account = secure::signAddAccount(user_private_key, binding, realm, user_id);   // A
+Status valid = secure::verifyAddAccount(user_public_key, binding, realm, user_id, received_signature);       // B
+```
+
+```python
+from ithaca import ap
+from ithaca.ap import primitives
+import ithaca.ap.core as core
+
+keys = core.DeviceKeys.generate()
+info = keys.describe_for_account("ap", "u_0123456789abcdef0123456789abcdef")   # key_agreement_signature = ap-ka/2
+primitives.verify_key_agreement_signature_for_account(info.signing_key, info.key_agreement_key, "ap",
+                                                      "u_0123456789abcdef0123456789abcdef", info.key_agreement_signature)
+# Párování (bytes): A podepíše, B ověří (VerificationFailedError = odmítnout, nic nepodepisovat).
+signature = primitives.sign_add_account(user_private_key, pairing_id, nonce_a, nonce_b, info.signing_key,
+                                        info.key_agreement_key, "ap", "u_0123456789abcdef0123456789abcdef")
+primitives.verify_add_account(user_public_key, pairing_id, nonce_a, nonce_b, info.signing_key,
+                              info.key_agreement_key, "ap", "u_0123456789abcdef0123456789abcdef", signature)
+```
+
+C (od `AP_API_VERSION` 10700): `ap_device_keys_describe_for_account(keys, realm, user_id, &json)`,
+`ap_verify_key_agreement_signature_for_account(signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)`,
+`ap_sign_add_account(user_private_key, 32, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, &signature)`,
+`ap_verify_add_account(user_public_key, 65, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)`;
+`realm` a `user_id` jsou texty zakončené nulou. Viz [`ap_c.md`](ap_c.md#primitiva).
+
+<!-- doc-check
+const ap_device_keys* keys; const uint8_t* user_public_key; const uint8_t* pairing_id;
+const uint8_t* nonce_a; const uint8_t* nonce_b; const uint8_t* b_signing_key; const uint8_t* b_key;
+const uint8_t* signature; const char* realm; const char* user_id;
+-->
+```c
+#include <ithaca/ap/ap_c.h>
+ap_buffer described = {0};
+int32_t rc = ap_device_keys_describe_for_account(keys, realm, user_id, &described);   /* JSON, ap-ka/2 */
+ap_buffer_free(&described);
+/* B: údaje párování z vlastního stavu, ze zprávy jen realm a user_id */
+rc = ap_verify_add_account(user_public_key, 65, pairing_id, 16, nonce_a, 32, nonce_b, 32, b_signing_key, 65, b_key, 65,
+                           realm, user_id, signature, 64);
+if (rc == AP_VERIFICATION_FAILED) { /* párování ukončit, nic nepodepisovat */ }
+```
+
 ## Chyby
 
 | Kód | Kdy |
@@ -496,6 +587,7 @@ Všechny testy porovnávají se zlatými vektory z `tests/fixtures/ap/` **bajt p
 | `test_ap_secure_frame` | délkový prefix, skládání z proudu po kouscích, meze 1–65 519 a 17–65 535 bajtů |
 | `test_ap_secure_auth_frame` | zlaté bajty ověřovacích rámců, všech 8 případů `auth_frame_checks`, přednost dřívější kontroly, vadné tvary, rámec stavu seznamu |
 | `test_ap_secure_fingerprint` | `fingerprints.json` (otisky, zobrazení, párovací kód), `handshake-signatures.json`, `key-agreement-signature.json` včetně záporných |
+| `test_ap_secure_account_signatures` | `key-agreement-signature-account.json` a `add-account-signature.json` včetně záporných; každá změna údajů párování podpis zneplatní; tvar `realm` a `user_id`; kontexty uživatelského klíče nejsou předponou jeden druhého |
 | `test_ap_secure_secret_wrap` | `secret-wrap.json` (obal, soubor s uživatelským klíčem, záporné případy), kontrola `user_public_key`, kontrola podpisu dohodového klíče, meze, port náhody |
 | `test_ap_secure_relay_channel` | automaty obou stran dají přesně bajty z `noise-nk.json`; úplný handshake s náhodnými klíči po bajtech; posloupnost logu proti zlatým zprávám; záporné případy obou stran (pozměněný bajt, přehrání, délky, časová mez, vadný podpis, verze) |
 | `test_ap_secure_device_channel` | automaty obou stran dají přesně bajty z `noise-nn.json` včetně výměny seznamu; posloupnost logu; svázání `application` v prologu; meziúčtová relace (`same_account = false`) bez odeslání `ListState`/`PeerList`; `peer_unknown`, `list_fork`, `list_rejected`, `signature_invalid`, `peer_mismatch`, `peer_is_self`, `decrypt_failed`, `message_length`, časová mez (`timeout`) |
