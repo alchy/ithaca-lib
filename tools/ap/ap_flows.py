@@ -341,14 +341,15 @@ def device_add_start(env, flow, connection, pairing, requested_at, approvers):
         "device_class": device.device_class, "key_agreement_key": device.key_agreement_key,
         "key_agreement_signature": device.key_agreement_signature})
     flow.device_log(connection, "device_add_started", realm=env.realm, email_hint=env.hint)
-    flow.audit(connection, "device_add", "", "ok", pairing_id=pairing, step="request", email_hint=env.hint, limit="")
+    flow.audit(connection, "device_add", "", "ok", pairing_id=pairing, step="request", email_hint=env.hint, limit="",
+               reason="")
     flow.result(connection, request_id, {"pairing_id": pairing, "expires_at": requested_at + 300})
     flow.device_log(connection, "device_add_created", pairing_id=pairing, expires_at=requested_at + 300)
     request_id = flow.request(connection, {"type": "device_add_confirm", "pairing_id": pairing,
                                            "totp_code": DEVICE_ADD_TOTP})
     flow.device_log(connection, "device_add_code_submitted", pairing_id=pairing)
     flow.audit(connection, "device_add", w.user_id, "ok", pairing_id=pairing, step="confirm", email_hint=env.hint,
-               limit="")
+               limit="", reason="")
     flow.result(connection, request_id, {"user_public_key": w.user_public_key})
     flow.device_log(connection, "device_add_code_accepted", pairing_id=pairing,
                     user_key_fingerprint=env.user_fingerprint)
@@ -383,7 +384,7 @@ def approve_accepted(env, flow, connection, request_id, pairing, new_device, lis
     w = env.w
     version = cbor.decode(list_bytes)["version"]
     flow.audit(connection, "device_add", w.user_id, "ok", pairing_id=pairing, step="approve", email_hint=env.hint,
-               limit="")
+               limit="", reason="")
     flow.audit(connection, "device_list_stored", w.user_id, "ok", version=version, list_hash=fmt.sha256(list_bytes))
     flow.audit(connection, "device_added", w.user_id, "ok", pairing_id=pairing, new_device_id=new_device.device_id,
                replaced_device_id=b"", device_list_version=version)
@@ -445,7 +446,8 @@ def flow_device_add_rejected(env):
     request_id = flow.request("pc", {"type": "device_add_reject", "pairing_id": pairing})
     flow.device_log("pc", "device_add_rejected", pairing_id=pairing, new_device_id=w.mac.device_id,
                     reason="user_rejected")
-    flow.audit("pc", "device_add", w.user_id, "ok", pairing_id=pairing, step="reject", email_hint=env.hint, limit="")
+    flow.audit("pc", "device_add", w.user_id, "ok", pairing_id=pairing, step="reject", email_hint=env.hint, limit="",
+               reason="")
     flow.result("pc", request_id, {})
     flow.notify("mac", {"type": "device_add_result", "pairing_id": pairing, "outcome": "rejected"})
     flow.device_log("mac", "device_add_result_received", pairing_id=pairing, outcome="rejected")
@@ -484,7 +486,7 @@ def flow_two_computers(env):
     # MacBook schvali telefon nad verzi 2: relay uz drzi verzi 3.
     request_id = approve(env, flow, "mac", pairing2, phone, env.list3_phone, None)
     flow.audit("mac", "device_add", w.user_id, "stale_list", pairing_id=pairing2, step="approve",
-               email_hint=env.hint, limit="")
+               email_hint=env.hint, limit="", reason="")
     flow.error("mac", request_id, "stale_list")
     flow.device_log("mac", "device_add_approve_failed", pairing_id=pairing2, error_code="stale_list")
     # Rozeslani: Notebook dostane vysledek, MacBook rozhodnuti a novy seznam.
