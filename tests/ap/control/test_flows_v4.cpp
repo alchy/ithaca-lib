@@ -617,3 +617,27 @@ TEST_CASE("ap_control v4 relay: device_add_account jen od zarizeni, ktere zadost
     CHECK(logged(relay.log, "\"outcome\":\"not_allowed\""));
     CHECK(logged(relay.log, "\"step\":\"account\""));
 }
+
+// ---- #557: schvaleni nejde mistne podepsat ani odeslat -------------------------------------------
+
+TEST_CASE("ap_control v4: mistni selhani schvaleni po podpisu B hlasi unavailable a schvaleni jde zopakovat") {
+    Scenario s;
+    s.pairUntilSas();
+    // Testovaci zdroj nahody bez hodnoty pro obaleni uzivatelskeho klice: wrapUserKey selze.
+    s.pc->random.push(s.relay.bytes("account_seal_ephemeral_scalar"));
+    REQUIRE(s.pc->client->approveDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+    s.relay.pump();
+    const OperationFailed* failed = s.pc->last<OperationFailed>();
+    REQUIRE(failed != nullptr);
+    CHECK(failed->operation == MessageType::DeviceAddApprove);
+    CHECK(failed->error.code == ProtocolError::Unavailable);
+    CHECK(sent<DeviceAddApprove>(*s.pc) == 0);
+    CHECK(s.pc->last<DeviceAddDecided>() == nullptr);
+    // Schvaleni zustava: druhy pokus s nahodou projde.
+    s.pc->random.push(s.relay.bytes("wrap_ephemeral_scalar"));
+    REQUIRE(s.pc->client->approveDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+    s.relay.pump();
+    CHECK(sent<DeviceAddApprove>(*s.pc) == 1);
+    REQUIRE(s.pc->last<DeviceAddDecided>() != nullptr);
+    CHECK(s.pc->last<DeviceAddDecided>()->approved);
+}
