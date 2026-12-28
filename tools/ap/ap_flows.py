@@ -122,18 +122,20 @@ class Flow:
 
     # --- slozene kroky ---
 
-    def hello(self, connection, held=None, registered=False, pending=None, relay_list=None):
+    def hello(self, connection, held=None, registered=False, pending=None, relay_list=None, version=1):
         """`hello` a odpoved. held = seznam, ktery zarizeni posila (list_bytes); relay_list = seznam,
-        ktery relay posle v device_list_update (registrovane zarizeni)."""
+        ktery relay posle v device_list_update (registrovane zarizeni). version = vyjednana verze
+        (zarizeni nabidne verze 1 az version, relay je umi vsechny)."""
         env = self.env
         info = env.info[self.devices[connection]]
-        value = {"type": "hello", "realm": env.realm, "protocol_versions": [1], "device_info": info}
+        value = {"type": "hello", "realm": env.realm, "protocol_versions": list(range(1, version + 1)),
+                 "device_info": info}
         if held is not None:
             value["device_list"] = cbor.decode(env.sign(held))
         request_id = self.request(connection, value)
         user_id = env.w.user_id if registered else ""
         state = "registered" if registered else "unregistered"
-        result = {"device_state": state, "protocol_version": 1}
+        result = {"device_state": state, "protocol_version": version}
         if registered:
             result["user_id"] = user_id
         if pending is not None:
@@ -142,7 +144,7 @@ class Flow:
                    os_version=info["os_version"])
         self.result(connection, request_id, result)
         self.device_log(connection, "hello_completed", realm=env.realm, device_state=state, user_id=user_id,
-                        protocol_version=1, pending_kind=pending["kind"] if pending else "",
+                        protocol_version=version, pending_kind=pending["kind"] if pending else "",
                         pending_state=pending["state"] if pending else "")
         if relay_list is not None:
             self.notify(connection, {"type": "device_list_update", "device_list": cbor.decode(env.sign(relay_list))})
@@ -172,6 +174,11 @@ class Environment:
         self.hint = fmt.email_hint(self.email)
         self.user_fingerprint = fmt.fingerprint(fmt.ROLE_USER, w.user_public_key)
         self.pairing2 = g.seed("pairing id 2")[:16]
+        # Verze 4: nonce parovani (A: nonce_a, B: nonce_b) a jednorazove klice zapeceteni uctu pro B.
+        self.nonce_a, self.nonce_b = g.seed("pairing nonce_a"), g.seed("pairing nonce_b")
+        self.nonce_a2, self.nonce_b2 = g.seed("pairing nonce_a 2"), g.seed("pairing nonce_b 2")
+        self.seal_ephemeral, self.seal_scalar = g.p256_seed_key("add account seal ephemeral key")
+        self.seal_ephemeral2, self.seal_scalar2 = g.p256_seed_key("add account seal ephemeral key 2")
         self.self_wrap_ephemeral, self.self_wrap_scalar = g.p256_seed_key("self wrap ephemeral key")
         self.wrapped_for_pc, _ = fmt.wrap_secret(w.user_secret, w.user_id, w.pc.device_id, "user-key",
                                                  w.pc.key_agreement_key, self.self_wrap_ephemeral)
@@ -208,6 +215,10 @@ class Environment:
             "registration_id": w.registration_id.hex(), "registration_code": REGISTRATION_CODE,
             "registration_totp": REGISTRATION_TOTP, "device_add_totp": DEVICE_ADD_TOTP, "wrong_totp": WRONG_TOTP,
             "pairing_id": w.pairing_id.hex(), "pairing_id_2": self.pairing2.hex(),
+            "nonce_a": self.nonce_a.hex(), "nonce_b": self.nonce_b.hex(),
+            "nonce_a_2": self.nonce_a2.hex(), "nonce_b_2": self.nonce_b2.hex(),
+            "account_seal_ephemeral_scalar": "%064x" % self.seal_scalar,
+            "account_seal_ephemeral_scalar_2": "%064x" % self.seal_scalar2,
             "session_id": w.session_id.hex(), "caller_token": w.caller_token.hex(),
             "target_token": w.target_token.hex(), "leg_node": NODE,
             "self_wrap_ephemeral_scalar": "%064x" % self.self_wrap_scalar,
@@ -321,25 +332,29 @@ def flow_registration_throttled(env):
     return flow.document()
 
 
-def pending_message(env, device, pairing, requested_at):
+V4 = 4   # verze ridicich zprav, ve ktere jde pridat zarizeni (ucet az po SAS, ap-ka/2)
+
+
+def pending_message(env, device, pairing, requested_at, commit):
+    """device_add_pending verze 4: zavazek k nonce_b, bez podpisu dohodoveho klice."""
     return {"type": "device_add_pending", "pairing_id": pairing, "device_name": device.name,
             "device_class": device.device_class, "signing_key": device.signing_key,
-            "key_agreement_key": device.key_agreement_key,
-            "key_agreement_signature": device.key_agreement_signature, "requested_at": requested_at,
-            "expires_at": requested_at + 300, "client_address": None}
+            "key_agreement_key": device.key_agreement_key, "requested_at": requested_at,
+            "expires_at": requested_at + 300, "client_address": None, "commit": commit}
 
 
-def device_add_start(env, flow, connection, pairing, requested_at, approvers):
-    """Nove zarizeni: hello, device_add_request, device_add_confirm; relay rozesle device_add_pending."""
+def device_add_start(env, flow, connection, pairing, requested_at, approvers, nonce_b):
+    """Nove zarizeni (verze 4): hello, device_add_request se zavazkem, device_add_confirm; relay rozesle
+    device_add_pending."""
     w = env.w
     name = flow.devices.get(connection, connection)
     device = env.devices[name]
     flow.connect(connection, name)
-    flow.hello(connection)
+    flow.hello(connection, version=V4)
+    commit = fmt.pairing_commit(device.signing_key, device.key_agreement_key, nonce_b)
     request_id = flow.request(connection, {
         "type": "device_add_request", "email": env.email, "device_name": device.name,
-        "device_class": device.device_class, "key_agreement_key": device.key_agreement_key,
-        "key_agreement_signature": device.key_agreement_signature})
+        "device_class": device.device_class, "key_agreement_key": device.key_agreement_key, "commit": commit})
     flow.device_log(connection, "device_add_started", realm=env.realm, email_hint=env.hint)
     flow.audit(connection, "device_add", "", "ok", pairing_id=pairing, step="request", email_hint=env.hint, limit="")
     flow.result(connection, request_id, {"pairing_id": pairing, "expires_at": requested_at + 300})
@@ -352,7 +367,7 @@ def device_add_start(env, flow, connection, pairing, requested_at, approvers):
     flow.result(connection, request_id, {"user_public_key": w.user_public_key})
     flow.device_log(connection, "device_add_code_accepted", pairing_id=pairing,
                     user_key_fingerprint=env.user_fingerprint)
-    message = pending_message(env, device, pairing, requested_at)
+    message = pending_message(env, device, pairing, requested_at, commit)
     message["client_address"] = ADDRESS[name]
     for approver in approvers:
         flow.notify(approver, message)
@@ -360,10 +375,71 @@ def device_add_start(env, flow, connection, pairing, requested_at, approvers):
                         device_class=device.device_class, client_address=ADDRESS[name])
 
 
-def registered_start(env, flow, connection, held):
+def claim(env, flow, approver, connection, pairing, nonce_a, nonce_b, others=()):
+    """Schvalujici pocitac zadost otevre (challenge s nonce_a), nove zarizeni odhali nonce_b; obe strany
+    ukazou kratky kod. Ostatni pocitace uctu dostanou device_add_claimed."""
+    w = env.w
+    device = env.devices[flow.devices[connection]]
+    approver_id = env.devices[flow.devices[approver]].device_id
+    request_id = flow.request(approver, {"type": "device_add_challenge", "pairing_id": pairing, "nonce_a": nonce_a})
+    flow.device_log(approver, "pairing_challenge_sent", pairing_id=pairing, new_device_id=device.device_id)
+    flow.audit(approver, "device_add", w.user_id, "ok", pairing_id=pairing, step="challenge", email_hint="", limit="")
+    flow.result(approver, request_id, {})
+    flow.notify(connection, {"type": "device_add_challenged", "pairing_id": pairing, "nonce_a": nonce_a})
+    for other in others:
+        flow.notify(other, {"type": "device_add_claimed", "pairing_id": pairing, "claimed_by_device_id": approver_id})
+        flow.device_log(other, "device_add_claimed_received", pairing_id=pairing, claimed_by_device_id=approver_id)
+    request_id = flow.request(connection, {"type": "device_add_reveal", "pairing_id": pairing, "nonce_b": nonce_b})
+    flow.device_log(connection, "pairing_challenge_received", pairing_id=pairing)
+    flow.device_log(connection, "pairing_sas_ready", pairing_id=pairing)
+    flow.audit(connection, "device_add", "", "ok", pairing_id=pairing, step="reveal", email_hint=env.hint, limit="")
+    flow.result(connection, request_id, {})
+    flow.notify(approver, {"type": "device_add_revealed", "pairing_id": pairing, "nonce_b": nonce_b})
+    flow.device_log(approver, "pairing_sas_ready", pairing_id=pairing)
+
+
+def confirm_sas(env, flow, approver, connection, pairing):
+    """Uzivatel potvrdi shodu kratkeho kodu na novem zarizeni i na schvalujicim pocitaci."""
+    flow.device_log(connection, "device_add_confirmed", pairing_id=pairing, user_key_fingerprint=env.user_fingerprint)
+    flow.device_log(approver, "pairing_sas_confirmed", pairing_id=pairing)
+
+
+def sealed_account(env, device, pairing, nonce_a, nonce_b, ephemeral):
+    """Ucet (realm, user_id) podepsany uzivatelskym klicem (ap-add-account/1) a zapeceteny novemu zarizeni."""
+    w = env.w
+    user_sig = fmt.ecdsa_sign(w.user_private, fmt.add_account_signature_input(
+        pairing, nonce_a, nonce_b, device.signing_key, device.key_agreement_key, env.realm, w.user_id))
+    payload = cbor.encode({"realm": env.realm, "user_id": w.user_id, "nonce_a": nonce_a, "user_sig": user_sig})
+    sealed, _ = fmt.seal_to_device(payload, b"ap-add-account/1" + pairing, device.device_id, device.key_agreement_key,
+                                   ephemeral)
+    return sealed
+
+
+def account_exchange(env, flow, approver, connection, pairing, nonce_a, nonce_b, ephemeral):
+    """Verze 4: A posle zapeceteny ucet, B podepise dohodovy klic pro ucet (ap-ka/2), A dostane podpis."""
+    w = env.w
+    device = env.devices[flow.devices[connection]]
+    sealed = sealed_account(env, device, pairing, nonce_a, nonce_b, ephemeral)
+    request_id = flow.request(approver, {"type": "device_add_account", "pairing_id": pairing, "sealed": sealed})
+    flow.device_log(approver, "device_add_account_sent", pairing_id=pairing, new_device_id=device.device_id)
+    flow.audit(approver, "device_add", w.user_id, "ok", pairing_id=pairing, step="account", email_hint="", limit="")
+    flow.result(approver, request_id, {})
+    flow.notify(connection, {"type": "device_add_account_delivered", "pairing_id": pairing, "sealed": sealed})
+    signature = device.key_agreement_signature
+    request_id = flow.request(connection, {"type": "device_add_signed", "pairing_id": pairing,
+                                           "key_agreement_signature": signature})
+    flow.device_log(connection, "device_add_key_signed", pairing_id=pairing)
+    flow.audit(connection, "device_add", w.user_id, "ok", pairing_id=pairing, step="signed", email_hint=env.hint,
+               limit="")
+    flow.result(connection, request_id, {})
+    flow.notify(approver, {"type": "device_add_signature", "pairing_id": pairing, "key_agreement_signature": signature})
+    flow.device_log(approver, "device_add_signature_received", pairing_id=pairing, new_device_id=device.device_id)
+
+
+def registered_start(env, flow, connection, held, version=1):
     """Registrovane zarizeni se pripoji se seznamem, ktery drzi i relay."""
     flow.connect(connection, connection, held=held)
-    flow.hello(connection, held=held, registered=True, relay_list=held)
+    flow.hello(connection, held=held, registered=True, relay_list=held, version=version)
     flow.unchanged(connection, "relay", held)
 
 
@@ -412,7 +488,7 @@ def complete_device_add(env, flow, connection, pairing, list_bytes, relay_list, 
                   "client_address": ADDRESS[flow.devices[connection]], "outcome": "ok"}
         flow.logs["relay"].append(log_entry("device_list_refused", dict(
             common, version=cbor.decode(list_bytes)["version"], list_hash=fmt.sha256(list_bytes), reason="older")))
-    flow.hello(connection, held=list_bytes, registered=True, relay_list=relay_list)
+    flow.hello(connection, held=list_bytes, registered=True, relay_list=relay_list, version=V4)
     if relay_list == list_bytes:
         flow.unchanged(connection, "relay", relay_list)
     else:
@@ -422,12 +498,15 @@ def complete_device_add(env, flow, connection, pairing, list_bytes, relay_list, 
 def flow_device_add_approved(env):
     w, t = env.w, env.time
     flow = Flow(env, "device_add_approved",
-                "R2: MacBook zada o pridani, PC-pracovna schvali (novy seznam a obaleny klic), MacBook po "
-                "potvrzeni parovaciho kodu vysledek prijme a ohlasi se se seznamem.")
+                "R2 (verze 4): MacBook zada o pridani se zavazkem, PC-pracovna zadost otevre (challenge, reveal, "
+                "kratky kod na obou stranach), posle zapeceteny ucet, MacBook podepise dohodovy klic pro ucet "
+                "(ap-ka/2), PC schvali (novy seznam a obaleny klic); MacBook vysledek prijme a ohlasi se se seznamem.")
     pairing = w.pairing_id
-    registered_start(env, flow, "pc", w.list1)
-    device_add_start(env, flow, "mac", pairing, t + 540, ["pc"])
-    flow.device_log("mac", "device_add_confirmed", pairing_id=pairing, user_key_fingerprint=env.user_fingerprint)
+    registered_start(env, flow, "pc", w.list1, version=V4)
+    device_add_start(env, flow, "mac", pairing, t + 540, ["pc"], env.nonce_b)
+    claim(env, flow, "pc", "mac", pairing, env.nonce_a, env.nonce_b)
+    confirm_sas(env, flow, "pc", "mac", pairing)
+    account_exchange(env, flow, "pc", "mac", pairing, env.nonce_a, env.nonce_b, env.seal_ephemeral)
     request_id = approve(env, flow, "pc", pairing, w.mac, w.list2, w.wrapped_for_mac)
     approve_accepted(env, flow, "pc", request_id, pairing, w.mac, w.list2)
     flow.notify("mac", result_message(env, pairing, w.list2, w.wrapped_for_mac))
@@ -438,10 +517,10 @@ def flow_device_add_approved(env):
 
 def flow_device_add_rejected(env):
     w, t = env.w, env.time
-    flow = Flow(env, "device_add_rejected", "R2: PC-pracovna zadost zamitne.")
+    flow = Flow(env, "device_add_rejected", "R2 (verze 4): PC-pracovna zadost zamitne bez otevreni.")
     pairing = w.pairing_id
-    registered_start(env, flow, "pc", w.list1)
-    device_add_start(env, flow, "mac", pairing, t + 540, ["pc"])
+    registered_start(env, flow, "pc", w.list1, version=V4)
+    device_add_start(env, flow, "mac", pairing, t + 540, ["pc"], env.nonce_b)
     request_id = flow.request("pc", {"type": "device_add_reject", "pairing_id": pairing})
     flow.device_log("pc", "device_add_rejected", pairing_id=pairing, new_device_id=w.mac.device_id,
                     reason="user_rejected")
@@ -454,10 +533,11 @@ def flow_device_add_rejected(env):
 
 def flow_device_add_expired(env):
     w, t = env.w, env.time
-    flow = Flow(env, "device_add_expired", "R2: zadost vyprsi; relay to oznami novemu zarizeni i pocitaci.")
+    flow = Flow(env, "device_add_expired",
+                "R2 (verze 4): zadost vyprsi; relay to oznami novemu zarizeni i pocitaci.")
     pairing = w.pairing_id
-    registered_start(env, flow, "pc", w.list1)
-    device_add_start(env, flow, "mac", pairing, t + 540, ["pc"])
+    registered_start(env, flow, "pc", w.list1, version=V4)
+    device_add_start(env, flow, "mac", pairing, t + 540, ["pc"], env.nonce_b)
     flow.notify("mac", {"type": "device_add_result", "pairing_id": pairing, "outcome": "expired"})
     flow.device_log("mac", "device_add_result_received", pairing_id=pairing, outcome="expired")
     flow.notify("pc", {"type": "device_add_resolved", "pairing_id": pairing, "outcome": "expired"})
@@ -470,18 +550,25 @@ def flow_two_computers(env):
     w, t = env.w, env.time
     phone = env.devices["phone"]
     flow = Flow(env, "device_add_two_computers_stale_list",
-                "R2 se dvema pocitaci: PC-pracovna schvali Notebook (verze 3), MacBook ve stejne chvili schvali "
-                "telefon nad verzi 2 - relay odpovi stale_list, MacBook po device_list_update podepise znovu "
-                "(verze 4). Notebook pak posle hello se starsim seznamem a dostane novejsi.")
+                "R2 se dvema pocitaci (verze 4): PC-pracovna otevre a schvali Notebook (verze 3), MacBook otevre "
+                "telefon a ve stejne chvili ho schvali nad verzi 2 - relay odpovi stale_list, MacBook po "
+                "device_list_update podepise znovu (verze 4). Kazdy pocitac dostane device_add_claimed k zadosti "
+                "druheho. Notebook pak posle hello se starsim seznamem a dostane novejsi.")
     pairing, pairing2 = w.pairing_id, env.pairing2
-    registered_start(env, flow, "pc", w.list2)
-    registered_start(env, flow, "mac", w.list2)
-    device_add_start(env, flow, "notebook", pairing, t + 86340, ["pc", "mac"])
-    device_add_start(env, flow, "phone", pairing2, t + 86350, ["pc", "mac"])
+    registered_start(env, flow, "pc", w.list2, version=V4)
+    registered_start(env, flow, "mac", w.list2, version=V4)
+    device_add_start(env, flow, "notebook", pairing, t + 86340, ["pc", "mac"], env.nonce_b)
+    device_add_start(env, flow, "phone", pairing2, t + 86350, ["pc", "mac"], env.nonce_b2)
+    claim(env, flow, "pc", "notebook", pairing, env.nonce_a, env.nonce_b, others=["mac"])
+    claim(env, flow, "mac", "phone", pairing2, env.nonce_a2, env.nonce_b2, others=["pc"])
+    flow.device_log("pc", "pairing_sas_confirmed", pairing_id=pairing)
+    flow.device_log("mac", "pairing_sas_confirmed", pairing_id=pairing2)
     # PC schvali Notebook; rozeslani ostatnim se zdrzi.
+    account_exchange(env, flow, "pc", "notebook", pairing, env.nonce_a, env.nonce_b, env.seal_ephemeral)
     request_id = approve(env, flow, "pc", pairing, w.notebook, w.list3, env.wrapped_for_notebook)
     approve_accepted(env, flow, "pc", request_id, pairing, w.notebook, w.list3)
     # MacBook schvali telefon nad verzi 2: relay uz drzi verzi 3.
+    account_exchange(env, flow, "mac", "phone", pairing2, env.nonce_a2, env.nonce_b2, env.seal_ephemeral2)
     request_id = approve(env, flow, "mac", pairing2, phone, env.list3_phone, None)
     flow.audit("mac", "device_add", w.user_id, "stale_list", pairing_id=pairing2, step="approve",
                email_hint=env.hint, limit="")
@@ -506,7 +593,7 @@ def flow_two_computers(env):
                     resolved_by_device_id=w.mac.device_id)
     flow.notify("pc", {"type": "device_list_update", "device_list": cbor.decode(env.sign(env.list4))})
     flow.accepted("pc", "relay", env.list4)
-    # Nova zarizeni potvrdi parovaci kod.
+    # Nova zarizeni potvrdi kratky kod.
     flow.device_log("notebook", "device_add_confirmed", pairing_id=pairing, user_key_fingerprint=env.user_fingerprint)
     complete_device_add(env, flow, "notebook", pairing, w.list3, env.list4, refused=True)
     flow.device_log("phone", "device_add_confirmed", pairing_id=pairing2, user_key_fingerprint=env.user_fingerprint)
@@ -547,22 +634,24 @@ def flow_connect(env):
 def flow_pending_after_outage(env):
     w, t = env.w, env.time
     flow = Flow(env, "pending_after_outage",
-                "Vypadek pri pridani zarizeni: MacBook po potvrzeni kodu ztrati spojeni, PC-pracovna mezitim "
-                "schvali; po novem hello dostane MacBook vysledek v poli pending.")
+                "Vypadek pri pridani zarizeni (verze 4): MacBook podepise dohodovy klic pro ucet a ztrati spojeni, "
+                "PC-pracovna mezitim schvali. Nove spojeni MacBooku nezna nonce_b ani podpis parovani: schvalenou "
+                "zadost z pole pending zahodi (commitment_lost) a nic neulozi.")
     pairing = w.pairing_id
-    registered_start(env, flow, "pc", w.list1)
-    device_add_start(env, flow, "mac", pairing, t + 540, ["pc"])
-    flow.audit("mac", "disconnect", "", "ok", reason="network")
+    registered_start(env, flow, "pc", w.list1, version=V4)
+    device_add_start(env, flow, "mac", pairing, t + 540, ["pc"], env.nonce_b)
+    claim(env, flow, "pc", "mac", pairing, env.nonce_a, env.nonce_b)
+    confirm_sas(env, flow, "pc", "mac", pairing)
+    account_exchange(env, flow, "pc", "mac", pairing, env.nonce_a, env.nonce_b, env.seal_ephemeral)
     request_id = approve(env, flow, "pc", pairing, w.mac, w.list2, w.wrapped_for_mac)
     approve_accepted(env, flow, "pc", request_id, pairing, w.mac, w.list2)
+    flow.audit("mac", "disconnect", "", "ok", reason="network")
     flow.connect("mac-2", "mac")
-    flow.hello("mac-2", pending={"kind": "device_add", "id": pairing, "state": "approved", "expires_at": t + 840,
-                                 "user_public_key": w.user_public_key, "device_list": cbor.decode(w.signed2),
-                                 "wrapped_user_key": w.wrapped_for_mac})
-    flow.device_log("mac-2", "device_add_code_accepted", pairing_id=pairing,
-                    user_key_fingerprint=env.user_fingerprint)
-    flow.device_log("mac-2", "device_add_confirmed", pairing_id=pairing, user_key_fingerprint=env.user_fingerprint)
-    complete_device_add(env, flow, "mac-2", pairing, w.list2, w.list2)
+    flow.hello("mac-2", version=V4,
+               pending={"kind": "device_add", "id": pairing, "state": "approved", "expires_at": t + 840,
+                        "user_public_key": w.user_public_key, "device_list": cbor.decode(w.signed2),
+                        "wrapped_user_key": w.wrapped_for_mac})
+    flow.device_log("mac-2", "device_add_discarded", pairing_id=pairing, reason="commitment_lost")
     return flow.document()
 
 
