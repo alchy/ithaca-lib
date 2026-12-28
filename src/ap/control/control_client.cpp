@@ -1,6 +1,6 @@
 // @component ap_control
 // @purpose   Implementace ControlClient: hello a pending, parovani odpovedi, registrace, pridani zarizeni z obou stran, spojeni, keepalive.
-// @depends   ap_secure
+// @depends   ap_secure, ap_codec
 // @thread    any
 #include <ithaca/ap/control/control_client.h>
 

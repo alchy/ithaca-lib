@@ -226,5 +226,5 @@ TEST_CASE("ap_control messages v2: kazdy priklad verze 2 z messages.json se deko
         CHECK(ap_test::toHex(encoded.value()) == ap_test::toHex(bytes));
         ++checked;
     }
-    CHECK(checked == 16);
+    CHECK(checked == 22);
 }

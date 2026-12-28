@@ -288,7 +288,7 @@ def build_key_agreement_account(w):
             negative("podpis MacBooku pro jiny user_id, overeni pro user_id uctu",
                      signed(w.mac, REALM, w.other_user_id)),
             negative("podpis MacBooku pro jiny realm, overeni pro realm uctu", signed(w.mac, "other", w.user_id)),
-            negative("starsi podpis ap-ka/1 (bez uctu)", w.mac.key_agreement_signature),
+            negative("starsi podpis ap-ka/1 (bez uctu)", w.mac.key_agreement_signature_v1),
             negative("podpis ciziho klice pro ucet", fmt.ecdsa_sign(
                 w.stranger.signing_private,
                 fmt.key_agreement_signature_input_for_account(w.mac.device_id, w.mac.key_agreement_key, REALM,
