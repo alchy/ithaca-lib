@@ -68,7 +68,10 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
   Dohodový klíč tedy patří zařízení a zařízení patří do tohoto účtu. Od `AP_API_VERSION` 10800 se
   záznam s podpisem bez účtu (ap-ka/1) nebo s podpisem pro jiný účet nepřijme: takový záznam by šel
   přenést do seznamu cizího účtu. Seznam s takovým záznamem je neplatný (`Format`, v pravidlech
-  přijetí `invalid`).
+  přijetí `invalid`). Držený seznam uložený před 10800 se záznamem ap-ka/1 proto také neplatí:
+  `acceptDeviceList` s ním vrátí `InvalidArgument` a profil s ním neotevře (`VerificationFailed`,
+  [ap_device](ap_device.md#verze-4-přidání-zařízení-vázané-na-účet)); zařízení se do účtu přidá
+  znovu. Všechna zařízení účtu proto potřebují knihovnu od 10800 současně.
 
 ### Pravidla přijetí
 
@@ -173,7 +176,7 @@ v C++ chybu nehlásí: porovná se jen platný začátek jména (C API neplatné
 | `encodeDeviceList` | `InvalidArgument` | obsah by příjemce odmítl |
 | `acceptDeviceList` | `InvalidArgument` | držený seznam není platný (chyba volajícího) |
 | `createFirstDeviceList`, `addDeviceToList` | `InvalidArgument` | jméno, `user_id`, `realm`, čas nebo klíč nesplňují formát (klíč nového zařízení není bod); držený seznam není platný; seznam je plný; neplatný soukromý klíč |
-| `createFirstDeviceList`, `addDeviceToList` | `VerificationFailed` | `key_agreement_signature` nového zařízení neplatí pro účet seznamu (podpis bez účtu ap-ka/1, podpis pro jiný `realm` nebo `user_id`, cizí klíč) – nic se nepodepíše |
+| `createFirstDeviceList`, `addDeviceToList` | `VerificationFailed` | `key_agreement_signature` nového zařízení neplatí pro účet seznamu (podpis bez účtu ap-ka/1, podpis pro jiný `realm` nebo `user_id`, podpis jiným klíčem než `signing_key` zařízení) – nic se nepodepíše |
 | všechny | `Internal` | selhání kryptografické knihovny |
 
 Výsledek pravidel přijetí **není chyba**: je v `ListDecision::verdict` (resp. návratové hodnotě

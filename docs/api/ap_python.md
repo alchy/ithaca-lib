@@ -201,6 +201,12 @@ for req in pocitac.pending_requests():
     pocitac.approve_device_add(req.pairing_id)   # nebo pocitac.reject_device_add(req.pairing_id)
 ```
 
+Tato krátká ukázka odpovídá žádosti bez závazku (verze 1). Ve verzi 4, která je od 10800 pro
+přidání zařízení nutná, nese žádost závazek: schvalující počítač smí `approve_device_add` volat až
+po ověřeném QR této žádosti nebo po potvrzeném krátkém kódu (`verify_pairing_qr` /
+`confirm_pairing_sas`), jinak vyhodí `ap.InvalidArgumentError`. Celý postup ukazuje
+[4.2a](#42a-verze-2-qr-a-krátký-kód-protocol_versions1-2) (kroky platí i ve verzi 4).
+
 ### 4.2a Verze 2: QR a krátký kód (`protocol_versions=[1, 2]`)
 
 Kroky QR a krátkého kódu platí i ve verzi 4 (od 10800 nutné pro přidání zařízení – příklady proto
@@ -462,8 +468,10 @@ dev.set_contact_peers([
                                                    # u něj DeviceKeys.describe_for_account(realm, user_id)); přichází
                                                    # s vizitkou kontaktu, ověřit jde
                                                    # primitives.verify_key_agreement_signature_for_account
-        "realm": peer_realm,                       # str, od 10800: účet kontaktu z připnutého záznamu kontaktu,
-        "user_id": peer_user_id,                   # str  nikdy z pole zprávy; podpis musí platit pro tento účet
+        "realm": peer_realm,                       # str, od 10800: realm (aplikace) a user_id účtu kontaktu
+        "user_id": peer_user_id,                   # str  ze záznamu kontaktu uloženého při přijetí pozvánky,
+                                                   #      nikdy z pole zprávy; podpis musí platit pro tento účet;
+                                                   #      bez nich seal_to_device vyhodí ap.NotFoundError
         "user_fp": peer_user_fingerprint,          # 32 B otisk uživatelského klíče kontaktu
     }
 ])
