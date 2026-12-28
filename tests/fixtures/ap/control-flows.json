@@ -1316,37 +1316,37 @@
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"challenge\",\"email_hint\":\"\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"challenge\",\"email_hint\":\"\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"reveal\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"reveal\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"account\",\"email_hint\":\"\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"account\",\"email_hint\":\"\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"signed\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"signed\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
@@ -1714,17 +1714,17 @@
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"reject\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"reject\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           }
         ],
         "pc": [
@@ -1994,12 +1994,12 @@
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           }
         ],
         "pc": [
@@ -2905,12 +2905,12 @@
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"4EADF3C8443ACE22DEFE1949609D4C9A7DCBA4A872B291ADC87CBE52EB092254\",\"user_id\":\"\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"4EADF3C8443ACE22DEFE1949609D4C9A7DCBA4A872B291ADC87CBE52EB092254\",\"user_id\":\"\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"4EADF3C8443ACE22DEFE1949609D4C9A7DCBA4A872B291ADC87CBE52EB092254\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"4EADF3C8443ACE22DEFE1949609D4C9A7DCBA4A872B291ADC87CBE52EB092254\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
@@ -2920,47 +2920,47 @@
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"72460C22878981213674803795AD9DF63893C4C61026676230BBD479E918C8CD\",\"user_id\":\"\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"72460C22878981213674803795AD9DF63893C4C61026676230BBD479E918C8CD\",\"user_id\":\"\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"72460C22878981213674803795AD9DF63893C4C61026676230BBD479E918C8CD\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"72460C22878981213674803795AD9DF63893C4C61026676230BBD479E918C8CD\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"challenge\",\"email_hint\":\"\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"challenge\",\"email_hint\":\"\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"4EADF3C8443ACE22DEFE1949609D4C9A7DCBA4A872B291ADC87CBE52EB092254\",\"user_id\":\"\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"reveal\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"4EADF3C8443ACE22DEFE1949609D4C9A7DCBA4A872B291ADC87CBE52EB092254\",\"user_id\":\"\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"reveal\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"challenge\",\"email_hint\":\"\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"challenge\",\"email_hint\":\"\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"72460C22878981213674803795AD9DF63893C4C61026676230BBD479E918C8CD\",\"user_id\":\"\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"reveal\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"72460C22878981213674803795AD9DF63893C4C61026676230BBD479E918C8CD\",\"user_id\":\"\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"reveal\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"account\",\"email_hint\":\"\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"account\",\"email_hint\":\"\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"4EADF3C8443ACE22DEFE1949609D4C9A7DCBA4A872B291ADC87CBE52EB092254\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"signed\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"4EADF3C8443ACE22DEFE1949609D4C9A7DCBA4A872B291ADC87CBE52EB092254\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"signed\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
@@ -2975,22 +2975,22 @@
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"account\",\"email_hint\":\"\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"account\",\"email_hint\":\"\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"72460C22878981213674803795AD9DF63893C4C61026676230BBD479E918C8CD\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"signed\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"72460C22878981213674803795AD9DF63893C4C61026676230BBD479E918C8CD\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"signed\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"stale_list\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"stale_list\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BF16E3F84AC3EA41718738D53E18EE93\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
@@ -4003,37 +4003,37 @@
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"challenge\",\"email_hint\":\"\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"challenge\",\"email_hint\":\"\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"reveal\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"reveal\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"account\",\"email_hint\":\"\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"account\",\"email_hint\":\"\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"signed\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"signed\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}"
           },
           {
             "channel": "ap.audit",
