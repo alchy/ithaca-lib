@@ -31,12 +31,14 @@ Zásady:
   klíče už drží (kap. 3a):
   - odesílatel: `Device::sealToDevice(cíl, obsah, aad)` / `dev.seal_to_device(...)` /
     `ap_device_seal_to_device` – **dohodový klíč cíle** najde sama: u vlastního zařízení
-    v podepsaném seznamu účtu (ověří jeho `key_agreement_signature` i `device_id`), u kontaktu
-    v záznamu z `setContactPeers` (pole `key_agreement_public_key` **a** `key_agreement_signature`:
-    fasáda ověří podpis dohodového klíče podpisovým klíčem kontaktu a `device_id == H(signing_key)`
-    stejně jako u vlastních zařízení; bez podpisu `NotFound`, s neplatným podpisem nebo jiným
-    `device_id` `VerificationFailed`). Podpis kontakt nese ve své vizitce / seznamu zařízení
-    (`secure::signKeyAgreementKey`); aplikace ho předá beze změny;
+    v podepsaném seznamu účtu (ověří jeho `key_agreement_signature` jako ap-ka/2 pro účet seznamu
+    i `device_id`), u kontaktu v záznamu z `setContactPeers` (pole `key_agreement_public_key`,
+    `key_agreement_signature` **a** od `AP_API_VERSION` 10800 `realm` a `user_id` kontaktu
+    z připnutého záznamu: fasáda ověří podpis dohodového klíče podpisovým klíčem kontaktu pro jeho
+    účet a `device_id == H(signing_key)` stejně jako u vlastních zařízení; bez podpisu, `realm` nebo
+    `user_id` `NotFound`, s neplatným podpisem, podpisem pro jiný účet nebo jiným `device_id`
+    `VerificationFailed`). Podpis kontakt nese ve své vizitce / seznamu zařízení
+    (`secure::signKeyAgreementKeyForAccount`); aplikace ho předá beze změny;
   - cíl: `Device::openFromDevice(box, aad)` / `dev.open_from_device(...)` /
     `ap_device_open_from_device` – otevře klíči profilu (i v čipu).
 
@@ -46,8 +48,8 @@ Zásady:
   podrobnosti [ap_secure](../api/ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice)).
   **Obsah boxu ani `associated_data` knihovna nepředepisuje** – určuje je aplikace (cíl musí
   sestavit tatáž `associated_data`). Box = obsah + 82 B (`secure::kSealToDeviceOverheadBytes`),
-  takže obsah má nejvýš **32 686 B** (32 768 − 82). **Kontakt bez `key_agreement_key` nebo
-  bez `key_agreement_signature` nejde zapečetit** (`NotFound`) – schránku pro něj nepoužívejte (jen přímé spojení `connect_to`; jinak
+  takže obsah má nejvýš **32 686 B** (32 768 − 82). **Kontakt bez `key_agreement_key`,
+  bez `key_agreement_signature` nebo bez `realm` a `user_id` nejde zapečetit** (`NotFound`) – schránku pro něj nepoužívejte (jen přímé spojení `connect_to`; jinak
   ukázat „nelze doručit offline“). Relay vidí id odesílatele a cíle, velikost a čas – obsah boxu ne.
 - `from_device_id` v přijaté položce je **tvrzení relay**. Samotné ECDH nad veřejným klíčem cíle
   původ **neověřuje** (zapečetit může kdokoli, kdo zná veřejný klíč cíle) a relay může uložený
