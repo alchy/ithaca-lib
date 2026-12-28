@@ -34,11 +34,13 @@ inline bool storeAvailable() {
 // Testovy pripad smi sahnout na uloziste OS: uloziste je a uzivatel ho vyzadal.
 inline bool runStoreCases() { return storeAvailable() && optedIn(); }
 
-// Bez vyzadani vypise znacku (na vsech platformach): cely program je pak v ctest Skipped. Vraci true
-// (pro inicializaci promenne v oboru souboru, jednou na proces).
-inline bool announceSkipUnlessOptedIn() {
-    if (!optedIn()) {
-        std::printf("%s: testy uloziste OS se preskakuji (spustit: ITHACA_TEST_OS_KEYSTORE=1)\n", kSkipMarker);
+// Znacka pro ctest Skipped (na vsech platformach), kdyz program nespusti zadny pripad s ulozistem:
+// bez vyzadani, nebo na platforme bez uloziste OS (Linux, viz storeAvailable). Vraci true (pro
+// inicializaci promenne v oboru souboru, jednou na proces).
+inline bool announceSkip(bool skipped) {
+    if (skipped) {
+        std::printf("%s: testy uloziste OS se preskakuji (%s)\n", kSkipMarker,
+                    optedIn() ? "uloziste OS na teto platforme testy nepouzivaji" : "spustit: ITHACA_TEST_OS_KEYSTORE=1");
         std::fflush(stdout);
     }
     return true;

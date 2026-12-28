@@ -21,7 +21,7 @@ using crypto::PlatformSecretStore;
 
 namespace {
 
-[[maybe_unused]] const bool kSkipAnnounced = os_keystore_test::announceSkipUnlessOptedIn();
+[[maybe_unused]] const bool kSkipAnnounced = os_keystore_test::announceSkip(!os_keystore_test::runStoreCases());
 
 // Uklid polozky v ulozisti OS i pri selhani testu.
 struct Cleanup {

@@ -465,14 +465,16 @@ Pravidla:
   - Python: `ITHACA_TEST_OS_KEYSTORE=1 ctest --test-dir build -R test_ap_python`, nebo přímo
     `python -m unittest test_platform` ve složce `python/tests/ap_api` (s `AP_LIBRARY` jako v ctest).
 - Bez ní hlásí ctest ty tři programy jako **Skipped**: mají štítek `os_keystore` a vypíší
-  `ITHACA_OS_KEYSTORE_SKIPPED`. Testy Pythonu se přeskočí s důvodem.
+  `ITHACA_OS_KEYSTORE_SKIPPED`. Testy Pythonu se přeskočí s důvodem; ten je vidět jen ve výpisu
+  unittest, ctest hlásí `test_ap_python` jako Passed (štítek nemá, ostatní testy Pythonu běží vždy).
 - `test_crypto_platform_device_keys` a `test_crypto_platform_secret_store` (neplatné argumenty, jména,
   `Unsupported`) do úložiště nezapisují a běží vždy.
 - `ithaca-lib-run.sh` a `ithaca-lib-run.ps1` bez proměnné štítek `os_keystore` vynechají (`ctest -LE os_keystore`).
 - Proměnnou neexportuj natrvalo. Testy zakládají položky (`ithaca.test.*`, `ithaca.example.test.*`,
   služba `ithaca.ap`) a po sobě je mažou, ale při pádu může položka zůstat.
 - macOS: položka, kterou založil jiný build testovacího programu, může vyvolat dialog přístupu ke klíčence.
-- Linux: programy `os_keystore/` skutečný trezor nepoužívají (falešný trezor, viz níže). Příklad
+- Linux: programy `os_keystore/` skutečný trezor nepoužívají ani s proměnnou: vypíší značku a ctest je
+  hlásí jako Skipped (linuxové úložiště zkouší `test_crypto_platform_linux_*` s falešným trezorem, viz níže). Příklad
   `test_crypto_platform_example` s proměnnou ale zapisuje do skutečného úložiště: Secret Service, nebo
   soubor `linux_file`.
 

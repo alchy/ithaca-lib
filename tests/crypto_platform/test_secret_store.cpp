@@ -3,6 +3,7 @@
 // @depends   crypto_platform
 #include <doctest.h>
 
+#include "os_keystore/os_keystore_test.h"
 #include "platform_test_util.h"
 
 #include <ithaca/crypto/platform_secret_store.h>
@@ -14,18 +15,6 @@
 using namespace ithaca;
 using crypto::PlatformSecretStore;
 
-namespace {
-
-// Linux: skutecny trezor se v testech nepouziva; viz tests/crypto_platform/linux (doplnek add/linux-keys).
-bool supported() {
-#if defined(__linux__)
-    return false;
-#else
-    return std::string(PlatformSecretStore::backendName()) != "unsupported";
-#endif
-}
-
-}  // namespace
 
 TEST_CASE("secret_store: jmeno backendu podle platformy") {
 #if defined(__APPLE__)
@@ -56,7 +45,7 @@ TEST_CASE("secret_store: bez uloziste OS vse vraci Unsupported, nikdy soubor s t
 #if defined(__linux__)
     return;   // Linux ma uloziste (linux_keyring / linux_file), viz tests/crypto_platform/linux
 #endif
-    if (supported()) return;
+    if (os_keystore_test::storeAvailable()) return;
     platform_test::TempDir dir("pss-none");
     CHECK(PlatformSecretStore::loadOrCreateSecret("s", "a", dir.str()).error().code == ErrorCode::Unsupported);
     CHECK_FALSE(std::filesystem::exists(dir.path));

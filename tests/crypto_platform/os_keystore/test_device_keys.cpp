@@ -28,7 +28,7 @@ using crypto::PlatformDeviceKeys;
 
 namespace {
 
-[[maybe_unused]] const bool kSkipAnnounced = os_keystore_test::announceSkipUnlessOptedIn();
+[[maybe_unused]] const bool kSkipAnnounced = os_keystore_test::announceSkip(!os_keystore_test::runStoreCases());
 
 struct Fixture {
     platform_test::TempDir      dir{"pdk"};
@@ -61,7 +61,8 @@ std::vector<uint8_t> readAll(const std::filesystem::path& path) {
     return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
-// Jmeno polozky Keychain se skalary (stejny vypocet jako knihovna): pro test "klic zmizel z OS".
+// Jmeno polozky Keychain se skalary (stejny vypocet jako knihovna, src/crypto/platform/device_keys.cpp:
+// domena "ithaca-platform-device-keys/v1"): pro test "klic zmizel z OS". Pri zmene tam zmenit i zde.
 std::string scalarAccount(const PlatformDeviceKeys::Options& options) {
     std::string material = "ithaca-platform-device-keys/v1";
     material.push_back('\0');

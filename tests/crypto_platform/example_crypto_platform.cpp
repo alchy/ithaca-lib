@@ -44,7 +44,7 @@ int main() {
     // Priklad zapisuje do skutecneho uloziste OS: bezi jen na vyzadani (ITHACA_TEST_OS_KEYSTORE=1), jinak
     // vypise znacku a ctest ho hlasi jako Skipped.
     if (!os_keystore_test::optedIn()) {
-        (void)os_keystore_test::announceSkipUnlessOptedIn();
+        (void)os_keystore_test::announceSkip(true);
         return 0;
     }
     const std::string suffix = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());

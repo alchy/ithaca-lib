@@ -3,6 +3,7 @@
 // @depends   crypto_platform
 #include <doctest.h>
 
+#include "os_keystore/os_keystore_test.h"
 #include "platform_test_util.h"
 
 #include <ithaca/crypto/platform_device_keys.h>
@@ -13,18 +14,6 @@
 using namespace ithaca;
 using crypto::PlatformDeviceKeys;
 
-namespace {
-
-// Linux: skutecny trezor se v testech nepouziva; linuxove druhy overuje tests/crypto_platform/linux.
-bool supported() {
-#if defined(__linux__)
-    return false;
-#else
-    return std::string(crypto::PlatformSecretStore::backendName()) != "unsupported";
-#endif
-}
-
-}  // namespace
 
 TEST_CASE("platform_device_keys: neplatne volby a id profilu") {
     PlatformDeviceKeys::Options empty;
@@ -46,7 +35,7 @@ TEST_CASE("platform_device_keys: bez uloziste OS Unsupported, nikdy softwarove k
 #if defined(__linux__)
     return;   // Linux ma uloziste (linux_keyring / linux_file), viz tests/crypto_platform/linux
 #endif
-    if (supported()) return;
+    if (os_keystore_test::storeAvailable()) return;
     platform_test::TempDir      dir{"pdk"};
     PlatformDeviceKeys::Options options;
     options.service_name = platform_test::uniqueName("pdk");
