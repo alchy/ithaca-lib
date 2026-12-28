@@ -294,7 +294,8 @@ DEVICE_KEYS = {"device_id", "name", "device_class", "signing_key", "key_agreemen
                "key_agreement_signature", "added_at"}
 
 
-def device_entry(name, device_class, signing_private, key_agreement_private, added_at):
+def device_entry(name, device_class, signing_private, key_agreement_private, added_at, realm, user_id):
+    """Zaznam zarizeni pro seznam uctu (realm, user_id): podpis dohodoveho klice je ap-ka/2 pro tento ucet."""
     signing_key = p256_public_bytes(signing_private)
     key_agreement_key = p256_public_bytes(key_agreement_private)
     device_id = fingerprint(ROLE_DEVICE, signing_key)
@@ -302,7 +303,7 @@ def device_entry(name, device_class, signing_private, key_agreement_private, add
         "device_id": device_id, "name": name, "device_class": device_class,
         "signing_key": signing_key, "key_agreement_key": key_agreement_key,
         "key_agreement_signature": ecdsa_sign(
-            signing_private, key_agreement_signature_input(device_id, key_agreement_key)),
+            signing_private, key_agreement_signature_input_for_account(device_id, key_agreement_key, realm, user_id)),
         "added_at": added_at,
     }
 
@@ -384,9 +385,11 @@ def parse_list(encoded_list):
             return None
         if not _is_uint(device["added_at"], MAXIMUM_TIMESTAMP):
             return None
+        # ap-ka/2: podpis plati jen pro ucet seznamu (zaznam ciziho uctu = invalid).
         signature = device["key_agreement_signature"]
         if not isinstance(signature, bytes) or not ecdsa_verify(
-                signing_key, key_agreement_signature_input(device_id, agreement_key), signature):
+                signing_key, key_agreement_signature_input_for_account(device_id, agreement_key, value["realm"],
+                                                                       value["user_id"]), signature):
             return None
     return value
 

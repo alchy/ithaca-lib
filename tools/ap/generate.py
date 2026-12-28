@@ -58,6 +58,11 @@ def hexa(data):
     return bytes(data).hex()
 
 
+def user_id_of_world():
+    """user_id uctu sveta vektoru (World.user_id)."""
+    return "u_" + seed("user id")[:16].hex()
+
+
 class Device:
     def __init__(self, label, name, device_class="computer"):
         self.label = label
@@ -68,11 +73,19 @@ class Device:
         self.signing_key = fmt.p256_public_bytes(self.signing_private)
         self.key_agreement_key = fmt.p256_public_bytes(self.agreement_private)
         self.device_id = fmt.fingerprint(fmt.ROLE_DEVICE, self.signing_key)
-        self.key_agreement_signature = fmt.ecdsa_sign(
+        # Stary podpis bez uctu (ap-ka/1): od verze rozhrani 10800 ho odmita kazdy overovatel.
+        self.key_agreement_signature_v1 = fmt.ecdsa_sign(
             self.signing_private, fmt.key_agreement_signature_input(self.device_id, self.key_agreement_key))
+        # Podpis pro ucet vektoru (ap-ka/2, realm REALM a user_id uctu sveta).
+        self.key_agreement_signature = self.signature_for(REALM, user_id_of_world())
 
-    def entry(self, added_at):
-        return fmt.device_entry(self.name, self.device_class, self.signing_private, self.agreement_private, added_at)
+    def signature_for(self, realm, user_id):
+        return fmt.ecdsa_sign(self.signing_private, fmt.key_agreement_signature_input_for_account(
+            self.device_id, self.key_agreement_key, realm, user_id))
+
+    def entry(self, added_at, user_id=None, realm=REALM):
+        return fmt.device_entry(self.name, self.device_class, self.signing_private, self.agreement_private, added_at,
+                                realm, user_id or user_id_of_world())
 
     def info(self, role="both"):
         account = {"PC-pracovna": ".\\tomas", "MacBook": "tomas", "Notebook": "MicrosoftAccount\\tomas@firma.cz"}
@@ -104,7 +117,7 @@ class World:
         self.user_private, self.user_scalar = p256_seed_key("user key")
         self.user_public_key = fmt.p256_public_bytes(self.user_private)
         self.other_user_private, _ = p256_seed_key("other user key")
-        self.user_id = "u_" + seed("user id")[:16].hex()
+        self.user_id = user_id_of_world()
         self.other_user_id = "u_" + seed("other user id")[:16].hex()
         self.service_private = seed("service key")
         self.service_key = noise.x25519_public(self.service_private)
@@ -209,21 +222,23 @@ def build_key_agreement(w):
     def item(device):
         message = fmt.key_agreement_signature_input(device.device_id, device.key_agreement_key)
         return {"device": device.describe(), "message": hexa(message),
-                "key_agreement_signature": hexa(device.key_agreement_signature), "valid": True}
+                "key_agreement_signature": hexa(device.key_agreement_signature_v1), "valid": False}
 
     forged = fmt.ecdsa_sign(w.stranger.signing_private,
                             fmt.key_agreement_signature_input(w.mac.device_id, w.mac.key_agreement_key))
     swapped = fmt.ecdsa_sign(w.mac.signing_private,
                              fmt.key_agreement_signature_input(w.mac.device_id, w.stranger.key_agreement_key))
     return {
-        "description": "key_agreement_signature = ECDSA-P256-SHA256(\"ap-ka/1\" || device_id || key_agreement_key) "
-                       "podpisovym klicem zarizeni. ap-protocol.md, kap. 3.",
+        "description": "STARY tvar ap-ka/1 = ECDSA-P256-SHA256(\"ap-ka/1\" || device_id || key_agreement_key) "
+                       "podpisovym klicem zarizeni. Od verze rozhrani 10800 ho kazdy overovatel odmita (i spravne "
+                       "spocitany podpis = valid false); platny je jen ap-ka/2 vazany na ucet "
+                       "(key-agreement-signature-account.json). ap-protocol.md, kap. 3.",
         "fields": {
             "device": "klice zarizeni (soukrome skalary jen pro test; v provozu jsou v cipu)",
             "message": "presne podepisovane bajty (10 + 32 + 65 B)",
             "key_agreement_signature": "r || s (64 B); zde deterministicky podle RFC 6979, cip podepisuje nahodne - "
                                        "implementace podpis jen overuje",
-            "valid": "ocekavany vysledek overeni klicem signing_key zarizeni",
+            "valid": "ocekavany vysledek overeni klicem signing_key zarizeni (vzdy false: ap-ka/1 uz neplati)",
         },
         "signatures": [item(w.pc), item(w.mac)],
         "negative": [
@@ -810,8 +825,17 @@ def build_device_list(w):
     broken = w.make_list(2, fmt.sha256(b"jiny seznam"), TIME + 600, entries2)
     fork = w.make_list(1, fmt.ZERO_HASH, TIME + 1, [w.pc.entry(TIME)])
     zero_previous = w.make_list(2, fmt.ZERO_HASH, TIME + 600, entries2)
-    other_account = w.make_list(2, fmt.sha256(w.list1), TIME + 600, entries2, user_id=w.other_user_id)
-    other_realm = w.make_list(2, fmt.sha256(w.list1), TIME + 600, entries2, realm="test")
+    # Seznamy jineho uctu: zaznamy podepsane pro ten ucet (verdikt urci ucet seznamu, ne zaznamy).
+    other_account = w.make_list(2, fmt.sha256(w.list1), TIME + 600,
+                                [w.pc.entry(TIME, user_id=w.other_user_id), w.mac.entry(TIME + 600, user_id=w.other_user_id)],
+                                user_id=w.other_user_id)
+    other_realm = w.make_list(2, fmt.sha256(w.list1), TIME + 600,
+                              [w.pc.entry(TIME, realm="test"), w.mac.entry(TIME + 600, realm="test")], realm="test")
+    # Squat: ucet zaradi do sveho seznamu zaznam zarizeni podepsany pro jiny ucet (ap-ka/2 nesedi).
+    squat = w.make_list(2, fmt.sha256(w.list1), TIME + 600,
+                        [w.pc.entry(TIME), w.mac.entry(TIME + 600, user_id=w.other_user_id)])
+    old_format = dict(w.mac.entry(TIME + 600), key_agreement_signature=w.mac.key_agreement_signature_v1)
+    old_ka = w.make_list(2, fmt.sha256(w.list1), TIME + 600, [w.pc.entry(TIME), old_format])
     late_issue = w.make_list(1, fmt.ZERO_HASH, fmt.MAXIMUM_TIMESTAMP + 1, [w.pc.entry(TIME)])
     late_entry = w.make_list(1, fmt.ZERO_HASH, TIME, [w.pc.entry(fmt.MAXIMUM_TIMESTAMP + 1)])
     three = cbor.encode([w.list2, cbor.decode(w.signed2)[1], b""])
@@ -840,6 +864,8 @@ def build_device_list(w):
         ("invalid", "devices nejsou serazene podle device_id", "version_1", envelope(unsorted_devices)),
         ("invalid", "device_id neodpovida otisku signing_key", "version_1", envelope(bad_id)),
         ("invalid", "key_agreement_signature neplati pro key_agreement_key", "version_1", envelope(bad_ka)),
+        ("invalid", "zaznam s podpisem bez uctu (ap-ka/1)", "version_1", envelope(old_ka)),
+        ("invalid", "zaznam zarizeni podepsany pro jiny ucet (squat)", "version_1", envelope(squat)),
         ("invalid", "verze 2 s previous_list_hash ze samych nul", "version_1", envelope(zero_previous)),
         ("invalid", "issued_at nad mezi 2^40 - 1", None, envelope(late_issue)),
         ("invalid", "added_at nad mezi 2^40 - 1", None, envelope(late_entry)),
@@ -1035,6 +1061,45 @@ def build_version2_values(w):
          {"type": "mailbox_ack", "request_id": 13, "item_ids": [item_id]}),
         ("mailbox_available", "mailbox_available", "relay_to_device", {"type": "mailbox_available", "pending_items": 1}),
         ("error_mailbox_full", "response_error", "relay_to_device", {"reply_to": 11, "error": {"code": "mailbox_full"}}),
+    ] + build_version4_values(w)
+
+
+def add_account_sealed(w):
+    """Verze 4: ucet zapeceteny schvalujicim PC pro MacBook (obsah, associated_data, vystup)."""
+    nonce_a, nonce_b = seed("pairing nonce_a"), seed("pairing nonce_b")
+    user_sig = fmt.ecdsa_sign(w.user_private, fmt.add_account_signature_input(
+        w.pairing_id, nonce_a, nonce_b, w.mac.signing_key, w.mac.key_agreement_key, REALM, w.user_id))
+    payload = cbor.encode({"realm": REALM, "user_id": w.user_id, "nonce_a": nonce_a, "user_sig": user_sig})
+    associated_data = b"ap-add-account/1" + w.pairing_id
+    ephemeral, _ = p256_seed_key("add account seal ephemeral key")
+    sealed, _ = fmt.seal_to_device(payload, associated_data, w.mac.device_id, w.mac.key_agreement_key, ephemeral)
+    return payload, associated_data, sealed
+
+
+def build_version4_values(w):
+    """Priklady zprav verze 4 (pridani zarizeni vazane na ucet)."""
+    pairing = w.pairing_id
+    nonce_b = seed("pairing nonce_b")
+    commit = fmt.pairing_commit(w.mac.signing_key, w.mac.key_agreement_key, nonce_b)
+    _, _, sealed = add_account_sealed(w)
+    return [
+        ("device_add_request_v4", "device_add_request", "device_to_relay",
+         {"type": "device_add_request", "request_id": 2, "email": EMAIL, "device_name": w.mac.name,
+          "device_class": "computer", "key_agreement_key": w.mac.key_agreement_key, "commit": commit}),
+        ("device_add_pending_v4", "device_add_pending", "relay_to_device",
+         {"type": "device_add_pending", "pairing_id": pairing, "device_name": w.mac.name, "device_class": "computer",
+          "signing_key": w.mac.signing_key, "key_agreement_key": w.mac.key_agreement_key,
+          "requested_at": TIME + 540, "expires_at": TIME + 840, "client_address": "203.0.113.7", "commit": commit}),
+        ("device_add_account", "device_add_account", "device_to_relay",
+         {"type": "device_add_account", "request_id": 8, "pairing_id": pairing, "sealed": sealed}),
+        ("device_add_account_delivered", "device_add_account_delivered", "relay_to_device",
+         {"type": "device_add_account_delivered", "pairing_id": pairing, "sealed": sealed}),
+        ("device_add_signed", "device_add_signed", "device_to_relay",
+         {"type": "device_add_signed", "request_id": 5, "pairing_id": pairing,
+          "key_agreement_signature": w.mac.key_agreement_signature}),
+        ("device_add_signature", "device_add_signature", "relay_to_device",
+         {"type": "device_add_signature", "pairing_id": pairing,
+          "key_agreement_signature": w.mac.key_agreement_signature}),
     ]
 
 

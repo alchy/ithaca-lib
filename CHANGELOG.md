@@ -6,6 +6,42 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- **Documented security exception to the add-only rule (`AP_API_VERSION` 10800).** A device record
+  is valid only for the account it was signed for (ap-ka/2). The account-less key agreement
+  signature (ap-ka/1) is no longer accepted anywhere, so a device record cannot be copied into the
+  device list of another account. The following existing functions keep their signatures but change
+  behaviour:
+  - `secure::verifyKeyAgreementSignature` and C API `ap_verify_key_agreement_signature` always return
+    `VerificationFailed` (the same error as an invalid signature). Use
+    `verifyKeyAgreementSignatureForAccount`.
+  - `secure::wrapUserKey` without `realm` always returns `VerificationFailed` and wraps nothing. New
+    overload `wrapUserKey(user_private_key, realm, user_id, ...)` checks ap-ka/2 for that account.
+  - `identity::parseDeviceList`, `createFirstDeviceList` and `addDeviceToList` accept only device
+    entries whose `key_agreement_signature` is ap-ka/2 for the `realm` and `user_id` of the list.
+  - `device::Device::sealToDevice` checks ap-ka/2 for the own list; a `ContactPeer` needs the new
+    fields `realm` and `user_id` (C API `ap_device_set_contact_peers`: `"realm"`, `"user_id"`),
+    otherwise `NotFound`.
+  - C API `ap_device_keys_describe` and Python `DeviceKeys.describe` no longer return
+    `key_agreement_signature`; use `describe_for_account`.
+  - Control messages version 4 (`kControlProtocolVersionAccountBinding`): device add binds the new
+    device to the account only after the short pairing code. `device_add_request` and
+    `device_add_pending` no longer carry `key_agreement_signature` (the field is now
+    `std::optional` in `DeviceAddRequest`, `DeviceAddPending` and `StartDeviceAdd`). New messages
+    `device_add_account` / `device_add_account_delivered` (account sealed for the new device and
+    signed with the user key) and `device_add_signed` / `device_add_signature` (ap-ka/2 of the new
+    device), server commands `DeviceAddAccountCmd` and `DeviceAddSignedCmd`.
+    `ControlServer` answers `device_add_request` on a connection below version 4 with
+    `version_incompatible`; `ControlClient::startDeviceAdd` returns `Unsupported` below version 4.
+    `approveDeviceAdd` keeps its signature: it sends the account first and approves when the
+    verified signature arrives. Relays and clients that only speak versions 1-3 cannot add devices
+    and must be updated together with the library.
+  - New log events `device_add_account_sent`, `device_add_key_signed`,
+    `device_add_signature_received` (appended at the end of the catalog) and new enum values
+    (`device_add_step`, `device_add_discard`, `audit_device_add_step`).
+  - Golden vectors: device lists use ap-ka/2; `key-agreement-signature.json` now lists ap-ka/1
+    signatures as invalid; new device-list cases for an ap-ka/1 entry and for an entry signed for
+    another account; version 4 message examples.
+
 - New account-bound key agreement signature (ap-ka/2: `"ap-ka/2" || device_id ||
   key_agreement_key || L(realm) || L(user_id)`) and add-account signature made with the user key
   when a new device is paired (ap-add-account/1). C++ `secure::signKeyAgreementKeyForAccount`,
