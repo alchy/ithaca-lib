@@ -520,6 +520,7 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             break;
         }
         case MessageType::DeviceAddConfirm:
+            if (!confirmReplyCurrent(request)) break;   // po discard / jinem parovani se odpoved zahodi
             pairingCodeKnown(std::get<DeviceAddConfirmResult>(result).user_public_key);
             break;
         case MessageType::DeviceAddApprove:
@@ -670,6 +671,9 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
             device_add_step_ = DeviceAddStep::None;
             break;
         case MessageType::DeviceAddConfirm:
+            // Chyba stare odpovedi se nehlasi (OperationFailed by aplikace vztahla k aktualnimu parovani)
+            // a krok nemeni: discard ani nove parovani nesmi otevrit znovu zadani kodu.
+            if (!confirmReplyCurrent(request)) return;
             log(EventId::DeviceAddFailed, {Field::bytes(pairing_id_), Field::text("confirm"), code, retry});
             device_add_step_ = retryable ? DeviceAddStep::WaitingCode : DeviceAddStep::None;
             break;
@@ -1203,6 +1207,20 @@ Status ControlClient::confirmDeviceAdd(std::string_view totp_code, uint64_t now_
     device_add_step_ = DeviceAddStep::CodeSent;
     log(EventId::DeviceAddCodeSubmitted, {Field::bytes(pairing_id_)});
     return okStatus();
+}
+
+// Odpoved na device_add_confirm patri probihajicimu parovani jen tehdy, kdyz nese jeho pairing_id
+// (id pozadavku) a klient na ni ceka (krok CodeSent). Jinak se zaloguje a zahodi.
+bool ControlClient::confirmReplyCurrent(const OutstandingRequest& request) {
+    const char* reason = nullptr;
+    if (request.id != idBytes(pairing_id_)) {
+        reason = "other_pairing";
+    } else if (device_add_step_ != DeviceAddStep::CodeSent) {
+        reason = "wrong_step";
+    }
+    if (reason == nullptr) return true;
+    log(EventId::DeviceAddReplyIgnored, {Field::bytes(request.id), Field::text(reason)});
+    return false;
 }
 
 void ControlClient::pairingCodeKnown(const crypto::P256PublicKey& user_public_key) {

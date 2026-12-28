@@ -33,6 +33,7 @@ constexpr const char* kEnumValues_push_platform[] = {"fcm", "apns"};
 constexpr const char* kEnumValues_push_wake_reason[] = {"mailbox", "device_add", "incoming_session"};
 constexpr const char* kEnumValues_mailbox_operation[] = {"push_register", "push_unregister", "mailbox_put", "mailbox_fetch", "mailbox_ack"};
 constexpr const char* kEnumValues_device_add_pending_ignore[] = {"duplicate", "finished", "limit"};
+constexpr const char* kEnumValues_device_add_reply_ignore[] = {"other_pairing", "wrong_step"};
 
 constexpr EnumRow kEnumRows[] = {
     {"error_code", kEnumValues_error_code, 20},
@@ -67,6 +68,7 @@ constexpr EnumRow kEnumRows[] = {
     {"push_wake_reason", kEnumValues_push_wake_reason, 3},
     {"mailbox_operation", kEnumValues_mailbox_operation, 5},
     {"device_add_pending_ignore", kEnumValues_device_add_pending_ignore, 3},
+    {"device_add_reply_ignore", kEnumValues_device_add_reply_ignore, 2},
 };
 
 constexpr FieldRow kEventFields_0[] = {{"relay", FieldType::Text, -1}, {"attempt", FieldType::Integer, -1}};
@@ -176,6 +178,7 @@ constexpr FieldRow kEventFields_103[] = {{"pairing_id", FieldType::Id16, -1}, {"
 constexpr FieldRow kEventFields_104[] = {{"pairing_id", FieldType::Id16, -1}};
 constexpr FieldRow kEventFields_105[] = {{"pairing_id", FieldType::Id16, -1}, {"claimed_by_device_id", FieldType::Id32, -1}};
 constexpr const FieldRow* kEventFields_106 = nullptr;
+constexpr FieldRow kEventFields_107[] = {{"pairing_id", FieldType::Id16, -1}, {"reason", FieldType::Enum, 32}};
 
 constexpr EventRow kEventRows[] = {
     {"control_connecting", log::Severity::Info, "ap.transport", kEventFields_0, 2},
@@ -285,4 +288,5 @@ constexpr EventRow kEventRows[] = {
     {"pairing_sas_confirmed", log::Severity::Info, "ap.service", kEventFields_104, 1},
     {"device_add_claimed_ignored", log::Severity::Warning, "ap.service", kEventFields_105, 2},
     {"contact_account_reset_received", log::Severity::Info, "ap.service", kEventFields_106, 0},
+    {"device_add_reply_ignored", log::Severity::Warning, "ap.service", kEventFields_107, 2},
 };

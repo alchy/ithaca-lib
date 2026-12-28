@@ -299,6 +299,14 @@ Klient. Box výsledku pozvánky ani `user_id` kontaktu z `contact_account_reset`
 |---|---|---|---|---|
 | `contact_account_reset_received` | INFO | `ap.service` | – | přišlo `contact_account_reset` (účet kontaktu byl obnoven; jen tvrzení relay) |
 
+### Přidání zařízení – opožděné odpovědi relay
+
+Klient, nové zařízení. Odpověď, která už nepatří probíhajícímu přidání, se zahodí a nehlásí se aplikaci.
+
+| Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
+|---|---|---|---|---|
+| `device_add_reply_ignored` | WARNING | `ap.service` | `pairing_id` id16, `reason` výčet device_add_reply_ignore | odpověď relay na `device_add_confirm` se ignoruje: `other_pairing` = patří jinému párování než probíhajícímu, `wrong_step` = přišla mimo krok odeslaného kódu (např. po `discardDeviceAdd`); `pairing_id` = id z požadavku |
+
 ### Výčty
 
 | Výčet | Hodnoty |
@@ -335,5 +343,6 @@ Klient. Box výsledku pozvánky ani `user_id` kontaktu z `contact_account_reset`
 | push_wake_reason | `mailbox` · `device_add` · `incoming_session` |
 | mailbox_operation | `push_register` · `push_unregister` · `mailbox_put` · `mailbox_fetch` · `mailbox_ack` |
 | device_add_pending_ignore | `duplicate` · `finished` · `limit` |
+| device_add_reply_ignore | `other_pairing` · `wrong_step` |
 
 <!-- END katalog -->

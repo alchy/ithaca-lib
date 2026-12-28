@@ -62,6 +62,7 @@ ENUMS = {
     "push_wake_reason": ["mailbox", "device_add", "incoming_session"],
     "mailbox_operation": ["push_register", "push_unregister", "mailbox_put", "mailbox_fetch", "mailbox_ack"],
     "device_add_pending_ignore": ["duplicate", "finished", "limit"],
+    "device_add_reply_ignore": ["other_pairing", "wrong_step"],
 }
 
 # Typy poli: text, integer, boolean, seconds (cas, sekundy od epochy), id16 / id32 / fingerprint
@@ -400,3 +401,13 @@ def markdown_tables():
     for name, values in ENUMS.items():
         lines.append("| %s | %s |" % (name, " · ".join("`%s`" % value if value else "`\"\"`" for value in values)))
     return "\n".join(lines) + "\n"
+
+# Doplneno pozdeji (jen na konec katalogu: hodnoty EventId = poradi a nesmi se posunout).
+SECTIONS += [
+    ("Přidání zařízení – opožděné odpovědi relay", "Klient, nové zařízení. Odpověď, která už nepatří probíhajícímu přidání, se zahodí a nehlásí se aplikaci.", [
+        ("device_add_reply_ignored", "WARNING", "ap.service", PAIRING + [("reason", "enum:device_add_reply_ignore")],
+         "odpověď relay na `device_add_confirm` se ignoruje: `other_pairing` = patří jinému párování než "
+         "probíhajícímu, `wrong_step` = přišla mimo krok odeslaného kódu (např. po `discardDeviceAdd`); "
+         "`pairing_id` = id z požadavku"),
+    ]),
+]

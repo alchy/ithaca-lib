@@ -617,6 +617,9 @@ private:
 
     Status sendAccountInit(uint64_t now_ms);
     void   completeRegistration();
+    // Odpoved na device_add_confirm patri probihajicimu parovani (stejne pairing_id, krok CodeSent)?
+    // Jinak zaloguje device_add_reply_ignored a vrati false.
+    bool   confirmReplyCurrent(const OutstandingRequest& request);
     void   pairingCodeKnown(const crypto::P256PublicKey& user_public_key);
     void   tryCompleteDeviceAdd(uint64_t now_ms);
     Status revealIfChallenged(uint64_t now_ms);

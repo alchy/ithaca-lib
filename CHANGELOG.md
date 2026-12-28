@@ -6,6 +6,13 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- `ControlClient` (new device B): a `device_add_confirm` reply that arrives after
+  `discardDeviceAdd()`, or belongs to another `pairing_id`, is now ignored. Before, a late success
+  re-opened the discarded pairing (`pairing_code_ready`, `confirmPairingCode` accepted) and a late
+  error emitted `operation_failed` and re-opened the code step. New log event
+  `device_add_reply_ignored` (WARNING, `reason` = `other_pairing` | `wrong_step`), appended at the end
+  of the catalog (`EventId` 107, `kEventCount` 108; existing values unchanged).
+
 - New `identity::sameDeviceName(a, b)` (`ithaca/ap/identity/device_list.h`), C API
   `ap_same_device_name` (`AP_API_VERSION` 10600) and Python `core.same_device_name`: the
   device-name comparison the device list uses for replacement and rename (case-insensitive for

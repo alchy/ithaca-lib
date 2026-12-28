@@ -153,6 +153,10 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
 | A | po `pairing_sas_ready` (`approver`) | po ověřeném QR rovnou `approveDeviceAdd`; bez QR nejdřív `confirmPairingSas` (uživatel potvrdil shodu kódů), pak `approveDeviceAdd`; `rejectDeviceAdd` | `device_add_resolved` | `approveDeviceAdd` bez QR i bez `confirmPairingSas` = `InvalidArgument` (knihovna to hlídá sama) |
 | A | po `device_add_claimed_elsewhere` | nic (žádost skrýt) | `device_add_resolved` | vše = `InvalidArgument` |
 
+Odpověď na `confirmDeviceAdd`, která dorazí až po `discardDeviceAdd()` (nebo patří jinému `pairing_id`),
+klient zahodí: nevznikne `pairing_code_ready` ani `operation_failed` a přidání zůstane ukončené
+(log `device_add_reply_ignored`).
+
 Platnost žádosti: **5 minut** od `device_add_request` (`expires_at` v `device_add_started` a
 `device_add_requested`, sekundy od epochy). Po ní B dostane `device_add_ended` s důvodem
 `expired` a A `device_add_resolved` s `outcome == "expired"`. Zrušit smí B kdykoli
@@ -628,6 +632,10 @@ Knihovna zapisuje pevně pojmenované události ([`../protocols/ap-log-events.md
   `pairing_commit_mismatch` (**ERROR**), `device_add_discarded` (ERROR, `reason` = `commitment_lost`, …),
   `pairing_qr_checked` (`outcome` = `match` · `mismatch` ·
   `other_request` · `malformed` · `unsupported`), `device_add_claimed_received`;
+- nové zařízení B (WARNING): `device_add_reply_ignored` (`reason` = `other_pairing` · `wrong_step`) –
+  odpověď relay na `device_add_confirm`, která už nepatří probíhajícímu přidání (přišla po
+  `discardDeviceAdd`, nebo nese jiné `pairing_id`), se zahodí: neohlásí `pairing_code_ready` ani
+  `operation_failed` a krok přidání nezmění;
 - relay (audit): `device_add` s krokem `challenge` a `reveal`.
 
 **Nikdy se neloguje:** `pairing_sas`, `nonce_a`, `nonce_b`, `commit`, text QR, TOTP kód.
