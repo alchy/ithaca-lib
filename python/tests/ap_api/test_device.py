@@ -422,6 +422,37 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(mac.status().registration, "unregistered")
         self.assertEqual(pc.status().device_count, 1)
 
+    def test_link_loss_ends_device_add_once(self):
+        # Od 11000: nonce_b zavazku zna jen spojeni, ktere zadost poslalo. Konec spojeni ukonci rozpracovane
+        # pridani hned (commitment_lost) a po novem pripojeni se tyz konec nehlasi znovu; nova zadost jde hned.
+        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        pc_seen = Watch(pc)
+        register(pc, pc_seen)
+        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac_seen = Watch(mac)
+        mac.connect()
+        mac.wait_connected(20000)
+        mac.request_device_add(EMAIL)
+        started = mac_seen.wait("device_add_started")
+        own_pairing_id = mac.status().pairing_id
+        self.assertEqual(started.pairing_id, own_pairing_id)
+        mac.confirm_device_add(DEVICE_ADD_TOTP)
+        mac_seen.wait("pairing_code_ready")
+        mac.disconnect()
+        ended = mac_seen.wait("device_add_ended")
+        self.assertEqual((ended.reason, ended.pairing_id), ("commitment_lost", own_pairing_id))
+        self.assertEqual(mac.status().pending, "none")
+        mac.connect()
+        mac.wait_connected(20000)
+        mac_seen.wait("connected")
+        time.sleep(0.5)
+        mac_seen.seen.extend(mac.wait_events(200))
+        later = [event.event for event in mac_seen.seen[mac_seen.position:]]
+        self.assertNotIn("device_add_ended", later)
+        # Nova zadost projde (zadny zbytek stare operace).
+        mac.request_device_add(EMAIL)
+        self.assertNotEqual(mac_seen.wait("device_add_started").pairing_id, own_pairing_id)
+
     def test_peer_offline_keeps_device_add_waiting_for_code(self):
         # Regrese: po `peer_offline` na device_add_confirm hlasila fasada pending "none", zatimco
         # automat dal cekal na kod. Podle pairing.md (tabulka stavu B) zadost zustava a jde potvrdit znovu.
