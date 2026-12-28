@@ -806,7 +806,8 @@ AP_API int32_t ap_shred_file(const char* path);
 
 // ---- Verze 2 ridicich zprav (od 1.1.0; docs/ap/pairing.md, docs/ap/mailbox.md) ----
 // Vyjednani: config "protocol_versions":[1,2] (ap_client_create, ap_connection_open, ap_server_create)
-// nebo options "protocol_versions":[1,2] (ap_device_open). Bez vyjednane verze 2 vraci funkce
+// nebo options "protocol_versions":[1,2] (ap_device_open). Pridani zarizeni potrebuje od 10800 verzi 4
+// ("protocol_versions":[1,2,3,4]). Bez vyjednane verze 2 vraci funkce
 // AP_UNSUPPORTED. Ostatni chyby jako u operaci automatu (AP_INVALID_ARGUMENT stav / parametr, u
 // ap_connection_* a ap_device_* navic AP_IO). Vysledky prichazeji jako udalosti (docs/api/ap_c.md):
 // pairing_sas_ready, pairing_commit_mismatch, device_add_claimed_elsewhere, push_registered,
