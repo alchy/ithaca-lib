@@ -260,12 +260,6 @@
       "account",
       "signed"
     ],
-    "audit_device_add_expiry": [
-      "",
-      "deadline",
-      "replaced",
-      "link_closed"
-    ],
     "write_setting": [
       "slots_total",
       "locked"
@@ -301,6 +295,12 @@
     "device_add_reply_ignore": [
       "other_pairing",
       "wrong_step"
+    ],
+    "audit_device_add_expiry": [
+      "",
+      "deadline",
+      "replaced",
+      "link_closed"
     ]
   },
   "events": [

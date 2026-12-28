@@ -75,6 +75,11 @@ Relay si připojí odběratele a z každého záznamu složí jeden řádek JSON
   Řádek končí `LF`.
 - Kanál `ap.audit` jde do auditní stopy realmu a nikam jinam; `ap.relay` do provozního logu.
   Jméno auditní události (`connect`, `register`, …) je v klíči `event`.
+- Audit `device_add` s krokem `expired` píše relay jednou za žádost, s `outcome` `expired` a poli
+  žádosti (`device_id`, `client_address` a `email_hint` žadatele, `user_id` účtu nebo `""`, `pairing_id`
+  žádosti, `limit` `""`). Pole `reason` říká proč: `deadline` = vypršela lhůta žádosti, `replaced` =
+  totéž zařízení založilo novou operaci (registraci nebo žádost) a stará skončila, `link_closed` = skončilo
+  spojení žadatele u žádosti se závazkem (bez něj ji žadatel nedokončí). U ostatních kroků je `reason` `""`.
 
 ## 5. Katalog
 
@@ -355,7 +360,6 @@ Klient A. Podpis ani účet se nelogují.
 | email_kind | `registration` · `account_reset` · `device_added` |
 | audit_register_step | `register` · `email_sent` · `email_confirmed` · `confirm` · `account_init` · `expired` · `cancelled` |
 | audit_device_add_step | `request` · `confirm` · `approve` · `reject` · `expired` · `challenge` · `reveal` · `account` · `signed` |
-| audit_device_add_expiry | `""` · `deadline` · `replaced` · `link_closed` |
 | write_setting | `slots_total` · `locked` |
 | pairing_qr_outcome | `match` · `mismatch` · `other_request` · `malformed` · `unsupported` |
 | push_platform | `fcm` · `apns` |
@@ -363,5 +367,6 @@ Klient A. Podpis ani účet se nelogují.
 | mailbox_operation | `push_register` · `push_unregister` · `mailbox_put` · `mailbox_fetch` · `mailbox_ack` |
 | device_add_pending_ignore | `duplicate` · `finished` · `limit` |
 | device_add_reply_ignore | `other_pairing` · `wrong_step` |
+| audit_device_add_expiry | `""` · `deadline` · `replaced` · `link_closed` |
 
 <!-- END katalog -->

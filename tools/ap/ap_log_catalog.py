@@ -56,9 +56,6 @@ ENUMS = {
     "audit_register_step": ["register", "email_sent", "email_confirmed", "confirm", "account_init", "expired", "cancelled"],
     "audit_device_add_step": ["request", "confirm", "approve", "reject", "expired", "challenge", "reveal", "account",
                               "signed"],
-    # proc zadost skoncila krokem expired: lhuta vyprsela, zarizeni zalozilo novou operaci, spojeni zadatele se
-    # zavazkem skoncilo; "" = jiny krok nez expired
-    "audit_device_add_expiry": ["", "deadline", "replaced", "link_closed"],
     "write_setting": ["slots_total", "locked"],
     # Verze 2 ridicich zprav: parovani se zavazkem, offline schranka, push.
     "pairing_qr_outcome": ["match", "mismatch", "other_request", "malformed", "unsupported"],
@@ -67,6 +64,10 @@ ENUMS = {
     "mailbox_operation": ["push_register", "push_unregister", "mailbox_put", "mailbox_fetch", "mailbox_ack"],
     "device_add_pending_ignore": ["duplicate", "finished", "limit"],
     "device_add_reply_ignore": ["other_pairing", "wrong_step"],
+    # Pridano na konec (interni cisla vyctu v tabulce C++ se nemeni). Proc zadost skoncila krokem expired:
+    # lhuta vyprsela, zarizeni zalozilo novou operaci, spojeni zadatele se zavazkem skoncilo; "" = jiny krok
+    # (ap-log-events.md kap. 4).
+    "audit_device_add_expiry": ["", "deadline", "replaced", "link_closed"],
 }
 
 # Typy poli: text, integer, boolean, seconds (cas, sekundy od epochy), id16 / id32 / fingerprint
