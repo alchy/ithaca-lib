@@ -37,6 +37,10 @@ bool supported() {
 #endif
 }
 
+// Skutecne uloziste OS jen na vyzadani (platform_test::osKeystoreOptIn); jinak se tyto testy preskoci.
+bool storeTests() { return supported() && platform_test::osKeystoreOptIn(); }
+[[maybe_unused]] const bool kSkipAnnounced = platform_test::announceOsKeystoreSkip(supported());
+
 struct Fixture {
     platform_test::TempDir      dir{"pdk"};
     PlatformDeviceKeys::Options options;
@@ -46,7 +50,7 @@ struct Fixture {
         options.metadata_dir = (dir.path / "profile").string();
     }
     ~Fixture() {
-        if (supported()) CHECK(PlatformDeviceKeys::deleteKeys(options).ok());
+        if (storeTests()) CHECK(PlatformDeviceKeys::deleteKeys(options).ok());
     }
 };
 
@@ -123,8 +127,8 @@ TEST_CASE("platform_device_keys: jmena uloziste") {
     CHECK(std::string(crypto::deviceKeyStorageName(crypto::DeviceKeyStorage::Keyring)) == "keyring");
 }
 
-TEST_CASE("platform_device_keys: zalozeni, podpis, dohoda a znovuotevreni; ve slozce jen znacka bez tajemstvi (C-07)") {
-    if (!supported()) return;
+TEST_CASE("platform_device_keys: zalozeni, podpis, dohoda a znovuotevreni; ve slozce jen znacka bez tajemstvi (C-07)" * doctest::skip(!storeTests())) {
+    if (!storeTests()) return;
     Fixture fixture;
     auto    opened = PlatformDeviceKeys::open(fixture.options);
     INFO((opened.ok() ? std::string() : opened.error().message));
@@ -188,15 +192,15 @@ TEST_CASE("platform_device_keys: zalozeni, podpis, dohoda a znovuotevreni; ve sl
     CHECK(crypto::constantTimeEqual(again.value()->keyAgreementPublicKey(), agree_public));
 }
 
-TEST_CASE("platform_device_keys: create_if_missing=false bez klicu vrati NotFound") {
-    if (!supported()) return;
+TEST_CASE("platform_device_keys: create_if_missing=false bez klicu vrati NotFound" * doctest::skip(!storeTests())) {
+    if (!storeTests()) return;
     Fixture fixture;
     fixture.options.create_if_missing = false;
     CHECK(PlatformDeviceKeys::open(fixture.options).error().code == ErrorCode::NotFound);
 }
 
-TEST_CASE("platform_device_keys: znacka existuje, klic v OS chybi -> Device a zadna nova identita") {
-    if (!supported()) return;
+TEST_CASE("platform_device_keys: znacka existuje, klic v OS chybi -> Device a zadna nova identita" * doctest::skip(!storeTests())) {
+    if (!storeTests()) return;
     Fixture fixture;
     auto    opened = PlatformDeviceKeys::open(fixture.options);
     REQUIRE(opened.ok());
@@ -217,8 +221,8 @@ TEST_CASE("platform_device_keys: znacka existuje, klic v OS chybi -> Device a za
               .code == ErrorCode::NotFound);
 }
 
-TEST_CASE("platform_device_keys: osirely klic bez znacky -> Format; deleteKeys ho uklidi") {
-    if (!supported()) return;
+TEST_CASE("platform_device_keys: osirely klic bez znacky -> Format; deleteKeys ho uklidi" * doctest::skip(!storeTests())) {
+    if (!storeTests()) return;
     Fixture fixture;
     auto    opened = PlatformDeviceKeys::open(fixture.options);
     REQUIRE(opened.ok());
@@ -233,8 +237,8 @@ TEST_CASE("platform_device_keys: osirely klic bez znacky -> Format; deleteKeys h
     CHECK_FALSE(crypto::constantTimeEqual(fresh.value()->signingPublicKey(), first));
 }
 
-TEST_CASE("platform_device_keys: poskozena znacka -> Format, znacka jineho profilu -> Format") {
-    if (!supported()) return;
+TEST_CASE("platform_device_keys: poskozena znacka -> Format, znacka jineho profilu -> Format" * doctest::skip(!storeTests())) {
+    if (!storeTests()) return;
     Fixture fixture;
     REQUIRE(PlatformDeviceKeys::open(fixture.options).ok());
     const std::filesystem::path marker = markerOf(fixture.options.metadata_dir);
@@ -245,8 +249,8 @@ TEST_CASE("platform_device_keys: poskozena znacka -> Format, znacka jineho profi
 }
 
 #if !defined(_WIN32)
-TEST_CASE("platform_device_keys: znacka s volnejsimi pravy -> VerificationFailed") {
-    if (!supported()) return;
+TEST_CASE("platform_device_keys: znacka s volnejsimi pravy -> VerificationFailed" * doctest::skip(!storeTests())) {
+    if (!storeTests()) return;
     Fixture fixture;
     REQUIRE(PlatformDeviceKeys::open(fixture.options).ok());
     const std::filesystem::path marker = markerOf(fixture.options.metadata_dir);
@@ -255,8 +259,8 @@ TEST_CASE("platform_device_keys: znacka s volnejsimi pravy -> VerificationFailed
 }
 #endif
 
-TEST_CASE("platform_device_keys: soubezne open tehoz profilu -> Busy") {
-    if (!supported()) return;
+TEST_CASE("platform_device_keys: soubezne open tehoz profilu -> Busy" * doctest::skip(!storeTests())) {
+    if (!storeTests()) return;
     Fixture fixture;
     REQUIRE(io::ensurePrivateDirectory(fixture.options.metadata_dir).ok());
     REQUIRE(PlatformDeviceKeys::open(fixture.options).ok());
@@ -269,8 +273,8 @@ TEST_CASE("platform_device_keys: soubezne open tehoz profilu -> Busy") {
     CHECK(PlatformDeviceKeys::open(fixture.options).error().code == ErrorCode::Busy);
 }
 
-TEST_CASE("platform_device_keys: deleteStoredKeys smaze klice, instance uz nepodepisuje") {
-    if (!supported()) return;
+TEST_CASE("platform_device_keys: deleteStoredKeys smaze klice, instance uz nepodepisuje" * doctest::skip(!storeTests())) {
+    if (!storeTests()) return;
     Fixture fixture;
     auto    opened = PlatformDeviceKeys::open(fixture.options);
     REQUIRE(opened.ok());
@@ -281,8 +285,8 @@ TEST_CASE("platform_device_keys: deleteStoredKeys smaze klice, instance uz nepod
     CHECK(PlatformDeviceKeys::open(fixture.options).error().code == ErrorCode::NotFound);
 }
 
-TEST_CASE("platform_device_keys: use_hardware=false zalozi klice bez cipu") {
-    if (!supported()) return;
+TEST_CASE("platform_device_keys: use_hardware=false zalozi klice bez cipu" * doctest::skip(!storeTests())) {
+    if (!storeTests()) return;
     Fixture fixture;
     fixture.options.use_hardware = false;
     auto opened = PlatformDeviceKeys::open(fixture.options);

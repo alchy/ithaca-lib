@@ -29,11 +29,15 @@ bool supported() {
 #endif
 }
 
+// Skutecne uloziste OS jen na vyzadani (platform_test::osKeystoreOptIn); jinak se tyto testy preskoci.
+bool storeTests() { return supported() && platform_test::osKeystoreOptIn(); }
+[[maybe_unused]] const bool kSkipAnnounced = platform_test::announceOsKeystoreSkip(supported());
+
 // Uklid polozky v ulozisti OS i pri selhani testu.
 struct Cleanup {
     std::string service, account, dir;
     ~Cleanup() {
-        if (supported()) {
+        if (storeTests()) {
             const Status deleted = PlatformSecretStore::deleteSecret(service, account, dir);
             CHECK(deleted.ok());
         }
@@ -91,8 +95,8 @@ TEST_CASE("secret_store: bez uloziste OS vse vraci Unsupported, nikdy soubor s t
     CHECK_FALSE(std::filesystem::exists(dir.path));
 }
 
-TEST_CASE("secret_store: loadOrCreate vytvori, nacte stejne, prepis a smazani") {
-    if (!supported()) return;
+TEST_CASE("secret_store: loadOrCreate vytvori, nacte stejne, prepis a smazani" * doctest::skip(!storeTests())) {
+    if (!storeTests()) return;
     platform_test::TempDir dir("pss");
     Cleanup                cleanup{platform_test::uniqueName("pss"), "profile-1", dir.str()};
 
@@ -122,8 +126,8 @@ TEST_CASE("secret_store: loadOrCreate vytvori, nacte stejne, prepis a smazani") 
     CHECK(PlatformSecretStore::deleteSecret(cleanup.service, cleanup.account, dir.str()).ok());   // idempotentni
 }
 
-TEST_CASE("secret_store: soubezne loadOrCreate vrati vsem stejne tajemstvi (regrese WIP: druhy zapis prepsal prvni)") {
-    if (!supported()) return;
+TEST_CASE("secret_store: soubezne loadOrCreate vrati vsem stejne tajemstvi (regrese WIP: druhy zapis prepsal prvni)" * doctest::skip(!storeTests())) {
+    if (!storeTests()) return;
     platform_test::TempDir dir("pss-race");
     Cleanup                cleanup{platform_test::uniqueName("pss-race"), "profile-race", dir.str()};
     constexpr int          kThreads = 8;

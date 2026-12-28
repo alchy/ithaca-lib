@@ -1,10 +1,12 @@
 // @component crypto_platform-tests
-// @purpose   Pomocnici testu uloziste OS: docasna slozka a jedinecne jmeno sluzby (polozky Keychain se nepotkaji mezi behy).
+// @purpose   Pomocnici testu uloziste OS: docasna slozka, jedinecne jmeno sluzby (polozky Keychain se nepotkaji mezi behy) a volba "jen na vyzadani" (ITHACA_TEST_OS_KEYSTORE=1).
 // @depends   -
 #pragma once
 
 #include <atomic>
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -23,6 +25,26 @@ inline int processId() {
 #else
     return static_cast<int>(getpid());
 #endif
+}
+
+// Testy, ktere zapisuji do skutecneho uloziste OS (macOS Keychain uzivatele, Windows DPAPI / CNG), bezi jen
+// na vyzadani: promenna prostredi ITHACA_TEST_OS_KEYSTORE=1. Bezny beh testu do uloziste OS nikdy nezapisuje.
+inline constexpr const char* kOsKeystoreSkipMarker = "ITHACA_OS_KEYSTORE_SKIPPED";
+
+inline bool osKeystoreOptIn() {
+    const char* value = std::getenv("ITHACA_TEST_OS_KEYSTORE");
+    return value != nullptr && std::string(value) == "1";
+}
+
+// Na platforme s ulozistem OS bez vyzadani vypise znacku kOsKeystoreSkipMarker: ctest pak test hlasi
+// jako Skipped (SKIP_REGULAR_EXPRESSION v tests/crypto_platform/CMakeLists.txt), ne jako prosly.
+// Vraci true (pro inicializaci promenne v oboru souboru, jednou na proces).
+inline bool announceOsKeystoreSkip(bool store_available) {
+    if (store_available && !osKeystoreOptIn()) {
+        std::printf("%s: testy uloziste OS se preskakuji (spustit: ITHACA_TEST_OS_KEYSTORE=1)\n", kOsKeystoreSkipMarker);
+        std::fflush(stdout);
+    }
+    return true;
 }
 
 inline std::string uniqueName(const std::string& tag) {

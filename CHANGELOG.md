@@ -93,6 +93,16 @@ Behaviour changes of the public API that callers should know about. Newest first
   device-name comparison the device list uses for replacement and rename (case-insensitive for
   ASCII, Latin-1 and Latin Extended-A, other characters exact). Add-only.
 
+### tests
+
+- **OS key store tests are opt-in (`os_keystore` label).** `test_crypto_platform_device_keys`,
+  `test_crypto_platform_secret_store`, `test_crypto_platform_example` and the Python
+  `test_platform.py` cases that write to the real OS store (macOS user Keychain, Windows DPAPI / CNG)
+  now run only with `ITHACA_TEST_OS_KEYSTORE=1`. Without it, ctest reports the three programs as
+  Skipped (they print `ITHACA_OS_KEYSTORE_SKIPPED`) and the Python cases are skipped with a reason.
+  Cases that do not touch the store still run. `ithaca-lib-run.sh` / `.ps1` pass `-LE os_keystore`
+  unless the variable is set. No library change.
+
 ### crypto/linux
 
 - **`PlatformSecretStore::deleteSecret` without a record file.** When the record file in

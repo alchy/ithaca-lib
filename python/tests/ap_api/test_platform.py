@@ -28,6 +28,9 @@ from ithaca.ap import platform
 LINUX = sys.platform.startswith("linux")
 SUPPORTED = (not LINUX) and platform.secret_backend() != "unsupported"
 UNSUPPORTED_PLATFORM = (not LINUX) and not SUPPORTED
+# Testy se skutecnym ulozistem OS (macOS Keychain, Windows DPAPI) jen na vyzadani; bezny beh do nej nezapisuje.
+OS_KEYSTORE = os.environ.get("ITHACA_TEST_OS_KEYSTORE") == "1"
+OS_KEYSTORE_SKIP = "uloziste OS jen na vyzadani (ITHACA_TEST_OS_KEYSTORE=1)" if SUPPORTED else "uloziste OS neni"
 
 
 def no_session_bus() -> bool:
@@ -129,7 +132,7 @@ class SecretStoreTests(unittest.TestCase):
         self.assertEqual(raised.exception.name, "Unsupported")
         self.assertFalse(self.dir.exists())
 
-    @unittest.skipUnless(SUPPORTED, "uloziste OS neni")
+    @unittest.skipUnless(SUPPORTED and OS_KEYSTORE, OS_KEYSTORE_SKIP)
     def test_create_load_store_delete(self):
         self.addCleanup(platform.delete_secret, self.service, "acc", self.dir)
         first = platform.load_or_create_secret(self.service, "acc", self.dir)
@@ -172,7 +175,7 @@ class PlatformDeviceKeysTests(unittest.TestCase):
             platform.PlatformDeviceKeys.open(self.service, self.dir)
         self.assertEqual(raised.exception.name, "Unsupported")
 
-    @unittest.skipUnless(SUPPORTED, "uloziste OS neni")
+    @unittest.skipUnless(SUPPORTED and OS_KEYSTORE, OS_KEYSTORE_SKIP)
     def test_open_reopen_delete(self):
         self.addCleanup(platform.PlatformDeviceKeys.delete, self.service, self.dir)
         with platform.PlatformDeviceKeys.open(self.service, self.dir, use_hardware=False) as keys:
@@ -206,6 +209,8 @@ class PlatformDeviceKeysTests(unittest.TestCase):
                 ap.Device(str(self.dir), key_store="platform")
             self.assertEqual(raised.exception.name, "Unsupported")
             return
+        if not OS_KEYSTORE:
+            self.skipTest(OS_KEYSTORE_SKIP)   # dal se zapisuje do uloziste OS (sluzba ithaca.ap)
         self.addCleanup(platform.PlatformDeviceKeys.delete, "ithaca.ap", self.dir)
         with ap.Device(str(self.dir), key_store="platform", log=False) as device:
             self.assertIn(device.status().key_store, ("macos_secure_enclave", "macos_keychain", "windows_tpm", "windows_cng"))

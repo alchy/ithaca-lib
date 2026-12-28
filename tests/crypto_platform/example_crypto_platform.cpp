@@ -5,6 +5,8 @@
 #include <ithaca/crypto/platform_secret_store.h>
 #include <ithaca/io/private_file.h>
 
+#include "platform_test_util.h"
+
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -39,6 +41,12 @@ struct Cleanup {
 }  // namespace
 
 int main() {
+    // Priklad zapisuje do skutecneho uloziste OS: bezi jen na vyzadani (ITHACA_TEST_OS_KEYSTORE=1), jinak
+    // vypise znacku a ctest ho hlasi jako Skipped.
+    if (!platform_test::osKeystoreOptIn()) {
+        (void)platform_test::announceOsKeystoreSkip(true);
+        return 0;
+    }
     const std::string suffix = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     const std::string service = "ithaca.example.test." + suffix;
     const std::string profile = (std::filesystem::temp_directory_path() / ("ithaca-example-profile-" + suffix)).string();

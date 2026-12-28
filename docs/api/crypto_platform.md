@@ -452,6 +452,20 @@ def open_profile_keys(profile: str):
 
 ## Testy
 
+**Úložiště OS jen na vyžádání.** Testy, které zapisují do skutečného úložiště OS (macOS klíčenka
+uživatele, Windows DPAPI / CNG), běžný běh nespouští. Jde o `test_crypto_platform_device_keys`,
+`test_crypto_platform_secret_store`, `test_crypto_platform_example` a v `test_ap_python` o testy
+`test_platform.py` nad `macos_keychain` / `windows_dpapi`.
+- Spustí je až proměnná prostředí `ITHACA_TEST_OS_KEYSTORE=1`, například
+  `ITHACA_TEST_OS_KEYSTORE=1 ctest --test-dir build -L os_keystore`.
+- Bez ní hlásí ctest tyto tři testy jako **Skipped**: mají štítek `os_keystore` a program vypíše
+  `ITHACA_OS_KEYSTORE_SKIPPED`. Případy, které na úložiště nesahají (neplatné argumenty, jména), proběhnou i tak.
+- Testy Pythonu se přeskočí s důvodem.
+- `ithaca-lib-run.sh` a `ithaca-lib-run.ps1` štítek `os_keystore` bez proměnné vynechají (`ctest -LE os_keystore`).
+- Proměnnou neexportuj natrvalo: testy zakládají položky (`ithaca.test.*`, `ithaca.example.test.*`,
+  služba `ithaca.ap`) a mažou je po sobě, ale při pádu může položka zůstat.
+- Na Linuxu skutečný trezor nepoužívají ani tak (falešný trezor, viz níže).
+
 - `test_crypto_platform_device_keys` – založení, podpis a dohoda, znovuotevření, značka bez
   tajemství (171 B), chybějící klíč v OS → `Device`, osiřelý klíč → `Format`, poškozená značka,
   volná práva značky, `Busy`, `deleteStoredKeys`, `use_hardware = false` (macOS, Windows).
