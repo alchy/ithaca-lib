@@ -238,7 +238,7 @@ se stejným obsahem; jména logu jsou pevná podle katalogu [`ap-log-events.md`]
 - C++: `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` – `failure`
   je vždy vyplněné: `None` (úspěch), `NotConnected`, `Invalid`, `InProgress`, **`PeerOffline`**,
   `NotAllowed`, `Throttled`, `Unavailable`, `Timeout`, `Other`; `connectFailureName()` → `"peer_offline"`.
-  Původní `connectTo` bez `failure` se nemění (cíl offline = `ErrorCode::NotFound`).
+  Původní `connectTo` bez `failure` se nemění (cíl offline = `ithaca::ErrorCode::NotFound`).
 - Python: `dev.connect_to(...)` při offline cíli vyhodí **`ap.PeerOfflineError`** (podtřída
   `ap.NotFoundError`); každá chyba `connect_to` nese `err.failure` (`"peer_offline"`, `"timeout"`, …).
 - C API: `ap_device_connect_to_failure(..., int32_t* out_failure)`, `ap_connect_failure_name(code)`.
@@ -248,6 +248,15 @@ se stejným obsahem; jména logu jsou pevná podle katalogu [`ap-log-events.md`]
   nezkoušet (jen u `Throttled` a `Unavailable`, jinak 0). Limit relay na otevírání relací platí pro
   celé zařízení: aplikace počká se všemi cíli, ne jen s tímto. Relay ithaca hlásí překročený limit
   i výpadek jako `Unavailable` (u `open_session` jádro relay `throttled` nepřipouští).
+  - Knihovna čekání nevynucuje: předčasný `connectTo` jde k relay a ten ho nejspíš znovu odmítne
+    (`Unavailable` s novým `retry_after`). Čekání hlídá aplikace.
+  - C++: chyba je `session.error()` (`ithaca::Error`: `code` = `ithaca::ErrorCode::Busy` u `Throttled`
+    a `Unavailable`, `message` = anglický text); typovaný důvod je jen `failure`.
+  - C: kód je `AP_BUSY`, `*out_failure` 6 (`throttled`) nebo 7 (`unavailable`), `*out_retry_after` v sekundách.
+  - Python: `err.failure` (text) a `err.retry_after` (celé sekundy, `int`) má každá chyba `connect_to`
+    s `typed_failure=True` (výchozí); s `typed_failure=False` chyba ani jedno nenese.
+  - Relaci po úspěchu zavírá volající jako u každého `connectTo`: C++ `session.value()->close()` / zánik
+    `unique_ptr`, C `ap_device_session_free`, Python `session.close()` nebo `with`.
 
 <!-- doc-check
 ithaca::ap::device::Device& me = *static_cast<ithaca::ap::device::Device*>(nullptr);
