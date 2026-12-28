@@ -78,6 +78,8 @@ class Version4FlowTests(unittest.TestCase):
         relay.approve(self.pc, pairing_id)
         self.assertEqual(len(forged), 1)
         self.assertIn("device_add_account", relay.commands)
+        # Nove zarizeni nic nepodepise (druhou vrstvu, kontrolu podpisu automatem relay, tak test nepotrebuje).
+        self.assertFalse(any('"device_add_key_signed"' in entry.message for entry in mac.peer.log))
         self.assertNotIn("device_add_signed", relay.commands)
         self.assertEqual(relay.signatures, {})
         self.assertEqual([(event.end, event.discard_reason) for event in ended(mac)],
