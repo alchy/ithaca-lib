@@ -250,13 +250,20 @@ se stejným obsahem; jména logu jsou pevná podle katalogu [`ap-log-events.md`]
   i výpadek jako `Unavailable` (u `open_session` jádro relay `throttled` nepřipouští).
   - Knihovna čekání nevynucuje: předčasný `connectTo` jde k relay a ten ho nejspíš znovu odmítne
     (`Unavailable` s novým `retry_after`). Čekání hlídá aplikace.
-  - C++: chyba je `session.error()` (`ithaca::Error`: `code` = `ithaca::ErrorCode::Busy` u `Throttled`
-    a `Unavailable`, `message` = anglický text); typovaný důvod je jen `failure`.
-  - C: kód je `AP_BUSY`, `*out_failure` 6 (`throttled`) nebo 7 (`unavailable`), `*out_retry_after` v sekundách.
+  - `retry_after` je v **sekundách**; převod na ms (× 1000) dělá volající.
+  - C++: chyba je `session.error()` (`ithaca::Error`, pole `code` = `ithaca::ErrorCode::Busy` u `Throttled`
+    a `Unavailable`, pole `message` = anglický text); typovaný důvod je jen `failure`.
+  - C: kód je `AP_BUSY`, `*out_failure` 6 (`throttled`) nebo 7 (`unavailable`; celý výčet 0–9 a jména
+    přes `const char* ap_connect_failure_name(int32_t)` viz `ap_c.md`), `*out_retry_after` v sekundách.
+    Při chybě zůstane `*out_session` `NULL`; text chyby dá `ap_last_error(ap_buffer*)`.
   - Python: `err.failure` (text) a `err.retry_after` (celé sekundy, `int`) má každá chyba `connect_to`
     s `typed_failure=True` (výchozí); s `typed_failure=False` chyba ani jedno nenese.
-  - Relaci po úspěchu zavírá volající jako u každého `connectTo`: C++ `session.value()->close()` / zánik
-    `unique_ptr`, C `ap_device_session_free`, Python `session.close()` nebo `with`.
+  - Relaci po úspěchu zavírá volající jako u každého `connectTo`: C++ `session.value()->close()` (vrací
+    `void`) / zánik `unique_ptr`, C `void ap_device_session_free(ap_device_session*)`, Python
+    `session.close()` nebo `with`.
+  - Python: chyby `connect_to` jsou `ap.ApError` (základní třída; `str(err)` = anglický text) nebo její
+    podtřídy (`ap.PeerOfflineError` ⊂ `ap.NotFoundError`); argument, který nejde převést na `bytes`
+    nebo `str`, vyhodí běžnou chybu Pythonu (`TypeError`) ještě před voláním knihovny.
 
 <!-- doc-check
 ithaca::ap::device::Device& me = *static_cast<ithaca::ap::device::Device*>(nullptr);
