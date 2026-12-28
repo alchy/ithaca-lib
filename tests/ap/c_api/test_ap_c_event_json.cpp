@@ -1,6 +1,6 @@
 // @component ap_c-tests
 // @purpose   JSON udalosti fasady v C API: device_add_started nese pairing_id (od 11100) a device_add_ended reason a pairing_id.
-// @depends   ap_c, ap_device
+// @depends   ap_c
 #include <doctest.h>
 
 #include "../../../src/ap/c_api/device_handles.h"
