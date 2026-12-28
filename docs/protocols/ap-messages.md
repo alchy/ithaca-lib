@@ -191,7 +191,7 @@ Schéma: `compat_response`, `realms_response`.
   dostanou `device_add_resolved`. `resolved_by_device_id` = počítač, který rozhodl; u výsledku
   `expired` nerozhodl nikdo a pole **chybí**.
 - **Meze přidání:** kódy z telefonu se počítají na dvojici e-mail × zařízení (i když účet neexistuje), žádosti podle adresy.
-  Mez jen podle e-mailu tu není – cizí člověk by jí uměl zablokovat přidání majiteli účtu.
+  Mez **žádostí** jen podle e-mailu tu není; špatné kódy mají navíc měkkou mez na e-mail (viz design).
 - `outcome` = `approved` · `rejected` · `expired`. Při `approved` nese `device_add_result` seznam
   a (počítači) zamčený uživatelský klíč; u ostatních výsledků žádné pole navíc. Nové zařízení je
   uloží jen po potvrzení párovacího kódu a po kontrolách v [registry](ap-registry.md), kap. 6.
