@@ -75,6 +75,7 @@ class DeviceRelay:
         self.commands = []        # jmena prikazu jadra v poradi (cte test)
         self.account_override = None    # test: relay podstrci novemu zarizeni jiny zapeceteny ucet
         self.signature_override = None  # test: relay podstrci schvalujicimu jiny podpis ap-ka/2
+        self.open_session_refusal = None  # test: (stav, retry_after) - relay odmitne open_session (limit, vypadek)
         self.seen = {}            # device_id -> device_info (posledni hello)
         self.online = set()       # device_id zarizeni s dokoncenym hello (cte i test)
         self.failures = []
@@ -445,6 +446,9 @@ class DeviceRelay:
             approver.notify({"type": "device_add_signature", "pairing_id": pairing["id"],
                              "key_agreement_signature": signature})
             return None
+        if name == "open_session" and self.open_session_refusal is not None:
+            status, retry_after = self.open_session_refusal
+            return done(status, retry_after=retry_after)
         if name == "open_session":
             target = next((other for other in self._members(command.user_id)
                            if other.device_id == command.target_device_id), None)

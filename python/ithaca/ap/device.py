@@ -416,15 +416,18 @@ class Device(_Handle):
     def connect_to(self, device_id: bytes, application: str, timeout_ms: int = 30000, *,
                    typed_failure: bool = True) -> Session:
         """Spoji se se zarizenim uctu; na overeni protejsku ceka Session.wait_open().
-        Chyba nese `failure` ("peer_offline", "not_allowed", "throttled", "timeout", ...); cil bez spojeni
-        je PeerOfflineError (podtrida NotFoundError). typed_failure=False = puvodni volani bez `failure`."""
+        Chyba nese `failure` ("peer_offline", "not_allowed", "throttled", "timeout", ...) a `retry_after`
+        (sekundy, po ktere relay zada dalsi pokus nezkouset; nenulove jen u "throttled" a "unavailable",
+        limit plati pro cele zarizeni); cil bez spojeni je PeerOfflineError (podtrida NotFoundError).
+        typed_failure=False = puvodni volani bez `failure` a `retry_after`."""
         out = ffi.new("ap_device_session**")
         if not typed_failure:
             check(lib.ap_device_connect_to(self.pointer, *data(device_id), text(application), timeout_ms, out))
             return Session(out[0])
         failure = ffi.new("int32_t*")
-        code = lib.ap_device_connect_to_failure(self.pointer, *data(device_id), text(application), timeout_ms, out,
-                                                failure)
+        retry_after = ffi.new("uint32_t*")
+        code = lib.ap_device_connect_to_retry_after(self.pointer, *data(device_id), text(application), timeout_ms, out,
+                                                    failure, retry_after)
         if code != 0:
             reason = ffi.string(lib.ap_connect_failure_name(failure[0])).decode("ascii")
             try:
@@ -433,8 +436,10 @@ class Device(_Handle):
                 if reason == "peer_offline":
                     raised = PeerOfflineError(error.code, error.name, error.message)
                     raised.failure = reason
+                    raised.retry_after = retry_after[0]
                     raise raised from None
                 error.failure = reason
+                error.retry_after = retry_after[0]
                 raise
         return Session(out[0])
 
