@@ -476,6 +476,12 @@ TEST_CASE("c_api: ap_device_keys_callbacks, ap_device_open_with_keys and ap_devi
     REQUIRE_MESSAGE(ap_device_keys_describe(hw_keys, &buf) == AP_OK, lastError());
     const std::string hw_desc = take(buf);
     CHECK(extractField(hw_desc, "device_id") == expected_device_id);
+    // Od 10800 describe nepodepisuje (podpis bez uctu uz neplati); podpis da az describe_for_account.
+    CHECK(hw_desc.find("key_agreement_signature") == std::string::npos);
+    CHECK(ctx1->sign_calls == 0);
+    REQUIRE_MESSAGE(ap_device_keys_describe_for_account(hw_keys, "ap", "u_0123456789abcdef0123456789abcdef", &buf) == AP_OK,
+                    lastError());
+    (void)take(buf);
     CHECK(ctx1->sign_calls == 1);
     ap_device_keys_free(hw_keys);
     CHECK(destroyed == 1);
@@ -552,7 +558,7 @@ TEST_CASE("c_api: ap_device_keys_callbacks, ap_device_open_with_keys and ap_devi
 
     ap_device_keys* hw3 = nullptr;
     REQUIRE_MESSAGE(ap_device_keys_from_callbacks(&cb3, &hw3) == AP_OK, lastError());
-    REQUIRE(ap_device_keys_describe(hw3, &buf) == AP_OK);
+    REQUIRE(ap_device_keys_describe_for_account(hw3, "ap", "u_0123456789abcdef0123456789abcdef", &buf) == AP_OK);
     const std::string desc3 = take(buf);
     CHECK(extractField(desc3, "key_agreement_signature") ==
           "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
@@ -706,12 +712,11 @@ TEST_CASE("ap_c: ap-ka/2 a ap-add-account/1 - describe_for_account, overeni pro 
     CHECK(ap_verify_key_agreement_signature_for_account(signing.data(), signing.size(), agreement.data(), agreement.size(),
                                                         kRealm, kOtherUserId, signature.data(),
                                                         signature.size()) == AP_VERIFICATION_FAILED);
-    // Podpis ap-ka/1 (ap_device_keys_describe) pro ucet neplati.
+    // Od 10800 ap_device_keys_describe podpis bez uctu (ap-ka/1) nevraci a zastarale overeni ho neprijme.
     REQUIRE(ap_device_keys_describe(keys, &described) == AP_OK);
-    const std::vector<uint8_t> legacy = hexField(take(described), "key_agreement_signature");
-    CHECK(ap_verify_key_agreement_signature_for_account(signing.data(), signing.size(), agreement.data(), agreement.size(),
-                                                        kRealm, kUserId, legacy.data(),
-                                                        legacy.size()) == AP_VERIFICATION_FAILED);
+    CHECK(take(described).find("key_agreement_signature") == std::string::npos);
+    CHECK(ap_verify_key_agreement_signature(signing.data(), signing.size(), agreement.data(), agreement.size(),
+                                            signature.data(), signature.size()) == AP_VERIFICATION_FAILED);
     CHECK(ap_device_keys_describe_for_account(keys, "Ap", kUserId, &described) == AP_INVALID_ARGUMENT);
     CHECK(described.data == nullptr);
     CHECK(ap_device_keys_describe_for_account(keys, kRealm, nullptr, &described) == AP_INVALID_ARGUMENT);

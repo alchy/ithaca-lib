@@ -877,6 +877,9 @@ TEST_CASE("ap_control client: hostile relay") {
         CHECK(relay.client->state() == ControlClient::State::Ready);
         CHECK(relay.client->deviceList() == nullptr);
     }
+    // Verze 4: schvaleny vysledek v `pending` po hello patri k parovani, ve kterem toto zarizeni nic
+    // nepodepsalo pro ucet - zahodi se driv, nez se cte seznam nebo obal (account_mismatch). Kontroly
+    // seznamu, obalu a klice uctu po podepsanem parovani pokryvaji toky verze 4.
     SUBCASE("a pending result with a list of another account is discarded") {
         RawRelay relay;
         const std::vector<DecodedMessage> messages = relay.received();
@@ -893,7 +896,7 @@ TEST_CASE("ap_control client: hostile relay") {
         hello.pending = pending;
         relay.send(encodeResult(messages[0].request.request_id, hello));
         REQUIRE(relay.client->confirmPairingCode(relay.now).ok());
-        CHECK(relay.logged("{\"event\":\"device_add_discarded\",\"pairing_id\":\"00000000000000000000000000000000\",\"reason\":\"list_rejected\"}"));
+        CHECK(relay.logged("{\"event\":\"device_add_discarded\",\"pairing_id\":\"00000000000000000000000000000000\",\"reason\":\"account_mismatch\"}"));
         CHECK_FALSE(relay.client->isRegistered());
         CHECK(relay.client->deviceList() == nullptr);
     }
@@ -912,7 +915,7 @@ TEST_CASE("ap_control client: hostile relay") {
         hello.pending = pending;
         relay.send(encodeResult(messages[0].request.request_id, hello));
         REQUIRE(relay.client->confirmPairingCode(relay.now).ok());
-        CHECK(relay.logged("\"reason\":\"unwrap_failed\""));
+        CHECK(relay.logged("\"reason\":\"account_mismatch\""));
         CHECK(relay.client->deviceList() == nullptr);
     }
     SUBCASE("a key wrapped for this device that is not the user key of the account is discarded") {
@@ -923,8 +926,9 @@ TEST_CASE("ap_control client: hostile relay") {
         REQUIRE(messages.size() == 1);
         const crypto::P256KeyPair other = crypto::p256GenerateKeyPair().take();
         const Result<std::vector<uint8_t>> wrapped = secure::wrapUserKey(
-            other.private_key.view(), relay.world.at("user_id").get<std::string>(), relay.keys->signingPublicKey(),
-            relay.keys->keyAgreementPublicKey(), secure::signKeyAgreementKey(*relay.keys).value());
+            other.private_key.view(), "ap", relay.world.at("user_id").get<std::string>(), relay.keys->signingPublicKey(),
+            relay.keys->keyAgreementPublicKey(),
+            secure::signKeyAgreementKeyForAccount(*relay.keys, "ap", relay.world.at("user_id").get<std::string>()).value());
         REQUIRE(wrapped.ok());
         HelloResult hello;
         Pending pending;
@@ -938,13 +942,13 @@ TEST_CASE("ap_control client: hostile relay") {
         relay.send(encodeResult(messages[0].request.request_id, hello));
         (void)relay.client->takeEvents();
         REQUIRE(relay.client->confirmPairingCode(relay.now).ok());
-        CHECK(relay.logged("{\"event\":\"device_add_discarded\",\"pairing_id\":\"00000000000000000000000000000000\",\"reason\":\"user_key_mismatch\"}"));
+        CHECK(relay.logged("{\"event\":\"device_add_discarded\",\"pairing_id\":\"00000000000000000000000000000000\",\"reason\":\"account_mismatch\"}"));
         bool ended = false;
         for (const ClientEvent& event : relay.client->takeEvents()) {
             if (const auto* end = std::get_if<DeviceAddEnded>(&event)) {
                 ended = true;
                 CHECK(end->end == DeviceAddEnd::Discarded);
-                CHECK(end->discard_reason == "user_key_mismatch");
+                CHECK(end->discard_reason == "account_mismatch");
             }
         }
         CHECK(ended);

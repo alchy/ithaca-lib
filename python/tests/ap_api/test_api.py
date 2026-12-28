@@ -250,7 +250,7 @@ class HelperTests(unittest.TestCase):
         pc = self.world["devices"]["pc"]
         serialized_pc = bytes.fromhex(pc["signing_private_scalar"]) + bytes.fromhex(pc["key_agreement_private_scalar"])
         with core.DeviceKeys.from_serialized(serialized_pc) as ref_keys:
-            low_ka_sig = ref_keys.describe().key_agreement_signature
+            low_ka_sig = ref_keys.describe_for_account("ap", self.world["user_id"]).key_agreement_signature
         p256_order = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
         r_bytes, s_low = low_ka_sig[:32], int.from_bytes(low_ka_sig[32:], "big")
         high_ka_sig = r_bytes + (p256_order - s_low).to_bytes(32, "big")
@@ -267,9 +267,10 @@ class HelperTests(unittest.TestCase):
         )
         with core.DeviceKeys.from_callbacks(hw) as keys:
             self.assertEqual(len(core._LIVE_HARDWARE_BINDINGS), live_before + 1)
-            desc = keys.describe()
+            desc = keys.describe_for_account("ap", self.world["user_id"])
             self.assertEqual(desc.device_id.hex(), pc["device_id"])
             self.assertEqual(desc.key_agreement_signature, low_ka_sig)
+            self.assertFalse(hasattr(keys.describe(), "key_agreement_signature"))   # od 10800 bez podpisu
             keys.delete_hardware()
             self.assertEqual(len(deleted_calls), 1)
         self.assertEqual(len(core._LIVE_HARDWARE_BINDINGS), live_before)
