@@ -127,8 +127,14 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
   a uživatel začne znovu (`requestDeviceAdd`). Žádost verze 1 se po restartu naváže jako dřív.
   Žádost se závazkem je vázaná na spojení B, které ji založilo: **skončí-li toto spojení, relay
   žádost ukončí jako vypršelou** (A dostane `device_add_resolved`, `outcome == "expired"`), protože
-  B bez `nonce_b` žádné nové `device_add_challenged` nedokončí. `commitment_lost` vydá knihovna B hned po novém připojení (relay v odpovědi na `hello` hlásí
-  rozpracovanou žádost, kterou B bez `nonce_b` nedokončí). **Platí i pro žádost už schválenou**
+  B bez `nonce_b` žádné nové `device_add_challenged` nedokončí. Při **výpadku spojení za běhu** (i po `disconnect()`) vydá
+  knihovna B `commitment_lost` hned při konci spojení (od `AP_API_VERSION` 11100; automat hlásí
+  `discard_reason` `link_closed`), i když relay na žádost ještě neodpověděl (`pairing_id` jsou pak nuly);
+  po novém připojení fasáda žádný další konec téhož přidání nehlásí (ani `commitment_lost`, ani `rejected`
+  z odpovědi na `hello`; tatáž žádost = stejné `pairing_id`, nebo jakákoli, když relay žádost před koncem
+  spojení nepřijal). Konec jiné žádosti se hlásí. Platí jen pro protokol verze 2 a vyšší: ve verzi 1 závazek není a žádost po
+  výpadku pokračuje z `hello.pending`. **Po restartu aplikace** vydá `commitment_lost` hned po
+  novém připojení (relay v odpovědi na `hello` hlásí rozpracovanou žádost, kterou B bez `nonce_b` nedokončí). **Platí i pro žádost už schválenou**
   (relay ji v `hello` hlásí jako `approved`): výsledek schválení B po výpadku nepřijme, protože
   potvrzení SAS se neukládá. Relay proto po konci spojení B schválení nepřijme (`expired`, viz
   kap. 8) a zbývá jen úzké okno „relay schválení přijal, B spadlo dřív, než dostalo
@@ -691,7 +697,7 @@ a `protocol_version`.
 | `pairing_commit_mismatch` (`PairingCommitMismatch`) | A | `pairing_id`, `new_device_id` | varovat; žádost je už zamítnutá |
 | `device_add_claimed_elsewhere` (`DeviceAddClaimedElsewhere`; ze zprávy relay `device_add_claimed`) | ostatní počítače | `pairing_id`, `claimed_by_device_id` | žádost skrýt |
 | `operation_failed` | A | `operation = "device_add_challenge"`, `error` (`already_resolved` = otevřelo jiné zařízení, `expired`) | |
-| `device_add_ended` | B | `reason` = `commitment_lost` (výpadek spojení před koncem) | začít znovu |
+| `device_add_ended` | B | `reason` = `commitment_lost` (výpadek spojení před koncem: hned při konci spojení, po restartu po `hello`) | začít znovu |
 
 Zprávy `device_add_challenged` a `device_add_revealed` zpracuje knihovna sama (B odhalí
 `nonce_b`, A ověří závazek) – aplikace je jako události nedostává, vidí až `pairing_sas_ready`.
@@ -756,10 +762,12 @@ Knihovna zapisuje pevně pojmenované události ([`../protocols/ap-log-events.md
   `pairing_commit_mismatch` (**ERROR**), `device_add_discarded` (ERROR, `reason` = `commitment_lost`, …),
   `pairing_qr_checked` (`outcome` = `match` · `mismatch` ·
   `other_request` · `malformed` · `unsupported`), `device_add_claimed_received`;
-- nové zařízení B (WARNING): `device_add_reply_ignored` (`reason` = `other_pairing` · `wrong_step`) –
-  odpověď relay na `device_add_confirm`, která už nepatří probíhajícímu přidání (přišla po
-  `discardDeviceAdd`, nebo nese jiné `pairing_id`), se zahodí: neohlásí `pairing_code_ready` ani
-  `operation_failed` a krok přidání nezmění;
+- nové zařízení B (WARNING): `device_add_reply_ignored` (`reason` = `other_pairing` · `wrong_step` ·
+  `stale_request`) – odpověď relay na `device_add_confirm`, která už nepatří probíhajícímu přidání (přišla
+  po `discardDeviceAdd`, nebo nese jiné `pairing_id`), se zahodí: neohlásí `pairing_code_ready` ani
+  `operation_failed` a krok přidání nezmění. Totéž platí pro odpověď (i chybu) na starší
+  `device_add_request`, kterou `discardDeviceAdd` zahodil a nahradila ji nová žádost (`stale_request`):
+  neohlásí `device_add_started`, kód z telefonu tak jde vždy k poslední žádosti;
 - relay (audit): `device_add` s krokem `challenge` a `reveal`;
 - verze 4 (INFO, `ap.service`): `device_add_account_sent` (A poslalo účet pro B),
   `device_add_key_signed` (B podepsalo dohodovací klíč pro účet), `device_add_signature_received`

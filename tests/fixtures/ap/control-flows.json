@@ -3659,7 +3659,7 @@
     },
     {
       "name": "pending_after_outage",
-      "description": "Vypadek pri pridani zarizeni (verze 4): MacBook podepise dohodovy klic pro ucet a ztrati spojeni, PC-pracovna mezitim schvali. Nove spojeni MacBooku nezna nonce_b ani podpis parovani: schvalenou zadost z pole pending zahodi (commitment_lost) a nic neulozi.",
+      "description": "Vypadek pri pridani zarizeni (verze 4): MacBook podepise dohodovy klic pro ucet a ztrati spojeni (pridani hned zahodi: link_closed), PC-pracovna mezitim schvali. Nove spojeni MacBooku nezna nonce_b ani podpis parovani: schvalenou zadost z pole pending zahodi (commitment_lost) a nic neulozi.",
       "connections": {
         "pc": [
           {
@@ -4183,6 +4183,11 @@
             "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_key_signed\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\"}"
+          },
+          {
+            "channel": "ap.service",
+            "level": "ERROR",
+            "message": "{\"event\":\"device_add_discarded\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"reason\":\"link_closed\"}"
           },
           {
             "channel": "ap.secure",

@@ -92,7 +92,8 @@ struct RegistrationEnded {
 };
 // Pridani tohoto zarizeni: zadost je u relay; zeptat se na kod z telefonu (confirmDeviceAdd()).
 struct DeviceAddStarted {
-    uint64_t expires_at = 0;
+    uint64_t      expires_at = 0;
+    control::Id16 pairing_id{};   // zadost, kterou relay prijal (stejne jako status().pairing_id potom)
 };
 // Pridani tohoto zarizeni: parovaci kod k porovnani se schvalujicim pocitacem; pak
 // confirmPairingCode() nebo discardDeviceAdd().
@@ -111,7 +112,9 @@ struct DeviceAddCompleted {
     control::Id16       pairing_id{};   // zadost, ktera skoncila (stejne jako status().pairing_id predtim)
 };
 // Pridani tohoto zarizeni skoncilo bez vysledku: "rejected", "expired", "discarded" nebo (verze 2)
-// "commitment_lost" (vypadek spojeni behem parovani se zavazkem - zacit znovu).
+// "commitment_lost" (vypadek spojeni behem parovani se zavazkem - zacit znovu). "commitment_lost" prijde
+// hned pri konci spojeni (i kdyz relay na zadost jeste neodpovedel; pak je pairing_id nuly), nebo po
+// restartu aplikace z prvniho `hello`; jedno pridani konci jen jednou.
 struct DeviceAddEnded {
     std::string   reason;
     control::Id16 pairing_id{};   // zadost, ktera skoncila; i u "commitment_lost" hned po restartu

@@ -7,6 +7,8 @@
 #include <ithaca/ap/ap_c_extension.h>
 #include <ithaca/ap/device/device.h>
 
+#include "json_values.h"
+
 #include <memory>
 
 struct ap_device {
@@ -18,3 +20,8 @@ struct ap_device {
 struct ap_device_session {
     std::unique_ptr<ithaca::ap::device::Session> session;
 };
+
+namespace ithaca::ap::c_api {
+// Udalost fasady jako objekt JSON, jak ji vraci ap_device_wait_events (vnitrni, pro testy).
+Json deviceEventJson(const device::Event& event);
+}  // namespace ithaca::ap::c_api
