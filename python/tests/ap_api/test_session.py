@@ -10,7 +10,8 @@ import unittest
 
 from ithaca import ap
 import ithaca.ap.core as core
-from flow_relay import TestRelay, load_fixture
+from flow_relay import load_fixture
+from pairing_relay import PairingRelay
 
 MEBIBYTE = 1024 * 1024
 TOKEN_INVALID, PAIR_TIMEOUT, MESSAGE_TOO_BIG = 4001, 4002, 1009
@@ -119,7 +120,7 @@ class SessionTests(unittest.TestCase):
     def setUp(self):
         self.fixture = load_fixture("control-flows.json")
         self.world = self.fixture["world"]
-        self.relay = TestRelay(self.fixture)
+        self.relay = PairingRelay(self.fixture)
 
     # --- pomocne ---
     def account(self, list_key: str) -> dict:
@@ -156,17 +157,15 @@ class SessionTests(unittest.TestCase):
         relay.pump()
         self.assertIsNotNone(pc.last("registration_completed"))
         # 2. Pridani druheho zarizeni (MacBook): kod z telefonu, parovaci kod na obou, schvaleni.
+        # Verze 4: zadost se zavazkem, kratky kod na obou, ucet zapeceteny pro MacBook a jeho podpis ap-ka/2.
         mac = relay.open("mac", "mac")
-        mac.client.start_device_add(world["email"], relay.now_ms)
-        relay.pump()
-        mac.client.confirm_device_add(world["device_add_totp"], relay.now_ms)
-        relay.pump()
+        relay.request_device_add(mac)
         requested = pc.last("device_add_requested")
         self.assertEqual(requested.pairing_code, mac.last("device_add_code_ready").pairing_code)
-        mac.client.confirm_pairing_code(relay.now_ms)
-        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar"))
-        pc.client.approve_device_add(requested.pairing_id, relay.now_ms)
-        relay.pump()
+        pairing_id = relay.open_and_confirm(pc, mac)
+        self.assertEqual(pc.last("pairing_sas_ready").pairing_sas, mac.last("pairing_sas_ready").pairing_sas)
+        relay.approve(pc, pairing_id)
+        self.assertEqual(relay.commands.count("device_add_signed"), 1)
         self.assertIsNotNone(mac.last("device_add_completed"))
         self.assertTrue(mac.client.state().registered)
         self.assertEqual(pc.client.state().device_list_version, 2)

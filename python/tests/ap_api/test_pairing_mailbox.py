@@ -14,7 +14,8 @@ import ithaca.ap.core as core
 from ithaca.ap import primitives
 from ithaca.ap.errors import (ApError, FormatError, InvalidArgumentError, NotFoundError, PeerOfflineError,
                               VerificationFailedError)
-from flow_relay import TestRelay, load_fixture
+from flow_relay import load_fixture
+from pairing_relay import PairingRelay
 
 
 # --- nezavisla reference ve ciste Pythonu (jen hashlib; spec ap-messages.md kap. 5.1) ---------------
@@ -128,124 +129,17 @@ class PairingConformanceTests(unittest.TestCase):
         self.assertEqual(core.connect_failure_name(99), "")
 
 
-# --- toky verze 2 pres ap.core.ControlClient a ap.server.ControlServer -----------------------------
-
-class Version2Relay(TestRelay):
-    """Testovaci relay z flow_relay rozsirena o prikazy verze 2 (stav sdileny mezi spojenimi)."""
-    __test__ = False
-
-    def __init__(self, fixture: dict):
-        super().__init__(fixture)
-        self.bound = {}          # pairing_id -> device_id schvalujiciho zarizeni
-        self.commits = {}        # pairing_id -> zavazek ze start_device_add
-        self.mailboxes = {}      # device_id -> [polozka]
-        self.push_tokens = {}
-        self.push_wakes = 0
-        self.counter = 0
-
-    def open(self, name, peer_name, account=None, versions=(1, 2), extra=None):
-        peer = self.peers[peer_name]
-        from flow_relay import Connection
-        import ithaca.ap.server as server
-        connection = Connection(name, peer)
-        config = {"service_key": self.bytes("service_key"), "realm": self.world["realm"], "device_info": peer.info,
-                  "account": account, "record_messages": True, "random": peer.noise_ephemeral,
-                  "protocol_versions": list(versions)}
-        config.update(extra or {})
-        connection.client = core.ControlClient(config, peer.keys, self.now_ms)
-        relay_core = server.create_relay_core(self.bytes("service_private_key"), self.world["node"])
-        connection.server = relay_core.create_connection(peer.address, self.now_ms, protocol_versions=[1, 2])
-        self.order.append(connection)
-        self.connections[name] = connection
-        self.pump()
-        return connection
-
-    def _notify(self, connection, notification):
-        # device_add_pending nese zavazek, ktery relay ulozil se zadosti.
-        if notification.get("type") == "device_add_pending" and notification["pairing_id"] in self.commits:
-            notification = dict(notification, commit=self.commits[notification["pairing_id"]])
-            if connection.online:
-                connection.server.offer_notification(notification)
-                self.log += connection.server.take_log()
-            return
-        super()._notify(connection, notification)
-
-    def handle(self, connection, command):
-        import ithaca.ap.server as server
-        name = command.command
-        done = lambda status="ok", **fields: self._complete(connection, command, server.result(status, **fields))
-        state = connection.server.state()
-        device_id = state.device_id if state.authenticated else b""
-        if name in self.override_next:
-            return super().handle(connection, command)
-        if name == "start_device_add" and command.get("commit") is not None:
-            super().handle(connection, command)
-            pairing = self._pairing_of_device(device_id)
-            self.commits[pairing["id"]] = command.commit
-            return None
-        if name == "device_add_challenge":
-            pairing = self.pairings.get(command.pairing_id)
-            if pairing is None:
-                return done("expired")
-            if self.bound.get(command.pairing_id, device_id) != device_id:
-                return done("already_resolved")
-            self.bound[command.pairing_id] = device_id
-            done()
-            for other in self.order:
-                if other.online and other.peer.device_id == pairing["device_id"]:
-                    self._notify(other, {"type": "device_add_challenged", "pairing_id": command.pairing_id,
-                                         "nonce_a": command.nonce_a})
-                elif other is not connection and other.online and other.server.state().user_id == command.user_id:
-                    other.server.offer_notification({"type": "device_add_claimed", "pairing_id": command.pairing_id,
-                                                     "claimed_by_device_id": device_id})
-            return None
-        if name == "device_add_reveal":
-            done()
-            for other in self.order:
-                if other.online and other.peer.device_id == self.bound.get(command.pairing_id):
-                    self._notify(other, {"type": "device_add_revealed", "pairing_id": command.pairing_id,
-                                         "nonce_b": command.nonce_b})
-            return None
-        if name == "push_register":
-            self.push_tokens[command.device_id] = command.token
-            return done()
-        if name == "push_unregister":
-            self.push_tokens.pop(command.device_id, None)
-            return done()
-        if name == "mailbox_put":
-            box = self.mailboxes.setdefault(command.target_device_id, [])
-            if len(box) >= 512:
-                return done("mailbox_full")
-            self.counter += 1
-            item = {"item_id": bytes([self.counter]) + bytes(15), "from_device_id": command.from_device_id,
-                    "box": command.box, "stored_at": self.now_ms // 1000,
-                    "expires_at": self.now_ms // 1000 + command.expires_in}
-            box.append(item)
-            done(item_id=item["item_id"], expires_at=item["expires_at"])
-            targets = [other for other in self.order if other.online and other.peer.device_id == command.target_device_id]
-            for other in targets:
-                other.server.offer_notification({"type": "mailbox_available", "pending_items": len(box)})
-            if not targets and command.target_device_id in self.push_tokens:
-                self.push_wakes += 1
-            return None
-        if name == "mailbox_fetch":
-            box = self.mailboxes.get(command.device_id, [])
-            items = box[:command.max_items]
-            return done(items=items, more=len(box) > len(items))
-        if name == "mailbox_ack":
-            box = self.mailboxes.get(command.device_id, [])
-            self.mailboxes[command.device_id] = [item for item in box if item["item_id"] not in command.item_ids]
-            return done()
-        return super().handle(connection, command)
-
+# --- toky verze 2 a 4 pres ap.core.ControlClient a ap.server.ControlServer -------------------------
+# Pridani zarizeni jde jen ve verzi 4 (ucet zapeceteny pro nove zarizeni, podpis ap-ka/2); relay je
+# pairing_relay.PairingRelay.
 
 class Version2FlowTests(unittest.TestCase):
     def setUp(self):
         self.fixture = load_fixture("control-flows.json")
-        self.relay = Version2Relay(self.fixture)
+        self.relay = PairingRelay(self.fixture)
         self.world = self.fixture["world"]
 
-    def open_registered(self, name, list_key, wrapped_key, versions=(1, 2)):
+    def open_registered(self, name, list_key, wrapped_key, versions=(1, 2, 3, 4)):
         connection = self.relay.open(name, name, self.relay.client_account(list_key, wrapped_key), versions)
         self.assertTrue(connection.client.state().registered)
         return connection
@@ -254,7 +148,7 @@ class Version2FlowTests(unittest.TestCase):
         relay = self.relay
         relay.add_account(relay.bytes("signed_list_1"))
         pc = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
-        self.assertEqual(pc.last("hello_completed").protocol_version, 2)
+        self.assertEqual(pc.last("hello_completed").protocol_version, 4)
         mac = relay.open("mac", "mac")
         mac.client.push_random(b"\xb0" * 32)                          # nonce_b
         mac.client.start_device_add(self.world["email"], relay.now_ms)
@@ -281,7 +175,7 @@ class Version2FlowTests(unittest.TestCase):
                                                       mac_keys.key_agreement_key, relay.bytes("user_public_key"),
                                                       b"\xa0" * 32, b"\xb0" * 32))
         mac.client.confirm_pairing_code(relay.now_ms)
-        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar"))
+        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar") * 2)    # zapeceteni uctu + obaleni
         pc.client.approve_device_add(pairing_id, relay.now_ms)
         relay.pump()
         self.assertIsNotNone(mac.last("device_add_completed"))
@@ -308,7 +202,7 @@ class Version2FlowTests(unittest.TestCase):
             pc.client.approve_device_add(pairing_id, relay.now_ms)    # kod nikdo nepotvrdil
         pc.client.confirm_pairing_sas(pairing_id, relay.now_ms)
         mac.client.confirm_pairing_code(relay.now_ms)
-        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar"))
+        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar") * 2)    # zapeceteni uctu + obaleni
         pc.client.approve_device_add(pairing_id, relay.now_ms)
         relay.pump()
         self.assertIsNotNone(mac.last("device_add_completed"))
@@ -336,7 +230,7 @@ class Version2FlowTests(unittest.TestCase):
         mac.client.confirm_pairing_code(relay.now_ms)
         # 1) Relay schvaleni docasne odmitne: rozhodnuti neni odeslane, potvrzeni kodu plati dal.
         relay.override_next["approve_device_add"] = server.result("unavailable")
-        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar"))
+        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar") * 2)    # zapeceteni uctu + obaleni
         pc.client.approve_device_add(pairing_id, relay.now_ms)
         relay.pump()
         failed = pc.last("operation_failed")
@@ -379,22 +273,31 @@ class Version2FlowTests(unittest.TestCase):
             again.client.approve_device_add(pairing_id, relay.now_ms)
 
     def test_require_pairing_commitment_rejects_v1_request(self):
-        """GD2-1: volba require_pairing_commitment z JSON konfigurace odmitne zadost bez zavazku i na verzi 1."""
+        """GD2-1: volba require_pairing_commitment z JSON konfigurace odmitne zadost bez zavazku i na verzi 1.
+        Nove zarizeni pod verzi 4 zadost poslat nesmi, proto ji tu relay posle schvalujicimu zarizeni sam
+        (device_add_pending bez zavazku na spojeni verze 1)."""
         relay = self.relay
         relay.add_account(relay.bytes("signed_list_1"))
         pc = relay.open("pc", "pc", relay.client_account("signed_list_1", "wrapped_for_pc"), (1,),
                         {"require_pairing_commitment": True})
         self.assertTrue(pc.client.state().registered)
-        mac = relay.open("mac", "mac", versions=(1,))
-        mac.client.start_device_add(self.world["email"], relay.now_ms)
-        relay.pump()
-        mac.client.confirm_device_add(self.world["device_add_totp"], relay.now_ms)
+        self.assertEqual(pc.last("hello_completed").protocol_version, 1)
+        mac_keys = relay.peers["mac"].keys.describe()
+        pairing_id = relay.bytes("pairing_id")
+        now = relay.now_ms // 1000
+        relay._notify(pc, {"type": "device_add_pending", "pairing_id": pairing_id, "device_name": "MacBook",
+                           "device_class": "computer", "signing_key": mac_keys.signing_key,
+                           "key_agreement_key": mac_keys.key_agreement_key,
+                           # Verze 1 podpis vyzaduje; plati-li, uz se nezkouma (zavazek se kontroluje driv).
+                           "key_agreement_signature": b"\x01" * 64, "requested_at": now,
+                           "expires_at": now + 300, "client_address": "127.0.0.1"})
         relay.pump()
         self.assertIsNone(pc.last("device_add_requested"))
         failed = [event for event in pc.events if event.event == "operation_failed"
                   and event.operation == "device_add_pending"]
         self.assertEqual(len(failed), 1)
         self.assertEqual(failed[0].error_code, "version_incompatible")
+        self.assertEqual(relay.commands.count("reject_device_add"), 1)    # zadost zamitnuta bez dotazu
 
     def test_mailbox_and_push(self):
         relay = self.relay
