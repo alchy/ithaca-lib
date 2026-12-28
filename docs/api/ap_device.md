@@ -311,7 +311,7 @@ C: viz [ap_c.md – Obsah verze 10300](ap_c.md#obsah-verze-10300) (buffer uvoln�
 
 ### Seznam zařízení účtu, id vlastní žádosti, id odmítnutého požadavku, volba „zůstat odpojen“ (od 10400)
 
-Doplňky (jen přidávají, `AP_API_VERSION` 10400). Žádný nepotřebuje spojení a žádný nenese tajemství. Navíc události `device_add_completed` a `device_add_ended` nesou `pairing_id` žádosti, která skončila (C++ pole `control::Id16 pairing_id`, vždy vyplněné; Python `bytes`).
+Doplňky (jen přidávají, `AP_API_VERSION` 10400). Žádný nepotřebuje spojení a žádný nenese tajemství. Navíc události `device_add_completed` a `device_add_ended` nesou `pairing_id` žádosti, která skončila (C++ pole `control::Id16 pairing_id`; Python `bytes`). Vyplněné vždy, kromě konce žádosti, kterou relay ještě nepřijal (od 11000: výpadek spojení před `device_add_started`, nuly).
 Typy: `control::Id16` = `std::array<uint8_t, 16>`, `control::DeviceId` = `std::array<uint8_t, 32>`
 (`<ithaca/ap/control/messages.h>`, vkládá ho `device.h`). Události se čtou frontou `waitEvents(timeout_ms)`
 jako `device::Event` (`std::variant`, viz [Události](#události-waitevents)); v Pythonu `dev.wait_events()`
@@ -375,7 +375,10 @@ s prázdným id (`register`, `device_add_request`, `hello`, `mailbox_fetch`, `pu
 jeden rozpracovaný stejného druhu, takže se párují jménem `operation`. Nové zařízení B si `pairing_id`
 ukládat nemusí: za běhu ho má ve `status().pairing_id` a konec žádosti nese `pairing_id` přímo
 v události (`device_add_ended` i `commitment_lost` hned po restartu, kdy `status().pairing_id` už je
-prázdné). Po restartu B rozhodne první `connected` (`device::Connected`). Pořadí je pevné: `status().pairing_id`
+prázdné). Výpadek spojení za běhu (od 11000): rozpracované přidání skončí hned při konci spojení
+(`device_add_ended` s `commitment_lost` ve frontě před `connection_changed` s `connected` false), i když
+relay na žádost ještě neodpověděl (pak `pairing_id` nuly); po novém připojení se týž konec nehlásí znovu.
+Po restartu B rozhodne první `connected` (`device::Connected`). Pořadí je pevné: `status().pairing_id`
 je doplněné už ve chvíli, kdy je `connected` ve frontě; je-li vyplněné, žádost pokračuje. Skončila-li
 žádost za výpadku (`commitment_lost`, `rejected`), knihovna zařadí `device_add_ended` do fronty
 **hned za** `connected` při zpracování téže odpovědi relay – bez čekání a bez časového limitu. Když
@@ -570,10 +573,10 @@ začít znovu.
 | `registration_email_confirmed` | `RegistrationEmailConfirmed` | uživatel potvrdil odkaz – zeptat se na kód z telefonu | `expires_at` |
 | `registration_completed` | `RegistrationCompleted` | účet je v profilu | `user_id`, `safety_code` |
 | `registration_ended` | `RegistrationEnded` | bez účtu | `reason` (`expired`, `cancelled`) |
-| `device_add_started` | `DeviceAddStarted` | žádost je u relay – zeptat se na kód z telefonu | `expires_at` |
+| `device_add_started` | `DeviceAddStarted` | žádost je u relay – zeptat se na kód z telefonu | `expires_at`, `pairing_id` (od 11000) |
 | `pairing_code_ready` | `PairingCodeReady` | verze 1 (`pairing_qr` prázdné): ukázat párovací kód, po porovnání `confirmPairingCode()`; verze 2: ukázat QR a čekat na `pairing_sas_ready` | `pairing_code`, `pairing_qr`, `pairing_sas` (zde prázdné) |
 | `device_add_completed` | `DeviceAddCompleted` | zařízení je v účtu, účet je v profilu | `user_id`, `safety_code`, `pairing_id` (od 10400) |
-| `device_add_ended` | `DeviceAddEnded` | bez výsledku | `reason` = `rejected` · `expired` · `discarded` · `commitment_lost` (verze 2); `pairing_id` (od 10400) – i u `commitment_lost` hned po restartu, kdy `status().pairing_id` už je prázdné |
+| `device_add_ended` | `DeviceAddEnded` | bez výsledku | `reason` = `rejected` · `expired` · `discarded` · `commitment_lost` (verze 2); `pairing_id` (od 10400) – i u `commitment_lost` hned po restartu, kdy `status().pairing_id` už je prázdné; nuly, když spojení skončilo dřív, než relay žádost přijal (od 11000) |
 | `device_add_requested` | `DeviceAddRequested` | jiné zařízení žádá o přidání (jen počítač účtu) | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `expires_at`, `pairing_code`, `replaces_device_id`, verze 2: `commitment`, `pairing_sas` |
 | `device_add_resolved` | `DeviceAddResolved` | žádost je vyřízená | `pairing_id`, `outcome`, `by_this_device` |
 | `devices_changed` | `DevicesChanged` | seznam nebo stav zařízení se změnil – přečíst `devices()` | `device_list_version` |

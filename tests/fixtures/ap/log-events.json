@@ -199,7 +199,8 @@
       "sas_failed",
       "account_invalid",
       "account_mismatch",
-      "signed_failed"
+      "signed_failed",
+      "link_closed"
     ],
     "device_add_rejection": [
       "user_rejected",
@@ -294,7 +295,8 @@
     ],
     "device_add_reply_ignore": [
       "other_pairing",
-      "wrong_step"
+      "wrong_step",
+      "stale_request"
     ],
     "audit_device_add_expiry": [
       "",

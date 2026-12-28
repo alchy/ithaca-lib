@@ -108,7 +108,10 @@ extern "C" {
 // version_incompatible).
 // 10900 (jen pridava): ap_device_connect_to_retry_after - typovany duvod odmitnuti spojeni a pocet
 // sekund, po ktere relay zada dalsi pokus nezkouset (retry_after u throttled a unavailable).
-#define AP_API_VERSION 10900
+// 11000 (jen pridava): udalost device_add_started nese "pairing_id"; konec spojeni ukonci rozpracovane
+// pridani tohoto zarizeni hned (device_add_ended "commitment_lost", u automatu discard_reason "link_closed");
+// odpoved na zahozenou starsi device_add_request se ignoruje (log device_add_reply_ignored stale_request).
+#define AP_API_VERSION 11000
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0

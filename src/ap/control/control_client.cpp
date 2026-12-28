@@ -222,6 +222,7 @@ void ControlClient::finish(CloseReason reason, std::optional<ByeReason> bye) {
     close_reason_ = reason;
     requests_.clear();
     failPendingList(ProtocolError::Unavailable);   // verdikt uz neprijde; pred ConnectionClosed
+    endDeviceAddOnClose();
     emit(ConnectionClosed{reason});
 }
 
@@ -468,6 +469,7 @@ void ControlClient::transportClosed(CloseReason reason) {
     close_reason_ = handshake ? CloseReason::HandshakeFailed : reason;
     requests_.clear();
     failPendingList(ProtocolError::Unavailable);   // verdikt uz neprijde; pred ConnectionClosed
+    endDeviceAddOnClose();
     emit(ConnectionClosed{close_reason_});
 }
 
@@ -562,6 +564,7 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             break;
         case MessageType::DeviceAddRequest: {
             const DeviceAddRequestResult& created = std::get<DeviceAddRequestResult>(result);
+            if (!addRequestReplyCurrent(request, created.pairing_id)) break;
             pairing_id_ = created.pairing_id;
             device_add_step_ = DeviceAddStep::WaitingCode;
             log(EventId::DeviceAddCreated, {Field::bytes(created.pairing_id), Field::integer(created.expires_at)});
@@ -718,6 +721,7 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
             registration_step_ = RegistrationStep::None;
             break;
         case MessageType::DeviceAddRequest:
+            if (!addRequestReplyCurrent(request, Id16{})) return;   // chyba zahozene zadosti se nehlasi
             log(EventId::DeviceAddFailed, {emptyId(), Field::text("request"), code, retry});
             device_add_step_ = DeviceAddStep::None;
             break;
@@ -1261,6 +1265,8 @@ Status ControlClient::startDeviceAdd(std::string_view email, uint64_t now_ms) {
     const std::string hint = events::emailHint(message.email);
     const Result<uint32_t> sent = sendRequest(std::move(message), {}, now_ms);
     if (!sent.ok()) return sent.error();
+    device_add_request_id_ = sent.value();
+    pairing_id_ = Id16{};   // id da az odpoved relay; do te doby konec (discard, link_closed) nese nuly
     device_add_step_ = DeviceAddStep::Requested;
     registration_step_ = RegistrationStep::None;
     pairing_code_confirmed_ = false;
@@ -1289,6 +1295,23 @@ Status ControlClient::confirmDeviceAdd(std::string_view totp_code, uint64_t now_
     device_add_step_ = DeviceAddStep::CodeSent;
     log(EventId::DeviceAddCodeSubmitted, {Field::bytes(pairing_id_)});
     return okStatus();
+}
+
+// Odpoved na device_add_request patri probihajicimu pridani jen tehdy, kdyz je na posledni odeslanou
+// zadost a klient na ni ceka (krok Requested). Starsi zadost (discardDeviceAdd + nova zadost pred
+// odpovedi relay) se zaloguje (stale_request) a zahodi: jinak by kod z telefonu sel k ni.
+bool ControlClient::addRequestReplyCurrent(const OutstandingRequest& request, const Id16& pairing_id) {
+    if (request.request_id == device_add_request_id_ && device_add_step_ == DeviceAddStep::Requested) return true;
+    log(EventId::DeviceAddReplyIgnored, {Field::bytes(pairing_id), Field::text("stale_request")});
+    return false;
+}
+
+// Konec spojeni (nove zarizeni): nonce_b zavazku zna jen tento automat (jen v pameti), rozpracovane
+// pridani uz nejde dokoncit - ani zadost, na kterou relay jeste neodpovedel. Konec se ohlasi hned,
+// pred ConnectionClosed (link_closed); relay zadost po konci spojeni sam ukonci (docs/ap/pairing.md).
+void ControlClient::endDeviceAddOnClose() {
+    if (device_add_step_ == DeviceAddStep::None) return;
+    discardResult("link_closed");
 }
 
 // Odpoved na device_add_confirm patri probihajicimu parovani jen tehdy, kdyz nese jeho pairing_id

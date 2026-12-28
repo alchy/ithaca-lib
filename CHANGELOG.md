@@ -6,6 +6,21 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- **Device add ends when the control connection ends (`AP_API_VERSION` 11000).** The new device
+  keeps the commitment nonce only in the connection that sent the request, so a pending device add
+  can no longer complete once that connection is gone. The library now reports the end right away:
+  `device_add_ended` with `reason` `commitment_lost` is queued before the disconnect event, also for
+  a request the relay has not answered yet (`pairing_id` is then all zeros). The client state machine
+  reports it as `DeviceAddEnded` with `discard_reason` `link_closed`. The same end is not reported a
+  second time after reconnecting. Previously nothing was reported when the relay had already ended
+  the request, and `status().pending` silently went back to `none`. A pending registration that the
+  relay no longer reports in the `hello` reply now ends with `registration_ended` (`expired`).
+- **`device_add_started` carries `pairing_id` (add-only).** `device::DeviceAddStarted::pairing_id`,
+  C event field `"pairing_id"` (hex), Python `bytes`.
+- **Replies to a discarded device add request are ignored.** After `discardDeviceAdd` and a new
+  `device_add_request`, the reply (or error) to the earlier request is dropped and logged as
+  `device_add_reply_ignored` with `reason` `stale_request`, so the code from the phone always goes to
+  the latest request.
 - **`retry_after` from a refused device connection (`AP_API_VERSION` 10900, add-only).**
   `Device::connectTo(..., ConnectFailure& failure, uint32_t& retry_after)`, C
   `ap_device_connect_to_retry_after` and Python `err.retry_after` on `connect_to` errors return the
