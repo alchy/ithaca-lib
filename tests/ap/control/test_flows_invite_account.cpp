@@ -135,6 +135,9 @@ TEST_CASE("invite peer account: verze 4 - relay bez platneho uctu vysledek ani o
     Scenario s(kV4, kV4);
     Connection& pc = s.pc();
     CHECK_FALSE(pc.server->notify(InviteRequest{kHandle, std::vector<uint8_t>(16, 9), 300, std::nullopt}).ok());
+    CHECK_FALSE(pc.server->notify(InviteRequest{kHandle, std::vector<uint8_t>(16, 9), 300, std::string("u_alice")}).ok());
+    CHECK_FALSE(pc.server->notify(InviteRequest{kHandle, std::vector<uint8_t>(16, 9), 300,
+                                                std::string("u_00112233445566778899AABBCCDDEEFF")}).ok());
     const Result<bool> offered = pc.server->offerNotification(InviteRequest{kHandle, std::vector<uint8_t>(16, 9), 300, std::nullopt});
     CHECK_FALSE(offered.ok());
     s.relay.pump();

@@ -201,7 +201,7 @@ od relay účet protějšku pozvánky. Relay i klienti se proto nasazují spole�
 
 | Oblast | Co se mění |
 |---|---|
-| události `invite_fetched`, `invite_request_received` | navíc `"peer_user_id"` (text `"u_"` + 32 hex): účet tvůrce, resp. příjemce pozvánky tak, jak ho zná relay. Pod verzí 4 pole chybí. Aplikace ho porovná s `user_id` podepsaného seznamu v boxu pozvánky a při neshodě pozvánku odmítne. |
+| události `invite_fetched`, `invite_request_received` | navíc `"peer_user_id"` (text `"u_"` + 32 hex): účet tvůrce, resp. příjemce pozvánky tak, jak ho zná relay. Ve verzi nižší než 4 pole chybí. Aplikace ho porovná s `user_id` podepsaného seznamu v boxu pozvánky a při neshodě pozvánku odmítne. |
 | relay (`ap_server_*`) | výsledek příkazu `invite_fetch` nese pole `"peer_user_id"` (účet tvůrce ze záznamu pozvánky), oznámení `invite_request` pole `"peer_user_id"` (účet příjemce z jeho ověřeného spojení). Na spojení verze 4 jsou povinná: bez nich nebo s jiným tvarem vrátí `ap_server_complete`, `ap_server_notify` i `ap_server_offer_notification` chybu volajícího (`AP_INVALID_ARGUMENT`). Nižší verze pole nedostane. |
 | klient verze 4 | výsledek `invite_fetch` nebo oznámení `invite_request` bez `peer_user_id` je neplatná zpráva: spojení skončí (`invalid`). |
 

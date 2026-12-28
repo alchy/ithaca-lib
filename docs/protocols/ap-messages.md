@@ -396,5 +396,6 @@ Ve verzi 4 relay připojí k pozvánce účet protějšku tak, jak ho zná sám:
 - Klient verze 4 výsledek `invite_fetch` nebo oznámení `invite_request` bez `peer_user_id` (nebo
   s hodnotou jiného tvaru) odmítne jako neplatné a spojení ukončí (`invalid`). `ControlServer` ve
   verzi 4 výsledek ani oznámení bez platného `peer_user_id` neodešle (chyba volajícího).
-- Spojení s nižší verzí pole nedostane; když ho přesto dostane, klient ho ignoruje. Bez pole mají
-  zprávy stejné bajty jako dříve.
+- Spojení s verzí nižší než 4 pole nedostane. Když ho přesto dostane, klient platnou hodnotu
+  ignoruje; hodnota jiného tvaru je chyba dekódování v každé verzi (kodek pole čte vždy). Bez pole
+  mají zprávy stejné bajty jako dříve.

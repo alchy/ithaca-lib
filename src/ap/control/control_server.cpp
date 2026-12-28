@@ -1625,7 +1625,10 @@ Status ControlServer::notify(const Notification& notification) {
     // Verze 4: invite_request nese ucet prijemce podle relay (povinny); nizsi verze pole nezna.
     if (const auto* invite_request = std::get_if<InviteRequest>(&notification); invite_request != nullptr) {
         if (protocol_version_ >= kControlProtocolVersionAccountBinding) {
-            if (!invite_request->peer_user_id) return badCall("invite_request needs peer_user_id on version 4");
+            // Tvar overil uz encodeNotification; kontrola tady je explicitni kvuli symetrii s invite_fetch.
+            if (!invite_request->peer_user_id || !validUserId(*invite_request->peer_user_id)) {
+                return badCall("invite_request needs peer_user_id on version 4");
+            }
         } else if (invite_request->peer_user_id) {
             InviteRequest stripped = *invite_request;
             stripped.peer_user_id.reset();
