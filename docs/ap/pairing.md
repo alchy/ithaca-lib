@@ -175,7 +175,9 @@ Platnost žádosti: **5 minut** od `device_add_request` (`expires_at` v `device_
 | v1 | v2 | v2 | žádost bez závazku A **zamítne** (`version_incompatible`, viz pravidla výše); B dostane `device_add_ended` s `rejected`. Starší zařízení verze 1 přidejte přes počítač, který vyjednal jen verzi 1 (bez `require_pairing_commitment`), nebo ho aktualizujte |
 | v2 | v2 | jen v1 | relay žádost se závazkem zařízení verze 1 **nepošle**; je-li online jen schvalující zařízení verze 1, odpoví relay na `device_add_confirm` chybou **`peer_offline`** (B ji dostane hned jako `operation_failed`, `error == "peer_offline"`). UI B: „Žádný počítač, který umí párování QR, není online – aktualizujte schvalující aplikaci.“ Žádost zůstává (do 5 min): až je počítač verze 2 online, B zavolá znovu `confirmDeviceAdd` s novým TOTP; jinak `discardDeviceAdd()`. Totéž platí pro `peer_offline` u verze 1 (žádný počítač účtu online). |
 
-Verze 4 (kap. 3a) – přidání zařízení už jinou verzí nejde, proto se nic nevyjednává dolů:
+Verze 4 (kap. 3a) – přidání zařízení běží jen na verzi 4 u B, relay i A. Nižší verzi spojení
+vyjednat může, přidání se pak ale nezahájí (`Unsupported`) nebo ho relay odmítne
+(`version_incompatible`); přidání se nikdy nepřepne na nižší verzi:
 
 | B | Relay | A | Co se stane |
 |---|---|---|---|
@@ -772,8 +774,8 @@ Audit relay verze 4 (`ControlServer`, událost `device_add`, pole kroku a výsle
 
 | Krok | Výsledek | Kdy |
 |---|---|---|
-| `account` | `not_allowed` | posílá zařízení, které žádost neotevřelo nebo nedostalo reveal, nebo účet už jednou prošel; neregistrované spojení |
-| `account` | `ok` · `expired` · `not_allowed` · `peer_offline` · `unavailable` | výsledek příkazu `DeviceAddAccountCmd` od relay (B offline = `peer_offline`); po jiném než `ok` smí A účet poslat znovu |
+| `account` | `not_allowed` | kontrola `ControlServer`: posílá zařízení, které žádost neotevřelo nebo nedostalo reveal, nebo účet už jednou dostal výsledek `ok` (první `ok` další pokusy ukončí); neregistrované spojení |
+| `account` | `ok` · `expired` · `not_allowed` · `peer_offline` · `unavailable` | výsledek příkazu `DeviceAddAccountCmd` od relay (B offline = `peer_offline`); po jiném výsledku než `ok` smí A účet poslat znovu (`approveDeviceAdd()`), po `expired` je žádost pryč |
 | `signed` | `expired` | na tomto spojení B neběží žádost s tímto `pairing_id` |
 | `signed` | `not_allowed` | špatný krok (bez reveal nebo bez doručeného účtu), druhý pokus, registrované spojení |
 | `signed` | `invalid` | podpis ap-ka/2 neplatí pro `realm` spojení a `user_id` z `device_add_confirm` |
@@ -840,7 +842,7 @@ spojení). Uživatel drží obě zařízení v ruce a vidí obě obrazovky. Úto
   `ControlServer`) uložit u žádosti a poslat vázanému A jako `device_add_signature`. Při nasazení
   smazat nebo zneplatnit uložené seznamy, žádosti a pozvánky s ap-ka/1 (nejde je převést).
 - Audit `device_add` s kroky `account` a `signed` (výsledky v kap. 6).
-- **Trvalé `user_id`:** `user_id` se nikdy nepřidělí znovu – ani po smazání účtu, uvolnění slotu
+- **Trvalé `user_id` (požadavek na relay):** `user_id` se nikdy nepřidělí znovu – ani po smazání účtu, uvolnění slotu
   nebo nedokončené registraci. Vydané `user_id` si relay pamatuje (náhrobek) a nově vylosované
   kontroluje proti živým účtům i náhrobkům; reset účtu `user_id` zachová. Důvod: podpis ap-ka/2
   platí pro (`realm`, `user_id`) i po smazání účtu; kdyby `user_id` dostal jiný účet, šlo by staré
