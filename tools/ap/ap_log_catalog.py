@@ -55,6 +55,9 @@ ENUMS = {
     "email_kind": ["registration", "account_reset", "device_added"],
     "audit_register_step": ["register", "email_sent", "email_confirmed", "confirm", "account_init", "expired", "cancelled"],
     "audit_device_add_step": ["request", "confirm", "approve", "reject", "expired", "challenge", "reveal"],
+    # proc zadost skoncila krokem expired: lhuta vyprsela, zarizeni zalozilo novou operaci, spojeni zadatele se
+    # zavazkem skoncilo; "" = jiny krok nez expired
+    "audit_device_add_expiry": ["", "deadline", "replaced", "link_closed"],
     "write_setting": ["slots_total", "locked"],
     # Verze 2 ridicich zprav: parovani se zavazkem, offline schranka, push.
     "pairing_qr_outcome": ["match", "mismatch", "other_request", "malformed", "unsupported"],
@@ -273,7 +276,7 @@ SECTIONS = [
          "účet založen znovu pod stejným e-mailem; starý registr smazán"),
         ("device_add", "INFO", "ap.audit",
          AUDIT + [("pairing_id", "id16"), ("step", "enum:audit_device_add_step"), ("email_hint", "text"),
-                  ("limit", "enum:audit_limit")],
+                  ("limit", "enum:audit_limit"), ("reason", "enum:audit_device_add_expiry")],
          "krok přidání zařízení"),
         ("device_added", "INFO", "ap.audit",
          AUDIT + [("pairing_id", "id16"), ("new_device_id", "id32"), ("replaced_device_id", "id32"),

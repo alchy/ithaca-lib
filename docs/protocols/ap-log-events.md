@@ -228,7 +228,7 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 | `register` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16, `step` výčet audit_register_step, `email_hint` text, `limit` výčet audit_limit | krok registrace |
 | `account_created` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16 | účet je aktivní (nový) |
 | `account_reset` | WARNING | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16 | účet založen znovu pod stejným e-mailem; starý registr smazán |
-| `device_add` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `step` výčet audit_device_add_step, `email_hint` text, `limit` výčet audit_limit | krok přidání zařízení |
+| `device_add` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `step` výčet audit_device_add_step, `email_hint` text, `limit` výčet audit_limit, `reason` výčet audit_device_add_expiry | krok přidání zařízení |
 | `device_added` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `new_device_id` id32, `replaced_device_id` id32, `device_list_version` integer | zařízení přidáno do účtu |
 | `device_list_stored` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint | relay převzal novější seznam |
 | `device_list_refused` | WARNING | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint, `reason` výčet list_rejection | relay seznam odmítl |
@@ -337,6 +337,7 @@ Klient, nové zařízení. Odpověď, která už nepatří probíhajícímu při
 | email_kind | `registration` · `account_reset` · `device_added` |
 | audit_register_step | `register` · `email_sent` · `email_confirmed` · `confirm` · `account_init` · `expired` · `cancelled` |
 | audit_device_add_step | `request` · `confirm` · `approve` · `reject` · `expired` · `challenge` · `reveal` |
+| audit_device_add_expiry | `""` · `deadline` · `replaced` · `link_closed` |
 | write_setting | `slots_total` · `locked` |
 | pairing_qr_outcome | `match` · `mismatch` · `other_request` · `malformed` · `unsupported` |
 | push_platform | `fcm` · `apns` |

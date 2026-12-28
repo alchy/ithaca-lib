@@ -214,7 +214,7 @@ void ControlServer::auditDeviceAdd(std::string_view step, std::string_view outco
                                    std::string_view email, std::string_view user_id, std::string_view limit) {
     audit(EventId::DeviceAdd, realm_, user_id, outcome,
           {idField(pairing_id), Field::text(step), Field::text(email.empty() ? std::string() : events::emailHint(email)),
-           Field::text(limit)});
+           Field::text(limit), Field::text("")});   // reason: jen krok expired (relay), zde nikdy
 }
 
 bool ControlServer::parseHeld(const std::vector<uint8_t>& signed_list, HeldList& out) {

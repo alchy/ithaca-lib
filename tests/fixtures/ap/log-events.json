@@ -253,6 +253,12 @@
       "challenge",
       "reveal"
     ],
+    "audit_device_add_expiry": [
+      "",
+      "deadline",
+      "replaced",
+      "link_closed"
+    ],
     "write_setting": [
       "slots_total",
       "locked"
@@ -1695,6 +1701,10 @@
         {
           "name": "limit",
           "type": "enum:audit_limit"
+        },
+        {
+          "name": "reason",
+          "type": "enum:audit_device_add_expiry"
         }
       ]
     },
@@ -3020,9 +3030,9 @@
     {
       "channel": "ap.audit",
       "level": "INFO",
-      "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}",
+      "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}",
       "timestamp_us": 1797120000072000,
-      "relay_line": "{\"time\":1797120000072,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}\n"
+      "relay_line": "{\"time\":1797120000072,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}\n"
     },
     {
       "channel": "ap.audit",
