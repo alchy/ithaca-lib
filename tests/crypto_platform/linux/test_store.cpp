@@ -339,6 +339,22 @@ TEST_CASE("linux secret: ukazatel a nedostupny nebo zamceny trezor = Device; nik
     REQUIRE(PlatformSecretStore::deleteSecret(fixture.name, "acc", fixture.profile).ok());
 }
 
+TEST_CASE("linux secret: smazani bez zaznamu ve slozce (profil uz smazany) a zamceny trezor = Device, polozka zustane") {
+    SecretFixture fixture;
+    REQUIRE(PlatformSecretStore::loadOrCreateSecret(fixture.name, "acc", fixture.profile).ok());
+    REQUIRE(fixture.service.fake->itemCount() == 1);
+    std::filesystem::remove_all(fixture.profile);   // zaznam s ukazatelem zmizel se slozkou
+    fixture.service.fake->setState(FakeSecretService::State::Locked);
+    CHECK(PlatformSecretStore::deleteSecret(fixture.name, "acc", fixture.profile).code == ErrorCode::Device);
+    fixture.service.fake->setState(FakeSecretService::State::Available);
+    CHECK(fixture.service.fake->itemCount() == 1);   // nic se nepredstiralo
+    REQUIRE(PlatformSecretStore::deleteSecret(fixture.name, "acc", fixture.profile).ok());
+    CHECK(fixture.service.fake->itemCount() == 0);
+    // Trezor na systemu neni: bez zaznamu neni co mazat.
+    fixture.service.fake->setState(FakeSecretService::State::Missing);
+    CHECK(PlatformSecretStore::deleteSecret(fixture.name, "acc", fixture.profile).ok());
+}
+
 TEST_CASE("linux secret: trezor neni -> soubor 0600 (linux_file); pozdeji dostupny trezor ho cte dal") {
     SecretFixture fixture;
     fixture.service.fake->setState(FakeSecretService::State::Missing);

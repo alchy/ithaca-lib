@@ -52,6 +52,8 @@ public:
                                           std::string_view metadata_dir);
 
     // Smaze tajemstvi z uloziste OS i obalku na disku. Neexistujici tajemstvi neni chyba.
+    // Linux: chybi-li obalka v metadata_dir, nedostupny (zamceny) Secret Service = Device - bez obalky nejde
+    // poznat, zda v nem tajemstvi bylo; Secret Service, ktery na systemu neni, = ok.
     // Chyba: InvalidArgument, Unsupported, Device, Io.
     static Status deleteSecret(std::string_view service, std::string_view account, std::string_view metadata_dir);
 
