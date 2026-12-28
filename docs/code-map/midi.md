@@ -10,7 +10,7 @@ flowchart LR
         n_include_ithaca_midi_midi_factory_h["<b>midi_factory.h</b><br/>makeInput()"]:::c72
         n_src_midi_hw_midi_input_cpp["<b>hw_midi_input.cpp</b><br/>listRawNames()<br/>HwMidiInput<br/>ports()<br/>open()<br/>openVirtual()<br/>close()<br/>sinkTrampoline()<br/>makeInput()"]:::c72
         n_src_midi_hw_midi_report_h["<b>hw_midi_report.h</b><br/>ithaca_midi_report()"]:::c72
-        n_src_midi_hw_midi_rtmidi_cpp["<b>hw_midi_rtmidi.cpp</b><br/>ithaca_midi_in<br/>onRtMidiMessage()<br/>destroyDriver()<br/>createInput()<br/>openPortAt()"]:::c72
+        n_src_midi_hw_midi_rtmidi_cpp["<b>hw_midi_rtmidi.cpp</b><br/>ithaca_midi_in<br/>onRtMidiMessage()<br/>CoreMidiRunLoop<br/>sync()<br/>onWake()<br/>onBeforeWaiting()<br/>run()<br/>ensureCoreMidiReady()<br/>… +3"]:::c72
     end
     subgraph n_sg_midi_tests["midi-tests"]
         n_tests_midi_test_adapter_cpp["test_adapter.cpp"]:::c73
@@ -147,4 +147,4 @@ flowchart LR
 | `include/ithaca/midi/midi_factory.h` | Tovarna skutecneho adapteru MIDI vstupu (RtMidi) za portem IMidiBackend. | midi_port | any | `makeInput()` |
 | `src/midi/hw_midi_input.cpp` | C++ obal MIDI vstupu: port IMidiBackend nad C vrstvou hw_midi.h, tovarna makeInput(). | midi_port | any | `listRawNames()`, `HwMidiInput`, `ports()`, `open()`, `openVirtual()`, `close()`, `sinkTrampoline()`, `makeInput()` |
 | `src/midi/hw_midi_report.h` | Vnitrni hlaseni MIDI adapteru: jedine misto, kudy jdou zpravy ven (budouci logger). | – | any | `ithaca_midi_report()` |
-| `src/midi/hw_midi_rtmidi.cpp` | Implementace C rozhrani hw_midi.h nad RtMidi (jediny soubor, ktery RtMidi vklada). | – | any | `ithaca_midi_in`, `onRtMidiMessage()`, `destroyDriver()`, `createInput()`, `openPortAt()` |
+| `src/midi/hw_midi_rtmidi.cpp` | Implementace C rozhrani hw_midi.h nad RtMidi (jediny soubor, ktery RtMidi vklada). | – | any | `ithaca_midi_in`, `onRtMidiMessage()`, `CoreMidiRunLoop`, `sync()`, `onWake()`, `onBeforeWaiting()`, `run()`, `ensureCoreMidiReady()`, `destroyDriver()`, `createInput()`, `openPortAt()` |
