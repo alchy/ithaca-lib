@@ -6,6 +6,13 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- **`device_add_ended` carries `detail` (add-only, `AP_API_VERSION` 11200).** `device::DeviceAddEnded::detail`
+  and the `"detail"` field of the C event hold the state machine's discard reason. With `reason`
+  `discarded`, `not_confirmed` means the user discarded the add; any other value (`account_invalid`,
+  `account_mismatch`, `list_rejected`, `unwrap_failed`, `user_key_mismatch`, `sas_failed`,
+  `reveal_failed`, `signed_failed`) is a failed verification or send, which an application should
+  show as an error rather than as a cancellation. Empty for `rejected` and `expired`.
+
 - **Device add ends when the control connection ends (`AP_API_VERSION` 11100).** This covers a
   network drop, `Device::disconnect()`, and a protocol or handshake failure. The new device keeps
   the commitment nonce only in the connection that sent the request, so a pending device add can no

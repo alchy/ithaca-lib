@@ -757,7 +757,8 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                                     : ended.end == control::DeviceAddEnd::Expired ? "expired"
                                     : lost                                        ? "commitment_lost"
                                                                                   : "discarded",
-                                    ended.pairing_id});
+                                    ended.pairing_id,
+                                    ended.end == control::DeviceAddEnd::Discarded ? ended.discard_reason : std::string()});
             },
             [&](const control::DeviceAddRequested& requested) {
                 DeviceAddRequested request;
