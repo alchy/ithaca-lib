@@ -158,6 +158,42 @@ ithaca::Status readFrame(const std::vector<uint8_t>& frame, uint16_t& type, uint
 }
 ```
 
+## Čtení vstupu (`console_input.h`)
+
+Jmenný prostor `ithaca::util`, hlavička `<ithaca/util/console_input.h>`. Všechny funkce jsou `noexcept`, výjimky nehází a nevracejí `Result`: konec vstupu i chyba čtení se hlásí stejně (0 / `false`) a nerozlišují se.
+
+| Funkce | Co dělá |
+|---|---|
+| `size_t readInput(uint8_t* out, size_t capacity) noexcept` | Přečte ze stdin nejvýš `capacity` bajtů UTF-8 do `out` a vrátí jejich počet. Blokuje, dokud nepřijde aspoň jeden znak; přerušit ho jiná událost nemůže (na Windows lze blokující čtení zrušit jen `CancelSynchronousIo` z jiného vlákna). `capacity` musí být aspoň 4 B (jeden znak UTF-8), jinak vrátí hned 0. Znak se mezi volání nerozdělí: co se nevejde, vrátí příští volání. **0 = konec vstupu nebo chyba**, nikdy „zatím nic“. Windows konzole: čte přes `ReadConsoleW` jen znaky (události myši, fokusu a uvolnění klávesy přeskočí a čeká dál); roura a soubor: bajty beze změny. |
+| `bool readInputLine(std::string& line, size_t max_bytes) noexcept` | Jeden řádek bez konce řádku; `false` = konec vstupu nebo chyba. Podrobnosti (délka, Ctrl+Z, míchání s `readInput`) v komentáři hlavičky. |
+| `bool inputBuffered() noexcept` | `true` = `readInput` má data, aniž by četl ze systému: na Windows konzoli bajty z posledního `ReadConsoleW`, které si volající ještě nevzal (např. vložený text delší než jeden `readInput`), nebo nespárovaný horní surrogát. Taková data **nemění stav handle konzole** (handle už nemusí být signalizovaný), takže kdo před `readInput` čeká na handle (`WaitForMultipleObjects`), by čekal zbytečně, i navždy: při `true` čekání přeskočí a čte hned. `false` = v mezipaměti nic, čekat na handle. Stav je jeden pro celý proces (stdin procesu). Jiné systémy a roura: vždy `false`. Sám nečte ze systému a nečeká na vstup. |
+
+Vlákna: stdin čte najednou jedno vlákno, funkce se vzájemně vylučují jedním zámkem. `inputBuffered` bere týž zámek: volat ho ze čtecího vlákna (z jiného by čekal za probíhajícím `readInput`).
+
+Čtecí vlákno na Windows konzoli (stop = událost, kterou nastaví jiné vlákno):
+
+```cpp
+#include <ithaca/util/console_input.h>
+
+#include <windows.h>
+
+#include <cstdint>
+#include <vector>
+
+// false = konec vstupu, chyba cekani nebo stop; jinak `size` bajtu UTF-8 v `buffer`.
+bool readSome(HANDLE stop, std::vector<uint8_t>& buffer, size_t& size) {
+    const HANDLE console = GetStdHandle(STD_INPUT_HANDLE);
+    if (!ithaca::util::inputBuffered()) {   // data v mezipameti: handle uz nesignalizuje, necekat
+        const HANDLE waits[2] = {stop, console};
+        if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) return false;   // stop / WAIT_FAILED
+    }
+    size = ithaca::util::readInput(buffer.data(), buffer.size());   // buffer.size() >= 4
+    return size > 0;   // 0 = konec vstupu nebo chyba
+}
+```
+
+Pozor: signalizovaný handle konzole může nést jen události bez znaku; `readInput` je přeskočí a blokuje do další klávesy. Kdo potřebuje stop vidět i tehdy, zahodí je před čtením sám (`PeekConsoleInputW` / `ReadConsoleInputW`).
+
 ## Chyby
 
 - **Bez platného identifikátoru aplikace knihovna cestu nevydá**: `appDirs`, `configFile`, `configSubdir`,
