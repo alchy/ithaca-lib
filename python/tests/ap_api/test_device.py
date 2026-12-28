@@ -453,6 +453,25 @@ class DeviceFlow(unittest.TestCase):
         mac.request_device_add(EMAIL)
         self.assertNotEqual(mac_seen.wait("device_add_started").pairing_id, own_pairing_id)
 
+    def test_registration_gone_after_outage_ends_expired(self):
+        # Od 11000: registraci, kterou relay po vypadku v odpovedi na `hello` uz nehlasi, fasada ukonci
+        # (registration_ended expired); jinak by aplikace cekala na kod navzdy.
+        pc = self.device("pc", "PC-pracovna")
+        seen = Watch(pc)
+        pc.connect()
+        pc.wait_connected(20000)
+        pc.register_account(EMAIL)
+        seen.wait("registration_email_confirmed")
+        self.assertEqual(pc.status().pending, "registration_waiting_code")
+        device_id = pc.status().device_id
+        pc.disconnect()
+        for key in [key for key in list(RELAY.registrations) if key in (device_id, device_id.hex())]:
+            RELAY.registrations.pop(key, None)   # relay registraci mezitim zahodil (vyprsela)
+        pc.connect()
+        pc.wait_connected(20000)
+        self.assertEqual(seen.wait("registration_ended").reason, "expired")
+        self.assertEqual(pc.status().pending, "none")
+
     def test_peer_offline_keeps_device_add_waiting_for_code(self):
         # Regrese: po `peer_offline` na device_add_confirm hlasila fasada pending "none", zatimco
         # automat dal cekal na kod. Podle pairing.md (tabulka stavu B) zadost zustava a jde potvrdit znovu.

@@ -262,6 +262,9 @@ public:
     // B: konec pridani uz ohlasen pri konci spojeni (link_closed -> commitment_lost). Stejny konec, ktery
     // nove spojeni vyda z `hello.pending` (commitment_lost), se pak aplikaci nehlasi podruhe.
     bool                 add_end_reported = false;
+    // Registrace rozpracovana podle posledni udalosti automatu (pending RegistrationWaiting*). Na rozdil
+    // od `pending` ji disconnect() nenuluje: dalsi `hello`, ktere ji uz nehlasi, ji ukonci (expired).
+    bool                 registration_open = false;
     std::string          pairing_qr;         // verze 2 (nove zarizeni)
     std::string          pairing_sas;        // verze 2 (nove zarizeni), az po PairingSasReady
     uint16_t             protocol_version = 0;
@@ -577,8 +580,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 connected = true;
                 protocol_version = hello.protocol_version;
                 const bool registered = hello.device_state == control::DeviceState::Registered;
-                const bool held_registration = pending == PendingOperation::RegistrationWaitingEmail ||
-                                               pending == PendingOperation::RegistrationWaitingCode;
+                const bool held_registration = registration_open;
                 const bool relay_registration =
                     hello.pending.has_value() && hello.pending->kind == control::PendingKind::Registration;
                 // Konec pridani z teto zpravy hlasi automat (commitment_lost) jen pri zadosti v `hello.pending`.
@@ -850,6 +852,10 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             [&](const control::ContactAccountResetReceived& ev) { push(ev); },
         },
         event);
+    if (!std::holds_alternative<control::ConnectionClosed>(event)) {
+        registration_open = pending == PendingOperation::RegistrationWaitingEmail ||
+                            pending == PendingOperation::RegistrationWaitingCode;
+    }
     lock.unlock();
     revocation_work.execute();
 }
