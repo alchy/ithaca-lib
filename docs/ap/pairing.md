@@ -286,7 +286,8 @@ Pravidla, která hlídá knihovna sama:
   ověřil, zapíše A navíc **`device_add_signature_forged`** (ERROR): podezření na podvrh relay,
   ne běžná chyba zařízení B.
 - **Relay** (`ControlServer`) přijme `device_add_account` jen od zařízení, které žádost otevřelo
-  a dostalo reveal, a jen jednou; `device_add_signed` jen od B, po doručení účtu, s ap-ka/2
+  a dostalo reveal, a jen do prvního výsledku `ok` (po `not_allowed`, `peer_offline` nebo
+  `unavailable` smí A účet poslat znovu); `device_add_signed` jen od B, po doručení účtu, s ap-ka/2
   platným pro `realm` spojení a `user_id` z `device_add_confirm` – jediný pokus (neplatný podpis
   = `invalid`, další pokus = `not_allowed`; ani po výsledku `peer_offline` nebo `unavailable` se
   podpis znovu nepřijme – B přidání stejně zahodí jako `signed_failed`). Podpis ověřuje podpisovým klíčem B z obalu relay

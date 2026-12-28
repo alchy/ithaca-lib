@@ -340,8 +340,9 @@ neukládá ani neověřuje, jen předá obsah druhému zařízení a vrátí vý
 |---|---|---|
 | `Ok` | účet předán; další `device_add_account` téže žádosti `not_allowed` | podpis předán |
 | `Expired` | žádost zanikla | žádost zanikla |
-| `NotAllowed`, `PeerOffline`, `Unavailable` | A smí účet poslat znovu (`approveDeviceAdd`) | podpis se znovu nepřijme (jeden pokus, další `device_add_signed` = `not_allowed`), stejně jako knihovna klienta, která po každé chybě přidání zahodí (`signed_failed`) | Relay musí oba
-příkazy obsloužit; bez nich se přidání zařízení nedokončí. Automat dál hlídá: `device_add_approve`
+| `NotAllowed`, `PeerOffline`, `Unavailable` | A smí účet poslat znovu (`approveDeviceAdd`) | podpis se znovu nepřijme (jeden pokus, další `device_add_signed` = `not_allowed`), stejně jako knihovna klienta, která po každé chybě přidání zahodí (`signed_failed`) |
+
+Relay musí oba příkazy obsloužit; bez nich se přidání zařízení nedokončí. Automat dál hlídá: `device_add_approve`
 přijme až po doručení `device_add_signature` tomuto spojení (jinak `not_allowed`),
 `device_add_account_delivered` předá B jen jednou a po reveal, `device_add_signature` předá jen
 spojení, které účet poslalo (jinak `notify` vrátí chybu). Audit `device_add` má nové kroky

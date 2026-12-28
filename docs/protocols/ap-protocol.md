@@ -66,8 +66,8 @@ Každý podpis začíná kontextem, takže stejný klíč nikdy nepodepíše ste
 | účet pro nové zařízení při párování | uživatelský klíč | `"ap-add-account/1" ‖ pairing_id ‖ nonce_a ‖ nonce_b ‖ signing_key ‖ key_agreement_key ‖ L(realm) ‖ L(user_id)` |
 
 - `role` = `init` (kdo handshake začal) nebo `resp`; `h` = **konečný** hash handshaku Noise (32 B,
-  po poslední zprávě handshaku). Vstup podpisu handshaku má tedy 48 B (relay: 10 + 1 + 4 + 1 + 32) nebo
-  46 B (e2e: 8 + 1 + 4 + 1 + 32); `role` má 4 B (zlatý vektor `handshake-signatures.json`).
+  po poslední zprávě handshaku). Role (`init`, `resp`) má 4 B, `h` 32 B, takže vstup podpisu handshaku má 48 B
+  (relay: 10 + 1 + 4 + 1 + 32) nebo 46 B (e2e: 8 + 1 + 4 + 1 + 32); viz zlatý vektor `handshake-signatures.json`.
 - V obalu relay podepisuje jen zařízení (`init`); relay nic nepodepisuje.
 - `key_agreement_signature` váže dohodový klíč k identitě zařízení: `device_id` je otisk
   podpisového klíče, kterým se podpis ověřuje. Varianta ap-ka/2 navíc váže klíč na účet

@@ -174,7 +174,9 @@ je `dev.status().safety_code`. Dokud účet není, vyhodí `ap.NotFoundError`. `
 
 **Od `AP_API_VERSION` 10800 jde zařízení přidat jen s řídicími zprávami verze 4:** obě zařízení
 otevřete s `protocol_versions=[1, 2, 3, 4]` a relay musí verzi 4 umět (viz [4.2c](#42c-verze-4-přidání-zařízení-vázané-na-účet)).
-Bez ní `request_device_add` vyhodí `ap.ApError` s `err.name == "Unsupported"`.
+Bez ní `request_device_add` vyhodí `ap.UnsupportedError` (podtřída `ap.ApError`, `err.name == "Unsupported"`,
+`err.code == 5`): verze 4 chybí buď v `protocol_versions` tohoto zařízení, nebo ji relay nevyjednal. Žádost se
+neodešle; řešení je otevřít zařízení s verzí 4, případně počkat na novější relay.
 
 Na **novém zařízení**:
 
@@ -318,7 +320,8 @@ kterého se přidává, takže záznam zařízení nejde přenést do seznamu ci
 `ap.Device(..., protocol_versions=[1, 2, 3, 4])` na obou zařízeních a relay s verzí 4. Aplikace volá
 stejné metody jako ve verzi 2; rozdíly:
 
-- `request_device_add(email)` bez vyjednané verze 4 vyhodí `ap.ApError` s `err.name == "Unsupported"`.
+- `request_device_add(email)` bez vyjednané verze 4 vyhodí `ap.UnsupportedError` (podtřída `ap.ApError`,
+  `err.name == "Unsupported"`) – ať verze 4 chybí ve vlastním `protocol_versions`, nebo ji nenabízí relay.
 - `approve_device_add(pairing_id)` na schvalujícím počítači nejdřív pošle novému zařízení účet;
   **schválení odešle knihovna sama**, až dorazí podpis nového zařízení a platí pro tento účet.
   Výsledek je jako dřív událost `device_add_resolved`. Druhé volání před příchodem podpisu vyhodí
