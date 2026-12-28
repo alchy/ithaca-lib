@@ -6,6 +6,12 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- **`retry_after` from a refused device connection (`AP_API_VERSION` 10900, add-only).**
+  `Device::connectTo(..., ConnectFailure& failure, uint32_t& retry_after)`, C
+  `ap_device_connect_to_retry_after` and Python `err.retry_after` on `connect_to` errors return the
+  number of seconds the relay asks the caller to wait (non-zero only for `throttled` and
+  `unavailable`). The relay limit on opening sessions applies to the whole device. Existing
+  overloads and `ap_device_connect_to_failure` are unchanged.
 - **`ap.UnsupportedError` (Python).** Error code 5 (`Unsupported`) now raises `ap.UnsupportedError`,
   a subclass of `ap.ApError`; existing `except ap.ApError` handlers with `name == "Unsupported"` keep
   working unchanged.

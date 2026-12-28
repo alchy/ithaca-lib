@@ -254,7 +254,8 @@ class DeviceFlow(unittest.TestCase):
         wait_until(lambda: all(record.status_known and record.online for record in mac.devices()), "both devices online again")
 
         # Odmitnuty `connect` limitem nebo vypadkem relay: chyba nese duvod a retry_after (od 10900).
-        for status, retry_after in (("throttled", 42), ("unavailable", 7)):
+        # Jadro relay u open_session throttled nepripousti; prekroceny limit hlasi jako unavailable.
+        for status, retry_after in (("unavailable", 42), ("unavailable", 7)):
             RELAY.open_session_refusal = (status, retry_after)
             try:
                 with self.assertRaises(ap.ApError) as refused:
@@ -265,6 +266,14 @@ class DeviceFlow(unittest.TestCase):
                              ("Busy", status, retry_after))
             failed = mac_seen.wait("operation_failed")
             self.assertEqual((failed.operation, failed.error, failed.retry_after), ("connect", status, retry_after))
+        RELAY.open_session_refusal = ("unavailable", 42)
+        try:
+            with self.assertRaises(ap.ApError) as older:
+                mac.connect_to(pc_id, APPLICATION, 5000, with_retry_after=False)   # ap_device_connect_to_failure
+        finally:
+            RELAY.open_session_refusal = None
+        self.assertEqual((older.exception.failure, older.exception.retry_after), ("unavailable", 0))
+        mac_seen.wait("operation_failed")
 
         # --- relace: 1 MiB obema smery ---
         session = mac.connect_to(pc_id, APPLICATION)
