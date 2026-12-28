@@ -1,4 +1,4 @@
-# Párování se závazkem: QR a krátký kód (verze 2 řídicích zpráv)
+# Párování se závazkem: QR a krátký kód (verze 2 a 4 řídicích zpráv)
 
 Stav: **hotové v knihovně** (ap_secure, ap_control, ap_connection, ap_device, C API i Python;
 v C API je párování se závazkem od `AP_API_VERSION` 10100, `*_confirm_pairing_sas` a
@@ -218,12 +218,13 @@ s `pairing_id`); `expired` = žádost vypršela; `peer_offline` = B nemá spojen
 **libovolného** účtu: kdo záznam viděl (relay, kontakt), mohl ho vložit do seznamu jiného účtu
 a zařízení by se tvářilo jako jeho člen. Od verze 4 B podepisuje dohodovací klíč **pro jeden
 účet** (ap-ka/2: `"ap-ka/2" ‖ device_id ‖ key_agreement_key ‖ L(realm) ‖ L(user_id)`, `L` =
-délka u16 big-endian a bajty textu). Podepíše ho, až když ví, ke kterému účtu se přidává, a to
-podle údaje podepsaného uživatelským klíčem, který si ověřilo krátkým kódem.
+délka u16 big-endian a bajty textu). Podepíše ho, až když ví, ke kterému účtu se přidává: podle
+podpisu účtu `user_sig` (ap-add-account/1, kap. 4), který udělal uživatelský klíč ověřený přes QR
+nebo krátký kód. `ka_sig` ve schématu níže = tento podpis ap-ka/2.
 
 **Jak se zapne.** Obě strany nabídnou verzi 4 (`protocol_versions = {1, 2, 3, 4}`) a relay ji
-vybere. Verze 4 obsahuje vše z verze 2 (závazek, QR, SAS) – kap. 2 a 3 platí beze změny. Pod
-verzí 4:
+vybere. Verze 4 obsahuje vše z verze 2 (závazek, QR, SAS) – kap. 2 a 3 platí beze změny. Bez
+vyjednané verze 4 (spojení verze 1–3):
 
 - B: `startDeviceAdd()` / `requestDeviceAdd()` vrátí **`Unsupported`** (nic se nepošle);
 - relay postavený na knihovně odpoví na `device_add_request` chybou **`version_incompatible`**;
@@ -257,8 +258,11 @@ verzí 4:
  DeviceAddCompleted
 ```
 
-`sealed` = `secure::sealToDevice` pro dohodovací klíč B (AD = `"ap-add-account/1" ‖ pairing_id`)
-nad CBOR `{realm, user_id, nonce_a, user_sig}`; velikost 83–512 B. Relay obsah nevidí a změnit
+`sealed` = `secure::sealToDevice` pro dohodovací klíč B (AD = `"ap-add-account/1" ‖ pairing_id`).
+B ještě nemá podpis ap-ka/2, proto A zapečetí na klíč ověřený závazkem: `commit` váže
+`signing_key` a `key_agreement_key` B a A ho ověřilo při reveal spolu s QR nebo SAS. Je to jediná
+výjimka z pravidla „zapečetit jen na klíč s ověřeným ap-ka/2“ (ap-protocol kap. 8.1). Zapečetěný obsah:
+CBOR `{realm, user_id, nonce_a, user_sig}`; velikost 83–512 B. Relay obsah nevidí a změnit
 ho neumí (B by ho neotevřelo).
 
 **API se nemění.** Aplikace volá stejné metody jako ve verzi 2: A `approveDeviceAdd()` (knihovna
@@ -282,8 +286,10 @@ Pravidla, která hlídá knihovna sama:
 - **Relay** (`ControlServer`) přijme `device_add_account` jen od zařízení, které žádost otevřelo
   a dostalo reveal, a jen jednou; `device_add_signed` jen od B, po doručení účtu, s ap-ka/2
   platným pro `realm` spojení a `user_id` z `device_add_confirm` – jediný pokus (neplatný podpis
-  = `invalid`, další pokus = `not_allowed`). Schválení (`device_add_approve`) přijme až po
-  doručení podpisu A.
+  = `invalid`, další pokus = `not_allowed`). Podpis ověřuje podpisovým klíčem B z obalu relay
+  (`signing_key` spojení B). `user_id` je účet, ke kterému relay žádost přiřadil, když ověřil kód
+  z telefonu v `device_add_confirm`. Schválení (`device_add_approve`) přijme až poté, co vázanému A
+  doručil podpis B (`device_add_signature`).
 
 **Výpadek spojení B po schválení (verze 4).** Stav párování B (`nonce_b`, podpis pro účet) je jen
 v paměti spojení. Když spojení B skončí poté, co relay schválení přijal, ale dřív, než B dostalo
@@ -741,8 +747,9 @@ Knihovna zapisuje pevně pojmenované události ([`../protocols/ap-log-events.md
 - relay (audit): `device_add` s krokem `challenge` a `reveal`;
 - verze 4 (INFO, `ap.service`): `device_add_account_sent` (A poslalo účet pro B),
   `device_add_key_signed` (B podepsalo dohodovací klíč pro účet), `device_add_signature_received`
-  (A ověřilo podpis B); `device_add_discarded` s `reason` = `account_invalid` · `account_mismatch` ·
-  `signed_failed`; `device_add_rejected` s `key_agreement_signature_invalid`; audit relay
+  (A ověřilo podpis B); dále (ERROR, jako výše) `device_add_discarded` s `reason` =
+  `account_invalid` · `account_mismatch` · `signed_failed` (aplikace dostane `device_add_ended` se
+  stejným důvodem); `device_add_rejected` s `key_agreement_signature_invalid`; audit relay
   `device_add` s kroky `account` a `signed`. `sealed`, `user_sig` ani `realm`/`user_id` z obsahu
   `sealed` se nelogují.
 
@@ -783,10 +790,13 @@ spojení). Uživatel drží obě zařízení v ruce a vidí obě obrazovky. Úto
 - `device_add_challenge`: atomicky svázat žádost s prvním zařízením (např. Redis `SET NX`);
   další → `already_resolved`. Poslat B `device_add_challenged`, ostatním počítačům účtu
   `device_add_claimed`.
-- `device_add_reveal`: přeposlat `nonce_b` vázanému zařízení jako `device_add_revealed`.
+- `device_add_reveal`: ověřit `nonce_b` proti uloženému `commit` (nesedí → `invalid`) a přeposlat
+  ho vázanému zařízení jako `device_add_revealed`. A ověřuje znovu sám; kontrola na relay je
+  první vrstva (kap. 3, „Co uvidí B při podvrhu“).
 - `device_add_approve` u žádosti se závazkem přijmout jen od vázaného zařízení a jen po reveal.
 - `device_add_confirm` žádosti se závazkem: není-li online žádný počítač účtu s verzí 2 →
-  `peer_offline` (B to hned ukáže; žádosti verze 1 se to netýká).
+  `peer_offline` (B to hned ukáže; žádosti verze 1 se to netýká). U žádosti verze 4 platí totéž
+  pro počítače s verzí 4: `device_add_pending` bez podpisu dostanou jen spojení verze 4.
 - Skončí-li spojení B, které žádost se závazkem založilo, žádost ukončit jako `expired`
   (`device_add_resolved` ostatním počítačům); `device_add_approve` přišlé potom odmítnout
   `expired` (zabrání zařízení v seznamu bez klíče).

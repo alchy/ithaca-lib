@@ -73,8 +73,8 @@ operaci založilo (identitu zná z obalu relay), takže nejsou tajemstvím.
 | Stav zařízení | Dovolené požadavky |
 |---|---|
 | před `hello` | jen `hello` (a `ping`) |
-| `unregistered` | `hello`, `register`, `register_confirm`, `account_init`, `register_cancel`, `device_add_request`, `device_add_confirm`, `ping`; verze 2: `device_add_reveal` |
-| `registered` | `hello`, `device_add_approve`, `device_add_reject`, `connect`, `invite_*`, `contact_remove`, `group_edges_sync`, `ping`; verze 2: `device_add_challenge`, `push_register`, `push_unregister`, `mailbox_put`, `mailbox_fetch`, `mailbox_ack` |
+| `unregistered` | `hello`, `register`, `register_confirm`, `account_init`, `register_cancel`, `device_add_request`, `device_add_confirm`, `ping`; verze 2: `device_add_reveal`; verze 4: `device_add_signed` |
+| `registered` | `hello`, `device_add_approve`, `device_add_reject`, `connect`, `invite_*`, `contact_remove`, `group_edges_sync`, `ping`; verze 2: `device_add_challenge`, `push_register`, `push_unregister`, `mailbox_put`, `mailbox_fetch`, `mailbox_ack`; verze 4: `device_add_account` |
 
 - Registrované zařízení **nesmí** poslat `register` ani `device_add_request` (účet se resetuje
   jen ze zařízení bez účtu, R3).
@@ -155,9 +155,9 @@ Schéma: `compat_response`, `realms_response`.
 
 | Zpráva | Směr | Pole | Výsledek | Chyby |
 |---|---|---|---|---|
-| `device_add_request` | nové zařízení → relay | `email`, `device_name`, `device_class`, `key_agreement_key`, `key_agreement_signature` | `{pairing_id, expires_at}` | – |
+| `device_add_request` | nové zařízení → relay | `email`, `device_name`, `device_class`, `key_agreement_key`, `key_agreement_signature` (jen verze 1–3) | `{pairing_id, expires_at}` | – |
 | `device_add_confirm` | nové zařízení → relay | `pairing_id`, `totp_code` | `{user_public_key}` | `bad_code`, `expired`, `peer_offline` |
-| `device_add_pending` | relay → počítače účtu (oznámení) | `pairing_id`, `device_name`, `device_class`, `signing_key`, `key_agreement_key`, `key_agreement_signature`, `requested_at`, `expires_at`, `client_address`, `replaces_device_id?` | – | – |
+| `device_add_pending` | relay → počítače účtu (oznámení) | `pairing_id`, `device_name`, `device_class`, `signing_key`, `key_agreement_key`, `key_agreement_signature` (jen verze 1–3), `requested_at`, `expires_at`, `client_address`, `replaces_device_id?` | – | – |
 | `device_add_approve` | počítač → relay | `pairing_id`, `device_list`, `wrapped_user_key?` | `{}` | `expired`, `already_resolved`, `stale_list` |
 | `device_add_reject` | počítač → relay | `pairing_id` | `{}` | `expired`, `already_resolved` |
 | `device_add_result` | relay → nové zařízení (oznámení) | `pairing_id`, `outcome`, `device_list?`, `wrapped_user_key?` | – | – |
@@ -285,7 +285,8 @@ jde omezení do provozního logu (`request_throttled`). Viz [`ap-log-events.md`]
 
 ## 9. Verze 2: párování se závazkem, offline schránka, push
 
-Verze 2 **jen přidává**: nové zprávy a volitelná pole. Posílají se jen po spojení, které
+Verze 2 **jen přidává**: nové zprávy a volitelná pole. (Verze 4 naopak mění přidání zařízení –
+kap. 11.) Posílají se jen po spojení, které
 v `hello` vyjednalo verzi 2 (`protocol_versions` obou stran obsahuje 2). Zpráva verze 2 po spojení
 verze 1 = `unknown_type`; protějšek bez verze 2 = `version_incompatible` (jen když verzi 2 vyžaduje).
 Příklady v CBOR: `tests/fixtures/ap/messages.json`, pole `version_2`.
@@ -366,7 +367,10 @@ pole `version_2` (zprávy verze 4 jsou na jeho konci).
 | `device_add_signature` | relay → A (oznámení) | `pairing_id`, `key_agreement_signature` | – | – |
 
 - `sealed` = zapečetěno pro dohodovací klíč B (`secure::sealToDevice`, AD = `"ap-add-account/1" ‖
-  pairing_id`), uvnitř CBOR `{realm, user_id, nonce_a, user_sig}`. Relay ho jen přeposílá.
+  pairing_id`), uvnitř CBOR `{realm, user_id, nonce_a, user_sig}`. Relay ho jen přeposílá. Mez
+  83–512 B je mez této zprávy: 82 B režie zapečetění + obsah (CBOR s textem realm ≤ 32 B, `user_id`
+  34 B, `nonce_a` 32 B, `user_sig` 64 B) s rezervou; obecná mez zapečetění v ap-protocol kap. 8.1
+  je vyšší.
 - `key_agreement_signature` v `device_add_signed` = ap-ka/2 pro `realm` spojení a `user_id`, ke
   kterému relay žádost přiřadil při `device_add_confirm`. Relay ho ověří (jediný pokus) a uloží
   k žádosti. A ho zapíše do záznamu B v seznamu zařízení.

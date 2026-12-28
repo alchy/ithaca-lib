@@ -80,7 +80,7 @@ Každý podpis začíná kontextem, takže stejný klíč nikdy nepodepíše ste
   `"u_"` + 32 hex malými (stejně jako v seznamu zařízení); jiný tvar se nepodepíše ani neověří.
 - Pevné délky: `device_id` 32 B, klíče P-256 SEC1 nekomprimované 65 B (`0x04 ‖ X ‖ Y`),
   `pairing_id` 16 B, `nonce_a` a `nonce_b` 32 B.
-- Podpis účtu při párování dělá zařízení A (už v účtu) po potvrzeném SAS; `signing_key` a
+- Podpis účtu při párování dělá zařízení A (už v účtu) po ověřeném QR nebo potvrzeném SAS; `signing_key` a
   `key_agreement_key` jsou klíče nového zařízení B. B sestaví podepisované bajty z **vlastního**
   stavu párování (`pairing_id`, `nonce_a` z výzvy, svoje `nonce_b` a klíče), ze zprávy bere jen
   `realm` a `user_id`, a ověřuje klíčem uživatele, který vstoupil do SAS. Teprve potom podepíše ap-ka/2.
@@ -323,6 +323,11 @@ výstup      = 0x01 ‖ E (65 B) ‖ AES-256-GCM(klíč, nonce = 12 nul, AAD = p
   prostředník nemohl box přesunout jinam.
 - Odesílatel zapečetí jen na dohodový klíč, jehož `key_agreement_signature` ověřil jako ap-ka/2
   pro účet příjemce (vlastní seznam zařízení, u kontaktu `realm` a `user_id` z připnutého záznamu).
+  **Jediná výjimka je párování (verze 4):** nové zařízení B ještě žádný ap-ka/2 nemá, protože ho
+  podepíše až po přijetí účtu. A proto zapečetí účet (`device_add_account`) na dohodový klíč B,
+  který ověřil závazkem: `commit` váže `signing_key` a `key_agreement_key` B a A ho ověřilo spolu
+  s QR nebo krátkým kódem ([`../ap/pairing.md`](../ap/pairing.md), kap. 3a). Dělá to knihovna sama
+  (`secure::sealToDevice`), fasáda `Device::sealToDevice` tuto výjimku nemá.
 - **Zapečetění neříká, kdo ho vyrobil** a příjemce nemá dopřednou bezpečnost (jeho dohodový klíč je
   dlouhodobý). Odesílatele musí ověřit obsah (podpis uvnitř dat); data mají krátkou dobu života.
 - **Otevření:** příjemce zkontroluje verzi a že `E` je platný bod, spočítá totéž se svým dohodovým
