@@ -10,8 +10,11 @@
 #include <atomic>
 #include <cstring>
 #include <deque>
+#include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 namespace ithaca::util::i18n {
 
@@ -19,8 +22,15 @@ namespace {
 
 std::atomic<int> g_lang{static_cast<int>(Lang::En)};
 
+// Zamek pro tabulky prekladu: vic ctenaru v tr() (shared_lock), vyhradni zapis pri add* / clearForTests.
+std::shared_mutex& tableMutex() {
+    static std::shared_mutex mutex;
+    return mutex;
+}
+
 // Ulozene texty prekladu. std::deque pri pridavani nepresouva drive ulozene prvky, takze
-// ukazatele vracene z tr() zustavaji platne do konce programu.
+// ukazatele vracene z tr() zustavaji platne do konce programu i pri soubeznem pridavani z jine
+// instance pluginu.
 std::deque<std::string>& storage() {
     static std::deque<std::string> texts;
     return texts;
@@ -43,6 +53,7 @@ constexpr char kScopeSeparator = '\x1f';
 // Aktivni oblast prekladu na tomto vlakne (nullptr = zadna).
 thread_local const char* t_scope = nullptr;
 
+// Vola se vyhradne pod unique_lock(tableMutex()).
 const char* keepText(const char* text) {
     storage().emplace_back(text);
     return storage().back().c_str();
@@ -63,14 +74,17 @@ Lang langFromKey(const char* key) noexcept {
 
 void add(const char* en, const char* cz) {
     if (!en || !cz) return;
-    commonMap()[std::string(en)] = keepText(cz);
+    std::string key(en);
+    std::unique_lock lock(tableMutex());
+    commonMap()[std::move(key)] = keepText(cz);
 }
 
 void addDefault(const char* en, const char* cz) {
     if (!en || !cz) return;
+    std::string key(en);
+    std::unique_lock lock(tableMutex());
     auto& map = commonMap();
-    const std::string key(en);
-    if (map.find(key) == map.end()) map[key] = keepText(cz);
+    if (map.find(key) == map.end()) map[std::move(key)] = keepText(cz);
 }
 
 void addScoped(const char* scope, const char* en, const char* cz) {
@@ -78,7 +92,8 @@ void addScoped(const char* scope, const char* en, const char* cz) {
     std::string key(scope);
     key += kScopeSeparator;
     key += en;
-    scopedMap()[key] = keepText(cz);
+    std::unique_lock lock(tableMutex());
+    scopedMap()[std::move(key)] = keepText(cz);
 }
 
 const char* tr(const char* en) {
@@ -88,19 +103,25 @@ const char* tr(const char* en) {
     // na vlakne uz bezne nealokuje.
     thread_local std::string t_key;
 
-    if (t_scope && !scopedMap().empty()) {
-        t_key.assign(t_scope);
-        t_key += kScopeSeparator;
-        t_key += en;
-        const auto scoped = scopedMap().find(t_key);
-        if (scoped != scopedMap().end()) return scoped->second;
+    std::shared_lock lock(tableMutex());
+    if (t_scope) {
+        const auto& scoped_map = scopedMap();
+        if (!scoped_map.empty()) {
+            t_key.assign(t_scope);
+            t_key += kScopeSeparator;
+            t_key += en;
+            const auto scoped = scoped_map.find(t_key);
+            if (scoped != scoped_map.end()) return scoped->second;
+        }
     }
     t_key.assign(en);
-    const auto common = commonMap().find(t_key);
-    return common == commonMap().end() ? en : common->second;
+    const auto& common_map = commonMap();
+    const auto common = common_map.find(t_key);
+    return common == common_map.end() ? en : common->second;
 }
 
 void clearForTests() {
+    std::unique_lock lock(tableMutex());
     commonMap().clear();
     scopedMap().clear();
     storage().clear();

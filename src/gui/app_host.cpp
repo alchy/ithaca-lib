@@ -12,6 +12,7 @@
 // velikosti plochy, zadne SDL ani OpenGL; renderer je render::MemoryRenderer.
 #include "dialog_results.h"
 #include "fonts.h"
+#include "gui_context.h"
 #include "imgui_ui.h"
 #include "input_map.h"
 #include "system_ports.h"
@@ -39,6 +40,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <optional>
 #include <system_error>
 #include <thread>
 #include <vector>
@@ -232,12 +234,13 @@ struct AppHost::Impl final : AppServices {
     AppSpec spec;
     bool    windowed = false;                    // true = SDL okno a OpenGL; false = beh bez okna
     bool    sdl_ready = false;
-    bool    imgui_ready = false;
     bool    backends_ready = false;
     bool    closed = false;
-    SDL_Window*   window = nullptr;
-    SDL_GLContext gl_context = nullptr;
-    float   pixel_scale = 1.f;
+    SDL_Window*             window = nullptr;
+    SDL_GLContext           gl_context = nullptr;
+    ImGuiContext*           imgui_ = nullptr;
+    mutable GuiContextState gui_state_;
+    float                   pixel_scale = 1.f;
 
     std::unique_ptr<render::IRenderer> renderer_owned;
     std::unique_ptr<ImageStore>        image_store;
@@ -348,7 +351,11 @@ struct AppHost::Impl final : AppServices {
         sensitive_clipboard_pending = true;
         sensitive_clipboard_value = text;
         sensitive_clipboard_deadline = Clock::now() + std::chrono::milliseconds(clear_after_ms);
-        const double now_gui = imgui_ready ? ImGui::GetTime() : 0.0;
+        double now_gui = 0.0;
+        if (imgui_ != nullptr) {
+            ScopedGuiContext ctx_guard(imgui_, gui_state_);
+            now_gui = ImGui::GetTime();
+        }
         sensitive_clipboard_gui_deadline = now_gui + static_cast<double>(clear_after_ms) / 1000.0;
     }
     bool setScreenCaptureProtected(bool enabled) override {
@@ -408,6 +415,8 @@ struct AppHost::Impl final : AppServices {
     }
     void requestScreenshot(const std::string& path) override { screenshot_path = path; }
     view::Vec windowSize() const override {
+        if (imgui_ == nullptr) return {static_cast<float>(spec.width), static_cast<float>(spec.height)};
+        ScopedGuiContext ctx_guard(imgui_, gui_state_);
         const ImVec2 size = ImGui::GetIO().DisplaySize;
         return {size.x, size.y};
     }
@@ -559,9 +568,11 @@ Status AppHost::Impl::openWindow() {
     renderer_owned = gl.take();
 
     IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    imgui_ready = true;
+    imgui_ = ImGui::CreateContext();
+    if (imgui_ == nullptr) return makeError(ErrorCode::Internal, "ImGui::CreateContext failed");
+    ScopedGuiContext ctx_guard(imgui_, gui_state_);
     ImGuiIO& io = ImGui::GetIO();
+    io.UserData = &gui_state_;
     io.IniFilename = nullptr;                        // rozvrzeni ImGui se neuklada (jedno korenove okno)
     io.LogFilename = nullptr;
     pixel_scale = SDL_GetWindowPixelDensity(window);
@@ -583,9 +594,11 @@ Status AppHost::Impl::openWindow() {
 Status AppHost::Impl::openHeadless() {
     renderer_owned = std::make_unique<render::MemoryRenderer>();
     IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    imgui_ready = true;
+    imgui_ = ImGui::CreateContext();
+    if (imgui_ == nullptr) return makeError(ErrorCode::Internal, "ImGui::CreateContext failed");
+    ScopedGuiContext ctx_guard(imgui_, gui_state_);
     ImGuiIO& io = ImGui::GetIO();
+    io.UserData = &gui_state_;
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
     io.DisplaySize = ImVec2(static_cast<float>(spec.width), static_cast<float>(spec.height));
@@ -603,6 +616,8 @@ Status AppHost::Impl::openHeadless() {
 }
 
 void AppHost::Impl::pollEvents() {
+    if (imgui_ == nullptr) return;
+    ScopedGuiContext ctx_guard(imgui_, gui_state_);
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         ImGui_ImplSDL3_ProcessEvent(&event);
@@ -682,6 +697,8 @@ void AppHost::Impl::dispatchSystemEvents() {
 Result<io::Image> AppHost::Impl::capture() {
     if (!windowed) return makeError(ErrorCode::Unsupported, "captureFrame: no window (headless run)");
     if (!has_draw_data) return makeError(ErrorCode::InvalidArgument, "captureFrame: no frame has been drawn yet");
+    if (imgui_ == nullptr) return makeError(ErrorCode::Internal, "captureFrame: ImGui context is not ready");
+    ScopedGuiContext ctx_guard(imgui_, gui_state_);
     int width = 0;
     int height = 0;
     SDL_GetWindowSizeInPixels(window, &width, &height);
@@ -709,30 +726,39 @@ Result<io::Image> AppHost::Impl::capture() {
 render::RendererStats AppHost::Impl::close() {
     if (closed) return final_stats;
     closed = true;
-    if (app) app->onShutdown();
-    if (windowed) saveWindowState();
-    system_handler = nullptr;                        // obsluha drzi odkazy do aplikace
-    app.reset();
-    system_port.reset();                             // adapter OS odebere ikonu a odhlasi se (pred SDL_Quit)
-    ui.reset();
-    shared.releaseBrushTextures();                   // textury stetce (zrno, skvrny)
-    image_store.reset();                             // uvolni textury obrazku
-    if (renderer_owned) {
-        if (capture_target.valid()) renderer_owned->destroyTarget(capture_target);
-        final_stats = renderer_owned->stats();
-        if (final_stats.textures != 0 || final_stats.targets != 0 || final_stats.meshes != 0) {
-            LOG_WARN("gui", "resource leak at window close: %d textures, %d targets, %d meshes", final_stats.textures,
-                     final_stats.targets, final_stats.meshes);
+    ImGuiContext* ctx_to_destroy = nullptr;
+    {
+        std::optional<ScopedGuiContext> ctx_guard;
+        if (imgui_ != nullptr) ctx_guard.emplace(imgui_, gui_state_);
+        if (app) app->onShutdown();
+        if (windowed) saveWindowState();
+        system_handler = nullptr;                        // obsluha drzi odkazy do aplikace
+        app.reset();
+        system_port.reset();                             // adapter OS odebere ikonu a odhlasi se (pred SDL_Quit)
+        ui.reset();
+        shared.releaseBrushTextures();                   // textury stetce (zrno, skvrny)
+        image_store.reset();                             // uvolni textury obrazku
+        if (renderer_owned) {
+            if (capture_target.valid()) renderer_owned->destroyTarget(capture_target);
+            final_stats = renderer_owned->stats();
+            if (final_stats.textures != 0 || final_stats.targets != 0 || final_stats.meshes != 0) {
+                LOG_WARN("gui", "resource leak at window close: %d textures, %d targets, %d meshes", final_stats.textures,
+                         final_stats.targets, final_stats.meshes);
+            }
+        }
+        if (backends_ready) {
+            ImGui_ImplOpenGL3_Shutdown();
+            ImGui_ImplSDL3_Shutdown();
+            backends_ready = false;
+        }
+        if (imgui_ != nullptr) {
+            ImGui::GetIO().UserData = nullptr;
+            ctx_to_destroy = imgui_;
+            imgui_ = nullptr;
         }
     }
-    if (backends_ready) {
-        ImGui_ImplOpenGL3_Shutdown();
-        ImGui_ImplSDL3_Shutdown();
-        backends_ready = false;
-    }
-    if (imgui_ready) {
-        ImGui::DestroyContext();
-        imgui_ready = false;
+    if (ctx_to_destroy != nullptr) {
+        ImGui::DestroyContext(ctx_to_destroy);
     }
     renderer_owned.reset();                          // pred zanikem kontextu grafiky
     if (gl_context) SDL_GL_DestroyContext(gl_context);
@@ -760,11 +786,13 @@ Result<std::unique_ptr<AppHost>> AppHost::open(const AppSpec& spec, const AppFac
     std::unique_ptr<AppHost> host(new AppHost());
     Impl& impl = *host->impl_;
     impl.spec = spec;
+    impl.gui_state_.theme = spec.theme;
     impl.windowed = !spec.headless;
     const Status opened = impl.windowed ? impl.openWindow() : impl.openHeadless();
     if (!opened.ok()) return opened;                 // destruktor hostitele uklidi, co uz vzniklo
 
-    setUiScale(1.f);                                 // motiv a meritko jsou globalni: kazde okno zacina od vychozich
+    ScopedGuiContext ctx_guard(impl.imgui_, impl.gui_state_);
+    setUiScale(1.f);                                 // kazda instance zacina od vychoziho meritka a zvoleneho motivu
     setTheme(spec.theme);
     impl.pacing.swap_interval = spec.swap_interval;
     impl.image_store = std::make_unique<ImageStore>(*impl.renderer_owned);
@@ -786,7 +814,8 @@ Result<std::unique_ptr<AppHost>> AppHost::open(const AppSpec& spec, const AppFac
 
 bool AppHost::frame() {
     Impl& impl = *impl_;
-    if (impl.closed || impl.quit) return false;
+    if (impl.closed || impl.quit || impl.imgui_ == nullptr) return false;
+    ScopedGuiContext ctx_guard(impl.imgui_, impl.gui_state_);
     const Clock::time_point frame_start = Clock::now();
 
     // 1. Udalosti okna a zadost o zavreni.
@@ -897,19 +926,41 @@ std::optional<view::Box> AppHost::lastBox(const std::string& id) const {
 }
 render::RendererStats AppHost::close() { return impl_->close(); }
 
-void AppHost::injectMouseMove(view::Vec pos) { ImGui::GetIO().AddMousePosEvent(pos.x, pos.y); }
-void AppHost::injectMouseButton(int button, bool down) {
-    if (button >= 0 && button < 3) ImGui::GetIO().AddMouseButtonEvent(button, down);
+void AppHost::injectMouseMove(view::Vec pos) {
+    if (impl_->closed || impl_->imgui_ == nullptr) return;
+    ScopedGuiContext ctx_guard(impl_->imgui_, impl_->gui_state_);
+    ImGui::GetIO().AddMousePosEvent(pos.x, pos.y);
 }
-void AppHost::injectMouseWheel(float delta) { ImGui::GetIO().AddMouseWheelEvent(0.f, delta); }
+void AppHost::injectMouseButton(int button, bool down) {
+    if (impl_->closed || impl_->imgui_ == nullptr) return;
+    if (button >= 0 && button < 3) {
+        ScopedGuiContext ctx_guard(impl_->imgui_, impl_->gui_state_);
+        ImGui::GetIO().AddMouseButtonEvent(button, down);
+    }
+}
+void AppHost::injectMouseWheel(float delta) {
+    if (impl_->closed || impl_->imgui_ == nullptr) return;
+    ScopedGuiContext ctx_guard(impl_->imgui_, impl_->gui_state_);
+    ImGui::GetIO().AddMouseWheelEvent(0.f, delta);
+}
 void AppHost::injectKey(view::Key key, bool down) {
+    if (impl_->closed || impl_->imgui_ == nullptr) return;
     const ImGuiKey imgui_key = toImGuiKey(key);
-    if (imgui_key != ImGuiKey_None) ImGui::GetIO().AddKeyEvent(imgui_key, down);
+    if (imgui_key != ImGuiKey_None) {
+        ScopedGuiContext ctx_guard(impl_->imgui_, impl_->gui_state_);
+        ImGui::GetIO().AddKeyEvent(imgui_key, down);
+    }
 }
 void AppHost::injectModifiers(uint8_t mods) {
+    if (impl_->closed || impl_->imgui_ == nullptr) return;
+    ScopedGuiContext ctx_guard(impl_->imgui_, impl_->gui_state_);
     sendModsToImGui(ImGui::GetIO(), mods);
 }
-void AppHost::injectText(const std::string& utf8) { ImGui::GetIO().AddInputCharactersUTF8(utf8.c_str()); }
+void AppHost::injectText(const std::string& utf8) {
+    if (impl_->closed || impl_->imgui_ == nullptr) return;
+    ScopedGuiContext ctx_guard(impl_->imgui_, impl_->gui_state_);
+    ImGui::GetIO().AddInputCharactersUTF8(utf8.c_str());
+}
 void AppHost::injectCloseRequest() { impl_->close_requested = true; }
 void AppHost::injectDrop(const std::vector<std::string>& paths) {
     if (!paths.empty()) impl_->drops_ready.push_back(paths);

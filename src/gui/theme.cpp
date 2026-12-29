@@ -9,6 +9,7 @@
 #include "theme_internal.h"
 
 #include "fonts.h"
+#include "gui_context.h"
 
 #include <ithaca/gui/theme.h>
 #include <ithaca/view/spacing.h>
@@ -85,9 +86,6 @@ const ThemeDef kThemes[kThemeCount] = {
       0x426E72, 0x436885, 0x9A681C, 0x9C4E5A, 0x685A92, 0x2E7A50, 0x9C802A, 0x991B1B, 0x588589, 0x4C7B7F, false}},
 };
 
-ThemeId g_theme = ThemeId::N1;
-float   g_ui_scale = 1.f;
-
 const ThemeDef& themeDef(ThemeId id) {
     const int index = static_cast<int>(id);
     return kThemes[index >= 0 && index < kThemeCount ? index : 0];
@@ -98,18 +96,18 @@ ImVec4 vec(unsigned rgb, float alpha = 1.f) { return ImGui::ColorConvertU32ToFlo
 }  // namespace
 
 void setTheme(ThemeId id) {
-    g_theme = id;
+    activeGuiContextState().theme = id;
     applyImGuiStyle();
 }
 
 void setUiScale(float scale) {
-    g_ui_scale = std::clamp(scale, 0.5f, 3.f);
+    activeGuiContextState().ui_scale = std::clamp(scale, 0.5f, 3.f);
     applyImGuiStyle();
 }
-float uiScale() { return g_ui_scale; }
-float S(float points) { return points * g_ui_scale; }
+float uiScale() { return activeGuiContextState().ui_scale; }
+float S(float points) { return points * activeGuiContextState().ui_scale; }
 
-ThemeId currentTheme() { return g_theme; }
+ThemeId currentTheme() { return activeGuiContextState().theme; }
 bool isDarkTheme() { return palette().dark; }
 const char* themeKey(ThemeId id) { return themeDef(id).key; }
 const char* themeLabel(ThemeId id) { return themeDef(id).label; }
@@ -121,7 +119,7 @@ ThemeId themeFromKey(const std::string& key) {
     return ThemeId::N1;
 }
 
-const Palette& palette() { return themeDef(g_theme).palette; }
+const Palette& palette() { return themeDef(activeGuiContextState().theme).palette; }
 
 ImU32 colorOf(unsigned rgb, float alpha) {
     const float clamped = std::clamp(alpha, 0.f, 1.f);
@@ -213,7 +211,7 @@ void applyImGuiStyle() {
     s.SeparatorTextBorderSize = 1.f;
     s.SeparatorTextPadding = ImVec2(14.f, 4.f);
     s.DisabledAlpha = 0.45f;
-    s.ScaleAllSizes(g_ui_scale);
+    s.ScaleAllSizes(activeGuiContextState().ui_scale);
     applyFontScale();
 
     auto mix = [&](unsigned pastel, float k) { return mixRgb(p.panel, pastel, k); };
