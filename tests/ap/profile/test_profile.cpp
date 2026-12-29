@@ -501,7 +501,17 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
             CHECK(error.code == ErrorCode::Io);
             CHECK(error.message.find("ap.device_list.cbor") != std::string::npos);
             CHECK(error.message.find("profile is damaged") == std::string::npos);
+            std::filesystem::permissions(dir.path / "ap.device_list.cbor",
+                                         std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
         }
+    }
+    SUBCASE("slozka na miste seznamu = poskozeni (neni obycejny soubor)") {
+        std::filesystem::remove(dir.path / "ap.device_list.cbor");
+        std::filesystem::create_directory(dir.path / "ap.device_list.cbor");
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::Format);
+        CHECK(error.message.rfind("profile is damaged: ", 0) == 0);
+        CHECK(error.message.find("is not a regular file") != std::string::npos);
     }
     SUBCASE("obaleny klic spatne delky je chyba") {
         writeText(dir.file("ap.user_key.wrapped"), "short");
