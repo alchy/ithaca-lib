@@ -270,8 +270,7 @@ struct DeviceAddClaimedElsewhere {
 
 // Approving device (since 11300): the key agreement signature of the new device in device_add_signature
 // does not verify for this device's own account, although the relay was expected to check it. The
-// request was rejected on its own (logged as device_add_rejected with key_agreement_signature_invalid,
-// plus device_add_signature_forged); the layer above the state
+// request was rejected on its own (see log events in ap-log-events.md); the layer above the state
 // machine shows a security alert. Emitted once per request.
 struct PairingSignatureInvalid {
     Id16 pairing_id{};
