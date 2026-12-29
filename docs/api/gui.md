@@ -73,7 +73,7 @@ obrazovky, `examples/hello-gui`): čas snímku v klidu průměr 0,12 ms (nejdel�
 | `ithaca/gui/system.h` | typy systémové integrace (`TrayIcon`, `TrayMenuItem`, `Notification`, `NotificationPrivacy`, `SystemEvent`, `SystemEventKind`, `SystemState`) a port `SystemPort` pro adaptéry OS |
 | `ithaca/gui/fake_system_port.h` | `FakeSystemPort` pro testy: zaznamená, co by viděl OS, a vydá podstrčené události, nečinnost a zamčení |
 | `ithaca/gui/images.h` | `Images` (rozhraní), `ImageStore` (implementace nad rendererem), `PixelRect`, `UploadReport` |
-| `ithaca/gui/theme.h` | `ThemeId` (6 uměleckých palet `N1..M4` + 8 klidných produkčních motivů), `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey`, `setUiScale`, `uiScale` |
+| `ithaca/gui/theme.h` | `ThemeId` (6 uměleckých palet `N1..M4` + 10 klidných produkčních motivů), `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey`, `setUiScale`, `uiScale` |
 | `ithaca/gui/gui_c.h` | ploché C11 ABI sdílené knihovny `libithaca_gui` (cíl `ithaca::gui_shared`) pro C a Python balíček [`ithaca.gui`](gui_python.md) |
 
 Rozhraní dialogů je ve `view` (`ithaca/view/dialogs.h`), hooky aplikace také (`ithaca/view/app.h`).
@@ -270,12 +270,13 @@ přes `Ui::translate` před dosazením čísel („%d running“ → „běží 
 
 Šest uměleckých motivů převzatých z `ithaca-legacy` beze změny barev (`N1` Nocturno – tmavý, výchozí,
 `M1` Lekníny, `S1` Port-Marly, `M2` Východ slunce, `M3` Vlčí máky, `M4` Stoh obilí) na indexech `0..5`
-doplňuje **osm klidných produkčních motivů** (4 tmavé a 4 světlé):
+doplňuje **deset klidných produkčních motivů** (5 tmavých a 5 světlých):
 
 - `TerracottaDark` (`"terracotta_dark"`) a `TerracottaLight` (`"terracotta_light"`),
 - `NocturnoDark` (`"nocturno_dark"`) a `NocturnoLight` (`"nocturno_light"`),
 - `NiceDayDark` (`"niceday_dark"`) a `NiceDayLight` (`"niceday_light"`),
-- `SlateDark` (`"slate_dark"`) a `SlateLight` (`"slate_light"`).
+- `SlateDark` (`"slate_dark"`) a `SlateLight` (`"slate_light"`),
+- `AutumnDark` (`"autumn_dark"`) a `AutumnLight` (`"autumn_light"`) – indexy 14 a 15, přidané na konec.
 
 **Závazný invariant produkčních světlých motivů (`*Light`):** žádný kanál R, G, B povrchu, pozadí ani
 žádné role barvy nesmí překročit `0xEE` (**0 výskytů čisté `#FFFFFF`**, strop jasu `#EEEEEE` proti

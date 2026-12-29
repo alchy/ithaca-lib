@@ -59,6 +59,15 @@ inline constexpr uint16_t kControlProtocolVersionPairingMailbox = 2;
 // vyjednanim v `hello` jako verze 2. Na spojeni verze 2 server box vysledku nepredava a
 // contact_account_reset neposila; klient bez vyjednane verze 3 box neodesle (Unsupported).
 inline constexpr uint16_t kControlProtocolVersionInviteNotices = 3;
+// Verze 4 = verze 3 + pridani zarizeni vazane na ucet (docs/ap/pairing.md, kap. "Verze 4"):
+// device_add_request a device_add_pending bez key_agreement_signature, nove device_add_account /
+// device_add_account_delivered a device_add_signed / device_add_signature. Zarizeni B podepise dohodovy
+// klic (ap-ka/2) az pro ucet, ktery mu po SAS poslalo schvalujici zarizeni. Na spojeni pod verzi 4
+// server device_add_request odmitne (version_incompatible); ostatni zpravy se nemeni.
+inline constexpr uint16_t kControlProtocolVersionAccountBinding = 4;
+// Nejvetsi zapeceteny obsah device_add_account (rezie zapeceteni 82 B + CBOR {realm, user_id,
+// nonce_a, user_sig} pod 256 B).
+inline constexpr size_t kDeviceAddAccountSealedMaxBytes = 512;
 // Nejvetsi ridici zprava (otevreny text jednoho ramce obalu relay).
 inline constexpr size_t kControlMessageMaxSize = secure::kFramePlaintextMax;
 inline constexpr uint32_t kRetryAfterMax = 86400;
@@ -102,11 +111,17 @@ enum class MessageType : uint8_t {
     DeviceAddChallenged, DeviceAddRevealed, DeviceAddClaimed, MailboxAvailable,
     // Verze 3: oznameni.
     ContactAccountReset,
+    // Verze 4: pozadavky.
+    DeviceAddAccount, DeviceAddSigned,
+    // Verze 4: oznameni.
+    DeviceAddAccountDelivered, DeviceAddSignature,
 };
 // Patri typ do verze 2 katalogu (verze 1 ho nezna; plati i pro typy verze 3)? Vlakno: libovolne, RT-SAFE.
 bool isVersion2Type(MessageType type) noexcept;
 // Patri typ do verze 3 katalogu (verze 1 a 2 ho neznaji)? Vlakno: libovolne, RT-SAFE.
 bool isVersion3Type(MessageType type) noexcept;
+// Patri typ do verze 4 katalogu (verze 1 az 3 ho neznaji)? Vlakno: libovolne, RT-SAFE.
+bool isVersion4Type(MessageType type) noexcept;
 // "hello", "register", ... Vlakno: libovolne, RT-SAFE.
 const char* messageTypeName(MessageType type) noexcept;
 // Je to typ pozadavku (ma request_id a odpovida se na nej)? Vlakno: libovolne, RT-SAFE.
@@ -223,7 +238,9 @@ struct DeviceAddRequest {
     std::string           device_name;
     DeviceClass           device_class = DeviceClass::Computer;
     crypto::P256PublicKey key_agreement_key{};
-    crypto::P256Signature key_agreement_signature{};
+    // Jen verze 1-3 (podpis ap-ka/1). Verze 4 ho neposila: dohodovy klic se podepise az pro ucet
+    // (device_add_signed).
+    std::optional<crypto::P256Signature> key_agreement_signature;
     // Verze 2: zavazek noveho zarizeni (secure::pairingCommit); chybi = parovani verze 1.
     std::optional<secure::PairingCommit> commit;
     bool operator==(const DeviceAddRequest&) const = default;
@@ -306,6 +323,19 @@ struct DeviceAddReveal {
     secure::PairingNonce nonce_b{};
     bool operator==(const DeviceAddReveal&) const = default;
 };
+// Verze 4: schvalujici zarizeni A po overeni SAS posila ucet zapeceteny pro B (secure::sealToDevice,
+// associated_data = "ap-add-account/1" || pairing_id; obsah CBOR {realm, user_id, nonce_a, user_sig}).
+struct DeviceAddAccount {
+    Id16                 pairing_id{};
+    std::vector<uint8_t> sealed;                        // 83..512 B, pro relay nepruhledne
+    bool operator==(const DeviceAddAccount&) const = default;
+};
+// Verze 4: nove zarizeni B posila podpis dohodoveho klice pro ucet (ap-ka/2).
+struct DeviceAddSigned {
+    Id16                  pairing_id{};
+    crypto::P256Signature key_agreement_signature{};
+    bool operator==(const DeviceAddSigned&) const = default;
+};
 // Verze 2: registrace tokenu push tohoto zarizeni (token je tajemstvi - nikdy do logu).
 struct PushRegister {
     PushPlatform platform = PushPlatform::Fcm;
@@ -336,7 +366,7 @@ using RequestBody = std::variant<Hello, Register, RegisterConfirm, AccountInit, 
                                  InviteCreate, InviteCancel, InviteFetch, InviteAccept, InviteDone, InviteReject,
                                  InviteStatus, ContactRemove, GroupEdgesSync,
                                  DeviceAddChallenge, DeviceAddReveal, PushRegister, PushUnregister, MailboxPut,
-                                 MailboxFetch, MailboxAck>;
+                                 MailboxFetch, MailboxAck, DeviceAddAccount, DeviceAddSigned>;
 
 struct Request {
     uint32_t    request_id = 0;
@@ -391,6 +421,9 @@ struct InviteCreateResult {
 struct InviteFetchResult {
     std::vector<uint8_t> box;                           // 1..16384 B
     uint32_t             expires_in = 0;
+    // Verze 4: ucet tvurce pozvanky ("u_" + 32 hex) podle relay - z jeho zaznamu pozvanky, ne z boxu.
+    // Kodek ho cte i zapisuje volitelne; ve verzi 4 ho relay posila vzdy a klient bez nej vysledek odmitne.
+    std::optional<std::string> peer_user_id{};
     bool operator==(const InviteFetchResult&) const = default;
 };
 struct InviteAcceptResult {
@@ -448,7 +481,8 @@ struct DeviceAddPending {
     DeviceClass             device_class = DeviceClass::Computer;
     crypto::P256PublicKey   signing_key{};
     crypto::P256PublicKey   key_agreement_key{};
-    crypto::P256Signature   key_agreement_signature{};
+    // Jen verze 1-3; verze 4 ho neposila (podpis prijde v device_add_signature).
+    std::optional<crypto::P256Signature> key_agreement_signature;
     uint64_t                requested_at = 0;
     uint64_t                expires_at = 0;
     std::string             client_address;
@@ -506,6 +540,9 @@ struct InviteRequest {
     InviteHandle         handle{};
     std::vector<uint8_t> box;                           // 1..16384 B
     uint32_t             expires_in = 0;
+    // Verze 4: ucet prijemce, ktery pozvanku prijal ("u_" + 32 hex) podle relay - z overeneho spojeni,
+    // ne z boxu. Kodek volitelne; ve verzi 4 ho relay posila vzdy a klient bez nej oznameni odmitne.
+    std::optional<std::string> peer_user_id{};
     bool operator==(const InviteRequest&) const = default;
 };
 struct InviteResult {
@@ -536,6 +573,19 @@ struct DeviceAddClaimed {
     DeviceId claimed_by_device_id{};
     bool operator==(const DeviceAddClaimed&) const = default;
 };
+// Verze 4: relay predava novemu zarizeni B ucet zapeceteny schvalujicim zarizenim A.
+struct DeviceAddAccountDelivered {
+    Id16                 pairing_id{};
+    std::vector<uint8_t> sealed;
+    bool operator==(const DeviceAddAccountDelivered&) const = default;
+};
+// Verze 4: relay predava svazanemu A podpis dohodoveho klice B pro ucet (overeny relayem; A ho overi
+// znovu proti vlastnimu uctu).
+struct DeviceAddSignature {
+    Id16                  pairing_id{};
+    crypto::P256Signature key_agreement_signature{};
+    bool operator==(const DeviceAddSignature&) const = default;
+};
 // Verze 2: ve schrance tohoto zarizeni cekaji polozky (pocet je tvrzeni relay).
 struct MailboxAvailable {
     uint32_t pending_items = 0;                         // 1..512
@@ -552,7 +602,7 @@ using Notification = std::variant<RegisterEmailConfirmed, RegisterExpired, Devic
                                   DeviceAddResolved, IncomingSession, DeviceListUpdate, DevicesStatus, Bye,
                                   InviteRequest, InviteResult, InviteCancelled,
                                   DeviceAddChallenged, DeviceAddRevealed, DeviceAddClaimed, MailboxAvailable,
-                                  ContactAccountReset>;
+                                  ContactAccountReset, DeviceAddAccountDelivered, DeviceAddSignature>;
 MessageType notificationType(const Notification& notification) noexcept;
 
 // ---- Kodovani --------------------------------------------------------------------------------------

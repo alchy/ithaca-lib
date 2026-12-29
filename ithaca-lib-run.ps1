@@ -139,7 +139,9 @@ function Invoke-Build {
 function Invoke-Tests {
     Invoke-Build
     Write-Log $TestLog "$(Stamp) === testy ==="
-    $output = Invoke-Tool "ctest --test-dir `"$Build`" --output-on-failure -j $Jobs"
+    # Testy se skutecnym ulozistem OS (stitek os_keystore) jen na vyzadani: ITHACA_TEST_OS_KEYSTORE=1.
+    $keystore = if ($env:ITHACA_TEST_OS_KEYSTORE -eq '1') { '' } else { ' -LE os_keystore' }
+    $output = Invoke-Tool "ctest --test-dir `"$Build`" --output-on-failure -j $Jobs$keystore"
     $status = $LASTEXITCODE
     $output | ForEach-Object { Write-Host $_ }
     Write-Log $TestLog $output

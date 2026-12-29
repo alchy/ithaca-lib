@@ -19,6 +19,9 @@
 
 #include <filesystem>
 #include <fstream>
+#if !defined(_WIN32)
+#  include <unistd.h>   // geteuid: root cte i soubor bez prav
+#endif
 #include <memory>
 #include <string>
 #include <vector>
@@ -36,6 +39,23 @@ std::unique_ptr<profile::Profile> openProfile(const std::string& directory) {
     Result<std::unique_ptr<profile::Profile>> opened = profile::Profile::open(options);
     REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
     return opened.take();
+}
+
+// Soubor bez prav ke cteni (POSIX). false = test to tu overit nemuze (Windows, root cte vse).
+// Preskoceni je videt ve vystupu testu (MESSAGE "skipped: ...").
+bool makeUnreadable(const std::filesystem::path& path) {
+#if defined(_WIN32)
+    (void)path;
+    MESSAGE("skipped: unreadable file needs POSIX permissions");
+    return false;
+#else
+    if (::geteuid() == 0) {
+        MESSAGE("skipped: running as root, an unreadable file cannot be simulated");
+        return false;
+    }
+    std::filesystem::permissions(path, std::filesystem::perms::none);
+    return true;
+#endif
 }
 
 Error openError(const std::string& directory, bool create = true) {
@@ -71,7 +91,8 @@ struct TestAccount {
         Result<crypto::P256KeyPair> pair = crypto::p256GenerateKeyPair();
         REQUIRE(pair.ok());
         user = pair.take();
-        const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(device.deviceKeys());
+        const Result<crypto::P256Signature> signature =
+            secure::signKeyAgreementKeyForAccount(device.deviceKeys(), realm, kUserId);
         REQUIRE(signature.ok());
         identity::NewDevice entry;
         entry.name = name;
@@ -82,7 +103,7 @@ struct TestAccount {
             identity::createFirstDeviceList(kUserId, realm, entry, 1700000000, user.private_key.view());
         REQUIRE_MESSAGE(list.ok(), errorText(list.error()));
         const Result<std::vector<uint8_t>> wrapped = secure::wrapUserKey(
-            user.private_key.view(), kUserId, entry.signing_key, entry.key_agreement_key, entry.key_agreement_signature);
+            user.private_key.view(), realm, kUserId, entry.signing_key, entry.key_agreement_key, entry.key_agreement_signature);
         REQUIRE(wrapped.ok());
         account.user_id = kUserId;
         account.user_public_key = user.public_key;
@@ -287,6 +308,33 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
         const Error error = openError(dir.str());
         CHECK(error.code == ErrorCode::Format);
         CHECK(error.message.find("ap.device.json") != std::string::npos);
+        // Aplikace podle predpony rozlisuje poskozeni od chyby nastaveni (#557).
+        CHECK(error.message.rfind("profile is damaged: ", 0) == 0);
+    }
+    SUBCASE("prilis velke nastaveni = chyba nastaveni, ne poskozeni (#557)") {
+        // Obsah se cte tolerantne a chybejici / necitelny soubor = prazdna vrstva; selze jen cteni nad limit.
+        std::filesystem::resize_file(settings_path, io::kDefaultReadLimit + 1);   // limit se overi pred ctenim
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::Format);
+        CHECK(error.message.rfind("settings file is invalid: ", 0) == 0);
+        CHECK(error.message.find("ap.json") != std::string::npos);
+        CHECK(error.message.find("profile is damaged") == std::string::npos);
+    }
+    SUBCASE("necitelny stav = Io bez predpony poskozeni, opakovani po oprave prav projde") {
+        if (makeUnreadable(state_path)) {
+            const Error error = openError(dir.str());
+            CHECK(error.code == ErrorCode::Io);
+            CHECK(error.message.find("ap.device.json") != std::string::npos);
+            CHECK(error.message.find("profile is damaged") == std::string::npos);
+            std::filesystem::permissions(state_path, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+            CHECK(openProfile(dir.str()) != nullptr);
+        }
+    }
+    SUBCASE("prilis velky stav = poskozeni") {
+        std::filesystem::resize_file(state_path, (1u << 20) + 1);
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::Format);
+        CHECK(error.message.rfind("profile is damaged: ", 0) == 0);
     }
     SUBCASE("stav ma novejsi verzi formatu") {
         io::Json state = io::parseJson(state_text).take();
@@ -439,11 +487,36 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
     }
     SUBCASE("poskozeny seznam na disku je chyba") {
         writeText(dir.file("ap.device_list.cbor"), "garbage");
-        CHECK(openError(dir.str()).code == ErrorCode::VerificationFailed);
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::VerificationFailed);
+        // #557: chyba radi profil z doby pred verzi 4 (seznam ap-ka/1) zalozit znovu.
+        CHECK(error.message.find("must be created again") != std::string::npos);
+        CHECK(error.message.rfind("profile is damaged: ", 0) == 0);
     }
     SUBCASE("chybejici seznam na disku je chyba") {
         std::filesystem::remove(dir.path / "ap.device_list.cbor");
-        CHECK(openError(dir.str()).code == ErrorCode::Format);
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::Format);
+        CHECK(error.message.rfind("profile is damaged: ", 0) == 0);
+        CHECK(error.message.find("is missing") != std::string::npos);
+    }
+    SUBCASE("necitelny seznam na disku = Io bez predpony poskozeni") {
+        if (makeUnreadable(dir.path / "ap.device_list.cbor")) {
+            const Error error = openError(dir.str());
+            CHECK(error.code == ErrorCode::Io);
+            CHECK(error.message.find("ap.device_list.cbor") != std::string::npos);
+            CHECK(error.message.find("profile is damaged") == std::string::npos);
+            std::filesystem::permissions(dir.path / "ap.device_list.cbor",
+                                         std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+        }
+    }
+    SUBCASE("slozka na miste seznamu = poskozeni (neni obycejny soubor)") {
+        std::filesystem::remove(dir.path / "ap.device_list.cbor");
+        std::filesystem::create_directory(dir.path / "ap.device_list.cbor");
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::Format);
+        CHECK(error.message.rfind("profile is damaged: ", 0) == 0);
+        CHECK(error.message.find("is not a regular file") != std::string::npos);
     }
     SUBCASE("obaleny klic spatne delky je chyba") {
         writeText(dir.file("ap.user_key.wrapped"), "short");

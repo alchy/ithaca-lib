@@ -356,12 +356,17 @@ Status deleteSecret(SecretService& service, const SecretSlot& slot) {
     if (!locked.ok()) return locked.error();
     Result<StoredSecret> existing = readSecretRecord(slot);
     const bool           pointer = existing.ok() && existing.value().decoded.pointer;
+    // Bez zaznamu (slozka profilu uz smazana) nejde poznat, zda tajemstvi bylo v trezoru: chyba trezoru se
+    // pak nezahazuje, jinak by zamceny trezor vypadal jako "smazano" a polozka by v nem zustala. Trezor,
+    // ktery na systemu neni (Unsupported), zadnou polozku mit nemuze.
+    const bool unknown = !existing.ok() && existing.error().code == ErrorCode::NotFound;
     // Vsechny polozky slotu v trezoru (i osirele po padu nebo prepisu). Kdyz je tajemstvi v trezoru
     // a ten je nedostupny, soubor s ukazatelem zustane a vrati se chyba (dalsi volani to zkusi znovu).
     const Status probe = service.probe();
     if (probe.ok()) {
-        if (const Status cleared = service.clear(secretAttributes(slot, {})); !cleared.ok() && pointer) return cleared;
-    } else if (pointer) {
+        const Status cleared = service.clear(secretAttributes(slot, {}));
+        if (!cleared.ok() && (pointer || unknown)) return cleared;
+    } else if (pointer || (unknown && probe.code != ErrorCode::Unsupported)) {
         return makeError(ErrorCode::Device, "linux secret: cannot delete the secret from Secret Service (" + probe.message + ")");
     }
     return secret_file::remove(slot.metadata_dir, secretFileName(slot));

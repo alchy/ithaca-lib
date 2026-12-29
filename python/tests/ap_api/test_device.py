@@ -28,6 +28,7 @@ RECONNECT = {"first_delay_ms": 100, "max_delay_ms": 400}
 EMAIL = "tomas@firma.cz"
 APPLICATION = "aptest"
 LIMIT = 30.0   # mez jednoho cekani na udalost (bezne desitky milisekund)
+VERSION4 = [1, 2, 3, 4]   # pridani zarizeni jde jen ve verzi 4 (vychozi ap.Device nabizi jen verzi 1)
 
 
 def open_device(profile: str, name: str | None = None, **options) -> ap.Device:
@@ -82,6 +83,17 @@ def receive_exactly(session, size: int, timeout: float = 60.0) -> bytes:
     return bytes(received)
 
 
+def open_and_approve(pc, pc_seen: Watch, mac, mac_seen: Watch, pairing_id: bytes) -> None:
+    """Verze 4: pocitac uctu zadost otevre, oba ukazou stejny kratky kod, uzivatel ho potvrdi na obou a
+    pocitac schvali (knihovna posle ucet novemu zarizeni, pocka na jeho podpis ap-ka/2 a pak schvali)."""
+    pc.claim_device_add(pairing_id)
+    sas_approver, sas_new = pc_seen.wait("pairing_sas_ready"), mac_seen.wait("pairing_sas_ready")
+    assert sas_approver.pairing_sas == sas_new.pairing_sas, "short pairing codes differ"
+    pc.confirm_pairing_sas(pairing_id)
+    mac.confirm_pairing_code()
+    pc.approve_device_add(pairing_id)
+
+
 def register(device, watch: Watch) -> None:
     device.connect()
     device.wait_connected(20000)
@@ -115,8 +127,8 @@ class DeviceFlow(unittest.TestCase):
         device.free()
 
     def test_whole_flow_of_two_devices(self):
-        pc = self.device("pc", "PC-pracovna")
-        mac = self.device("mac", "MacBook")
+        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
         pc_seen, mac_seen = Watch(pc), Watch(mac)
         pc_id, mac_id = pc.status().device_id, mac.status().device_id
         self.assertNotEqual(pc_id, mac_id)
@@ -172,8 +184,7 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(request.pairing_code, ready.pairing_code)          # uzivatel porovna oba kody
         self.assertEqual(request.pairing_code_display, ready.pairing_code_display)
         self.assertEqual([pending.pairing_id for pending in pc.pending_requests()], [request.pairing_id])
-        mac.confirm_pairing_code()
-        pc.approve_device_add(request.pairing_id)
+        open_and_approve(pc, pc_seen, mac, mac_seen, request.pairing_id)
         resolved = pc_seen.wait("device_add_resolved")
         self.assertEqual((resolved.outcome, resolved.by_this_device), ("approved", True))
         added = mac_seen.wait("device_add_completed")
@@ -234,9 +245,35 @@ class DeviceFlow(unittest.TestCase):
             mac.connect_to(pc_id, APPLICATION, 5000)
         failed = mac_seen.wait("operation_failed")
         self.assertEqual((failed.operation, failed.error, failed.target_device_id, failed.application), ("connect", "peer_offline", pc_id, APPLICATION))
+        with self.assertRaises(ap.PeerOfflineError) as offline:
+            mac.connect_to(pc_id, APPLICATION, 5000)
+        self.assertEqual(offline.exception.retry_after, 0)               # retry_after jen u limitu a vypadku
+        mac_seen.wait("operation_failed")
         pc.connect()
         pc.wait_connected(20000)
         wait_until(lambda: all(record.status_known and record.online for record in mac.devices()), "both devices online again")
+
+        # Odmitnuty `connect` limitem nebo vypadkem relay: chyba nese duvod a retry_after (od 10900).
+        # Jadro relay u open_session throttled nepripousti; prekroceny limit hlasi jako unavailable.
+        for status, retry_after in (("unavailable", 42), ("unavailable", 7)):
+            RELAY.open_session_refusal = (status, retry_after)
+            try:
+                with self.assertRaises(ap.ApError) as refused:
+                    mac.connect_to(pc_id, APPLICATION, 5000)
+            finally:
+                RELAY.open_session_refusal = None
+            self.assertEqual((refused.exception.name, refused.exception.failure, refused.exception.retry_after),
+                             ("Busy", status, retry_after))
+            failed = mac_seen.wait("operation_failed")
+            self.assertEqual((failed.operation, failed.error, failed.retry_after), ("connect", status, retry_after))
+        RELAY.open_session_refusal = ("unavailable", 42)
+        try:
+            with self.assertRaises(ap.ApError) as older:
+                mac.connect_to(pc_id, APPLICATION, 5000, with_retry_after=False)   # ap_device_connect_to_failure
+        finally:
+            RELAY.open_session_refusal = None
+        self.assertEqual((older.exception.failure, older.exception.retry_after), ("unavailable", 0))
+        mac_seen.wait("operation_failed")
 
         # --- relace: 1 MiB obema smery ---
         session = mac.connect_to(pc_id, APPLICATION)
@@ -361,10 +398,10 @@ class DeviceFlow(unittest.TestCase):
                 self.assertNotIn(secret, text)
 
     def test_rejected_device_add_and_cancelled_registration(self):
-        pc = self.device("pc", "PC-pracovna")
+        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
         pc_seen = Watch(pc)
         register(pc, pc_seen)
-        mac = self.device("mac", "MacBook")
+        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
         mac_seen = Watch(mac)
         mac.connect()
         mac.wait_connected(20000)
@@ -385,16 +422,132 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(mac.status().registration, "unregistered")
         self.assertEqual(pc.status().device_count, 1)
 
+    def test_device_add_ended_detail_tells_user_discard(self):
+        # Od 11200: device_add_ended nese detail (discard_reason automatu); zruseni uzivatelem = not_confirmed.
+        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        register(pc, Watch(pc))
+        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac_seen = Watch(mac)
+        mac.connect()
+        mac.wait_connected(20000)
+        mac.request_device_add(EMAIL)
+        mac_seen.wait("device_add_started")
+        mac.discard_device_add()
+        ended = mac_seen.wait("device_add_ended")
+        self.assertEqual((ended.reason, ended.detail), ("discarded", "not_confirmed"))
+
+    def test_link_loss_ends_device_add_once(self):
+        # Od 11100: nonce_b zavazku zna jen spojeni, ktere zadost poslalo. Konec spojeni ukonci rozpracovane
+        # pridani hned (commitment_lost) a po novem pripojeni se tyz konec nehlasi znovu; nova zadost jde hned.
+        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        pc_seen = Watch(pc)
+        register(pc, pc_seen)
+        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac_seen = Watch(mac)
+        mac.connect()
+        mac.wait_connected(20000)
+        mac.request_device_add(EMAIL)
+        started = mac_seen.wait("device_add_started")
+        own_pairing_id = mac.status().pairing_id
+        self.assertEqual(started.pairing_id, own_pairing_id)
+        mac.confirm_device_add(DEVICE_ADD_TOTP)
+        mac_seen.wait("pairing_code_ready")
+        mac.disconnect()
+        ended = mac_seen.wait("device_add_ended")
+        self.assertEqual((ended.reason, ended.pairing_id), ("commitment_lost", own_pairing_id))
+        self.assertEqual(mac.status().pending, "none")
+        mac.connect()
+        mac.wait_connected(20000)
+        mac_seen.wait("connected")
+        time.sleep(0.5)
+        mac_seen.seen.extend(mac.wait_events(200))
+        later = [event.event for event in mac_seen.seen[mac_seen.position:]]
+        self.assertNotIn("device_add_ended", later)
+        # Nova zadost projde (zadny zbytek stare operace).
+        mac.request_device_add(EMAIL)
+        self.assertNotEqual(mac_seen.wait("device_add_started").pairing_id, own_pairing_id)
+
+    def test_link_loss_end_not_repeated_by_rejected_hello(self):
+        # Jedno pridani = jeden konec: po link_closed (commitment_lost) fasada nehlasi ani `rejected`,
+        # ktery nove spojeni vyda z `hello.pending` pro totez pridani.
+        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        register(pc, Watch(pc))
+        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac_seen = Watch(mac)
+        mac.connect()
+        mac.wait_connected(20000)
+        mac.request_device_add(EMAIL)
+        mac_seen.wait("device_add_started")
+        own_pairing_id = mac.status().pairing_id
+        mac.disconnect()
+        ended = mac_seen.wait("device_add_ended")
+        self.assertEqual((ended.reason, ended.pairing_id), ("commitment_lost", own_pairing_id))
+        pairing = RELAY.pairings[bytes(own_pairing_id)]   # testovaci relay zadost po vypadku drzi
+        pairing["state"] = "rejected"   # mezitim zamitnuto; relay ho v `hello` jeste hlasi
+        RELAY.hello_reports_rejected = True
+        self.addCleanup(setattr, RELAY, "hello_reports_rejected", False)
+        mac.connect()
+        mac.wait_connected(20000)
+        mac_seen.wait("connected")
+        time.sleep(0.5)
+        mac_seen.seen.extend(mac.wait_events(200))
+        later = [event.event for event in mac_seen.seen[mac_seen.position:]]
+        self.assertNotIn("device_add_ended", later)
+
+    def test_link_loss_does_not_hide_end_of_other_add(self):
+        # Potlaceni po link_closed plati jen pro totez pridani: konec zadosti s jinym pairing_id se hlasi.
+        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        register(pc, Watch(pc))
+        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac_seen = Watch(mac)
+        mac.connect()
+        mac.wait_connected(20000)
+        mac.request_device_add(EMAIL)
+        mac_seen.wait("device_add_started")
+        own_pairing_id = bytes(mac.status().pairing_id)
+        mac.disconnect()
+        mac_seen.wait("device_add_ended")
+        pairing = RELAY.pairings.pop(own_pairing_id)
+        other_id = os.urandom(16)
+        pairing["id"] = other_id
+        pairing["state"] = "rejected"
+        RELAY.pairings[other_id] = pairing   # relay hlasi v `hello` jinou zadost tehoz zarizeni
+        RELAY.hello_reports_rejected = True
+        self.addCleanup(setattr, RELAY, "hello_reports_rejected", False)
+        mac.connect()
+        mac.wait_connected(20000)
+        ended = mac_seen.wait("device_add_ended")
+        self.assertEqual((ended.reason, bytes(ended.pairing_id)), ("rejected", other_id))
+
+    def test_registration_gone_after_outage_ends_expired(self):
+        # Od 11100: registraci, kterou relay po vypadku v odpovedi na `hello` uz nehlasi, fasada ukonci
+        # (registration_ended expired); jinak by aplikace cekala na kod navzdy.
+        pc = self.device("pc", "PC-pracovna")
+        seen = Watch(pc)
+        pc.connect()
+        pc.wait_connected(20000)
+        pc.register_account(EMAIL)
+        seen.wait("registration_email_confirmed")
+        self.assertEqual(pc.status().pending, "registration_waiting_code")
+        device_id = pc.status().device_id
+        pc.disconnect()
+        for key in [key for key in list(RELAY.registrations) if key in (device_id, device_id.hex())]:
+            RELAY.registrations.pop(key, None)   # relay registraci mezitim zahodil (vyprsela)
+        pc.connect()
+        pc.wait_connected(20000)
+        self.assertEqual(seen.wait("registration_ended").reason, "expired")
+        self.assertEqual(pc.status().pending, "none")
+
     def test_peer_offline_keeps_device_add_waiting_for_code(self):
         # Regrese: po `peer_offline` na device_add_confirm hlasila fasada pending "none", zatimco
         # automat dal cekal na kod. Podle pairing.md (tabulka stavu B) zadost zustava a jde potvrdit znovu.
-        pc = self.device("pc", "PC-pracovna")
+        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
         pc_seen = Watch(pc)
         register(pc, pc_seen)
         pc_id = pc.status().device_id
         pc.disconnect()
         wait_until(lambda: pc_id not in RELAY.online, "pc is offline at the relay")
-        mac = self.device("mac", "MacBook")
+        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
         mac_seen = Watch(mac)
         mac.connect()
         mac.wait_connected(20000)
@@ -407,17 +560,7 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(len(own_pairing_id), 16)
         self.assertEqual(failed.request_ref, own_pairing_id)   # od 10400: id odmitnuteho pozadavku
         self.assertEqual(mac.status().pending, "device_add_waiting_code")
-        # Restart B (od 10400): id vlastni zadosti se obnovi z `hello.pending` (verze 1).
-        self.close(mac)
-        mac = self.device("mac", create=False)
-        mac_seen = Watch(mac)
-        self.assertIsNone(mac.status().pairing_id)              # bez spojeni ho knihovna nezna
-        mac.connect()
-        mac.wait_connected(20000)
-        mac_seen.wait("connected")
-        self.assertEqual(mac.status().pending, "device_add_waiting_code")
-        self.assertEqual(mac.status().pairing_id, own_pairing_id)
-        # Pocitac uctu je zase online: stejne potvrzeni (novy TOTP) projde.
+        # Pocitac uctu je zase online: stejne potvrzeni (novy TOTP) na tomtez spojeni projde.
         pc.connect()
         pc.wait_connected(20000)
         pc_seen.wait("connected")
@@ -425,11 +568,23 @@ class DeviceFlow(unittest.TestCase):
         mac_seen.wait("pairing_code_ready")
         self.assertEqual(mac.status().pending, "device_add_waiting_pairing")
         request = pc_seen.wait("device_add_requested")
-        pc.reject_device_add(request.pairing_id)
+        self.assertEqual(request.pairing_id, own_pairing_id)
+        # Restart B: od verze 2 zna nonce_b zavazku jen spojeni, ktere zadost zalozilo. Zadost obnovena
+        # z `hello.pending` je neoveritelna, knihovna ji zahodi (commitment_lost) a uzivatel zacne znovu.
+        self.close(mac)
+        mac = self.device("mac", create=False, protocol_versions=VERSION4)
+        mac_seen = Watch(mac)
+        self.assertIsNone(mac.status().pairing_id)              # bez spojeni ho knihovna nezna
+        mac.connect()
+        mac.wait_connected(20000)
         ended = mac_seen.wait("device_add_ended")
-        self.assertEqual((ended.reason, ended.pairing_id), ("rejected", request.pairing_id))
+        self.assertEqual((ended.reason, ended.pairing_id), ("commitment_lost", own_pairing_id))
         self.assertEqual(mac.status().pending, "none")
         self.assertIsNone(mac.status().pairing_id)
+        # Zahozenou zadost pocitac uctu zamitne (nic se nezapise).
+        pc.reject_device_add(request.pairing_id)
+        self.assertEqual(pc_seen.wait("device_add_resolved").outcome, "rejected")
+        self.assertEqual(pc.status().device_count, 1)
 
     def test_profile_lock_and_missing_profile(self):
         first = self.device("pc", "PC-pracovna")
@@ -523,18 +678,27 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(device.devices(), [])
 
     def test_seal_to_contact_needs_signed_key_agreement_key(self):
-        """GD2-10: zapeceti kontaktu jen s overenym podpisem dohodoveho klice (klic predany pres JSON)."""
+        """GD2-10: zapeceti kontaktu jen s podpisem dohodoveho klice overenym pro ucet kontaktu (ap-ka/2, JSON)."""
         import ithaca.ap.core as core
         device = self.device("pc")
         contact_keys = core.DeviceKeys.generate()
         other_keys = core.DeviceKeys.generate()
-        contact = contact_keys.describe()
-        other = other_keys.describe()
+        user_id = "u_0123456789abcdef0123456789abcdef"
+        contact = contact_keys.describe_for_account("ap", user_id)
+        other = other_keys.describe_for_account("ap", user_id)
         record = {"device_id": contact.device_id, "signing_key": contact.signing_key,
                   "key_agreement_key": contact.key_agreement_key, "user_fp": bytes(32)}
         device.set_contact_peers([record])
         with self.assertRaises(ap.NotFoundError):
             device.seal_to_device(contact.device_id, b"zprava", b"aad")         # podpis chybi
+        device.set_contact_peers([dict(record, key_agreement_signature=contact.key_agreement_signature)])
+        with self.assertRaises(ap.NotFoundError):
+            device.seal_to_device(contact.device_id, b"zprava", b"aad")         # chybi ucet kontaktu
+        record = dict(record, realm="ap", user_id=user_id)
+        squatted = contact_keys.describe_for_account("ap", "u_ffffffffffffffffffffffffffffffff")
+        device.set_contact_peers([dict(record, key_agreement_signature=squatted.key_agreement_signature)])
+        with self.assertRaises(ap.VerificationFailedError):
+            device.seal_to_device(contact.device_id, b"zprava", b"aad")         # podpis pro jiny ucet
         device.set_contact_peers([dict(record, key_agreement_signature=other.key_agreement_signature)])
         with self.assertRaises(ap.VerificationFailedError):
             device.seal_to_device(contact.device_id, b"zprava", b"aad")         # podpis jineho klice
@@ -619,7 +783,7 @@ class DeviceFlow(unittest.TestCase):
                        primary_service_key_pin=tls_test_server.SERVICE_KEY,
                        require_service_key_pin=True,
                        secondary_relay={"relay": "backup.example.org:8443", "service_key": sec_key},
-                       hardware_keys=hw) as pc:
+                       hardware_keys=hw, protocol_versions=VERSION4) as pc:
             pc_watch = Watch(pc)
             self.assertEqual(pc.status().key_store, "py_se")
             self.assertTrue(pc.invisible)
@@ -662,7 +826,7 @@ class DeviceFlow(unittest.TestCase):
 
             # Pridani druheho zarizeni (mac) a aktivni relace s with blokem + okamzite odriznuti pri revoke!
             with ap.Device(profile=mac_dir, log=False, transport=TRANSPORT, reconnect=RECONNECT,
-                           contact_applications=["chat"]) as mac:
+                           contact_applications=["chat"], protocol_versions=VERSION4) as mac:
                 mac_watch = Watch(mac)
                 mac.set_setting("name", "Mac-2")
                 mac.set_setting("relay", ADDRESS)
@@ -673,8 +837,7 @@ class DeviceFlow(unittest.TestCase):
                 mac.confirm_device_add(DEVICE_ADD_TOTP)
                 mac_watch.wait("pairing_code_ready")
                 req = pc_watch.wait("device_add_requested")
-                mac.confirm_pairing_code()
-                pc.approve_device_add(req.pairing_id)
+                open_and_approve(pc, pc_watch, mac, mac_watch, req.pairing_id)
                 mac_watch.wait("device_add_completed")
                 mac_id = mac.status().device_id
                 # pc prevezme seznam az z vysledku device_add_approve (muze prijit po udalosti na mac).
@@ -770,6 +933,29 @@ class DeviceFlow(unittest.TestCase):
         device.complete_registration(REGISTRATION_TOTP)
         completed = watch.wait("registration_completed")
         return device, watch, completed.user_id
+
+    def test_invite_events_carry_peer_account_on_version_4(self):
+        # Verze 4: invite_fetched nese ucet tvurce a invite_request_received ucet prijemce podle relay;
+        # pod verzi 4 pole chybi.
+        anna, anna_watch, anna_id = self._registered("inv4-anna", "anna_v4@firma.cz", VERSION4)
+        bert, bert_watch, bert_id = self._registered("inv4-bert", "bert_v4@firma.cz", VERSION4)
+        handle = os.urandom(8)
+        anna.invite_create(handle, b"box-a")
+        anna_watch.wait("invite_created")
+        bert.invite_fetch(handle)
+        fetched = bert_watch.wait("invite_fetched")
+        self.assertEqual(fetched.box, b"box-a")
+        self.assertEqual(fetched.peer_user_id, anna_id)
+        bert.invite_accept(handle, b"box-b")
+        bert_watch.wait("invite_accepted")
+        self.assertEqual(anna_watch.wait("invite_request_received").peer_user_id, bert_id)
+
+        carl, carl_watch, _ = self._registered("inv3-carl", "carl_v3@firma.cz", [1, 2, 3])
+        other = os.urandom(8)
+        anna.invite_create(other, b"box-a2")
+        anna_watch.wait("invite_created")
+        carl.invite_fetch(other)
+        self.assertNotIn("peer_user_id", carl_watch.wait("invite_fetched"))
 
     def test_invite_result_box_and_contact_account_reset_need_version_3(self):
         # Verze 3 ridicich zprav: box vysledku pozvanky (invite_done -> invite_result / invite_status)

@@ -95,7 +95,31 @@ extern "C" {
 // group_edges_sync nese "remove" (priznak odmitnuteho pozadavku); ap_client_set_own_device_name,
 // ap_connection_set_own_device_name, ap_device_set_own_device_name; casova mez
 // "list_confirm_timeout_ms" v "timing".
-#define AP_API_VERSION 10500
+// 10600 (jen pridava): ap_same_device_name - porovnani jmen zarizeni podle pravidla nahrazeni seznamu.
+// 10700 (jen pridava): podpis dohodoveho klice vazany na ucet (ap-ka/2) -
+// ap_device_keys_describe_for_account, ap_verify_key_agreement_signature_for_account; podpis uctu
+// pri pridani zarizeni (ap-add-account/1) - ap_sign_add_account, ap_verify_add_account.
+// 10800 (zdokumentovana bezpecnostni vyjimka z add-only, CHANGELOG): podpis bez uctu (ap-ka/1) uz
+// neplati nikde - ap_verify_key_agreement_signature vraci vzdy AP_VERIFICATION_FAILED,
+// ap_device_keys_describe uz nevraci "key_agreement_signature", seznam zarizeni prijme jen zaznamy
+// s ap-ka/2 pro svuj ucet; kontakt v ap_device_set_contact_peers potrebuje "realm" a "user_id";
+// ridici zpravy verze 4 (pridani zarizeni vazane na ucet: device_add_account, device_add_signed,
+// device_add_account_delivered, device_add_signature; device_add_request pod verzi 4 =
+// version_incompatible).
+// 10900 (jen pridava): ap_device_connect_to_retry_after - typovany duvod odmitnuti spojeni a pocet
+// sekund, po ktere relay zada dalsi pokus nezkouset (retry_after u throttled a unavailable).
+// 11000 (zdokumentovana bezpecnostni vyjimka z add-only, CHANGELOG): ve verzi 4 ridicich zprav nese
+// vysledek invite_fetch a oznameni invite_request ucet protejsku podle relay ("peer_user_id"). Relay
+// (ap_server_*) ho na spojeni verze 4 musi poslat; klient verze 4 vysledek nebo oznameni bez nej
+// odmitne jako neplatne. Udalosti invite_fetched / invite_request_received nesou "peer_user_id".
+// 11100 (jen pridava): udalost device_add_started nese "pairing_id"; konec spojeni ukonci rozpracovane
+// pridani tohoto zarizeni hned (device_add_ended "commitment_lost", u automatu discard_reason "link_closed");
+// odpoved na zahozenou starsi device_add_request se ignoruje (log device_add_reply_ignored stale_request).
+// 11200 (jen pridava): udalost device_add_ended nese "detail" - duvod zahozeni z automatu ("not_confirmed"
+// = zrusil uzivatel, jinak selhani overeni, napr. "account_invalid"); u ostatnich koncu "".
+// 11300 (add-only): new event pairing_signature_invalid {"pairing_id"} on the approving device when the
+// new device's key agreement signature does not verify for its own account (the request is rejected).
+#define AP_API_VERSION 11300
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -179,8 +203,14 @@ AP_API int32_t ap_device_keys_from_serialized(const uint8_t* data, size_t size, 
 AP_API int32_t ap_device_keys_from_callbacks(const ap_device_keys_callbacks* callbacks, ap_device_keys** out_keys);
 // Serializovany tvar (64 B). Jen pro testy - je to soukromy klic (u HW klicu vraci AP_UNSUPPORTED).
 AP_API int32_t ap_device_keys_serialize_for_tests(const ap_device_keys* keys, ap_buffer* out_data);
-// JSON {"signing_key","key_agreement_key","key_agreement_signature","device_id"}.
+// JSON {"signing_key","key_agreement_key","device_id"} (od 10800 bez "key_agreement_signature" -
+// podpis pro ucet vraci ap_device_keys_describe_for_account).
 AP_API int32_t ap_device_keys_describe(const ap_device_keys* keys, ap_buffer* out_json);
+// Od 10700: jako ap_device_keys_describe, ale "key_agreement_signature" je ap-ka/2 vazany na ucet
+// (realm, user_id) - tento tvar patri do seznamu zarizeni a k parovani. realm: [a-z][a-z0-9-]{0,31},
+// user_id: "u_" + 32 hex malymi. Chyby: INVALID_ARGUMENT (NULL, realm nebo user_id mimo format), DEVICE.
+AP_API int32_t ap_device_keys_describe_for_account(const ap_device_keys* keys, const char* realm, const char* user_id,
+                                                   ap_buffer* out_json);
 // Smaze klice ulozene ve vnejsim/HW ulozisti (u softwarovych klicu nebo NULL callbacku vraci AP_UNSUPPORTED).
 AP_API int32_t ap_device_keys_delete_hardware(ap_device_keys* keys);
 AP_API void ap_device_keys_free(ap_device_keys* keys);
@@ -232,6 +262,11 @@ AP_API int32_t ap_pairing_qr_verify(const char* qr_text, const uint8_t* params_j
 // Rozebere signed_device_list (obal i obsah; podpis seznamu NEOVERUJE) do JSON
 // {"version","list_hash","previous_list_hash","user_id","realm","issued_at","devices":[...]}.
 AP_API int32_t ap_device_list_describe(const uint8_t* signed_device_list, size_t size, ap_buffer* out_json);
+// Od 10600: *out_same = 1, kdyz maji jmena a a b stejne jmeno zarizeni podle pravidla nahrazeni seznamu
+// (identity::sameDeviceName: bez ohledu na velikost pismen ASCII, Latin-1 a Latin Extended-A; jinak
+// presne). Aplikace tim pred schvalenim zjisti, ktere zarizeni nove nahradi. Chyby: INVALID_ARGUMENT
+// (a, b nebo out_same je NULL; a nebo b neni platne UTF-8).
+AP_API int32_t ap_same_device_name(const char* a, const char* b, int32_t* out_same);
 
 // ---- Log udalosti ----
 
@@ -559,7 +594,8 @@ AP_API int32_t ap_device_set_secondary_relay(ap_device* device, const char* rela
 // Zapne nebo vypne invisible rezim zarizeni (potlaceni automatickeho route_share mereni; lze i pred connect).
 AP_API int32_t ap_device_set_invisible(ap_device* device, int32_t invisible);
 // Nastavi overena zarizeni cizich kontaktu: JSON pole [{"device_id":hex,"signing_key":hex,"key_agreement_key":hex,"user_fp":hex}],
-// volitelne "key_agreement_signature":hex (64 B); bez nej ap_device_seal_to_device kontaktu = NOT_FOUND (od 10200).
+// volitelne "key_agreement_signature":hex (64 B, ap-ka/2) a ucet kontaktu "realm" a "user_id" (od 10800,
+// z pripnuteho kontaktu); bez podpisu nebo uctu ap_device_seal_to_device kontaktu = NOT_FOUND.
 AP_API int32_t ap_device_set_contact_peers(ap_device* device, const uint8_t* peers_json, size_t peers_size);
 // Smaze klice ulozene ve vnejsim/HW ulozisti zarizeni (vola DeviceKeys::deleteStoredKeys).
 AP_API int32_t ap_device_delete_hardware_keys(ap_device* device);
@@ -740,11 +776,37 @@ AP_API size_t ap_seal_to_device_overhead_bytes(void);
 AP_API int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size, const uint8_t* associated_data,
                                  size_t associated_data_size, const uint8_t* recipient_device_id, size_t device_id_size,
                                  const uint8_t* key_agreement_key, size_t key_agreement_key_size, ap_buffer* out_sealed);
-// Overi key_agreement_signature ciziho zarizeni (signing_key 65 B, key_agreement_key 65 B, podpis 64 B)
-// pred ap_seal_to_device. AP_VERIFICATION_FAILED = podpis neplati; AP_INVALID_ARGUMENT = klic neni bod.
+// ZASTARALE: podpis bez uctu (ap-ka/1). Od 10800 vraci vzdy AP_VERIFICATION_FAILED (stejne jako
+// neplatny podpis); pouzijte ap_verify_key_agreement_signature_for_account.
 AP_API int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t signing_key_size,
                                                  const uint8_t* key_agreement_key, size_t key_agreement_key_size,
                                                  const uint8_t* signature, size_t signature_size);
+// Od 10700: overi key_agreement_signature ap-ka/2 pro ucet (realm, user_id). AP_VERIFICATION_FAILED =
+// podpis neplati (i podpis ap-ka/1 nebo pro jiny ucet); AP_INVALID_ARGUMENT = klic neni bod, realm nebo
+// user_id mimo format nebo NULL.
+AP_API int32_t ap_verify_key_agreement_signature_for_account(const uint8_t* signing_key, size_t signing_key_size,
+                                                             const uint8_t* key_agreement_key,
+                                                             size_t key_agreement_key_size, const char* realm,
+                                                             const char* user_id, const uint8_t* signature,
+                                                             size_t signature_size);
+// Od 10700: podpis uctu pro nove zarizeni pri parovani (ap-add-account/1) soukromym klicem uzivatele
+// (32 B). pairing_id 16 B, nonce_a a nonce_b 32 B, signing_key a key_agreement_key noveho zarizeni 65 B.
+// out_signature = r || s (64 B). Chyby: INVALID_ARGUMENT (delky, NULL, realm, user_id, klic).
+AP_API int32_t ap_sign_add_account(const uint8_t* user_private_key, size_t user_private_key_size,
+                                   const uint8_t* pairing_id, size_t pairing_id_size, const uint8_t* nonce_a,
+                                   size_t nonce_a_size, const uint8_t* nonce_b, size_t nonce_b_size,
+                                   const uint8_t* signing_key, size_t signing_key_size,
+                                   const uint8_t* key_agreement_key, size_t key_agreement_key_size, const char* realm,
+                                   const char* user_id, ap_buffer* out_signature);
+// Od 10700: overi podpis ap-add-account/1 verejnym klicem uzivatele (65 B). Nove zarizeni predava
+// udaje z VLASTNIHO stavu parovani; ze zpravy jen realm a user_id. AP_VERIFICATION_FAILED = podpis
+// neplati; AP_INVALID_ARGUMENT = delky, NULL, klic neni bod, realm nebo user_id mimo format.
+AP_API int32_t ap_verify_add_account(const uint8_t* user_public_key, size_t user_public_key_size,
+                                     const uint8_t* pairing_id, size_t pairing_id_size, const uint8_t* nonce_a,
+                                     size_t nonce_a_size, const uint8_t* nonce_b, size_t nonce_b_size,
+                                     const uint8_t* signing_key, size_t signing_key_size,
+                                     const uint8_t* key_agreement_key, size_t key_agreement_key_size, const char* realm,
+                                     const char* user_id, const uint8_t* signature, size_t signature_size);
 // Otevre zapeceteni klici tohoto zarizeni. AP_VERIFICATION_FAILED = cizi, pozmenene nebo jina AAD.
 AP_API int32_t ap_open_from_device(const ap_device_keys* keys, const uint8_t* sealed, size_t sealed_size,
                                    const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext);
@@ -757,7 +819,8 @@ AP_API int32_t ap_shred_file(const char* path);
 
 // ---- Verze 2 ridicich zprav (od 1.1.0; docs/ap/pairing.md, docs/ap/mailbox.md) ----
 // Vyjednani: config "protocol_versions":[1,2] (ap_client_create, ap_connection_open, ap_server_create)
-// nebo options "protocol_versions":[1,2] (ap_device_open). Bez vyjednane verze 2 vraci funkce
+// nebo options "protocol_versions":[1,2] (ap_device_open). Pridani zarizeni potrebuje od 10800 verzi 4
+// ("protocol_versions":[1,2,3,4]). Bez vyjednane verze 2 vraci funkce
 // AP_UNSUPPORTED. Ostatni chyby jako u operaci automatu (AP_INVALID_ARGUMENT stav / parametr, u
 // ap_connection_* a ap_device_* navic AP_IO). Vysledky prichazeji jako udalosti (docs/api/ap_c.md):
 // pairing_sas_ready, pairing_commit_mismatch, device_add_claimed_elsewhere, push_registered,
@@ -818,6 +881,13 @@ AP_API int32_t ap_device_mailbox_ack(ap_device* device, const uint8_t* item_ids,
 AP_API int32_t ap_device_connect_to_failure(ap_device* device, const uint8_t* device_id, size_t size,
                                             const char* application, int32_t timeout_ms,
                                             ap_device_session** out_session, int32_t* out_failure);
+// Jako ap_device_connect_to_failure; *out_retry_after navic dostane pocet sekund, po ktere relay
+// zada dalsi pokus o spojeni nezkouset (1 .. 86 400 jen u duvodu 6 throttled a 7 unavailable, jinak 0,
+// i pri AP_OK). Limit relay na otevirani relaci plati pro cele zarizeni. (od 10900)
+AP_API int32_t ap_device_connect_to_retry_after(ap_device* device, const uint8_t* device_id, size_t size,
+                                                const char* application, int32_t timeout_ms,
+                                                ap_device_session** out_session, int32_t* out_failure,
+                                                uint32_t* out_retry_after);
 // Jmeno duvodu z ap_device_connect_to_failure ("peer_offline"); staticky retezec, neuvolnuje se.
 AP_API const char* ap_connect_failure_name(int32_t failure);
 

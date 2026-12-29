@@ -1,4 +1,4 @@
-; ap – schema ridicich zprav, verze 1 az 3 (CDDL, RFC 8610). Zavazne; prehled je v ap-messages.md.
+; ap – schema ridicich zprav, verze 1 az 4 (CDDL, RFC 8610). Zavazne; prehled je v ap-messages.md.
 ;
 ; Verze 2 (kap. 9 prehledu) jen pridava: pole `commit` v device_add_request a device_add_pending,
 ; zpravy device_add_challenge/reveal, push_*, mailbox_* a oznameni device_add_challenged/revealed/claimed
@@ -8,6 +8,11 @@
 ; a nepovinny `box` (1..256 B) u invite_done, invite_result a vysledku invite_status (jen outcome
 ; "done"). Zpravy pozvanek (invite_*) toto schema zatim nepopisuje; jejich tvar urcuje kodek
 ; (src/ap/control/messages.cpp).
+;
+; Verze 4 (kap. 11 prehledu, ../ap/pairing.md kap. "Verze 4"): pridani zarizeni vazane na ucet.
+; device_add_request a device_add_pending NEnesou key_agreement_signature (pole je nepovinne jen kvuli
+; tvaru verzi 1-3; server device_add_request pod verzi 4 odmita s version_incompatible). Pribyva
+; device_add_account / device_add_account_delivered a device_add_signed / device_add_signature.
 ;
 ; Vsechny zpravy jsou deterministicke CBOR (RFC 8949, 4.2.1). Prijemce dekoduje prisne:
 ; Klice map jsou vzdy text (v uvozovkach). Neznamy klic, opakovany klic, nekanonicky tvar nebo hodnota mimo toto schema = chyba `invalid`.
@@ -20,6 +25,7 @@ request = hello / register / register_confirm / account_init / register_cancel
         / connect / ping
         / device_add_challenge / device_add_reveal                                  ; verze 2
         / push_register / push_unregister / mailbox_put / mailbox_fetch / mailbox_ack ; verze 2
+        / device_add_account / device_add_signed                                    ; verze 4
 
 response = response_success / response_error
 
@@ -28,6 +34,7 @@ notification = register_email_confirmed / register_expired
              / incoming_session / device_list_update / devices_status / bye
              / device_add_challenged / device_add_revealed / device_add_claimed / mailbox_available ; verze 2
              / contact_account_reset                                                       ; verze 3
+             / device_add_account_delivered / device_add_signature                         ; verze 4
 
 ; ---------------------------------------------------------------------------------------------
 ; Zakladni typy
@@ -253,7 +260,7 @@ device_add_request = {
   "device_name": device_name,
   "device_class": device_class,
   "key_agreement_key": p256_public_key,
-  "key_agreement_signature": ecdsa_signature,
+  ? "key_agreement_signature": ecdsa_signature,   ; jen verze 1-3 (ap-ka/1); verze 4 ho neposila
   ? "commit": pairing_commit,               ; verze 2 (povinne, kdyz je vyjednana verze 2)
 }
 device_add_request_result = {"pairing_id": pairing_id, "expires_at": timestamp}
@@ -273,7 +280,7 @@ device_add_pending = {
   "device_class": device_class,
   "signing_key": p256_public_key,
   "key_agreement_key": p256_public_key,
-  "key_agreement_signature": ecdsa_signature,
+  ? "key_agreement_signature": ecdsa_signature,   ; jen verze 1-3; verze 4 ho neposila
   "requested_at": timestamp,
   "expires_at": timestamp,                  ; konec platnosti parovani (pairing_id)
   "client_address": client_address,
@@ -433,3 +440,26 @@ mailbox_available = {"type": "mailbox_available", "pending_items": 1..512}
 
 ; --- verze 3 ---
 contact_account_reset = {"type": "contact_account_reset", "user_id": user_id}
+
+; --- verze 4: pridani zarizeni vazane na ucet (../ap/pairing.md, kap. "Verze 4") ---
+; Obsah zapeceteni (secure::sealToDevice pro dohodovy klic B, associated_data "ap-add-account/1" ||
+; pairing_id): CBOR {"realm": realm, "user_id": user_id, "nonce_a": pairing_nonce, "user_sig":
+; ecdsa_signature}; user_sig = podpis ap-add-account/1 uzivatelskym klicem (ap-protocol.md kap. 3).
+device_add_account_sealed = bstr .size (83..512)
+
+device_add_account = {                    ; schvalujici zarizeni A -> relay po SAS; vysledek empty_result
+  "type": "device_add_account",
+  "request_id": request_id,
+  "pairing_id": pairing_id,
+  "sealed": device_add_account_sealed,
+}
+device_add_signed = {                     ; nove zarizeni B -> relay; ap-ka/2 pro ucet; vysledek empty_result
+  "type": "device_add_signed",
+  "request_id": request_id,
+  "pairing_id": pairing_id,
+  "key_agreement_signature": ecdsa_signature,
+}
+device_add_account_delivered = {"type": "device_add_account_delivered", "pairing_id": pairing_id,
+                                "sealed": device_add_account_sealed}
+device_add_signature = {"type": "device_add_signature", "pairing_id": pairing_id,
+                        "key_agreement_signature": ecdsa_signature}

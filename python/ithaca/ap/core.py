@@ -253,8 +253,15 @@ class DeviceKeys(_Handle):
         return call_bytes(lib.ap_device_keys_serialize_for_tests, self.pointer)
 
     def describe(self) -> Record:
-        """signing_key, key_agreement_key, key_agreement_signature, device_id."""
+        """signing_key, key_agreement_key, device_id (od 10800 bez key_agreement_signature: viz describe_for_account)."""
         return call_json(lib.ap_device_keys_describe, self.pointer)
+
+    def describe_for_account(self, realm: str, user_id: str) -> Record:
+        """Jako describe, ale key_agreement_signature je ap-ka/2 vazany na ucet (od 10700).
+
+        realm: [a-z][a-z0-9-]{0,31}; user_id: "u_" + 32 hex malymi. InvalidArgumentError = realm nebo user_id.
+        """
+        return call_json(lib.ap_device_keys_describe_for_account, self.pointer, text(realm), text(user_id))
 
     def delete_hardware(self) -> None:
         """Smaze klice ulozene ve vnejsim/HW ulozisti (u softwarovych klicu vyvola ApError / Unsupported)."""
@@ -347,6 +354,17 @@ def connect_failure_name(code: int) -> str:
 def describe_device_list(signed_device_list: bytes) -> Record:
     """Obsah podepsaneho seznamu zarizeni BEZ overeni podpisu (jen ke cteni a zobrazeni)."""
     return call_json(lib.ap_device_list_describe, *data(signed_device_list))
+
+
+def same_device_name(a: str, b: str) -> bool:
+    """True, kdyz a a b jsou stejne jmeno zarizeni podle pravidla nahrazeni seznamu (od 10600).
+
+    Velikost pismen ASCII, Latin-1 a Latin Extended-A se nerozlisuje ("Office-PC" == "office-pc"),
+    ostatni znaky presne. Chyba ApError(InvalidArgument): neplatne UTF-8 (napr. osamely surrogate).
+    """
+    out = ffi.new("int32_t*")
+    check(lib.ap_same_device_name(text(a), text(b), out))
+    return bool(out[0])
 
 
 # --- log --------------------------------------------------------------------------------------------

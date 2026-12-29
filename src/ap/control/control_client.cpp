@@ -1,12 +1,14 @@
 // @component ap_control
 // @purpose   Implementace ControlClient: hello a pending, parovani odpovedi, registrace, pridani zarizeni z obou stran, spojeni, keepalive.
-// @depends   ap_secure
+// @depends   ap_secure, ap_codec
 // @thread    any
 #include <ithaca/ap/control/control_client.h>
 
 #include "helpers.h"
 
+#include <ithaca/ap/codec/cbor.h>
 #include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/seal.h>
 #include <ithaca/ap/secure/secret_wrap.h>
 #include <ithaca/ap/secure/signatures.h>
 
@@ -41,6 +43,53 @@ Field userKeyField(const crypto::P256PublicKey& user_public_key) {
     return fingerprint.ok() ? Field::bytes(fingerprint.value()) : emptyId();
 }
 
+// Verze 4: associated_data zapeceteneho uctu = "ap-add-account/1" || pairing_id (vaze box na parovani).
+std::vector<uint8_t> addAccountAssociatedData(const Id16& pairing_id) {
+    constexpr std::string_view kTag = "ap-add-account/1";
+    std::vector<uint8_t> data(kTag.begin(), kTag.end());
+    data.insert(data.end(), pairing_id.begin(), pairing_id.end());
+    return data;
+}
+
+// Obsah zapeceteneho uctu (docs/ap/pairing.md, kap. "Verze 4"): CBOR mapa presne s klici realm,
+// user_id, nonce_a (32 B) a user_sig (64 B).
+struct AddAccountPayload {
+    std::string           realm;
+    std::string           user_id;
+    secure::PairingNonce  nonce_a{};
+    crypto::P256Signature user_sig{};
+};
+
+std::vector<uint8_t> encodeAddAccountPayload(const AddAccountPayload& payload) {
+    codec::CborValue map = codec::CborValue::map();
+    map.set("realm", codec::CborValue::text(payload.realm));
+    map.set("user_id", codec::CborValue::text(payload.user_id));
+    map.set("nonce_a", codec::CborValue::bytes(payload.nonce_a));
+    map.set("user_sig", codec::CborValue::bytes(payload.user_sig));
+    return codec::encodeCbor(map);
+}
+
+// Prisne rozebere obsah; tvar realm a user_id overi az verifyAddAccount. Vadny tvar = nullopt.
+std::optional<AddAccountPayload> decodeAddAccountPayload(ByteView bytes) {
+    const Result<codec::CborValue> decoded = codec::decodeCbor(bytes);
+    if (!decoded.ok() || !decoded.value().hasExactKeys({"realm", "user_id", "nonce_a", "user_sig"})) return std::nullopt;
+    const codec::CborValue& map = decoded.value();
+    const codec::CborValue* realm = map.find("realm");
+    const codec::CborValue* user_id = map.find("user_id");
+    const codec::CborValue* nonce_a = map.find("nonce_a");
+    const codec::CborValue* user_sig = map.find("user_sig");
+    if (!realm->isText() || !user_id->isText() || !nonce_a->isBytesOfSize(secure::kPairingNonceSize) ||
+        !user_sig->isBytesOfSize(crypto::kP256SignatureSize)) {
+        return std::nullopt;
+    }
+    AddAccountPayload payload;
+    payload.realm = std::string(realm->asText());
+    payload.user_id = std::string(user_id->asText());
+    std::copy(nonce_a->asBytes().begin(), nonce_a->asBytes().end(), payload.nonce_a.begin());
+    std::copy(user_sig->asBytes().begin(), user_sig->asBytes().end(), payload.user_sig.begin());
+    return payload;
+}
+
 }  // namespace
 
 const char* clientEventName(const ClientEvent& event) noexcept {
@@ -55,7 +104,7 @@ const char* clientEventName(const ClientEvent& event) noexcept {
         "invite_cancelled_received", "contact_removed", "group_edges_synced",
         "pairing_sas_ready", "pairing_commit_mismatch", "device_add_claimed_elsewhere", "push_registered",
         "push_unregistered", "mailbox_stored", "mailbox_fetched", "mailbox_acked", "mailbox_available_received",
-        "contact_account_reset_received",
+        "contact_account_reset_received", "pairing_signature_invalid",
     };
     static_assert(std::size(kNames) == std::variant_size_v<ClientEvent>);
     return kNames[event.index()];
@@ -173,6 +222,7 @@ void ControlClient::finish(CloseReason reason, std::optional<ByeReason> bye) {
     close_reason_ = reason;
     requests_.clear();
     failPendingList(ProtocolError::Unavailable);   // verdikt uz neprijde; pred ConnectionClosed
+    endDeviceAddOnClose();
     emit(ConnectionClosed{reason});
 }
 
@@ -419,6 +469,7 @@ void ControlClient::transportClosed(CloseReason reason) {
     close_reason_ = handshake ? CloseReason::HandshakeFailed : reason;
     requests_.clear();
     failPendingList(ProtocolError::Unavailable);   // verdikt uz neprijde; pred ConnectionClosed
+    endDeviceAddOnClose();
     emit(ConnectionClosed{close_reason_});
 }
 
@@ -513,6 +564,7 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             break;
         case MessageType::DeviceAddRequest: {
             const DeviceAddRequestResult& created = std::get<DeviceAddRequestResult>(result);
+            if (!addRequestReplyCurrent(request, created.pairing_id)) break;
             pairing_id_ = created.pairing_id;
             device_add_step_ = DeviceAddStep::WaitingCode;
             log(EventId::DeviceAddCreated, {Field::bytes(created.pairing_id), Field::integer(created.expires_at)});
@@ -520,6 +572,7 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             break;
         }
         case MessageType::DeviceAddConfirm:
+            if (!confirmReplyCurrent(request)) break;   // po discard / jinem parovani se odpoved zahodi
             pairingCodeKnown(std::get<DeviceAddConfirmResult>(result).user_public_key);
             break;
         case MessageType::DeviceAddApprove:
@@ -562,7 +615,11 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             break;
         case MessageType::InviteFetch: {
             const InviteFetchResult& fetched = std::get<InviteFetchResult>(result);
-            emit(InviteFetched{handleFromBytes(request.id), fetched.box, fetched.expires_in});
+            // Verze 4: ucet tvurce podle relay je povinny (aplikace ho porovna s uctem v boxu); pod verzi 4
+            // se pole ignoruje.
+            if (version4() && !fetched.peer_user_id) return rejectMessage("invalid");
+            emit(InviteFetched{handleFromBytes(request.id), fetched.box, fetched.expires_in,
+                               version4() ? *fetched.peer_user_id : std::string()});
             break;
         }
         case MessageType::InviteAccept: {
@@ -591,7 +648,9 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             break;
         case MessageType::DeviceAddChallenge:
         case MessageType::DeviceAddReveal:
-            break;   // vysledek prinese oznameni (device_add_revealed) nebo nic
+        case MessageType::DeviceAddAccount:
+        case MessageType::DeviceAddSigned:
+            break;   // vysledek prinese oznameni (device_add_revealed, _signature, _result) nebo nic
         case MessageType::PushRegister:
             log(EventId::PushRegistered, {Field::text(pushPlatformName(request.platform)), Field::integer(request.request_id)});
             emit(PushRegistered{request.platform});
@@ -666,10 +725,14 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
             registration_step_ = RegistrationStep::None;
             break;
         case MessageType::DeviceAddRequest:
+            if (!addRequestReplyCurrent(request, Id16{})) return;   // chyba zahozene zadosti se nehlasi
             log(EventId::DeviceAddFailed, {emptyId(), Field::text("request"), code, retry});
             device_add_step_ = DeviceAddStep::None;
             break;
         case MessageType::DeviceAddConfirm:
+            // Chyba stare odpovedi se nehlasi (OperationFailed by aplikace vztahla k aktualnimu parovani)
+            // a krok nemeni: discard ani nove parovani nesmi otevrit znovu zadani kodu.
+            if (!confirmReplyCurrent(request)) return;
             log(EventId::DeviceAddFailed, {Field::bytes(pairing_id_), Field::text("confirm"), code, retry});
             device_add_step_ = retryable ? DeviceAddStep::WaitingCode : DeviceAddStep::None;
             break;
@@ -729,6 +792,23 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
         }
         case MessageType::DeviceAddReveal:
             log(EventId::DeviceAddFailed, {Field::bytes(pairing_id_), Field::text("reveal"), code, retry});
+            break;
+        case MessageType::DeviceAddAccount: {
+            Id16 pairing_id{};
+            if (id.size() == pairing_id.size()) std::copy(id.begin(), id.end(), pairing_id.begin());
+            log(EventId::DeviceAddFailed, {Field::bytes(pairing_id), Field::text("account"), code, retry});
+            const auto found = approvals_.find(pairing_id);
+            if (found != approvals_.end() && !found->second.signature_verified) {
+                // Ucet relay neprevzal: approveDeviceAdd ho jde poslat znovu (stejna nonce, nove zapeceteni).
+                found->second.account_sent = false;
+                found->second.approve_requested = false;
+            }
+            break;
+        }
+        case MessageType::DeviceAddSigned:
+            // Podpis relay neprevzal: pridani konci (podpis jde poslat jen jednou).
+            log(EventId::DeviceAddFailed, {Field::bytes(pairing_id_), Field::text("signed"), code, retry});
+            if (device_add_step_ != DeviceAddStep::None) discardResult("signed_failed");
             break;
         case MessageType::PushRegister:
         case MessageType::PushUnregister:
@@ -800,6 +880,11 @@ void ControlClient::handleHelloResult(const HelloResult& result, uint64_t now_ms
             if (!sendAccountInit(now_ms).ok()) registration_step_ = RegistrationStep::None;
         }
         return;
+    }
+    // Podpis pro ucet (ap-ka/2) plati jen pro parovani, ve kterem vznikl: jina zadost od relay ho nedostane.
+    if (pending.id != pairing_id_) {
+        pairing_signed_ = false;
+        pairing_account_user_id_.clear();
     }
     pairing_id_ = pending.id;
     pairing_code_confirmed_ = false;
@@ -899,7 +984,10 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         finish(byeCloseReason(bye->reason), std::nullopt);
     } else if (const auto* invite_req = std::get_if<InviteRequest>(&notification)) {
         if (!registered_) return;
-        emit(InviteRequestReceived{invite_req->handle, invite_req->box, invite_req->expires_in});
+        // Verze 4: ucet prijemce podle relay je povinny; pod verzi 4 se pole ignoruje.
+        if (version4() && !invite_req->peer_user_id) return rejectMessage("invalid");
+        emit(InviteRequestReceived{invite_req->handle, invite_req->box, invite_req->expires_in,
+                                   version4() ? *invite_req->peer_user_id : std::string()});
     } else if (const auto* invite_res = std::get_if<InviteResult>(&notification)) {
         if (!registered_) return;
         emit(InviteResultReceived{invite_res->handle, invite_res->outcome, version3() ? invite_res->box : std::nullopt});
@@ -910,6 +998,10 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         handleChallenged(*challenged, now_ms);
     } else if (const auto* revealed = std::get_if<DeviceAddRevealed>(&notification)) {
         handleRevealed(*revealed, now_ms);
+    } else if (const auto* delivered = std::get_if<DeviceAddAccountDelivered>(&notification)) {
+        if (version4()) handleAccountDelivered(*delivered, now_ms);
+    } else if (const auto* key_signature = std::get_if<DeviceAddSignature>(&notification)) {
+        if (version4()) handleSignature(*key_signature, now_ms);
     } else if (const auto* claimed = std::get_if<DeviceAddClaimed>(&notification)) {
         const auto found = approvals_.find(claimed->pairing_id);
         if (!registered_ || found == approvals_.end()) return;
@@ -1091,7 +1183,9 @@ Status ControlClient::sendAccountInit(uint64_t now_ms) {
     if (!pair.ok()) return pair.error();
     log(EventId::UserKeyCreated, {userKeyField(pair.value().public_key)});
 
-    const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(*config_.device_keys);
+    // Prvni zarizeni zna ucet uz pri registraci: dohodovy klic podepise rovnou pro nej (ap-ka/2).
+    const Result<crypto::P256Signature> signature =
+        secure::signKeyAgreementKeyForAccount(*config_.device_keys, config_.realm, registration_user_id_);
     if (!signature.ok()) return signature.error();
     identity::NewDevice device;
     device.name = config_.device_info.device_name;
@@ -1123,11 +1217,13 @@ void ControlClient::completeRegistration() {
     account.realm = config_.realm;
     auto keeper = std::make_unique<identity::DeviceListKeeper>(account, config_.logger);
     const Result<identity::ListVerdict> verdict = keeper->accept(new_signed_list_, identity::ListSource::Local);
-    const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(*config_.device_keys);
+    const Result<crypto::P256Signature> signature =
+        secure::signKeyAgreementKeyForAccount(*config_.device_keys, config_.realm, registration_user_id_);
     Result<std::vector<uint8_t>> wrapped = makeError(ErrorCode::Internal, "user key was not wrapped");
     if (signature.ok()) {
-        wrapped = secure::wrapUserKey(new_user_private_key_.view(), registration_user_id_, config_.device_keys->signingPublicKey(),
-                                      config_.device_keys->keyAgreementPublicKey(), signature.value(), config_.random);
+        wrapped = secure::wrapUserKey(new_user_private_key_.view(), config_.realm, registration_user_id_,
+                                      config_.device_keys->signingPublicKey(), config_.device_keys->keyAgreementPublicKey(),
+                                      signature.value(), config_.random);
     }
     new_user_private_key_ = crypto::SecretBytes();
     if (!verdict.ok() || verdict.value() != identity::ListVerdict::Accepted || !wrapped.ok()) {
@@ -1154,29 +1250,30 @@ Status ControlClient::startDeviceAdd(std::string_view email, uint64_t now_ms) {
     if (device_add_step_ == DeviceAddStep::Requested || device_add_step_ == DeviceAddStep::CodeSent) {
         return wrongState("device add request is in progress");
     }
+    // Pridani zarizeni je jen ve verzi 4 (dohodovy klic se podepise az pro ucet po SAS).
+    if (protocol_version_ < kControlProtocolVersionAccountBinding) {
+        return makeError(ErrorCode::Unsupported, "control client: device add needs control protocol version 4");
+    }
     DeviceAddRequest message;
     message.email = lowercaseEmail(email);
     if (!validEmail(message.email)) return wrongState("email is outside the schema");
-    const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(*config_.device_keys);
-    if (!signature.ok()) return signature.error();
     message.device_name = config_.device_info.device_name;
     message.device_class = config_.device_info.device_class;
     message.key_agreement_key = config_.device_keys->keyAgreementPublicKey();
-    message.key_agreement_signature = signature.value();
     std::optional<secure::PairingCommit> commit;
     secure::PairingNonce                 nonce_b{};
-    if (protocol_version_ >= kControlProtocolVersionPairingMailbox) {
-        const Status filled = fillRandom(nonce_b);
-        if (!filled.ok()) return filled;
-        const Result<secure::PairingCommit> made =
-            secure::pairingCommit(config_.device_keys->signingPublicKey(), message.key_agreement_key, nonce_b);
-        if (!made.ok()) return made.error();
-        commit = made.value();
-        message.commit = commit;
-    }
+    const Status filled = fillRandom(nonce_b);
+    if (!filled.ok()) return filled;
+    const Result<secure::PairingCommit> made =
+        secure::pairingCommit(config_.device_keys->signingPublicKey(), message.key_agreement_key, nonce_b);
+    if (!made.ok()) return made.error();
+    commit = made.value();
+    message.commit = commit;
     const std::string hint = events::emailHint(message.email);
     const Result<uint32_t> sent = sendRequest(std::move(message), {}, now_ms);
     if (!sent.ok()) return sent.error();
+    device_add_request_id_ = sent.value();
+    pairing_id_ = Id16{};   // id da az odpoved relay; do te doby konec (discard, link_closed) nese nuly
     device_add_step_ = DeviceAddStep::Requested;
     registration_step_ = RegistrationStep::None;
     pairing_code_confirmed_ = false;
@@ -1187,6 +1284,8 @@ Status ControlClient::startDeviceAdd(std::string_view email, uint64_t now_ms) {
     pairing_nonce_a_.reset();
     pairing_revealed_ = false;
     pairing_sas_known_ = false;
+    pairing_account_user_id_.clear();
+    pairing_signed_ = false;
     log(EventId::DeviceAddStarted, {Field::text(config_.realm), Field::text(hint)});
     return okStatus();
 }
@@ -1203,6 +1302,38 @@ Status ControlClient::confirmDeviceAdd(std::string_view totp_code, uint64_t now_
     device_add_step_ = DeviceAddStep::CodeSent;
     log(EventId::DeviceAddCodeSubmitted, {Field::bytes(pairing_id_)});
     return okStatus();
+}
+
+// Odpoved na device_add_request patri probihajicimu pridani jen tehdy, kdyz je na posledni odeslanou
+// zadost a klient na ni ceka (krok Requested). Starsi zadost (discardDeviceAdd + nova zadost pred
+// odpovedi relay) se zaloguje (stale_request) a zahodi: jinak by kod z telefonu sel k ni.
+bool ControlClient::addRequestReplyCurrent(const OutstandingRequest& request, const Id16& pairing_id) {
+    if (request.request_id == device_add_request_id_ && device_add_step_ == DeviceAddStep::Requested) return true;
+    log(EventId::DeviceAddReplyIgnored, {Field::bytes(pairing_id), Field::text("stale_request")});
+    return false;
+}
+
+// Konec spojeni (nove zarizeni): nonce_b zavazku zna jen tento automat (jen v pameti), rozpracovane
+// pridani uz nejde dokoncit - ani zadost, na kterou relay jeste neodpovedel. Konec se ohlasi hned,
+// pred ConnectionClosed (link_closed); relay zadost po konci spojeni sam ukonci (docs/ap/pairing.md).
+void ControlClient::endDeviceAddOnClose() {
+    // Verze 1 zavazek nema: zadost po vypadku pokracuje z `hello.pending` (WaitingCode, CodeSent...).
+    if (device_add_step_ == DeviceAddStep::None || protocol_version_ < kControlProtocolVersionPairingMailbox) return;
+    discardResult("link_closed");
+}
+
+// Odpoved na device_add_confirm patri probihajicimu parovani jen tehdy, kdyz nese jeho pairing_id
+// (id pozadavku) a klient na ni ceka (krok CodeSent). Jinak se zaloguje a zahodi.
+bool ControlClient::confirmReplyCurrent(const OutstandingRequest& request) {
+    const char* reason = nullptr;
+    if (request.id != idBytes(pairing_id_)) {
+        reason = "other_pairing";
+    } else if (device_add_step_ != DeviceAddStep::CodeSent) {
+        reason = "wrong_step";
+    }
+    if (reason == nullptr) return true;
+    log(EventId::DeviceAddReplyIgnored, {Field::bytes(request.id), Field::text(reason)});
+    return false;
 }
 
 void ControlClient::pairingCodeKnown(const crypto::P256PublicKey& user_public_key) {
@@ -1299,6 +1430,7 @@ void ControlClient::handleRevealed(const DeviceAddRevealed& revealed, uint64_t n
         return;
     }
     approval.sas_ready = true;
+    approval.nonce_b = revealed.nonce_b;
     log(EventId::PairingSasReady, {Field::bytes(request.pairing_id)});
     emit(PairingSasReady{request.pairing_id, sas.value(), true});
 }
@@ -1336,6 +1468,8 @@ void ControlClient::clearPairingSecrets() {
     pairing_nonce_a_.reset();
     pairing_revealed_ = false;
     pairing_sas_known_ = false;
+    pairing_account_user_id_.clear();
+    pairing_signed_ = false;
 }
 
 void ControlClient::endDeviceAdd(DeviceAddEnd end, const char* reason) {
@@ -1359,7 +1493,10 @@ void ControlClient::handleDeviceAddResult(const DeviceAddResult& result, uint64_
         return;
     }
     // Bez klice uctu z `device_add_confirm` neni parovaci kod - vysledek nejde prijmout.
-    if (device_add_step_ != DeviceAddStep::WaitingApproval) return discardResult("not_confirmed");
+    // Neni to zruseni uzivatelem (not_confirmed), ale vysledek mimo krok: vlastni duvod (aplikace ukaze chybu).
+    if (device_add_step_ != DeviceAddStep::WaitingApproval) return discardResult("result_unexpected");
+    // Verze 4: schvaleni plati jen pro ucet, pro ktery toto zarizeni podepsalo dohodovy klic.
+    if (!pairing_signed_) return discardResult("account_mismatch");
     pairing_result_ = result;
     tryCompleteDeviceAdd(now_ms);
 }
@@ -1370,15 +1507,22 @@ void ControlClient::tryCompleteDeviceAdd(uint64_t now_ms) {
     if (!pairing_result_.has_value() || !pairing_code_confirmed_) return;
     const DeviceAddResult result = std::move(*pairing_result_);
     pairing_result_.reset();
+    // Verze 4: seznam se prijme jen pro ucet, pro ktery toto zarizeni v tomto parovani podepsalo dohodovy klic
+    // (i kdyz vysledek prisel v `pending` po vypadku spojeni).
+    if (!pairing_signed_ || pairing_account_user_id_.empty()) return discardResult("account_mismatch");
 
     const Result<identity::SignedDeviceList> envelope = identity::decodeSignedDeviceList(result.device_list);
     if (!envelope.ok()) return discardResult("list_rejected");
     const Result<identity::DeviceList> content = identity::parseDeviceList(envelope.value().list_bytes);
     if (!content.ok()) return discardResult("list_rejected");
+    // Druha vrstva (ap-ka/2): seznam musi byt presne uctu, pro ktery zarizeni podepsalo dohodovy klic.
+    if (content.value().user_id != pairing_account_user_id_ || content.value().realm != config_.realm) {
+        return discardResult("account_mismatch");
+    }
 
     identity::Account account;
     account.user_public_key = pairing_user_public_key_;
-    account.user_id = content.value().user_id;
+    account.user_id = pairing_account_user_id_;
     account.realm = config_.realm;
     auto keeper = std::make_unique<identity::DeviceListKeeper>(account, config_.logger);
     const Result<identity::ListVerdict> verdict = keeper->accept(result.device_list, identity::ListSource::Relay);
@@ -1487,9 +1631,17 @@ void ControlClient::handleDeviceAddPending(const DeviceAddPending& pending, uint
                              idBytes(pending.pairing_id)});
         return;
     }
+    // Verze 4: zadost podpis dohodoveho klice nenese (prijde az pro ucet v device_add_signature); klice
+    // musi byt platne body. Pod verzi 4 by nesla jen ap-ka/1, ktery uz neplati nikde - zadost se zamitne.
     const bool signature_valid =
         new_device_id.ok() &&
-        secure::verifyKeyAgreementSignature(pending.signing_key, pending.key_agreement_key, pending.key_agreement_signature).ok();
+        (protocol_version_ >= kControlProtocolVersionAccountBinding
+             ? !pending.key_agreement_signature.has_value() &&
+                   crypto::p256ParsePublicKey(pending.key_agreement_key).ok()
+             : pending.key_agreement_signature.has_value() &&
+                   secure::verifyKeyAgreementSignature(pending.signing_key, pending.key_agreement_key,
+                                                       *pending.key_agreement_signature)
+                       .ok());
     if (!signature_valid) {
         // Klice noveho zarizeni nesedi: zadost se zamitne bez dotazu na uzivatele.
         refusePending(pending, device_id, "key_agreement_signature_invalid", now_ms);
@@ -1532,7 +1684,11 @@ Status ControlClient::signAndSendApproval(Approval& approval, uint64_t now_ms) {
     device.device_class = request.device_class;
     device.signing_key = request.signing_key;
     device.key_agreement_key = request.key_agreement_key;
-    device.key_agreement_signature = request.key_agreement_signature;
+    // Jen podpis overeny proti vlastnimu uctu (handleSignature); bez nej se neschvaluje.
+    if (!approval.signature_verified || !request.key_agreement_signature.has_value()) {
+        return wrongState("key agreement signature of the new device is not verified");
+    }
+    device.key_agreement_signature = *request.key_agreement_signature;
     const uint32_t based_on = keeper_->list().version;
     const Result<identity::SignedListResult> list =
         identity::addDeviceToList(keeper_->listBytes(), device, now_ms / 1000, user_key.value().view(), config_.logger);
@@ -1544,8 +1700,8 @@ Status ControlClient::signAndSendApproval(Approval& approval, uint64_t now_ms) {
     if (request.device_class == DeviceClass::Computer || config_.allow_phone_user_key) {
         // Obaluje se jen na dohodovy klic s overenym podpisem (wrapUserKey ho overi znovu).
         Result<std::vector<uint8_t>> wrapped =
-            secure::wrapUserKey(user_key.value().view(), user_id_, request.signing_key, request.key_agreement_key,
-                                request.key_agreement_signature, config_.random);
+            secure::wrapUserKey(user_key.value().view(), config_.realm, user_id_, request.signing_key,
+                                request.key_agreement_key, *request.key_agreement_signature, config_.random);
         if (!wrapped.ok()) return wrapped.error();
         message.wrapped_user_key = wrapped.take();
     }
@@ -1579,7 +1735,116 @@ Status ControlClient::approveDeviceAdd(const Id16& pairing_id, uint64_t now_ms) 
             return wrongState("pairing is not verified (verifyPairingQr or confirmPairingSas first)");
         }
     }
-    return signAndSendApproval(found->second, now_ms);
+    // Verze 4: nejdriv ucet novemu zarizeni; schvaleni dokonci az overeny podpis (handleSignature).
+    if (!approval.request.commit.has_value()) return wrongState("request has no pairing commitment");
+    if (approval.signature_verified) return signAndSendApproval(found->second, now_ms);
+    if (approval.approve_requested) return wrongState("approval waits for the key agreement signature of the new device");
+    if (!approval.account_sent) {
+        const Status sent = sendAccount(found->second, now_ms);
+        if (!sent.ok()) return sent;
+    }
+    found->second.approve_requested = true;
+    return okStatus();
+}
+
+// Verze 4: ucet (realm, user_id) pro nove zarizeni, podepsany uzivatelskym klicem (ap-add-account/1) a
+// zapeceteny pro jeho dohodovy klic, ktery overil zavazek a SAS. Relay obsah nevidi.
+Status ControlClient::sendAccount(Approval& approval, uint64_t now_ms) {
+    const Result<crypto::SecretBytes> user_key = userPrivateKey();
+    if (!user_key.ok()) return user_key.error();
+    const DeviceAddPending& request = approval.request;
+    secure::AddAccountBinding binding;
+    binding.pairing_id = request.pairing_id;
+    binding.nonce_a = approval.nonce_a;
+    binding.nonce_b = approval.nonce_b;
+    binding.signing_key = request.signing_key;
+    binding.key_agreement_key = request.key_agreement_key;
+    const Result<crypto::P256Signature> user_sig = secure::signAddAccount(user_key.value().view(), binding, config_.realm, user_id_);
+    if (!user_sig.ok()) return user_sig.error();
+    AddAccountPayload payload{config_.realm, user_id_, approval.nonce_a, user_sig.value()};
+    const std::vector<uint8_t> plaintext = encodeAddAccountPayload(payload);
+    Result<std::vector<uint8_t>> sealed =
+        secure::sealToDevice(plaintext, addAccountAssociatedData(request.pairing_id), approval.new_device_id,
+                             request.key_agreement_key, config_.random);
+    if (!sealed.ok()) return sealed.error();
+    const Result<uint32_t> sent =
+        sendRequest(DeviceAddAccount{request.pairing_id, sealed.take()}, idBytes(request.pairing_id), now_ms);
+    if (!sent.ok()) return sent.error();
+    approval.account_sent = true;
+    log(EventId::DeviceAddAccountSent, {Field::bytes(request.pairing_id), Field::bytes(approval.new_device_id)});
+    return okStatus();
+}
+
+// Verze 4, schvalujici zarizeni: podpis dohodoveho klice noveho zarizeni (ap-ka/2) se overi proti
+// klicum ze zadosti a VLASTNIMU uctu (realm, user_id tohoto zarizeni), nikdy proti hodnotam relay.
+void ControlClient::handleSignature(const DeviceAddSignature& signature, uint64_t now_ms) {
+    const auto found = approvals_.find(signature.pairing_id);
+    if (!registered_ || found == approvals_.end()) return;
+    Approval& approval = found->second;
+    if (!approval.account_sent || approval.signature_verified || approval.refused || approval.decision_sent) return;
+    const DeviceAddPending& request = approval.request;
+    const Status valid = secure::verifyKeyAgreementSignatureForAccount(
+        request.signing_key, request.key_agreement_key, config_.realm, user_id_, signature.key_agreement_signature);
+    if (!valid.ok()) {
+        // Relay podpis overuje pred predanim (device_add_signed), takze neplatny podpis tady znamena
+        // podvrh nebo chybu relay: samostatna udalost podezreni, ne bezne zamitnuti.
+        log(EventId::DeviceAddSignatureForged, {Field::bytes(request.pairing_id), Field::bytes(approval.new_device_id)});
+        approval.refused = true;
+        approval.decision_sent = sendRequest(DeviceAddReject{request.pairing_id}, idBytes(request.pairing_id), now_ms).ok();
+        approval.approve = false;
+        log(EventId::DeviceAddRejected,
+            {Field::bytes(request.pairing_id), Field::bytes(approval.new_device_id), Field::text("key_agreement_signature_invalid")});
+        emit(PairingSignatureInvalid{request.pairing_id});   // since 11300: lets the application show an alert
+        return;
+    }
+    approval.request.key_agreement_signature = signature.key_agreement_signature;
+    approval.signature_verified = true;
+    log(EventId::DeviceAddSignatureReceived, {Field::bytes(request.pairing_id), Field::bytes(approval.new_device_id)});
+    if (!approval.approve_requested) return;
+    const Status sent = signAndSendApproval(approval, now_ms);
+    if (sent.ok()) return;
+    // Schvaleni nejde podepsat ani odeslat: aplikace to musi videt. Zadost zustava a jde zkusit
+    // approveDeviceAdd znovu, proto kod unavailable (opakovatelne) - ne invalid, ktery po chybe relay
+    // zadost konci (approvals_ se maze).
+    approval.approve_requested = false;
+    log(EventId::DeviceAddApproveFailed, {Field::bytes(request.pairing_id), Field::text(protocolErrorName(ProtocolError::Unavailable))});
+    emit(OperationFailed{MessageType::DeviceAddApprove, ErrorInfo{ProtocolError::Unavailable, 0}, idBytes(request.pairing_id)});
+}
+
+// Verze 4, nove zarizeni: ucet od schvalujiciho zarizeni. Dohodovy klic se podepise pro ucet (ap-ka/2)
+// jen kdyz user_sig plati pro uzivatelsky klic z vlastniho SAS a pro toto parovani (pairing_id, obe
+// nonce, vlastni klice) a realm je realm tohoto zarizeni. Jinak se nic nepodepise a pridani skonci.
+void ControlClient::handleAccountDelivered(const DeviceAddAccountDelivered& delivered, uint64_t now_ms) {
+    if (registered_ || delivered.pairing_id != pairing_id_ || device_add_step_ != DeviceAddStep::WaitingApproval ||
+        !pairing_revealed_ || !pairing_sas_known_ || !pairing_nonce_a_.has_value() || pairing_signed_) {
+        return;
+    }
+    const Result<crypto::SecretBytes> opened =
+        secure::openFromDevice(delivered.sealed, addAccountAssociatedData(pairing_id_), *config_.device_keys);
+    if (!opened.ok()) return discardResult("account_invalid");
+    const std::optional<AddAccountPayload> payload = decodeAddAccountPayload(opened.value().view());
+    if (!payload.has_value() || payload->realm != config_.realm ||
+        !crypto::constantTimeEqual(payload->nonce_a, *pairing_nonce_a_)) {
+        return discardResult("account_invalid");
+    }
+    secure::AddAccountBinding binding;
+    binding.pairing_id = pairing_id_;
+    binding.nonce_a = *pairing_nonce_a_;
+    binding.nonce_b = pairing_nonce_b_;
+    binding.signing_key = config_.device_keys->signingPublicKey();
+    binding.key_agreement_key = config_.device_keys->keyAgreementPublicKey();
+    if (!secure::verifyAddAccount(pairing_user_public_key_, binding, payload->realm, payload->user_id, payload->user_sig).ok()) {
+        return discardResult("account_invalid");
+    }
+    const Result<crypto::P256Signature> signature =
+        secure::signKeyAgreementKeyForAccount(*config_.device_keys, payload->realm, payload->user_id);
+    if (!signature.ok()) return discardResult("signed_failed");
+    const Result<uint32_t> sent =
+        sendRequest(DeviceAddSigned{pairing_id_, signature.value()}, idBytes(pairing_id_), now_ms);
+    if (!sent.ok()) return discardResult("signed_failed");
+    pairing_account_user_id_ = payload->user_id;
+    pairing_signed_ = true;
+    log(EventId::DeviceAddKeySigned, {Field::bytes(pairing_id_)});
 }
 
 // ---- Verze 2: parovani se zavazkem (schvalujici zarizeni) ----------------------------------------

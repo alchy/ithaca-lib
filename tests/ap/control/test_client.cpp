@@ -295,11 +295,16 @@ TEST_CASE("ap_control client: registration continues after an outage") {
 TEST_CASE("ap_control client: the result of device add waits for the pairing code") {
     Scenario s;
     TestRelay& relay = s.relay;
+    // Pridani zarizeni jen ve verzi 4 (zavazek, ucet az po SAS).
+    relay.client_versions = {kControlProtocolVersion, kControlProtocolVersionPairingMailbox,
+                             kControlProtocolVersionInviteNotices, kControlProtocolVersionAccountBinding};
+    relay.server_versions = relay.client_versions;
     relay.addAccount(relay.bytes("signed_list_1"));
     relay.at(500);
     Connection& pc = s.registered("pc", "signed_list_1", "wrapped_for_pc");
     relay.at(540);
     Connection& mac = relay.open("mac", "mac");
+    mac.random.push(relay.bytes("nonce_b"));
     REQUIRE(mac.client->startDeviceAdd(relay.text("email"), relay.now_ms).ok());
     relay.pump();
 
@@ -318,9 +323,17 @@ TEST_CASE("ap_control client: the result of device add waits for the pairing cod
         REQUIRE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
         relay.pump();
         relay.at(600);
+        // PC zadost otevre a kod potvrdi; MacBook kod nepotvrdi.
+        pc.random.push(relay.bytes("nonce_a"));
+        REQUIRE(pc.client->claimDeviceAdd(relay.id16("pairing_id"), relay.now_ms).ok());
+        relay.pump();
+        REQUIRE(pc.client->confirmPairingSas(relay.id16("pairing_id"), relay.now_ms).ok());
+        pc.random.push(relay.bytes("account_seal_ephemeral_scalar"));
         pc.random.push(relay.bytes("wrap_ephemeral_scalar"));
         REQUIRE(pc.client->approveDeviceAdd(relay.id16("pairing_id"), relay.now_ms).ok());
         relay.pump();
+        REQUIRE(pc.last<DeviceAddDecided>() != nullptr);
+        CHECK(pc.last<DeviceAddDecided>()->approved);
         CHECK(mac.last<DeviceAddCompleted>() == nullptr);
         CHECK_FALSE(mac.client->isRegistered());
         CHECK(mac.client->deviceList() == nullptr);
@@ -334,12 +347,20 @@ TEST_CASE("ap_control client: the result of device add waits for the pairing cod
         CHECK_FALSE(mac.client->confirmPairingCode(relay.now_ms).ok());
         CHECK(mac.client->deviceList() == nullptr);
     }
-    SUBCASE("a request with a key agreement key the device did not sign is rejected by itself") {
+    SUBCASE("a request with a key agreement key the device did not commit to is rejected by itself") {
+        // Verze 4: zadost podpis nenese; vymenu klice odhali zavazek pri reveal.
         relay.pending_key_agreement_key = relay.peer("notebook").keys->keyAgreementPublicKey();
         REQUIRE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
         relay.pump();
-        CHECK(pc.last<DeviceAddRequested>() == nullptr);
-        CHECK(s.logged("pc", "\"reason\":\"key_agreement_signature_invalid\""));
+        REQUIRE(pc.last<DeviceAddRequested>() != nullptr);
+        pc.random.push(relay.bytes("nonce_a"));
+        REQUIRE(pc.client->claimDeviceAdd(relay.id16("pairing_id"), relay.now_ms).ok());
+        relay.pump();
+        CHECK(pc.last<PairingCommitMismatch>() != nullptr);
+        CHECK(pc.last<PairingSasReady>() == nullptr);
+        CHECK(s.logged("pc", "\"event\":\"pairing_commit_mismatch\""));
+        CHECK(std::find(relay.commands.begin(), relay.commands.end(), commandName(CommandBody{DeviceAddAccountCmd{}})) ==
+              relay.commands.end());
         const DeviceAddEnded* ended = mac.last<DeviceAddEnded>();
         REQUIRE(ended != nullptr);
         CHECK(ended->end == DeviceAddEnd::Rejected);
@@ -356,6 +377,22 @@ TEST_CASE("ap_control client: the result of device add waits for the pairing cod
         REQUIRE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
         relay.pump();
         CHECK(back.last<DeviceAddRequested>() != nullptr);
+    }
+    SUBCASE("a confirm reply that arrives after discard is ignored") {
+        REQUIRE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
+        REQUIRE(mac.client->discardDeviceAdd().ok());   // before the relay reply arrives
+        relay.pump();
+        CHECK(mac.last<DeviceAddCodeReady>() == nullptr);   // the late reply does not restart the pairing
+        CHECK_FALSE(mac.client->confirmPairingCode(relay.now_ms).ok());
+        CHECK_FALSE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
+        CHECK(s.logged("mac", "\"event\":\"device_add_reply_ignored\""));
+    }
+    SUBCASE("a confirm error that arrives after discard is not reported and does not reopen the code step") {
+        REQUIRE(mac.client->confirmDeviceAdd("000000", relay.now_ms).ok());
+        REQUIRE(mac.client->discardDeviceAdd().ok());
+        relay.pump();
+        CHECK(mac.last<OperationFailed>() == nullptr);
+        CHECK_FALSE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
     }
     SUBCASE("a decision is sent once") {
         REQUIRE(mac.client->confirmDeviceAdd(relay.text("device_add_totp"), relay.now_ms).ok());
@@ -861,6 +898,9 @@ TEST_CASE("ap_control client: hostile relay") {
         CHECK(relay.client->state() == ControlClient::State::Ready);
         CHECK(relay.client->deviceList() == nullptr);
     }
+    // Verze 4: schvaleny vysledek v `pending` po hello patri k parovani, ve kterem toto zarizeni nic
+    // nepodepsalo pro ucet - zahodi se driv, nez se cte seznam nebo obal (account_mismatch). Kontroly
+    // seznamu, obalu a klice uctu po podepsanem parovani pokryvaji toky verze 4.
     SUBCASE("a pending result with a list of another account is discarded") {
         RawRelay relay;
         const std::vector<DecodedMessage> messages = relay.received();
@@ -877,7 +917,7 @@ TEST_CASE("ap_control client: hostile relay") {
         hello.pending = pending;
         relay.send(encodeResult(messages[0].request.request_id, hello));
         REQUIRE(relay.client->confirmPairingCode(relay.now).ok());
-        CHECK(relay.logged("{\"event\":\"device_add_discarded\",\"pairing_id\":\"00000000000000000000000000000000\",\"reason\":\"list_rejected\"}"));
+        CHECK(relay.logged("{\"event\":\"device_add_discarded\",\"pairing_id\":\"00000000000000000000000000000000\",\"reason\":\"account_mismatch\"}"));
         CHECK_FALSE(relay.client->isRegistered());
         CHECK(relay.client->deviceList() == nullptr);
     }
@@ -896,7 +936,7 @@ TEST_CASE("ap_control client: hostile relay") {
         hello.pending = pending;
         relay.send(encodeResult(messages[0].request.request_id, hello));
         REQUIRE(relay.client->confirmPairingCode(relay.now).ok());
-        CHECK(relay.logged("\"reason\":\"unwrap_failed\""));
+        CHECK(relay.logged("\"reason\":\"account_mismatch\""));
         CHECK(relay.client->deviceList() == nullptr);
     }
     SUBCASE("a key wrapped for this device that is not the user key of the account is discarded") {
@@ -907,8 +947,9 @@ TEST_CASE("ap_control client: hostile relay") {
         REQUIRE(messages.size() == 1);
         const crypto::P256KeyPair other = crypto::p256GenerateKeyPair().take();
         const Result<std::vector<uint8_t>> wrapped = secure::wrapUserKey(
-            other.private_key.view(), relay.world.at("user_id").get<std::string>(), relay.keys->signingPublicKey(),
-            relay.keys->keyAgreementPublicKey(), secure::signKeyAgreementKey(*relay.keys).value());
+            other.private_key.view(), "ap", relay.world.at("user_id").get<std::string>(), relay.keys->signingPublicKey(),
+            relay.keys->keyAgreementPublicKey(),
+            secure::signKeyAgreementKeyForAccount(*relay.keys, "ap", relay.world.at("user_id").get<std::string>()).value());
         REQUIRE(wrapped.ok());
         HelloResult hello;
         Pending pending;
@@ -922,13 +963,13 @@ TEST_CASE("ap_control client: hostile relay") {
         relay.send(encodeResult(messages[0].request.request_id, hello));
         (void)relay.client->takeEvents();
         REQUIRE(relay.client->confirmPairingCode(relay.now).ok());
-        CHECK(relay.logged("{\"event\":\"device_add_discarded\",\"pairing_id\":\"00000000000000000000000000000000\",\"reason\":\"user_key_mismatch\"}"));
+        CHECK(relay.logged("{\"event\":\"device_add_discarded\",\"pairing_id\":\"00000000000000000000000000000000\",\"reason\":\"account_mismatch\"}"));
         bool ended = false;
         for (const ClientEvent& event : relay.client->takeEvents()) {
             if (const auto* end = std::get_if<DeviceAddEnded>(&event)) {
                 ended = true;
                 CHECK(end->end == DeviceAddEnd::Discarded);
-                CHECK(end->discard_reason == "user_key_mismatch");
+                CHECK(end->discard_reason == "account_mismatch");
             }
         }
         CHECK(ended);
@@ -1013,6 +1054,10 @@ TEST_CASE("ap_control client GD1-3: relay smi vyjednat jen verzi z nabidky klien
 
 TEST_CASE("ap_control client: own device name before registration") {
     Scenario s;
+    // Pridani zarizeni jen ve verzi 4.
+    s.relay.client_versions = {kControlProtocolVersion, kControlProtocolVersionPairingMailbox,
+                               kControlProtocolVersionInviteNotices, kControlProtocolVersionAccountBinding};
+    s.relay.server_versions = s.relay.client_versions;
     Connection& pc = s.relay.open("pc", "pc");
     REQUIRE(pc.count<HelloCompleted>() == 1);
     const std::string original = pc.client->deviceInfo().device_name;
@@ -1065,6 +1110,7 @@ TEST_CASE("ap_control client: own device name before registration") {
         CHECK(pc.count<OperationFailed>() == 1);
     }
     SUBCASE("device add in progress") {
+        pc.random.push(s.relay.bytes("nonce_b"));
         REQUIRE(pc.client->startDeviceAdd(s.relay.text("email"), s.relay.now_ms).ok());
         CHECK(pc.client->setOwnDeviceName("Pracovna 2", s.relay.now_ms).code == ErrorCode::InvalidArgument);
         CHECK(pc.client->deviceInfo().device_name == original);

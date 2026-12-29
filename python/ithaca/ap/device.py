@@ -171,8 +171,9 @@ class Device(_Handle):
 
     def set_contact_peers(self, peers: list) -> None:
         """Nastavi overena zarizeni kontaktu: [{"device_id":bytes,"signing_key":bytes,"key_agreement_key":bytes,
-        "key_agreement_signature":bytes,"user_fp":bytes}]. seal_to_device kontaktu vyzaduje podpis dohodoveho klice
-        (bez nej NotFoundError, s neplatnym VerificationFailedError)."""
+        "key_agreement_signature":bytes,"realm":str,"user_id":str,"user_fp":bytes}]. realm a user_id jsou ucet
+        kontaktu z pripnuteho zaznamu. seal_to_device kontaktu vyzaduje podpis dohodoveho klice pro tento ucet
+        (ap-ka/2; bez podpisu nebo uctu NotFoundError, s neplatnym VerificationFailedError)."""
         check(lib.ap_device_set_contact_peers(self.pointer, *json_argument(list(peers))))
 
     def delete_hardware_keys(self) -> None:
@@ -289,7 +290,8 @@ class Device(_Handle):
 
     def claim_device_add(self, pairing_id: bytes) -> None:
         """Schvalujici zarizeni: uzivatel zadost otevrel. -> pairing_sas_ready {pairing_id, pairing_sas,
-        approver: True} (kod porovnat s novym zarizenim) | pairing_commit_mismatch | operation_failed
+        approver: True} (kod porovnat s novym zarizenim) | pairing_commit_mismatch | operation_failed;
+        pozdeji (od 11300) pairing_signature_invalid {pairing_id}, kdyz podpis noveho zarizeni neplati
         (device_add_challenge / already_resolved = resi jine zarizeni). Schvalit jde az po overenem QR
         (verify_pairing_qr) nebo po confirm_pairing_sas()."""
         check(lib.ap_device_claim_device_add(self.pointer, *data(pairing_id)))
@@ -413,17 +415,25 @@ class Device(_Handle):
     # --- relace ---
 
     def connect_to(self, device_id: bytes, application: str, timeout_ms: int = 30000, *,
-                   typed_failure: bool = True) -> Session:
+                   typed_failure: bool = True, with_retry_after: bool = True) -> Session:
         """Spoji se se zarizenim uctu; na overeni protejsku ceka Session.wait_open().
-        Chyba nese `failure` ("peer_offline", "not_allowed", "throttled", "timeout", ...); cil bez spojeni
-        je PeerOfflineError (podtrida NotFoundError). typed_failure=False = puvodni volani bez `failure`."""
+        Chyba nese `failure` ("peer_offline", "not_allowed", "throttled", "timeout", ...) a `retry_after`
+        (sekundy, po ktere relay zada dalsi pokus nezkouset; nenulove jen u "throttled" a "unavailable",
+        limit plati pro cele zarizeni); cil bez spojeni je PeerOfflineError (podtrida NotFoundError).
+        typed_failure=False = puvodni volani bez `failure` a `retry_after`; with_retry_after=False = volani
+        ap_device_connect_to_failure (chyba nese `failure`, `retry_after` je vzdy 0; pred verzi 10900)."""
         out = ffi.new("ap_device_session**")
         if not typed_failure:
             check(lib.ap_device_connect_to(self.pointer, *data(device_id), text(application), timeout_ms, out))
             return Session(out[0])
         failure = ffi.new("int32_t*")
-        code = lib.ap_device_connect_to_failure(self.pointer, *data(device_id), text(application), timeout_ms, out,
-                                                failure)
+        retry_after = ffi.new("uint32_t*")
+        if with_retry_after:
+            code = lib.ap_device_connect_to_retry_after(self.pointer, *data(device_id), text(application), timeout_ms,
+                                                        out, failure, retry_after)
+        else:
+            code = lib.ap_device_connect_to_failure(self.pointer, *data(device_id), text(application), timeout_ms, out,
+                                                    failure)
         if code != 0:
             reason = ffi.string(lib.ap_connect_failure_name(failure[0])).decode("ascii")
             try:
@@ -432,8 +442,10 @@ class Device(_Handle):
                 if reason == "peer_offline":
                     raised = PeerOfflineError(error.code, error.name, error.message)
                     raised.failure = reason
+                    raised.retry_after = retry_after[0]
                     raise raised from None
                 error.failure = reason
+                error.retry_after = retry_after[0]
                 raise
         return Session(out[0])
 

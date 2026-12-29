@@ -33,6 +33,8 @@ COMMANDS = (
     # verze 2 (docs/ap/pairing.md, docs/ap/mailbox.md)
     "device_add_challenge", "device_add_reveal", "push_register", "push_unregister", "mailbox_put", "mailbox_fetch",
     "mailbox_ack",
+    # verze 4 (pridani zarizeni vazane na ucet)
+    "device_add_account", "device_add_signed",
 )
 
 # Stavy vysledku (hodnota `status`).
@@ -48,6 +50,7 @@ RESULT_FIELDS = frozenset({
     "retry_after", "limit", "user_id", "email", "id", "registration_code", "expires_at", "account", "realm_policy",
     "pending", "user_public_key", "account_reset", "session_token", "leg_node",
     "handle", "box", "expires_in", "outcome",
+    "peer_user_id",   # verze 4: invite_fetch {box, expires_in, peer_user_id}
     "item_id", "items", "more",   # verze 2: mailbox_put {item_id, expires_at}, mailbox_fetch {items, more}
 })
 

@@ -67,6 +67,16 @@ struct DeviceList {
     crypto::Sha256Digest     previous_list_hash{};  // u verze 1 same nuly
 };
 
+// Maji dve jmena zarizeni v seznamu stejne jmeno podle pravidla nahrazeni (kap. 5: nove zarizeni
+// nahradi zarizeni stejneho jmena; prejmenovani na jmeno jineho zarizeni se odmitne)? Porovnani bez
+// ohledu na velikost pismen ASCII, Latin-1 a Latin Extended-A ("Office-PC" = "office-pc",
+// "Čtečka" = "čtečka"); ostatni znaky presne, zadna normalizace Unicode. Ocekava platne UTF-8
+// (validDeviceName); neplatny zbytek jmena se do porovnani nezapocita. Aplikace tim pred schvalenim
+// pozna, ktere zarizeni nove nahradi. Vlakno: libovolne.
+//
+//   if (sameDeviceName(own.name, request.device_name)) { /* schvaleni by nahradilo toto zarizeni */ }
+bool sameDeviceName(std::string_view a, std::string_view b);
+
 // Zakoduje seznam do list_bytes (zarizeni seradi podle device_id) a overi, ze vysledek je platny
 // seznam podle kap. 3 (body 3-6). Chyba: InvalidArgument (obsah neni platny seznam).
 Result<std::vector<uint8_t>> encodeDeviceList(const DeviceList& list);

@@ -119,6 +119,7 @@ flowchart LR
     end
     subgraph n_sg_ap_secure_tests["ap_secure-tests"]
         n_tests_ap_secure_example_ap_secure_cpp["example_ap_secure.cpp"]:::c22
+        n_tests_ap_secure_test_account_signatures_cpp["test_account_signatures.cpp"]:::c22
         n_tests_ap_secure_test_fingerprint_cpp["test_fingerprint.cpp"]:::c22
         n_tests_ap_secure_test_primitives_vectors_cpp["test_primitives_vectors.cpp"]:::c22
         n_tests_ap_secure_test_relay_channel_cpp["test_relay_channel.cpp"]:::c22
@@ -178,7 +179,7 @@ flowchart LR
         n_src_crypto_platform_secret_store_cpp["secret_store.cpp"]:::c54
     end
     subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
-        n_tests_crypto_platform_test_device_keys_cpp["test_device_keys.cpp"]:::c55
+        n_tests_crypto_platform_os_keystore_test_device_keys_cpp["test_device_keys.cpp"]:::c55
     end
     subgraph n_sg_examples["examples"]
         n_examples_ap_probe_main_cpp["main.cpp"]:::c56
@@ -353,6 +354,7 @@ flowchart LR
     n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_secure_example_ap_secure_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_secure_example_ap_secure_cpp --> n_include_ithaca_crypto_x25519_h
+    n_tests_ap_secure_test_account_signatures_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_secure_test_fingerprint_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_secure_test_primitives_vectors_cpp --> n_include_ithaca_crypto_argon2_h
     n_tests_ap_secure_test_primitives_vectors_cpp --> n_include_ithaca_crypto_blake2b_h
@@ -387,7 +389,7 @@ flowchart LR
     n_tests_crypto_test_sha256_stream_cpp --> n_include_ithaca_crypto_hash_h
     n_tests_crypto_test_system_trust_cpp --> n_include_ithaca_crypto_tls_h
     n_tests_crypto_test_x25519_cpp --> n_include_ithaca_crypto_x25519_h
-    n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_crypto_hash_h
+    n_tests_crypto_platform_os_keystore_test_device_keys_cpp --> n_include_ithaca_crypto_hash_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;

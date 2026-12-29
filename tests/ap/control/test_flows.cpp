@@ -40,9 +40,17 @@ struct Scenario {
         return connection;
     }
 
-    // Nove zarizeni pozada o pridani a zada kod z telefonu.
-    Connection& startDeviceAdd(const std::string& name) {
+    // Verze 4 (pridani zarizeni vazane na ucet): vsechna spojeni nabidnou i relay umi verze 1-4.
+    void version4() {
+        relay.client_versions = {kControlProtocolVersion, kControlProtocolVersionPairingMailbox,
+                                 kControlProtocolVersionInviteNotices, kControlProtocolVersionAccountBinding};
+        relay.server_versions = relay.client_versions;
+    }
+
+    // Nove zarizeni pozada o pridani (zavazek k nonce_b ze sveta) a zada kod z telefonu.
+    Connection& startDeviceAdd(const std::string& name, const char* nonce_b = "nonce_b") {
         Connection& device = relay.open(name, name);
+        device.random.push(relay.bytes(nonce_b));
         REQUIRE(device.client->startDeviceAdd(email(), relay.now_ms).ok());
         relay.pump();
         REQUIRE(device.last<DeviceAddCreated>() != nullptr);
@@ -50,6 +58,16 @@ struct Scenario {
         relay.pump();
         REQUIRE(device.last<DeviceAddCodeReady>() != nullptr);
         return device;
+    }
+
+    // Schvalujici pocitac zadost otevre (nonce_a ze sveta); obe strany pak ukazuji stejny kratky kod.
+    void claim(Connection& approver, Connection& device, const Id16& pairing_id, const char* nonce_a = "nonce_a") {
+        approver.random.push(relay.bytes(nonce_a));
+        REQUIRE(approver.client->claimDeviceAdd(pairing_id, relay.now_ms).ok());
+        relay.pump();
+        REQUIRE(approver.last<PairingSasReady>() != nullptr);
+        REQUIRE(device.last<PairingSasReady>() != nullptr);
+        CHECK(approver.last<PairingSasReady>()->pairing_sas == device.last<PairingSasReady>()->pairing_sas);
     }
 
     void registration(bool reset) {
@@ -136,6 +154,7 @@ TEST_CASE("ap_control flow: registration throttled") {
 
 TEST_CASE("ap_control flow: device add approved (R2)") {
     Scenario s;
+    s.version4();
     s.relay.addAccount(s.relay.bytes("signed_list_1"));
     s.relay.at(500);
     Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
@@ -147,13 +166,21 @@ TEST_CASE("ap_control flow: device add approved (R2)") {
     CHECK(requested->new_device_id == mac.peer->device_id);
     // Obe zarizeni ukazuji stejny parovaci kod.
     CHECK(requested->pairing_code == mac.last<DeviceAddCodeReady>()->pairing_code);
+    CHECK(requested->commitment);
 
+    s.relay.at(550);
+    s.claim(pc, mac, s.pairing());
     s.relay.at(560);
     REQUIRE(mac.client->confirmPairingCode(s.relay.now_ms).ok());
+    REQUIRE(pc.client->confirmPairingSas(s.pairing(), s.relay.now_ms).ok());
     s.relay.at(600);
+    // Verze 4: nejdriv zapeceteny ucet pro MacBook, po jeho podpisu (ap-ka/2) obaleni klice a schvaleni.
+    pc.random.push(s.relay.bytes("account_seal_ephemeral_scalar"));
     pc.random.push(s.relay.bytes("wrap_ephemeral_scalar"));
     REQUIRE(pc.client->approveDeviceAdd(s.pairing(), s.relay.now_ms).ok());
     s.relay.pump();
+    CHECK(pc.random.remaining() == 0);
+    CHECK(mac.random.remaining() == 0);
 
     const DeviceAddDecided* decided = pc.last<DeviceAddDecided>();
     REQUIRE(decided != nullptr);
@@ -172,6 +199,7 @@ TEST_CASE("ap_control flow: device add approved (R2)") {
 
 TEST_CASE("ap_control flow: device add rejected") {
     Scenario s;
+    s.version4();
     s.relay.addAccount(s.relay.bytes("signed_list_1"));
     s.relay.at(500);
     Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
@@ -191,6 +219,7 @@ TEST_CASE("ap_control flow: device add rejected") {
 
 TEST_CASE("ap_control flow: device add expires") {
     Scenario s;
+    s.version4();
     s.relay.addAccount(s.relay.bytes("signed_list_1"));
     s.relay.at(500);
     Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
@@ -211,6 +240,7 @@ TEST_CASE("ap_control flow: device add expires") {
 
 TEST_CASE("ap_control flow: two computers, stale_list and signing again") {
     Scenario s;
+    s.version4();
     TestRelay& relay = s.relay;
     relay.addAccount(relay.bytes("signed_list_2"));
     relay.at(86000);
@@ -219,17 +249,30 @@ TEST_CASE("ap_control flow: two computers, stale_list and signing again") {
     relay.at(86340);
     Connection& notebook = s.startDeviceAdd("notebook");
     relay.at(86350);
-    Connection& phone = s.startDeviceAdd("phone");
+    Connection& phone = s.startDeviceAdd("phone", "nonce_b_2");
     CHECK(pc.count<DeviceAddRequested>() == 2);
     CHECK(mac.count<DeviceAddRequested>() == 2);
 
+    // PC otevre zadost Notebooku, MacBook zadost telefonu; druhy pocitac dostane device_add_claimed.
+    relay.at(86360);
+    s.claim(pc, notebook, relay.id16("pairing_id"));
+    REQUIRE(mac.last<DeviceAddClaimedElsewhere>() != nullptr);
+    relay.at(86370);
+    s.claim(mac, phone, relay.id16("pairing_id_2"), "nonce_a_2");
+    REQUIRE(pc.last<DeviceAddClaimedElsewhere>() != nullptr);
+    relay.at(86380);
+    REQUIRE(pc.client->confirmPairingSas(relay.id16("pairing_id"), relay.now_ms).ok());
+    REQUIRE(mac.client->confirmPairingSas(relay.id16("pairing_id_2"), relay.now_ms).ok());
+
     relay.hold = true;
     relay.at(86400);
+    pc.random.push(relay.bytes("account_seal_ephemeral_scalar"));
     pc.random.push(relay.bytes("notebook_wrap_ephemeral_scalar"));
     REQUIRE(pc.client->approveDeviceAdd(relay.id16("pairing_id"), relay.now_ms).ok());
     relay.pump();
     REQUIRE(pc.last<DeviceAddDecided>() != nullptr);
     relay.at(86410);
+    mac.random.push(relay.bytes("account_seal_ephemeral_scalar_2"));
     REQUIRE(mac.client->approveDeviceAdd(relay.id16("pairing_id_2"), relay.now_ms).ok());
     relay.pump();
     // stale_list automat vyridi sam: ceka na device_list_update, uzivatele se znovu nepta.
@@ -260,28 +303,37 @@ TEST_CASE("ap_control flow: two computers, stale_list and signing again") {
     CHECK(phone.client->isRegistered());
     CHECK(relay.account()->list.version == 4);
     CHECK(relay.account()->list.devices.size() == 4);
+    CHECK(pc.random.remaining() == 0);
+    CHECK(mac.random.remaining() == 0);
     checkFlow(s.fixture, "device_add_two_computers_stale_list", relay.snapshot());
 }
 
 TEST_CASE("ap_control flow: stale_list and signing again fails -> OperationFailed, not silence") {
     Scenario s;
+    s.version4();
     TestRelay& relay = s.relay;
     relay.addAccount(relay.bytes("signed_list_2"));
     relay.at(86000);
     Connection& pc = s.openRegistered("pc", "signed_list_2", "wrapped_for_pc");
     Connection& mac = s.openRegistered("mac", "signed_list_2", "wrapped_for_mac");
     relay.at(86340);
-    s.startDeviceAdd("notebook");
+    Connection& notebook = s.startDeviceAdd("notebook");
     relay.at(86350);
-    s.startDeviceAdd("phone");
+    Connection& phone = s.startDeviceAdd("phone", "nonce_b_2");
+    s.claim(pc, phone, relay.id16("pairing_id_2"), "nonce_a_2");
+    s.claim(mac, notebook, relay.id16("pairing_id"));
+    REQUIRE(pc.client->confirmPairingSas(relay.id16("pairing_id_2"), relay.now_ms).ok());
+    REQUIRE(mac.client->confirmPairingSas(relay.id16("pairing_id"), relay.now_ms).ok());
 
     relay.hold = true;
     relay.at(86400);
+    pc.random.push(relay.bytes("account_seal_ephemeral_scalar_2"));
     REQUIRE(pc.client->approveDeviceAdd(relay.id16("pairing_id_2"), relay.now_ms).ok());   // telefon: bez obaleni
     relay.pump();
     relay.at(86410);
     // Mac schvaluje pocitac: obaleni klice spotrebuje jediny pripraveny skalar. Znovupodepsani po
     // stale_list uz zadny nema - podpis selze.
+    mac.random.push(relay.bytes("account_seal_ephemeral_scalar"));
     mac.random.push(relay.bytes("notebook_wrap_ephemeral_scalar"));
     REQUIRE(mac.client->approveDeviceAdd(relay.id16("pairing_id"), relay.now_ms).ok());
     relay.pump();
@@ -338,19 +390,33 @@ TEST_CASE("ap_control flow: connect and incoming_session, then peer_offline") {
 
 TEST_CASE("ap_control flow: pending after an outage") {
     Scenario s;
+    s.version4();
     TestRelay& relay = s.relay;
     relay.addAccount(relay.bytes("signed_list_1"));
     relay.at(500);
     Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
     relay.at(540);
     Connection& mac = s.startDeviceAdd("mac");
-    relay.drop(mac);
-    CHECK(mac.client->closeReason() == CloseReason::Network);
+    relay.at(550);
+    s.claim(pc, mac, s.pairing());
+    relay.at(560);
+    REQUIRE(mac.client->confirmPairingCode(relay.now_ms).ok());
+    REQUIRE(pc.client->confirmPairingSas(s.pairing(), relay.now_ms).ok());
+    // MacBook podepise dohodovy klic pro ucet, PC schvali; vysledek MacBooku relay doruci az po vypadku.
+    relay.hold = true;
     relay.at(600);
+    pc.random.push(relay.bytes("account_seal_ephemeral_scalar"));
     pc.random.push(relay.bytes("wrap_ephemeral_scalar"));
     REQUIRE(pc.client->approveDeviceAdd(s.pairing(), relay.now_ms).ok());
     relay.pump();
+    REQUIRE(pc.last<DeviceAddDecided>() != nullptr);
+    CHECK(pc.last<DeviceAddDecided>()->approved);
+    relay.drop(mac);
+    CHECK(mac.client->closeReason() == CloseReason::Network);
+    relay.release();
+    CHECK(mac.last<DeviceAddCompleted>() == nullptr);
 
+    // Nove spojeni nezna nonce_b ani podpis tohoto parovani: schvalenou zadost z pending zahodi.
     relay.at(660);
     Connection& again = relay.open("mac-2", "mac");
     const HelloCompleted* hello = again.last<HelloCompleted>();
@@ -358,16 +424,12 @@ TEST_CASE("ap_control flow: pending after an outage") {
     CHECK(hello->device_state == DeviceState::Unregistered);
     REQUIRE(hello->pending.has_value());
     CHECK(hello->pending->state == PendingState::Approved);
-    // Vysledek se neprijme, dokud uzivatel nepotvrdi parovaci kod.
-    REQUIRE(again.last<DeviceAddCodeReady>() != nullptr);
+    const DeviceAddEnded* ended = again.last<DeviceAddEnded>();
+    REQUIRE(ended != nullptr);
+    CHECK(ended->end == DeviceAddEnd::Discarded);
+    CHECK(ended->discard_reason == "commitment_lost");
     CHECK(again.last<DeviceAddCompleted>() == nullptr);
+    CHECK_FALSE(again.client->isRegistered());
     CHECK(again.server->deviceState() == DeviceState::Unregistered);
-    relay.at(670);
-    REQUIRE(again.client->confirmPairingCode(relay.now_ms).ok());
-    relay.pump();
-    REQUIRE(again.last<DeviceAddCompleted>() != nullptr);
-    CHECK(again.client->isRegistered());
-    CHECK(again.server->deviceState() == DeviceState::Registered);
-    CHECK_FALSE(relay.hasPairing(s.pairing()));
     checkFlow(s.fixture, "pending_after_outage", relay.snapshot());
 }

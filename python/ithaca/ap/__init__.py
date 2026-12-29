@@ -12,10 +12,10 @@ Sdilenou knihovnu hleda ap._native (use_library(), promenna AP_LIBRARY, slozka b
 Pouziti: docs/api/ap_python.md.
 """
 from .errors import (ApError, FormatError, InternalError, InvalidArgumentError, LibraryNotFoundError, NotFoundError,
-                     PeerOfflineError, VerificationFailedError)
+                     PeerOfflineError, UnsupportedError, VerificationFailedError)
 
 __all__ = ["ApError", "InvalidArgumentError", "FormatError", "VerificationFailedError", "InternalError",
-           "NotFoundError", "PeerOfflineError",
+           "NotFoundError", "PeerOfflineError", "UnsupportedError",
            "LibraryNotFoundError", "Device", "Session", "HardwareKeys", "p256_der_to_raw64",
            "last_error_info", "use_library"]
 

@@ -6,6 +6,7 @@
 #include "../support/ap_test_util.h"
 
 #include <ithaca/ap/control/control_server.h>
+#include <ithaca/ap/secure/pairing.h>
 #include <ithaca/ap/secure/relay_channel.h>
 #include <ithaca/ap/secure/secret_wrap.h>
 #include <ithaca/ap/secure/signatures.h>
@@ -442,23 +443,53 @@ TEST_CASE("ap_control server: results of commands are checked") {
     }
 }
 
-TEST_CASE("ap_control server: device add request must be signed by the device") {
-    RawDevice device("mac");
+TEST_CASE("ap_control server: device add below version 4 is version_incompatible") {
+    RawDevice device("mac", {}, true, {1, 2, 3, 4});
+    device.offered = {1, 2, 3};
     device.helloUnregistered();
     DeviceAddRequest add;
     add.email = "tomas@firma.cz";
     add.device_name = device.info.device_name;
     add.key_agreement_key = device.keys->keyAgreementPublicKey();
     add.key_agreement_signature = secure::signKeyAgreementKey(*device.keys).value();
+    add.commit = secure::PairingCommit{};
+    device.expectError(device.send(add), ProtocolError::VersionIncompatible);
+    device.noCommand();
+    CHECK(device.logged("\"step\":\"request\""));
+    CHECK(device.logged("version_incompatible"));
+}
 
-    DeviceAddRequest forged = add;
-    forged.key_agreement_key = device.keys->signingPublicKey();   // jiny klic, podpis na nej nesedi
-    device.expectError(device.send(forged), ProtocolError::Invalid);
+TEST_CASE("ap_control server: device add request (version 4) carries a commit and no account-less signature") {
+    RawDevice device("mac", {}, true, {1, 2, 3, 4});
+    device.offered = {1, 2, 3, 4};
+    device.helloUnregistered();
+    DeviceAddRequest add;
+    add.email = "tomas@firma.cz";
+    add.device_name = device.info.device_name;
+    add.key_agreement_key = device.keys->keyAgreementPublicKey();
+    add.commit = secure::PairingCommit{};
+    add.commit->fill(0x5a);
+
+    // Podpis bez uctu (ap-ka/1) uz do zadosti nepatri.
+    DeviceAddRequest with_signature = add;
+    with_signature.key_agreement_signature = secure::signKeyAgreementKey(*device.keys).value();
+    device.expectError(device.send(with_signature), ProtocolError::Invalid);
+    // Bez zavazku neni parovani verze 4.
+    DeviceAddRequest without_commit = add;
+    without_commit.commit.reset();
+    device.expectError(device.send(without_commit), ProtocolError::Invalid);
+    // Dohodovy klic musi byt bod krivky.
+    DeviceAddRequest off_curve = add;
+    off_curve.key_agreement_key.fill(0);
+    off_curve.key_agreement_key[0] = 0x04;
+    device.expectError(device.send(off_curve), ProtocolError::Invalid);
     device.noCommand();
 
     uint32_t id = device.send(add);
     const ServerCommand start = device.command();
     CHECK(std::get<StartDeviceAdd>(start.body).signing_key == device.keys->signingPublicKey());
+    CHECK_FALSE(std::get<StartDeviceAdd>(start.body).key_agreement_signature.has_value());
+    CHECK(std::get<StartDeviceAdd>(start.body).commit == add.commit);
     CommandResult created;
     created.id = device.id16("pairing_id");
     created.expires_at = device.now / 1000 + 300;
@@ -1251,7 +1282,7 @@ TEST_CASE("ap_control server: allow_phone_user_key realm policy flag") {
     const std::string realm = approver.world.at("realm").get<std::string>();
     const std::string user_id = approver.world.at("user_id").get<std::string>();
 
-    const auto sig_approver = secure::signKeyAgreementKey(*approver.keys);
+    const auto sig_approver = secure::signKeyAgreementKeyForAccount(*approver.keys, realm, user_id);
     REQUIRE(sig_approver.ok());
     identity::NewDevice phone_dev;
     phone_dev.name = "Phone-1";
@@ -1265,7 +1296,7 @@ TEST_CASE("ap_control server: allow_phone_user_key realm policy flag") {
 
     auto new_keys = crypto::SoftwareDeviceKeys::generate();
     REQUIRE(new_keys.ok());
-    const auto sig_new = secure::signKeyAgreementKey(*new_keys.value());
+    const auto sig_new = secure::signKeyAgreementKeyForAccount(*new_keys.value(), realm, user_id);
     REQUIRE(sig_new.ok());
     identity::NewDevice new_phone;
     new_phone.name = "Phone-2";
@@ -1276,7 +1307,7 @@ TEST_CASE("ap_control server: allow_phone_user_key realm policy flag") {
     const auto list2 = identity::addDeviceToList(list1.value().list_bytes, new_phone, approver.now / 1000 + 1,
                                                  user_kp.value().private_key.view());
     REQUIRE(list2.ok());
-    const auto wrapped = secure::wrapUserKey(user_kp.value().private_key.view(), user_id, new_phone.signing_key,
+    const auto wrapped = secure::wrapUserKey(user_kp.value().private_key.view(), realm, user_id, new_phone.signing_key,
                                              new_phone.key_agreement_key, new_phone.key_agreement_signature);
     REQUIRE(wrapped.ok());
 
@@ -1386,7 +1417,8 @@ TEST_CASE("ap_control server: REV-CRIT-04 anti-hijack, RealmPolicy, StoreDeviceL
             e.device_class = DeviceClass::Computer;
             e.signing_key = k.signingPublicKey();
             e.key_agreement_key = k.keyAgreementPublicKey();
-            e.key_agreement_signature = secure::signKeyAgreementKey(k).value();
+            e.key_agreement_signature =
+                secure::signKeyAgreementKeyForAccount(k, "ap", device.world.at("user_id").get<std::string>()).value();
             e.added_at = forged_list.issued_at;
             return e;
         };

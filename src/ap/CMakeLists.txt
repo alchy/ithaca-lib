@@ -94,7 +94,6 @@ if(ITHACA_LIB_WITH_AP)
         transport/proxy_tunnel.cpp
         transport/relay_address.cpp
         transport/udp_link.cpp
-        ${ITHACA_LIB_SOURCE_DIR}/3rd-party/kcp/ikcp.c
         transport/secure_socket.cpp
         transport/websocket_codec.cpp
         transport/websocket_link.cpp)
@@ -105,8 +104,12 @@ if(ITHACA_LIB_WITH_AP)
         PUBLIC  ithaca::core ithaca::crypto
         PRIVATE ithaca::net)
     target_include_directories(ithaca_ap_transport PRIVATE "${ITHACA_LIB_SOURCE_DIR}/3rd-party/kcp")
-    # Cizi kod se preklada bez nasich varovani.
-    set_source_files_properties("${ITHACA_LIB_SOURCE_DIR}/3rd-party/kcp/ikcp.c" PROPERTIES COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/w,-w>")
+    # Cizi kod (KCP) jako vlastni objektovy cil bez nasich varovani: jako vlastnost zdroje by se /w potkalo
+    # s /W4 cile (MSVC D9025 "overriding /W4 with /w"). Objekty se prilinkuji do ithaca_ap_transport.
+    add_library(ithaca_3p_kcp OBJECT "${ITHACA_LIB_SOURCE_DIR}/3rd-party/kcp/ikcp.c")
+    ithaca_3p_silence(ithaca_3p_kcp)
+    set_target_properties(ithaca_3p_kcp PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+    target_link_libraries(ithaca_ap_transport PRIVATE ithaca_3p_kcp)
     if(WIN32)
         target_link_libraries(ithaca_ap_transport PRIVATE secur32)
     endif()

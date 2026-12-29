@@ -92,7 +92,8 @@ struct RegistrationEnded {
 };
 // Pridani tohoto zarizeni: zadost je u relay; zeptat se na kod z telefonu (confirmDeviceAdd()).
 struct DeviceAddStarted {
-    uint64_t expires_at = 0;
+    uint64_t      expires_at = 0;
+    control::Id16 pairing_id{};   // zadost, kterou relay prijal (stejne jako status().pairing_id potom)
 };
 // Pridani tohoto zarizeni: parovaci kod k porovnani se schvalujicim pocitacem; pak
 // confirmPairingCode() nebo discardDeviceAdd().
@@ -111,10 +112,17 @@ struct DeviceAddCompleted {
     control::Id16       pairing_id{};   // zadost, ktera skoncila (stejne jako status().pairing_id predtim)
 };
 // Pridani tohoto zarizeni skoncilo bez vysledku: "rejected", "expired", "discarded" nebo (verze 2)
-// "commitment_lost" (vypadek spojeni behem parovani se zavazkem - zacit znovu).
+// "commitment_lost" (vypadek spojeni behem parovani se zavazkem - zacit znovu). "commitment_lost" prijde
+// hned pri konci spojeni (i kdyz relay na zadost jeste neodpovedel; pak je pairing_id nuly), nebo po
+// restartu aplikace z prvniho `hello`; jedno pridani konci jen jednou.
 struct DeviceAddEnded {
     std::string   reason;
     control::Id16 pairing_id{};   // zadost, ktera skoncila; i u "commitment_lost" hned po restartu
+    // Od 11200: duvod zahozeni z automatu (control::DeviceAddEnded::discard_reason), jinak "".
+    // U "discarded": "not_confirmed" = zrusil uzivatel (discardDeviceAdd); ostatni = selhani overeni
+    // (account_invalid, account_mismatch, list_rejected, unwrap_failed, user_key_mismatch, sas_failed,
+    // reveal_failed, signed_failed, result_unexpected) - aplikace ho ukaze jako chybu, ne jako zruseni.
+    std::string   detail;
 };
 // Schvalujici pocitac: jine zarizeni zada o pridani do uctu. Parovaci kod ukazat uzivateli; po
 // jeho potvrzeni approveDeviceAdd(pairing_id), jinak rejectDeviceAdd(pairing_id).
@@ -199,6 +207,9 @@ using MailboxAcked = control::MailboxAcked;
 using MailboxAvailable = control::MailboxAvailableReceived;
 // Verze 3: ucet kontaktu byl obnoven (neovereno, jen oznacit; popis v control_client.h).
 using ContactAccountResetReceived = control::ContactAccountResetReceived;
+// Since 11300: signature of the new device's key agreement key failed verification on the approving
+// device; the request is rejected (description in control_client.h).
+using PairingSignatureInvalid = control::PairingSignatureInvalid;
 
 using Event = std::variant<ConnectionChanged, Connected, AccountLost, RegistrationStarted, RegistrationEmailConfirmed,
                            RegistrationCompleted, RegistrationEnded, DeviceAddStarted, PairingCodeReady, DeviceAddCompleted,
@@ -208,7 +219,7 @@ using Event = std::variant<ConnectionChanged, Connected, AccountLost, Registrati
                            InviteResultReceived, InviteCancelledReceived, ContactRemoved, GroupEdgesSynced,
                            PairingSasReady, PairingCommitMismatch, DeviceAddClaimedElsewhere, PushRegistered,
                            PushUnregistered, MailboxStored, MailboxFetched, MailboxAcked, MailboxAvailable,
-                           ContactAccountResetReceived>;
+                           ContactAccountResetReceived, PairingSignatureInvalid>;
 // "connection_changed", "connected", "account_lost", "registration_started", ... Vlakno: libovolne, RT-SAFE.
 const char* eventName(const Event& event) noexcept;
 
@@ -527,11 +538,12 @@ public:
 
     // Zapeceteni boxu pro cil schranky klici, ktere zarizeni uz drzi (secure::sealToDevice, tvar
     // ap-protocol.md kap. 8.1; vysledek = plaintext + secure::kSealToDeviceOverheadBytes). Cil:
-    // zarizeni z drzeneho seznamu uctu (overi key_agreement_signature a device_id ze signing_key)
-    // nebo kontakt z setContactPeers s key_agreement_public_key. Obsah i associated_data urcuje
-    // aplikace (knihovna jejich tvar nepredepisuje); prijemce musi predat tataz associated_data.
-    // Chyba: NotFound (cil neni v seznamu ani mezi kontakty, nebo kontakt nema dohodovy klic),
-    // VerificationFailed (podpis dohodoveho klice v seznamu neplati), InvalidArgument (data nad mez),
+    // zarizeni z drzeneho seznamu uctu (overi key_agreement_signature ap-ka/2 pro ucet seznamu a
+    // device_id ze signing_key) nebo kontakt z setContactPeers s key_agreement_public_key (overi
+    // ap-ka/2 pro realm a user_id kontaktu). Obsah i associated_data urcuje aplikace (knihovna jejich
+    // tvar nepredepisuje); prijemce musi predat tataz associated_data.
+    // Chyba: NotFound (cil neni v seznamu ani mezi kontakty, nebo kontakt nema dohodovy klic, podpis,
+    // realm nebo user_id), VerificationFailed (podpis dohodoveho klice neplati pro ucet), InvalidArgument (data nad mez),
     // Internal. Spojeni nepotrebuje. Vlakno: libovolne mimo RT.
     Result<std::vector<uint8_t>> sealToDevice(const control::DeviceId& target_device_id, control::ByteView plaintext,
                                               control::ByteView associated_data) const;
@@ -590,6 +602,11 @@ public:
     // Totez; `failure` navic rekne typovane proc (napr. PeerOffline -> nechat zpravu ve schrance).
     Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
                                                ConnectFailure& failure);
+    // Totez; `retry_after` navic dostane pocet sekund, po ktere relay zada dalsi pokus nezkouset
+    // (jen u failure Throttled a Unavailable, 1 .. 86 400; jinak 0). Limit relay na otevirani relaci
+    // plati pro cele zarizeni, ne jen pro tento cil. Od AP_API_VERSION 10900.
+    Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
+                                               ConnectFailure& failure, uint32_t& retry_after);
     // Prijme prichozi relaci z udalosti IncomingSession. Chyba: NotFound (zadost neni nebo vyprsela), Io,
     // VerificationFailed (jako u connectTo: protejsek uz relaci mit nesmi; relace se zavre).
     Result<std::unique_ptr<Session>> acceptIncoming(const control::Id16& session_id);
@@ -608,7 +625,7 @@ private:
     void disconnectInternal(bool clear_pin_mismatch);
     // connect pres relay a cekani na odpoved (bez otevreni relace).
     Result<control::ConnectAccepted> requestConnect(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
-                                                    ConnectFailure* failure = nullptr);
+                                                    ConnectFailure* failure = nullptr, uint32_t* retry_after = nullptr);
     explicit Device(std::shared_ptr<DeviceCore> core);
 
     std::shared_ptr<DeviceCore> core_;

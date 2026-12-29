@@ -24,6 +24,8 @@
 # Generator: Ninja, kdyz je nainstalovany, jinak "Unix Makefiles" (make).
 #
 # Promenne prostredi (nepovinne):
+#   ITHACA_TEST_OS_KEYSTORE=1   pusti i testy, ktere zapisuji do uloziste OS (stitek os_keystore:
+#                               macOS Keychain uzivatele, Windows DPAPI/CNG); bez ni se vynechaji
 #   ITHACA_JOBS                 pocet vlaken prekladu a testu (vychozi: polovina jader stroje -
 #                               pravidlo projektu: nejvys polovina CPU pro vsechny procesy dohromady)
 #   ITHACA_LIB_BUILD_TYPE       typ sestaveni CMake (vychozi Release); zmena se projevi po "clean"
@@ -156,7 +158,11 @@ cmd_test() {
   command -v ctest >/dev/null 2>&1 || fail "chybi ctest (soucast cmake)" "$(install_hint cmake cmake cmake)"
   echo "$(stamp) === testy ===" >>"$TEST_LOG"
   local status=0
-  ctest --test-dir "$BUILD" --output-on-failure -j "$JOBS" 2>&1 | tee -a "$TEST_LOG" || status=$?
+  # Testy se skutecnym ulozistem OS (stitek os_keystore, napr. macOS Keychain) jen na vyzadani.
+  local keystore="-LE os_keystore"
+  [ "${ITHACA_TEST_OS_KEYSTORE:-}" = "1" ] && keystore=""
+  # shellcheck disable=SC2086
+  ctest --test-dir "$BUILD" --output-on-failure -j "$JOBS" $keystore 2>&1 | tee -a "$TEST_LOG" || status=$?
   [ "$status" -eq 0 ] || fail "nektery test neprosel" "vypis je vyse a v $TEST_LOG; jeden test: ctest --test-dir $BUILD -R <jmeno> --output-on-failure"
   echo "testy: v poradku (log: $TEST_LOG)"
 }

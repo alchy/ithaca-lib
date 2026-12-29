@@ -7,6 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_ap_secure_tests["ap_secure-tests"]
         n_tests_ap_secure_example_ap_secure_cpp["<b>example_ap_secure.cpp</b>"]:::c22
+        n_tests_ap_secure_test_account_signatures_cpp["<b>test_account_signatures.cpp</b><br/>bindingOf()<br/>startsWith()"]:::c22
         n_tests_ap_secure_test_auth_frame_cpp["<b>test_auth_frame.cpp</b><br/>Scenario<br/>responderExpectation()<br/>encodeAuthFrame()"]:::c22
         n_tests_ap_secure_test_device_channel_cpp["<b>test_device_channel.cpp</b><br/>BrokenSigner<br/>sign()<br/>FakeDeviceList<br/>Scenario<br/>account()<br/>caseList()<br/>initiatorConfig()<br/>responderConfig()<br/>… +10"]:::c22
         n_tests_ap_secure_test_fingerprint_cpp["<b>test_fingerprint.cpp</b><br/>fingerprintFor()<br/>serviceKeyFingerprint()<br/>items()"]:::c22
@@ -52,6 +53,8 @@ flowchart LR
     n_tests_ap_secure_example_ap_secure_cpp --> n_include_ithaca_ap_secure_relay_channel_h
     n_tests_ap_secure_example_ap_secure_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_secure_example_ap_secure_cpp --> n_include_ithaca_crypto_x25519_h
+    n_tests_ap_secure_test_account_signatures_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_tests_ap_secure_test_account_signatures_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_secure_test_auth_frame_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_secure_test_auth_frame_cpp --> n_include_ithaca_ap_secure_auth_frame_h
     n_tests_ap_secure_test_auth_frame_cpp --> n_include_ithaca_ap_secure_fingerprint_h
@@ -198,6 +201,7 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/ap/secure/example_ap_secure.cpp` | Prekladany priklad ze stranky docs/api/ap_secure.md: obal relay v pameti - handshake, overeni zarizeni a ridici zprava. | ap_secure, crypto | – | – |
+| `tests/ap/secure/test_account_signatures.cpp` | Test podpisu vazanych na ucet proti zlatym vektorum: dohodovy klic ap-ka/2 a podpis uctu pri pridani zarizeni (ap-add-account/1), formaty realm/user_id a oddeleni kontextu uzivatelskeho klice. | ap_secure, crypto | – | `bindingOf()`, `startsWith()` |
 | `tests/ap/secure/test_auth_frame.cpp` | Test overovaciho ramce a ramce stavu seznamu: zlate bajty, kontroly 1-5 v zavaznem poradi (auth_frame_checks) a odmitani vadnych tvaru. | ap_secure, ap_codec | – | `Scenario`, `responderExpectation()`, `encodeAuthFrame()` |
 | `tests/ap/secure/test_device_channel.cpp` | Test ap obalu (Noise NN): bajty na drate podle vektoru vcetne vymeny seznamu, posloupnost logu a zaporne pripady kontrol 1-6. | ap_secure, ap_identity | – | `BrokenSigner`, `sign()`, `FakeDeviceList`, `Scenario`, `account()`, `caseList()`, `initiatorConfig()`, `responderConfig()`, `hold()`, `create()`, `pump()`, `eventNames()`, `data()`, `big()`, `forked()`, `broken()`, `to_initiator()`, `ContactOnlyPort` |
 | `tests/ap/secure/test_fingerprint.cpp` | Test otisku, parovaciho kodu, podpisu handshaku a podpisu dohodoveho klice proti zlatym vektorum. | ap_secure, crypto | – | `fingerprintFor()`, `serviceKeyFingerprint()`, `items()` |

@@ -115,7 +115,9 @@ Json eventJson(const device::Event& event) {
                 return out;
             },
             [](const device::RegistrationEnded& ended) { return Json{{"reason", ended.reason}}; },
-            [](const device::DeviceAddStarted& started) { return Json{{"expires_at", started.expires_at}}; },
+            [](const device::DeviceAddStarted& started) {
+                return Json{{"expires_at", started.expires_at}, {"pairing_id", hexOf(started.pairing_id)}};
+            },
             [](const device::PairingCodeReady& ready) {
                 Json out = Json::object();
                 putCode(out, "pairing_code", ready.pairing_code);
@@ -129,7 +131,7 @@ Json eventJson(const device::Event& event) {
                 return out;
             },
             [](const device::DeviceAddEnded& ended) {
-                return Json{{"reason", ended.reason}, {"pairing_id", hexOf(ended.pairing_id)}};
+                return Json{{"reason", ended.reason}, {"pairing_id", hexOf(ended.pairing_id)}, {"detail", ended.detail}};
             },
             [](const device::DeviceAddRequested& requested) { return requestJson(requested); },
             [](const device::DeviceAddResolved& resolved) {
@@ -155,7 +157,9 @@ Json eventJson(const device::Event& event) {
             },
             [](const device::InviteCancelCompleted& ev) { return Json{{"handle", hexOf(ev.handle)}}; },
             [](const device::InviteFetched& ev) {
-                return Json{{"handle", hexOf(ev.handle)}, {"box", hexOf(ev.box)}, {"expires_in", ev.expires_in}};
+                Json out = {{"handle", hexOf(ev.handle)}, {"box", hexOf(ev.box)}, {"expires_in", ev.expires_in}};
+                if (!ev.peer_user_id.empty()) out["peer_user_id"] = ev.peer_user_id;   // verze 4
+                return out;
             },
             [](const device::InviteAccepted& ev) {
                 return Json{{"handle", hexOf(ev.handle)}, {"expires_in", ev.expires_in}};
@@ -169,7 +173,9 @@ Json eventJson(const device::Event& event) {
                 return out;
             },
             [](const device::InviteRequestReceived& ev) {
-                return Json{{"handle", hexOf(ev.handle)}, {"box", hexOf(ev.box)}, {"expires_in", ev.expires_in}};
+                Json out = {{"handle", hexOf(ev.handle)}, {"box", hexOf(ev.box)}, {"expires_in", ev.expires_in}};
+                if (!ev.peer_user_id.empty()) out["peer_user_id"] = ev.peer_user_id;   // verze 4
+                return out;
             },
             [](const device::InviteResultReceived& ev) {
                 Json out = {{"handle", hexOf(ev.handle)}, {"outcome", control::inviteOutcomeName(ev.outcome)}};
@@ -187,6 +193,7 @@ Json eventJson(const device::Event& event) {
             [](const device::PairingCommitMismatch& ev) {
                 return Json{{"pairing_id", hexOf(ev.pairing_id)}, {"new_device_id", hexOf(ev.new_device_id)}};
             },
+            [](const device::PairingSignatureInvalid& ev) { return Json{{"pairing_id", hexOf(ev.pairing_id)}}; },
             [](const device::DeviceAddClaimedElsewhere& ev) {
                 return Json{{"pairing_id", hexOf(ev.pairing_id)}, {"claimed_by_device_id", hexOf(ev.claimed_by_device_id)}};
             },
@@ -294,6 +301,9 @@ Status giveSession(Result<std::unique_ptr<device::Session>> session, ap_device_s
 }
 
 }  // namespace
+
+// Vnitrni: JSON udalosti fasady pro testy (device_handles.h).
+Json c_api::deviceEventJson(const device::Event& event) { return eventJson(event); }
 
 extern "C" {
 
@@ -452,6 +462,8 @@ int32_t ap_device_set_contact_peers(ap_device* device, const uint8_t* peers_json
             if (reader.optionalFixed("key_agreement_key", ka_key)) peer.key_agreement_public_key = ka_key;
             crypto::P256Signature ka_signature{};
             if (reader.optionalFixed("key_agreement_signature", ka_signature)) peer.key_agreement_signature = ka_signature;
+            peer.realm = reader.textOr("realm", "");       // od 10800: ucet kontaktu pro ap-ka/2
+            peer.user_id = reader.textOr("user_id", "");
             peer.user_fp = reader.fixed<32>("user_fp");
             const Status status = reader.finish();
             if (!status.ok()) return status;
@@ -704,6 +716,30 @@ int32_t ap_device_connect_to_failure(ap_device* device, const uint8_t* device_id
         device::ConnectFailure failure = device::ConnectFailure::None;
         Result<std::unique_ptr<device::Session>> session = target.connectTo(id.value(), application, timeout_ms, failure);
         *out_failure = static_cast<int32_t>(failure);
+        return giveSession(std::move(session), out_session);
+    });
+}
+
+int32_t ap_device_connect_to_retry_after(ap_device* device, const uint8_t* device_id, size_t size, const char* application,
+                                         int32_t timeout_ms, ap_device_session** out_session, int32_t* out_failure,
+                                         uint32_t* out_retry_after) {
+    if (out_failure != nullptr) *out_failure = static_cast<int32_t>(device::ConnectFailure::Other);
+    if (out_retry_after != nullptr) *out_retry_after = 0;
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_session == nullptr || out_failure == nullptr || out_retry_after == nullptr) {
+            return invalid("out_session, out_failure or out_retry_after is NULL");
+        }
+        *out_session = nullptr;
+        *out_failure = static_cast<int32_t>(device::ConnectFailure::Invalid);
+        const Result<control::DeviceId> id = fixedArray<32>(device_id, size, "device_id");
+        if (!id.ok()) return id.error();
+        if (application == nullptr) return invalid("application is NULL");
+        device::ConnectFailure failure = device::ConnectFailure::None;
+        uint32_t               retry_after = 0;
+        Result<std::unique_ptr<device::Session>> session =
+            target.connectTo(id.value(), application, timeout_ms, failure, retry_after);
+        *out_failure = static_cast<int32_t>(failure);
+        *out_retry_after = retry_after;
         return giveSession(std::move(session), out_session);
     });
 }

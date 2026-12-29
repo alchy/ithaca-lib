@@ -25,9 +25,9 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 Volba `default_realm` v `ap_device_open` určuje realm nového profilu (volí aplikace; bez ní vychozí realm knihovny `ap`). Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
 zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné jméno aplikace nezná).
 
-**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10500`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
+**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10800`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
 důvod spojení – [Obsah verze 10100](#obsah-verze-10100); 10200: potvrzení krátkého kódu a
-`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500)). Funkci označenou „od N“
+`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500); 10600: shoda jmen zařízení – [Obsah verze 10600](#obsah-verze-10600); 10700: podpisy vázané na účet – [Obsah verze 10700](#obsah-verze-10700); 10800: záznam zařízení platí jen pro svůj účet, přidání zařízení ve verzi 4 – **zdokumentovaná bezpečnostní výjimka**, mění chování stávajících funkcí – [Obsah verze 10800](#obsah-verze-10800); 10900: `retry_after` z odmítnutého spojení – [Obsah verze 10900](#obsah-verze-10900)). Funkci označenou „od N“
 volejte jen po kontrole `ap_api_version() >= N`.
 Funkce konkrétních koncových aplikací (vzdálená správa, chat aj.) v této hlavičce nejsou;
 aplikace je může přidat do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
@@ -144,7 +144,7 @@ v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10500`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu, `10400` seznam zařízení účtu, `10500` řídicí zprávy verze 3 – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200), [Obsah verze 10300](#obsah-verze-10300) a [Obsah verze 10500](#obsah-verze-10500));
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10900`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu, `10400` seznam zařízení účtu, `10500` řídicí zprávy verze 3, `10600` shoda jmen zařízení, `10700` podpisy vázané na účet, `10800` bezpečnostní výjimka z pravidla „jen přidává“ (záznam zařízení vázaný na účet), `10900` `retry_after` z odmítnutého spojení – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200), [Obsah verze 10300](#obsah-verze-10300), [Obsah verze 10500](#obsah-verze-10500), [Obsah verze 10600](#obsah-verze-10600), [Obsah verze 10700](#obsah-verze-10700), [Obsah verze 10800](#obsah-verze-10800) a [Obsah verze 10900](#obsah-verze-10900));
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí. **Pozor:** štítky „1.1.0“ – „1.3.0“ u skupin funkcí
@@ -171,7 +171,7 @@ Kontrola u volajícího: `ap_api_version() >= 10200`.
 
 | Oblast | Co přibylo |
 |---|---|
-| párování se závazkem | `ap_client_confirm_pairing_sas`, `ap_connection_confirm_pairing_sas`, `ap_device_confirm_pairing_sas`; klíč `"require_pairing_commitment"` v konfiguraci klienta a v options `ap_device_open`; klíč `"key_agreement_signature"` v `ap_device_set_contact_peers` |
+| párování se závazkem | `ap_client_confirm_pairing_sas`, `ap_connection_confirm_pairing_sas`, `ap_device_confirm_pairing_sas`; klíč `"require_pairing_commitment"` v konfiguraci klienta a v options `ap_device_open`; klíč `"key_agreement_signature"` v `ap_device_set_contact_peers` (od 10800 platí jen s `"realm"` a `"user_id"` kontaktu, viz [Obsah verze 10800](#obsah-verze-10800)) |
 | relace | `ap_device_session_wake` a `ap_session_connection_wake` smí běžet souběžně s `*_free` (uvolněná relace = `AP_INVALID_ARGUMENT`) |
 | chování | schválení žádosti se závazkem bez ověřeného QR a bez `*_confirm_pairing_sas` = `AP_INVALID_ARGUMENT`; vyprazdňující funkce s NULL výstupem vrátí `AP_INVALID_ARGUMENT` a frontu nechají beze změny |
 
@@ -192,6 +192,117 @@ Kontrola u volajícího: `ap_api_version() >= 10500`. Jen přidává (kromě př
 | Oblast | Co přibylo |
 |---|---|
 | verze 3 řídicích zpráv | `int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);` (starší, beze změny: `int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size);` a záložní dotaz `int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);`, který verzi 3 nepotřebuje) – dokončení pozvánky s neprůhledným boxem výsledku pro příjemce (1–256 B). Bez vyjednané verze 3 (volba `"protocol_versions": [1, 2, 3]`) `AP_UNSUPPORTED`; prázdný nebo delší box `AP_INVALID_ARGUMENT`. Události `invite_result_received` a `invite_status_received` (stejná jména pro `ap_device` i automat) nesou `"box"` (hex; jen u `outcome` `done`, když ho tvůrce poslal). Nová událost `contact_account_reset` (`ap_device`) / `contact_account_reset_received` (automat) s `"user_id"` – neověřené tvrzení relay, může přijít opakovaně. Relay (`ap_server_*`): příkaz `invite_done` nese `"box"` (hex), oznámení `contact_account_reset` (`user_id`) a `invite_result` s `"box"` přes `ap_server_notify`. Událost `operation_failed` u `group_edges_sync` nese `"remove"` (bool, příznak odmítnutého požadavku). Změna chování relay C API: pole `"box"` ve výsledku příkazu `invite_status` se dřív ignorovalo; od 10500 se kontroluje (jen `outcome` `done`, 1–256 B, jinak chyba) a spojení verze 3 se předá. Podrobně viz [`../ap/invite-notices.md`](../ap/invite-notices.md). |
+
+### Obsah verze 11300
+
+Kontrola u volajícího: `ap_api_version() >= 11300`. Jen přidává.
+
+| Oblast | Co přibylo |
+|---|---|
+| přidání zařízení – schvalující zařízení A | Nová událost `pairing_signature_invalid` (`ap_device_wait_events`, automat stejné jméno; C++ `PairingSignatureInvalid`) s `"pairing_id"`: podpis dohodového klíče nového zařízení v `device_add_signature` neplatí pro účet tohoto zařízení, ačkoli ho relay měl ověřit. Žádost se zamítne sama jako dřív (log `device_add_rejected` s `key_agreement_signature_invalid` a `device_add_signature_forged`); událost jen dovolí aplikaci ukázat bezpečnostní upozornění. Přijde nejvýš jednou na žádost. |
+
+### Obsah verze 11200
+
+Kontrola u volajícího: `ap_api_version() >= 11200`. Jen přidává.
+
+| Oblast | Co přibylo |
+|---|---|
+| přidání zařízení – nové zařízení B | Událost `device_add_ended` (`ap_device_wait_events`) nese navíc `"detail"` (C++ `device::DeviceAddEnded::detail`): důvod zahození z automatu (`discard_reason`). U `"reason":"discarded"` je `"not_confirmed"` zrušení uživatelem (`ap_device_discard_device_add`). Ostatní hodnoty (`account_invalid`, `account_mismatch`, `list_rejected`, `unwrap_failed`, `user_key_mismatch`, `sas_failed`, `reveal_failed`, `signed_failed`, `result_unexpected`) jsou selhání ověření nebo odeslání a aplikace je má ukázat jako chybu, ne jako zrušení. U `commitment_lost` je to `link_closed` nebo `commitment_lost`, u `rejected` a `expired` `""`. Dřív aplikace selhání od zrušení nerozlišila. |
+| změna chování: dva důvody | Schválený výsledek, který přijde dřív, než nové zařízení potvrdilo kód, končí `discard_reason` `result_unexpected` (dřív `not_confirmed`, důvod zrušení uživatelem). Schvalující zařízení: když schválení nejde lokálně podepsat nebo odeslat, hlásí `operation_failed` u `device_add_approve` kód `unavailable` (dřív `invalid`). Žádost zůstává a `ap_device_approve_device_add` jde zavolat znovu; `invalid` od relay ji ukončí. |
+
+### Obsah verze 11100
+
+Kontrola u volajícího: `ap_api_version() >= 11100`. Jen přidává; jedna změna chování (níže).
+
+| Oblast | Co přibylo |
+|---|---|
+| přidání zařízení – nové zařízení B | Událost `device_add_started` (`ap_device_wait_events`) nese navíc `"pairing_id"` (hex) – id žádosti, kterou relay přijal (C++ `device::DeviceAddStarted::pairing_id`, Python `bytes`). |
+| změna chování: konec spojení | Rozpracované přidání tohoto zařízení skončí hned při konci řídicího spojení (výpadek sítě, `ap_device_disconnect`, chyba protokolu nebo handshaku), ne až po novém připojení: `device_add_ended` s `"reason":"commitment_lost"` přijde před `connection_changed` se `connected` false. Platí i pro žádost, na kterou relay ještě neodpověděl (`"pairing_id"` jsou pak nuly). Automat (`ap_client_*`) hlásí totéž jako `device_add_ended` s `"discard_reason":"link_closed"`. Platí od protokolu verze 2 (ve verzi 1 žádost po výpadku pokračuje z `hello`). Fasáda `ap_device` po novém připojení žádný další konec téhož přidání nehlásí (ani `commitment_lost`, ani `rejected`; totéž přidání = stejné `"pairing_id"`, nebo nuly u žádosti, kterou relay nepřijal). Konec jiné žádosti se hlásí. Automat je pro každé spojení nový, takže pokud relay v odpovědi na `hello` žádost ještě hlásí, nový automat vydá ještě `device_add_ended` s `"discard_reason":"commitment_lost"` (jako po restartu). Dřív knihovna po výpadku, kdy relay žádost mezitím ukončil, nevydala nic a `status().pending` se tiše vrátilo na `none`. Rozpracovaná registrace, kterou relay v odpovědi na `hello` už nehlásí, skončí `registration_ended` s `"reason":"expired"`. |
+| odpověď na zahozenou žádost | `discardDeviceAdd` + nová `device_add_request` dřív, než relay odpověděl na první: odpověď (i chyba) na první žádost se ignoruje (log `device_add_reply_ignored`, `reason` `stale_request`), takže kód z telefonu jde vždy k poslední žádosti. |
+
+### Obsah verze 11000
+
+Kontrola u volajícího: `ap_api_version() >= 11000`. **Zdokumentovaná bezpečnostní výjimka z pravidla
+„jen přidává“** (CHANGELOG): žádná funkce se nemění, ale klient verze 4 řídicích zpráv nově vyžaduje
+od relay účet protějšku pozvánky. Relay i klienti se proto nasazují společně.
+
+| Oblast | Co se mění |
+|---|---|
+| události `invite_fetched`, `invite_request_received` | navíc `"peer_user_id"` (text `"u_"` + 32 hex): účet tvůrce, resp. příjemce pozvánky tak, jak ho zná relay. Ve verzi nižší než 4 pole chybí. Aplikace ho porovná s `user_id` podepsaného seznamu v boxu pozvánky a při neshodě pozvánku odmítne. |
+| relay (`ap_server_*`) | výsledek příkazu `invite_fetch` nese pole `"peer_user_id"` (účet tvůrce ze záznamu pozvánky), oznámení `invite_request` pole `"peer_user_id"` (účet příjemce z jeho ověřeného spojení). Na spojení verze 4 jsou povinná: bez nich nebo s jiným tvarem vrátí `ap_server_complete` a `ap_server_notify` chybu volajícího (`AP_INVALID_ARGUMENT`). `ap_server_offer_notification` vrátí `AP_INVALID_ARGUMENT` jen tehdy, když oznámení do spojení patří (spojení je otevřené po `hello` a stav zařízení oznámení dovoluje); jinak vrátí `false` a zkontroluje jen kódování (pole jiného tvaru = chyba kódování, chybějící pole se nekontroluje). Nižší verze pole nedostane. |
+| klient verze 4 | výsledek `invite_fetch` nebo oznámení `invite_request` bez `peer_user_id` je neplatná zpráva: spojení skončí (`invalid`). |
+
+Průběh a pravidla: [`../protocols/ap-messages.md`](../protocols/ap-messages.md) kap. 11.1.
+
+### Obsah verze 10900
+
+Kontrola u volajícího: `ap_api_version() >= 10900`. Jen přidává.
+
+| Oblast | Co přibylo |
+|---|---|
+| odmítnuté spojení | `int32_t ap_device_connect_to_retry_after(ap_device* device, const uint8_t* device_id, size_t size, const char* application, int32_t timeout_ms, ap_device_session** out_session, int32_t* out_failure, uint32_t* out_retry_after);` – jako `ap_device_connect_to_failure`; `*out_retry_after` navíc dostane počet sekund, po které relay žádá další pokus o spojení nezkoušet (1–86 400 jen u důvodu 6 `throttled` a 7 `unavailable`, jinak 0, i při `AP_OK`). Limit relay na otevírání relací platí pro **celé zařízení**, ne jen pro jeden cíl: aplikace má po odmítnutí počkat se všemi spojeními. Hodnota je táž jako `"retry_after"` v události `operation_failed` (`"operation":"connect"`), ale přijde spolu s výsledkem volání, takže nezávisí na pořadí událostí. `*out_failure`: 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline, 5 not_allowed, 6 throttled, 7 unavailable, 8 timeout, 9 other (jméno: `const char* ap_connect_failure_name(int32_t)`). Při chybě zůstane `*out_session` `NULL`; text chyby `ap_last_error`. Kontrola verze: funkce `uint32_t ap_api_version(void) >= 10900` (makro `AP_API_VERSION` = verze hlavičky). `AP_INVALID_ARGUMENT` = NULL `device`, `device_id` (jiná délka než 32 B), `application`, `out_session`, `out_failure` nebo `out_retry_after`; ostatní chyby jako u `ap_device_connect_to`. |
+
+Příklad (C):
+
+<!-- doc-check
+ap_device* device = NULL;
+const uint8_t peer_id[32] = {0};
+-->
+```c
+#include <ithaca/ap/ap_c.h>
+
+ap_device_session* session = NULL;
+int32_t  failure = 0;
+uint32_t retry_after = 0;
+int32_t  code = ap_device_connect_to_retry_after(device, peer_id, 32, "notes", 30000, &session, &failure, &retry_after);
+if (code == AP_BUSY && retry_after > 0) {
+    /* relay je pretizeny nebo omezuje: dalsi spojeni (k jakemukoli cili) nejdriv za retry_after s */
+}
+```
+
+### Obsah verze 10800
+
+Kontrola u volajícího: `ap_api_version() >= 10800`. **Zdokumentovaná bezpečnostní výjimka z pravidla
+„jen přidává“** (CHANGELOG): podpisy funkcí se nemění, ale chování některých ano. Záznam zařízení
+platí jen pro účet, pro který byl podepsán (ap-ka/2); podpis bez účtu (ap-ka/1) se nepřijme nikde.
+Jinak by záznam zařízení šel přenést do seznamu zařízení cizího účtu.
+
+| Oblast | Co se mění |
+|---|---|
+| `ap_device_keys_describe` | JSON `{"signing_key", "key_agreement_key", "device_id"}` – **bez** `"key_agreement_signature"`. Podpis pro účet vrací `ap_device_keys_describe_for_account(keys, realm, user_id, ap_buffer* out_json)` (od 10700). |
+| `ap_verify_key_agreement_signature` | **zastaralé**: vrací vždy `AP_VERIFICATION_FAILED` (stejně jako neplatný podpis). Náhrada `ap_verify_key_agreement_signature_for_account(signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)`. |
+| seznam zařízení (`ap_device_list_describe`, konfigurace `account`, přijetí seznamu v automatu i fasádě) | přijme jen záznamy s ap-ka/2 pro `realm` a `user_id` seznamu; jinak je seznam neplatný (`ap_client_create` / `ap_connection_open` s takovým `account` vrátí `AP_INVALID_ARGUMENT`, automat seznam od relay odmítne). Uložený profil se záznamem ap-ka/1 neotevře: `ap_device_open` vrátí `AP_VERIFICATION_FAILED`; zařízení se pak do účtu přidá znovu (nový profil, přidání verze 4). |
+| `ap_device_set_contact_peers` | prvek pole navíc `"realm"` a `"user_id"` (texty) = účet kontaktu z připnutého záznamu kontaktu, nikdy z pole zprávy: `[{"device_id", "signing_key", "key_agreement_key", "user_fp", "key_agreement_signature", "realm", "user_id"}]` (hex kromě `realm` a `user_id`). `ap_device_seal_to_device` kontaktu ověří `"key_agreement_signature"` jako ap-ka/2 pro tento účet: bez podpisu, `"realm"` nebo `"user_id"` `AP_NOT_FOUND`, s podpisem pro jiný účet nebo bez účtu `AP_VERIFICATION_FAILED`. |
+| řídicí zprávy verze 4 (přidání zařízení) | volba `"protocol_versions"` musí obsahovat 4 (např. `[1, 2, 3, 4]`) v konfiguraci klienta (`ap_client_create`, `ap_connection_open`), v options `ap_device_open` i v konfiguraci relay (`ap_server_create`). Bez verze 4 vrátí `ap_client_start_device_add` / `ap_connection_start_device_add` / `ap_device_request_device_add` `AP_UNSUPPORTED` a relay odpoví na zprávu `device_add_request` (posílá ji `start_device_add`) chybou `version_incompatible` (to vidí jen starší klient; klient od 10800 žádost bez verze 4 vůbec nepošle). Verzi vybírá relay jako nejvyšší společnou; když klient nabízí `[1, 2, 3, 4]` a relay jen `[1, 2, 3]`, přidání zařízení nejde a vrací se `AP_UNSUPPORTED` hned na klientovi. Žádná nová funkce: schválení dál `…_approve_device_add` (ve verzi 4 první volání pošle novému zařízení účet – příkaz `device_add_account`; nové zařízení pak samo pošle `device_add_signed`; schválení dokončí knihovna po příchodu podpisu, aplikace dostane `device_add_decided` / `device_add_resolved` jako dřív; druhé volání před příchodem podpisu `AP_INVALID_ARGUMENT`; průběh viz [ap_control](ap_control.md#verze-4-přidání-zařízení-vázané-na-účet)). |
+| relay (`ap_server_*`) | nové příkazy `device_add_account` a `device_add_signed`, nová oznámení `device_add_account_delivered` a `device_add_signature`; `start_device_add` a oznámení `device_add_pending` ve verzi 4 **nenesou** `key_agreement_signature`. Tvary: [Tvary JSON](#tvary-json). Relay musí oba příkazy obsloužit, jinak se přidání zařízení nedokončí. |
+| události | `device_add_ended` (automat) nese `discard_reason` i s hodnotami `account_invalid`, `account_mismatch`, `signed_failed`; `operation_failed` může mít `operation` `device_add_account` nebo `device_add_signed`. Fasáda hlásí zahození jako `reason` `discarded`. |
+
+Python: `DeviceKeys.describe()` bez podpisu, `primitives.verify_key_agreement_signature` vyvolá vždy
+`ap.VerificationFailedError`, `Device.set_contact_peers` s `"realm"` a `"user_id"`
+([ap_python](ap_python.md)). Průběh a pravidla: [`../ap/pairing.md`](../ap/pairing.md) kap. 3a,
+automat [ap_control](ap_control.md#verze-4-přidání-zařízení-vázané-na-účet).
+
+### Obsah verze 10700
+
+Kontrola u volajícího: `ap_api_version() >= 10700`. Jen přidává; stávající funkce se nemění (od 10800 viz výjimku výše).
+
+| Oblast | Co přibylo |
+|---|---|
+| podpis dohodového klíče vázaný na účet (ap-ka/2) | `int32_t ap_device_keys_describe_for_account(const ap_device_keys* keys, const char* realm, const char* user_id, ap_buffer* out_json);` – JSON jako `ap_device_keys_describe`, `"key_agreement_signature"` je ap-ka/2 pro účet. `int32_t ap_verify_key_agreement_signature_for_account(signing_key, 65, key_agreement_key, 65, const char* realm, const char* user_id, signature, 64);` – `AP_VERIFICATION_FAILED` = neplatí (i ap-ka/1 nebo jiný účet). `realm` = `[a-z][a-z0-9-]{0,31}`, `user_id` = `"u_"` + 32 hex malými, texty zakončené nulou; jiný tvar nebo NULL = `AP_INVALID_ARGUMENT`. |
+| podpis účtu při párování (ap-add-account/1) | `int32_t ap_sign_add_account(user_private_key, 32, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, const char* realm, const char* user_id, ap_buffer* out_signature);` – zařízení A, soukromý klíč uživatele, výstup 64 B. `int32_t ap_verify_add_account(user_public_key, 65, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64);` – nové zařízení B s údaji z vlastního stavu párování. Klíče `signing_key` a `key_agreement_key` jsou nového zařízení. Chybná délka = `AP_INVALID_ARGUMENT`. |
+
+Funkce jsou čisté (bez spojení), vlákno libovolné. Python: `core.DeviceKeys.describe_for_account`,
+`primitives.verify_key_agreement_signature_for_account`, `primitives.sign_add_account`,
+`primitives.verify_add_account`. Přesné bajty a pravidla: [ap_secure](ap_secure.md#podpisy-vázané-na-účet-signaturesh-ap-ka2-a-ap-add-account1),
+[ap-protocol.md kap. 3](../protocols/ap-protocol.md).
+
+### Obsah verze 10600
+
+Kontrola u volajícího: `ap_api_version() >= 10600`. Jen přidává.
+
+| Oblast | Co přibylo |
+|---|---|
+| seznam zařízení | `int32_t ap_same_device_name(const char* a, const char* b, int32_t* out_same);` – `*out_same` = 1, když mají `a` a `b` stejné jméno zařízení podle pravidla nahrazení seznamu (`identity::sameDeviceName`: velikost písmen ASCII, Latin-1 a Latin Extended-A se nerozlišuje, ostatní znaky přesně), jinak 0. Návrat `AP_OK` (0) = výsledek v `*out_same`; `AP_INVALID_ARGUMENT` = `a`, `b` nebo `out_same` je NULL, nebo `a` / `b` není platné UTF-8 – při jakékoli chybě je `*out_same` 0 (je-li `out_same` zadán) a text chyby dává `ap_last_error` jako u ostatních funkcí. Řetězce končí nulou (vložená nula jméno ukončí). Funkce je čistá (bez spojení a objektu), vlákno libovolné. Python: `core.same_device_name(a, b) -> bool`. Viz [ap_identity](ap_identity.md#shoda-jmen-zařízení-samedevicename-od-ap_api_version-10600). |
 
 Souvisí: otisk klíče (kód bezpečnosti účtu) spočítá
 `int32_t ap_fingerprint(const char* role, const uint8_t* key, size_t key_size, ap_buffer* out_fingerprint);`
@@ -253,12 +364,12 @@ done:
 }
 ```
 
-## Funkce (244)
+## Funkce (249)
 
 | Skupina | Funkce |
 |---|---|
 | obecné | `ap_api_version`, `ap_buffer_free`, `ap_last_error`, `ap_last_error_json`, `ap_error_name` |
-| klíče zařízení (SW i HW callbacky) a P-256 | `ap_device_keys_generate`, `ap_device_keys_from_serialized`, `ap_device_keys_from_callbacks` (vtable `ap_device_keys_callbacks` včetně volitelného `delete_keys`; při selhání vytvoření se `destroy` nevolá), `ap_device_keys_serialize_for_tests`, `ap_device_keys_describe`, `ap_device_keys_delete_hardware`, `ap_device_keys_free`, `ap_p256_der_to_raw64` |
+| klíče zařízení (SW i HW callbacky) a P-256 | `ap_device_keys_generate`, `ap_device_keys_from_serialized`, `ap_device_keys_from_callbacks` (vtable `ap_device_keys_callbacks` včetně volitelného `delete_keys`; při selhání vytvoření se `destroy` nevolá), `ap_device_keys_serialize_for_tests`, `ap_device_keys_describe`, `ap_device_keys_describe_for_account` (od 10700), `ap_device_keys_delete_hardware`, `ap_device_keys_free`, `ap_p256_der_to_raw64` |
 | klíč služby | `ap_service_key_generate`, `ap_service_public_key` |
 | otisky a seznam | `ap_fingerprint`, `ap_fingerprint_text`, `ap_pairing_code`, `ap_device_list_describe` |
 | log | `ap_event_encode`, `ap_relay_line`, `ap_email_hint`, `ap_event_catalog`; katalog aplikace (od 10100) `ap_app_catalog_create`, `ap_app_catalog_encode`, `ap_app_catalog_free` – [ap_events](ap_events.md#vlastní-katalog-aplikace) |
@@ -269,11 +380,11 @@ done:
 | s časem volání (1.3.0) | `ap_client_transport_closed_at`, `ap_client_close_at`, `ap_session_transport_closed_at`, `ap_session_close_at`, `ap_server_transport_closed_at`, `ap_server_notify_at`, `ap_server_offer_notification_at`, `ap_server_close_at` – jako funkce bez `_at`, ale s `now_ms`: záznamy logu nesou čas **tohoto** volání (bez něj čas posledního volání, které čas předalo) |
 | výstup relace po kusech (1.3.0) | `ap_session_take_output_limited(session, max_bytes, out)` – nejvýš `max_bytes` bajtů (zprávy nohy do 64 KiB) |
 | odvolání a přejmenování (1.3.0) | `ap_client_revoke_device`, `ap_client_rename_device`, `ap_connection_revoke_device`, `ap_connection_rename_device`; jméno před registrací (od 10500): `ap_client_set_own_device_name`, `ap_connection_set_own_device_name`, `ap_device_set_own_device_name` |
-| primitiva (`10100`) | `ap_base32_*`, `ap_crockford_*`, `ap_base45_*`, `ap_hmac_sha1`, `ap_hmac_sha512`, `ap_blake2b`, `ap_sha256_stream_*`, `ap_argon2id`, `ap_seal_to_device*`, `ap_verify_key_agreement_signature`, `ap_open_from_device`, `ap_read_private_file`, `ap_shred_file` – viz [Primitiva](#primitiva) |
+| primitiva (`10100`) | `ap_base32_*`, `ap_crockford_*`, `ap_base45_*`, `ap_hmac_sha1`, `ap_hmac_sha512`, `ap_blake2b`, `ap_sha256_stream_*`, `ap_argon2id`, `ap_seal_to_device*`, `ap_verify_key_agreement_signature` (od 10800 zastaralé, vždy selže), `ap_open_from_device`, `ap_read_private_file`, `ap_shred_file` – viz [Primitiva](#primitiva) |
 | párování se závazkem (verze 2) | `ap_pairing_commit`, `ap_pairing_verify_commit`, `ap_pairing_sas`, `ap_pairing_qr_text`, `ap_pairing_qr_parse`, `ap_pairing_qr_verify` – vstupy JSON s bajty v hex (`pairing_id`, `signing_key`, `key_agreement_key`, `user_public_key`, `nonce_a`, `nonce_b`, `commit`); chyby `AP_FORMAT`, `AP_UNSUPPORTED`, `AP_INVALID_ARGUMENT` (QR jiné žádosti), `AP_VERIFICATION_FAILED` (podvrh) |
-| verze 2 – automat, spojení, fasáda | `ap_{client,connection,device}_claim_device_add`, `…_verify_pairing_qr`, `…_confirm_pairing_sas` (od 10200; schválení žádosti se závazkem bez ověřeného QR jen po něm), volba `"require_pairing_commitment"` (konfigurace klienta / options `ap_device_open`), klíč `"key_agreement_signature"` v `ap_device_set_contact_peers` (bez něj `ap_device_seal_to_device` kontaktu = `AP_NOT_FOUND`), `…_register_push`, `…_unregister_push`, `…_mailbox_put`, `…_mailbox_fetch`, `…_mailbox_ack` (`item_ids` = zřetězená 16B id); bez vyjednané verze 2 `AP_UNSUPPORTED` |
+| verze 2 – automat, spojení, fasáda | `ap_{client,connection,device}_claim_device_add`, `…_verify_pairing_qr`, `…_confirm_pairing_sas` (od 10200; schválení žádosti se závazkem bez ověřeného QR jen po něm), volba `"require_pairing_commitment"` (konfigurace klienta / options `ap_device_open`), klíč `"key_agreement_signature"` v `ap_device_set_contact_peers` (bez něj, a od 10800 i bez `"realm"` a `"user_id"`, `ap_device_seal_to_device` kontaktu = `AP_NOT_FOUND`), `…_register_push`, `…_unregister_push`, `…_mailbox_put`, `…_mailbox_fetch`, `…_mailbox_ack` (`item_ids` = zřetězená 16B id); bez vyjednané verze 2 `AP_UNSUPPORTED` |
 | zapečetění boxu fasádou | `ap_device_seal_to_device` (klíč cíle ze seznamu účtu / kontaktu), `ap_device_open_from_device` (klíče profilu) – [mailbox.md kap. 3a](../ap/mailbox.md#3a-zapečetění-a-otevření-boxu-fasádou) |
-| typovaný důvod spojení | `ap_device_connect_to_failure` (`*out_failure`: 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline, 5 not_allowed, 6 throttled, 7 unavailable, 8 timeout, 9 other), `ap_connect_failure_name` |
+| typovaný důvod spojení | `ap_device_connect_to_failure` (`*out_failure`: 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline, 5 not_allowed, 6 throttled, 7 unavailable, 8 timeout, 9 other), `ap_device_connect_to_retry_after` (navíc `*out_retry_after`, od 10900), `ap_connect_failure_name` |
 | nad sítí – compat | `ap_relay_compat` |
 | nad sítí – řídicí spojení | `ap_connection_open`, `ap_connection_free`, `ap_connection_close`, `ap_connection_wait_events`, `ap_connection_take_log`, `ap_connection_state`, `ap_connection_reconnect_now`, `ap_connection_start_registration`, `ap_connection_confirm_registration`, `ap_connection_cancel_registration`, `ap_connection_start_device_add`, `ap_connection_confirm_device_add`, `ap_connection_confirm_pairing_code`, `ap_connection_discard_device_add`, `ap_connection_approve_device_add`, `ap_connection_reject_device_add`, `ap_connection_connect`, `ap_connection_send_hello`, `ap_connection_accept_peer_device_list`, `ap_connection_open_session` |
 | nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait` (po probuzení je poslední událost `{"event":"woken"}`), `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close`, `ap_session_connection_wake` (od 10100) |
@@ -414,7 +525,10 @@ kamery → `ap_device_claim_device_add` → `pairing_sas_ready` (`"approver":tru
 potvrdí shodu 6 číslic (`ap_device_confirm_pairing_sas`) → `ap_device_approve_device_add`. Po
 `AP_VERIFICATION_FAILED` z verify zavolá aplikace sama `ap_device_reject_device_add` (knihovna
 žádost po neshodě QR nezamítá, jen ji zablokuje pro schválení). Najednou mějte otevřenou (`claim`) nejvýš jednu žádost:
-`operation_failed` nenese `pairing_id`.
+`operation_failed` nenese `pairing_id`. Od 10800 jde zařízení přidat jen s vyjednanou verzí 4
+(`"protocol_versions":[1,2,3,4]`); `ap_device_approve_device_add` pak nejdřív pošle novému zařízení
+účet a schválení dokončí knihovna sama po příchodu jeho podpisu – druhé volání před tím vrátí
+`AP_INVALID_ARGUMENT` ([Obsah verze 10800](#obsah-verze-10800)).
 
 Kódy chyb (makra v `<ithaca/ap/ap_c.h>`): `AP_OK` 0, `AP_INVALID_ARGUMENT` 1, `AP_NOT_FOUND` 2,
 `AP_IO` 3, `AP_FORMAT` 4, `AP_UNSUPPORTED` 5, `AP_BUSY` 6, `AP_CANCELLED` 7, `AP_TIMEOUT` 8,
@@ -518,7 +632,7 @@ void on_compare_button(ap_device* device, const uint8_t pairing_id[16]) {
     if (code != AP_OK) report("claim", code);
 }
 
-/* Vlakno udalosti: jedno kolo smycky. device: ap_device_open s {"protocol_versions":[1,2],
+/* Vlakno udalosti: jedno kolo smycky. device: ap_device_open s {"protocol_versions":[1,2,3,4],
    "require_pairing_commitment":true}, pak ap_device_set_setting(device, "relay", ...),
    ap_device_connect a ap_device_wait_connected (viz tabulka signatur). */
 void approver_events(ap_device* device) {
@@ -564,12 +678,12 @@ Jména polí jsou stejná jako v katalogu zpráv a v typech [`ap_control`](ap_co
 | stav relace | `{state, role, session_id, leg_node, device_id, peer_device_id, device_list_version, signed_device_list, bytes_sent, bytes_received}`; `state`: `handshake`, `open`, `closed` |
 | důvod konce transportu | řídicí spojení: `peer`, `network`, `protocol` (transport porušil protokol, např. textová zpráva WebSocketu; ve stavu a v logu `protocol_error`); relace navíc `token_invalid` (kód 4001) a `pair_timeout` (kód 4002) |
 | událost zařízení | `{"event": jméno, …pole}`; `hello_completed` nese `pending` (objekt, `id` hex) a navíc `pending_id` (id rozpracované operace samostatně, `""` = žádná); jména: `hello_completed`, `operation_failed`, `registration_created`, `registration_email_confirmed`, `registration_expired`, `registration_cancelled`, `registration_completed`, `device_add_created`, `device_add_code_ready`, `device_add_completed`, `device_add_ended`, `device_add_requested`, `device_add_decided`, `device_add_resolved_elsewhere`, `device_list_changed`, `devices_status_received`, `connect_accepted`, `incoming_session_received`, `connection_closed`; verze 2 (jména **automatu** `ap_client_*` / `ap_connection_*`; fasáda `ap_device_wait_events` používá jména z [`ap_device`](ap_device.md), tj. `mailbox_available` místo `mailbox_available_received`): `pairing_sas_ready` (`pairing_id`, `pairing_sas`, `approver`), `pairing_commit_mismatch` (`pairing_id`, `new_device_id`), `device_add_claimed_elsewhere` (`pairing_id`, `claimed_by_device_id`), `push_registered` (`platform`), `push_unregistered`, `mailbox_stored` (`item_id`, `target_device_id`, `expires_at`), `mailbox_fetched` (`items`, `more`), `mailbox_acked` (`item_ids`), `mailbox_available_received` (`pending_items`); verze 3 (od 10500): `contact_account_reset_received` (`user_id`; fasáda `contact_account_reset`), `invite_result_received` a `invite_status_received` navíc `box` (hex, jen u `done`); `device_add_code_ready` nese `pairing_qr`, `device_add_requested` `commitment` a `pairing_sas` |
-| příkaz relay | `{"id", "awaits_result", "command": jméno, …pole}`; jména: `lookup_device`, `store_device_list`, `session_ready`, `start_registration`, `verify_registration_code`, `create_account`, `cancel_registration`, `start_device_add`, `verify_device_add_code`, `approve_device_add`, `reject_device_add`, `open_session`, `refresh_presence`, `close_transport`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync`; verze 2: `device_add_challenge` (`realm`, `user_id`, `pairing_id`, `nonce_a`), `device_add_reveal` (`realm`, `pairing_id`, `nonce_b`), `push_register` (`realm`, `user_id`, `device_id`, `platform`, `token` – tajemství), `push_unregister`, `mailbox_put` (`realm`, `user_id`, `from_device_id`, `target_device_id`, `own_device`, `box`, `expires_in`), `mailbox_fetch` (`…`, `device_id`, `max_items`), `mailbox_ack` (`…`, `device_id`, `item_ids`); `start_device_add` nese `commit` |
+| příkaz relay | `{"id", "awaits_result", "command": jméno, …pole}`; jména: `lookup_device`, `store_device_list`, `session_ready`, `start_registration`, `verify_registration_code`, `create_account`, `cancel_registration`, `start_device_add`, `verify_device_add_code`, `approve_device_add`, `reject_device_add`, `open_session`, `refresh_presence`, `close_transport`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync`; verze 2: `device_add_challenge` (`realm`, `user_id`, `pairing_id`, `nonce_a`), `device_add_reveal` (`realm`, `pairing_id`, `nonce_b`), `push_register` (`realm`, `user_id`, `device_id`, `platform`, `token` – tajemství), `push_unregister`, `mailbox_put` (`realm`, `user_id`, `from_device_id`, `target_device_id`, `own_device`, `box`, `expires_in`), `mailbox_fetch` (`…`, `device_id`, `max_items`), `mailbox_ack` (`…`, `device_id`, `item_ids`); `start_device_add` nese `commit`; verze 4 (od 10800): `device_add_account` (`realm`, `user_id`, `pairing_id`, `sealed` – hex, pro relay neprůhledné; předat novému zařízení jako oznámení `device_add_account_delivered`), `device_add_signed` (`realm`, `user_id`, `pairing_id`, `key_agreement_signature` – už ověřený automatem; uložit k žádosti a předat schvalujícímu zařízení jako `device_add_signature`), oba s výsledkem `ok` · `expired` · `not_allowed` · `peer_offline` · `unavailable`; `start_device_add` ve verzi 4 **nenese** `key_agreement_signature` (nesou ho jen žádosti verzí 1–3, které od 10800 automat nepřijme) |
 | výsledek příkazu | `{"status", retry_after?, limit?, user_id?, email?, id?, registration_code?, expires_at?, account?, realm_policy?, pending?, user_public_key?, account_reset?, session_token?, leg_node?, handle?, box?, expires_in?, outcome?}`; `status`: `ok`, `invalid`, `not_allowed`, `expired`, `bad_code`, `throttled`, `realm_unknown`, `realm_full`, `realm_locked`, `peer_offline`, `already_resolved`, `stale_list`, `email_failed`, `unavailable`, `invite_invalid`, `invite_expired`, `contact_limit`, `mailbox_full`, `group_limit`, `group_member_limit`; verze 2 pole `item_id` (put), `items` + `more` (fetch) |
 | `account` (výsledek `lookup_device`) | `{user_id, user_public_key, signed_device_list, device_list_hash?}` |
 | `realm_policy` (výsledek `lookup_device`) | `{allow_phone_user_key?, max_devices?, cross_account_applications?}` |
 | `pending` | `{kind, id, state, expires_at, user_id?, user_public_key?, device_list?, wrapped_user_key?}` |
-| oznámení | `{"type": jméno zprávy, …pole podle CDDL}`; `type`: `register_email_confirmed`, `register_expired`, `device_add_pending`, `device_add_result`, `device_add_resolved`, `incoming_session`, `device_list_update`, `devices_status`; verze 2: `device_add_challenged`, `device_add_revealed`, `device_add_claimed`, `mailbox_available` (`device_add_pending` smí nést `commit`); verze 3: `contact_account_reset` (`user_id`), `invite_result` smí nést `box` (hex, jen `outcome` `done`; spojení nižší verze ho relay vypustí). Pole `device_list` = hex bajtů `signed_device_list`. `bye` posílá `ap_server_close`. |
+| oznámení | `{"type": jméno zprávy, …pole podle CDDL}`; `type`: `register_email_confirmed`, `register_expired`, `device_add_pending`, `device_add_result`, `device_add_resolved`, `incoming_session`, `device_list_update`, `devices_status`; verze 2: `device_add_challenged`, `device_add_revealed`, `device_add_claimed`, `mailbox_available` (`device_add_pending` smí nést `commit`); verze 3: `contact_account_reset` (`user_id`), `invite_result` smí nést `box` (hex, jen `outcome` `done`; spojení nižší verze ho relay vypustí); verze 4 (od 10800): `device_add_account_delivered` (`pairing_id`, `sealed`; novému zařízení), `device_add_signature` (`pairing_id`, `key_agreement_signature`; schvalujícímu zařízení, které účet poslalo), `device_add_pending` ve verzi 4 nemá pole `key_agreement_signature` (takové oznámení relay spojení verze 1–3 nepošle). Pole `device_list` = hex bajtů `signed_device_list`. `bye` posílá `ap_server_close`. |
 | záznam logu | `{timestamp_us, channel, level, message}` – `message` je zakódovaná událost katalogu |
 | otevřená zpráva | `{"from": "device" \| "relay", "cbor": hex}` (jen s `record_messages`; obsahuje kódy a tokeny – jen testy) |
 | stav zařízení | `{state, close_reason, registered, device_id, user_id, device_list_version, signed_device_list}`; `state`: `handshake`, `hello`, `ready`, `closed` |
@@ -680,7 +794,10 @@ z Pythonu je volá `ithaca.ap.primitives` ([ap_python](ap_python.md#12-primitiva
 | `ap_argon2id(password, password_size, salt, salt_size, secret, secret_size, associated_data, associated_data_size, memory_kib, iterations, parallelism, output_size, out_key)` | `crypto::argon2idWithSecret` (prázdné `secret` a AAD = `argon2id`) |
 | `ap_seal_to_device_overhead_bytes()` | `secure::kSealToDeviceOverheadBytes` (82) |
 | `ap_seal_to_device(plaintext, size, associated_data, size, recipient_device_id, 32, key_agreement_key, 65, out_sealed)` | `secure::sealToDevice` |
-| `ap_verify_key_agreement_signature(signing_key, 65, key_agreement_key, 65, signature, 64)` | `secure::verifyKeyAgreementSignature` (před zapečetěním) |
+| `ap_verify_key_agreement_signature(signing_key, 65, key_agreement_key, 65, signature, 64)` | **zastaralé** (`secure::verifyKeyAgreementSignature`): od 10800 vždy `AP_VERIFICATION_FAILED`; před zapečetěním použít variantu pro účet |
+| `ap_verify_key_agreement_signature_for_account(signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)` (od 10700) | `secure::verifyKeyAgreementSignatureForAccount` (před zapečetěním: účet příjemce) |
+| `ap_sign_add_account(user_private_key, 32, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, out_signature)` (od 10700) | `secure::signAddAccount` |
+| `ap_verify_add_account(user_public_key, 65, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)` (od 10700) | `secure::verifyAddAccount` |
 | `ap_open_from_device(keys, sealed, size, associated_data, size, out_plaintext)` | `secure::openFromDevice` |
 | `ap_read_private_file(path, max_size, out_data)`, `ap_shred_file(path)` | `io::readPrivateFile`, `io::shredFile` (cesta UTF-8) |
 

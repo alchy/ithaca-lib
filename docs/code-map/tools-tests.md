@@ -8,11 +8,14 @@ flowchart LR
     subgraph n_sg_tools_tests["tools/tests"]
         n_tools_ap_test_vectors_py["<b>test_vectors.py</b><br/>ApVectorsTest<br/>test_generator_matches_stored_vectors()"]:::c93
         n_tools_tests_test_doc_examples_py["<b>test_doc_examples.py</b><br/>blocks_of()<br/>check()<br/>ExtractTest<br/>test_languages_and_lines()<br/>test_indented_fence_in_list()<br/>test_skip_directive()<br/>test_stub_directive()<br/>test_comment_not_directly_before_block_is_ignored()<br/>… +8"]:::c93
+        n_tools_tests_test_lint_temporaries_py["<b>test_lint_temporaries.py</b><br/>LintTemporaries<br/>test_two_calls_of_value_accessor_are_reported()<br/>test_pointer_chain_is_reported()<br/>test_reference_accessors_and_single_copy_are_clean()<br/>test_different_calls_are_not_a_range_of_one_object()<br/>test_call_with_arguments_is_reported()<br/>test_chained_calls_are_reported()<br/>test_std_begin_end_is_reported()<br/>… +7"]:::c93
     end
     subgraph n_sg_tools["tools"]
         n_tools_doc_examples_py["doc_examples.py"]:::c92
+        n_tools_lint_temporaries_py["lint_temporaries.py"]:::c92
     end
     n_tools_tests_test_doc_examples_py --> n_tools_doc_examples_py
+    n_tools_tests_test_lint_temporaries_py --> n_tools_lint_temporaries_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -125,3 +128,4 @@ flowchart LR
 |---|---|---|---|---|
 | `tools/ap/test_vectors.py` | Overi, ze generator dava presne ulozene vektory ap a ze priklady zprav projdou schematem CDDL. | – | – | `ApVectorsTest`, `test_generator_matches_stored_vectors()` |
 | `tools/tests/test_doc_examples.py` | Testy vytahovani bloku kodu z Markdownu, direktiv doc-check a prekladu uryvku. | tools | – | `blocks_of()`, `check()`, `ExtractTest`, `test_languages_and_lines()`, `test_indented_fence_in_list()`, `test_skip_directive()`, `test_stub_directive()`, `test_comment_not_directly_before_block_is_ignored()`, `PythonTest`, `test_valid_and_invalid()`, `CompileTest`, `test_whole_file()`, `test_snippet_with_stubs_and_return_value()`, `test_declarations_then_statements()`, `test_undeclared_name_fails()`, `test_c_block()` |
+| `tools/tests/test_lint_temporaries.py` | Ranges over two equal call chains are reported in every covered form unless every call is an allowed accessor; single copies and mismatched pairs are not. | tools | – | `LintTemporaries`, `test_two_calls_of_value_accessor_are_reported()`, `test_pointer_chain_is_reported()`, `test_reference_accessors_and_single_copy_are_clean()`, `test_different_calls_are_not_a_range_of_one_object()`, `test_call_with_arguments_is_reported()`, `test_chained_calls_are_reported()`, `test_std_begin_end_is_reported()`, `test_c_r_variants_with_matching_end_are_reported()`, `test_mismatched_variants_are_not_a_range()`, `test_whitespace_around_operators_is_reported()`, `test_different_arguments_are_not_a_range_of_one_object()`, `test_chain_of_allowed_accessors_is_clean()`, `test_allowed_accessor_after_a_by_value_call_is_reported()`, `test_long_token_runs_are_fast()` |

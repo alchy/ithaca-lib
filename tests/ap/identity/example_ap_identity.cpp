@@ -20,12 +20,13 @@ using namespace ithaca::ap;
 
 namespace {
 
-identity::NewDevice describe(crypto::DeviceKeys& keys, const std::string& name) {
+// Nove zarizeni uctu: dohodovy klic podepsany pro ucet (ap-ka/2).
+identity::NewDevice describe(crypto::DeviceKeys& keys, const std::string& name, const identity::Account& account) {
     identity::NewDevice device;
     device.name = name;
     device.signing_key = keys.signingPublicKey();
     device.key_agreement_key = keys.keyAgreementPublicKey();
-    device.key_agreement_signature = secure::signKeyAgreementKey(keys).value();
+    device.key_agreement_signature = secure::signKeyAgreementKeyForAccount(keys, account.realm, account.user_id).value();
     return device;
 }
 
@@ -44,11 +45,11 @@ TEST_CASE("priklad: seznam zarizeni a ap obal mezi dvema zarizenimi uctu") {
 
     // Registrace: pocitac podepise prvni seznam; pridani: nova verze s notebookem.
     const identity::SignedListResult first =
-        identity::createFirstDeviceList(account.user_id, account.realm, describe(*computer_keys, "Pocitac"), now_seconds,
+        identity::createFirstDeviceList(account.user_id, account.realm, describe(*computer_keys, "Pocitac", account), now_seconds,
                                         user_key.private_key.view())
             .take();
     const identity::SignedListResult second =
-        identity::addDeviceToList(first.list_bytes, describe(*laptop_keys, "Notebook"), now_seconds + 600, user_key.private_key.view())
+        identity::addDeviceToList(first.list_bytes, describe(*laptop_keys, "Notebook", account), now_seconds + 600, user_key.private_key.view())
             .take();
 
     // Kazde zarizeni prijima seznamy jen pres pravidla prijeti.

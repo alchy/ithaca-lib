@@ -1,6 +1,8 @@
 # Testy komponenty crypto_platform (cil ithaca::crypto_platform): kazdy test_*.cpp -> ctest test_crypto_platform_<x>.
-# Pisi do docasnych slozek a do uloziste OS (macOS: Keychain uzivatele) pod jedinecnym jmenem sluzby;
-# kazdy test po sobe sve polozky smaze. Na systemech bez uloziste overuji jen Unsupported.
+# Testy se skutecnym ulozistem OS (macOS: Keychain uzivatele, Windows DPAPI / CNG) jsou ve slozce os_keystore/
+# a v prikladu; bezi jen na vyzadani: ITHACA_TEST_OS_KEYSTORE=1 (stitek os_keystore; bez promenne Skipped,
+# run skripty je vynechavaji). Pak pisi pod jedinecnym jmenem sluzby a po sobe polozky smazou.
+# Ostatni test_*.cpp do uloziste nezapisuji (vstupy, jmena, Unsupported) a bezi vzdy.
 if(ITHACA_LIB_WITH_AP)
     ithaca_add_tests(crypto_platform "${CMAKE_CURRENT_SOURCE_DIR}" ithaca::crypto_platform ithaca::io)
     # Vyhodnoceni paru klicu bez cipu: vnitrni hlavicka os_store.h.
@@ -8,6 +10,10 @@ if(ITHACA_LIB_WITH_AP)
     # Prekladany priklad ze stranky docs/api/crypto_platform.md.
     ithaca_add_test(test_crypto_platform_example "${CMAKE_CURRENT_SOURCE_DIR}/example_crypto_platform.cpp"
                     ithaca::crypto_platform ithaca::io)
+    # Pripady se skutecnym ulozistem OS (os_keystore/test_<x>.cpp -> test_crypto_platform_os_<x>) a priklad.
+    ithaca_add_tests(crypto_platform_os "${CMAKE_CURRENT_SOURCE_DIR}/os_keystore" ithaca::crypto_platform ithaca::crypto ithaca::io)
+    set_tests_properties(test_crypto_platform_os_secret_store test_crypto_platform_os_device_keys test_crypto_platform_example
+                         PROPERTIES LABELS os_keystore SKIP_REGULAR_EXPRESSION "ITHACA_OS_KEYSTORE_SKIPPED")
 endif()
 
 # Doplnek add/linux-keys: linuxova logika (secret_file, linux_store) s fake Secret Service, bez

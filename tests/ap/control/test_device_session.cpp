@@ -144,19 +144,21 @@ struct World {
         side.device_id = secure::deviceIdOf(side.keys->signingPublicKey()).value();
     }
 
-    static identity::NewDevice entry(crypto::DeviceKeys& keys, const std::string& name) {
+    // Zaznam zarizeni pro ucet (podpis dohodoveho klice ap-ka/2 pro realm a user_id uctu).
+    static identity::NewDevice entry(crypto::DeviceKeys& keys, const std::string& name, const identity::Account& for_account) {
         identity::NewDevice device;
         device.name = name;
         device.signing_key = keys.signingPublicKey();
         device.key_agreement_key = keys.keyAgreementPublicKey();
-        device.key_agreement_signature = secure::signKeyAgreementKey(keys).value();
+        device.key_agreement_signature =
+            secure::signKeyAgreementKeyForAccount(keys, for_account.realm, for_account.user_id).value();
         return device;
     }
     // Dalsi verze seznamu s pridanym zarizenim (stejne jmeno = nahrazeni puvodniho zaznamu).
     std::vector<uint8_t> nextList(const std::vector<uint8_t>& held_signed, crypto::DeviceKeys& keys, const std::string& name) {
         const auto envelope = identity::decodeSignedDeviceList(held_signed);
         REQUIRE(envelope.ok());
-        const auto next = identity::addDeviceToList(envelope.value().list_bytes, entry(keys, name), now / 1000, user_private_key);
+        const auto next = identity::addDeviceToList(envelope.value().list_bytes, entry(keys, name, account), now / 1000, user_private_key);
         REQUIRE_MESSAGE(next.ok(), errorText(next.error()));
         return next.value().signed_device_list;
     }
@@ -410,13 +412,14 @@ TEST_CASE("ap session: a device outside the list") {
         const crypto::P256KeyPair other_user = crypto::p256GenerateKeyPair().take();
         identity::Account other = w.account;
         other.user_public_key = other_user.public_key;
-        const auto first = identity::createFirstDeviceList(other.user_id, other.realm, World::entry(*w.caller.keys, "Cizi"),
+        const auto first = identity::createFirstDeviceList(other.user_id, other.realm, World::entry(*w.caller.keys, "Cizi", other),
                                                            w.now / 1000, other_user.private_key.view());
         REQUIRE(first.ok());
         std::vector<uint8_t> list = first.value().signed_device_list;
         // Do sveho seznamu si zapise i cil (jeho zaznam je verejny - relay ho zna), aby mu seznam poslalo.
         const auto extra = crypto::SoftwareDeviceKeys::generate().take();
-        const std::array<identity::NewDevice, 2> more = {World::entry(*w.target.keys, "MacBook"), World::entry(*extra, "Dalsi")};
+        const std::array<identity::NewDevice, 2> more = {World::entry(*w.target.keys, "MacBook", other),
+                                                           World::entry(*extra, "Dalsi", other)};
         for (const identity::NewDevice& device : more) {
             const auto next = identity::addDeviceToList(identity::decodeSignedDeviceList(list).value().list_bytes, device,
                                                         w.now / 1000, other_user.private_key.view());

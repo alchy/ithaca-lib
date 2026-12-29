@@ -3,6 +3,7 @@
 // @depends   ap_codec, ap_secure
 // @thread    any
 #include <ithaca/ap/control/messages.h>
+#include <ithaca/ap/secure/seal.h>
 
 #include <ithaca/ap/codec/text.h>
 #include <ithaca/ap/secure/auth_frame.h>
@@ -71,6 +72,10 @@ constexpr TypeName kTypeNames[] = {
     {MessageType::DeviceAddClaimed, "device_add_claimed"},
     {MessageType::MailboxAvailable, "mailbox_available"},
     {MessageType::ContactAccountReset, "contact_account_reset"},
+    {MessageType::DeviceAddAccount, "device_add_account"},
+    {MessageType::DeviceAddSigned, "device_add_signed"},
+    {MessageType::DeviceAddAccountDelivered, "device_add_account_delivered"},
+    {MessageType::DeviceAddSignature, "device_add_signature"},
 };
 
 // Typy pozadavku v poradi alternativ RequestBody.
@@ -82,7 +87,7 @@ constexpr MessageType kRequestTypes[] = {
     MessageType::InviteDone, MessageType::InviteReject, MessageType::InviteStatus, MessageType::ContactRemove,
     MessageType::GroupEdgesSync, MessageType::DeviceAddChallenge, MessageType::DeviceAddReveal,
     MessageType::PushRegister, MessageType::PushUnregister, MessageType::MailboxPut, MessageType::MailboxFetch,
-    MessageType::MailboxAck,
+    MessageType::MailboxAck, MessageType::DeviceAddAccount, MessageType::DeviceAddSigned,
 };
 static_assert(std::size(kRequestTypes) == std::variant_size_v<RequestBody>);
 
@@ -93,7 +98,7 @@ constexpr MessageType kNotificationTypes[] = {
     MessageType::DeviceListUpdate, MessageType::DevicesStatus, MessageType::Bye, MessageType::InviteRequest,
     MessageType::InviteResult, MessageType::InviteCancelled, MessageType::DeviceAddChallenged,
     MessageType::DeviceAddRevealed, MessageType::DeviceAddClaimed, MessageType::MailboxAvailable,
-    MessageType::ContactAccountReset,
+    MessageType::ContactAccountReset, MessageType::DeviceAddAccountDelivered, MessageType::DeviceAddSignature,
 };
 static_assert(std::size(kNotificationTypes) == std::variant_size_v<Notification>);
 
@@ -239,12 +244,31 @@ public:
         out = value->asBytes();
     }
 
+    // Nepovinny ucet protejsku pozvanky (verze 4): "u_" + 32 hex malymi.
+    void optionalUserId(std::string_view key, std::optional<std::string>& out) {
+        if (!has(key)) return;
+        std::string value;
+        text(key, value, validUserId);
+        if (ok_) out = std::move(value);
+    }
+
     // Nepovinny box vysledku pozvanky (verze 3): 1..256 B.
     void optionalResultBox(std::string_view key, std::optional<std::vector<uint8_t>>& out) {
         if (!has(key)) return;
         const CborValue* value = take(key);
         if (value == nullptr) return;
         if (!value->isBytes() || value->asBytes().empty() || value->asBytes().size() > kInviteResultBoxMaxBytes) {
+            return fail();
+        }
+        out = value->asBytes();
+    }
+
+    // Zapeceteny ucet (verze 4): rezie zapeceteni + aspon 1 B, nejvys kDeviceAddAccountSealedMaxBytes.
+    void sealedAccount(std::string_view key, std::vector<uint8_t>& out) {
+        const CborValue* value = take(key);
+        if (value == nullptr) return;
+        if (!value->isBytes() || value->asBytes().size() <= secure::kSealToDeviceOverheadBytes ||
+            value->asBytes().size() > kDeviceAddAccountSealedMaxBytes) {
             return fail();
         }
         out = value->asBytes();
@@ -421,7 +445,9 @@ CborValue requestValue(const Request& request) {
             map.set("device_name", text(m.device_name));
             map.set("device_class", text(identity::deviceClassName(m.device_class)));
             map.set("key_agreement_key", bytes(m.key_agreement_key));
-            map.set("key_agreement_signature", bytes(m.key_agreement_signature));
+            if (m.key_agreement_signature.has_value()) {
+                map.set("key_agreement_signature", bytes(*m.key_agreement_signature));
+            }
             if (m.commit.has_value()) map.set("commit", bytes(*m.commit));
         }
         void operator()(const DeviceAddConfirm& m) const {
@@ -487,6 +513,14 @@ CborValue requestValue(const Request& request) {
             for (const MailboxItemId& id : m.item_ids) ids.append(bytes(id));
             map.set("item_ids", std::move(ids));
         }
+        void operator()(const DeviceAddAccount& m) const {
+            map.set("pairing_id", bytes(m.pairing_id));
+            map.set("sealed", CborValue::bytes(m.sealed));
+        }
+        void operator()(const DeviceAddSigned& m) const {
+            map.set("pairing_id", bytes(m.pairing_id));
+            map.set("key_agreement_signature", bytes(m.key_agreement_signature));
+        }
     };
     std::visit(Visitor{map}, request.body);
     return map;
@@ -541,7 +575,7 @@ bool readRequestBody(MessageType type, Fields& fields, RequestBody& out) {
             fields.text("device_name", m.device_name, validDeviceName);
             fields.deviceClass("device_class", m.device_class);
             fields.bytes("key_agreement_key", m.key_agreement_key);
-            fields.bytes("key_agreement_signature", m.key_agreement_signature);
+            fields.optionalBytes("key_agreement_signature", m.key_agreement_signature);
             fields.optionalBytes("commit", m.commit);
             out = std::move(m);
             break;
@@ -695,6 +729,20 @@ bool readRequestBody(MessageType type, Fields& fields, RequestBody& out) {
             out = std::move(m);
             break;
         }
+        case MessageType::DeviceAddAccount: {
+            DeviceAddAccount m;
+            fields.bytes("pairing_id", m.pairing_id);
+            fields.sealedAccount("sealed", m.sealed);
+            out = std::move(m);
+            break;
+        }
+        case MessageType::DeviceAddSigned: {
+            DeviceAddSigned m;
+            fields.bytes("pairing_id", m.pairing_id);
+            fields.bytes("key_agreement_signature", m.key_agreement_signature);
+            out = m;
+            break;
+        }
         default:
             return false;
     }
@@ -763,6 +811,7 @@ CborValue resultValue(const ResultBody& result) {
         void operator()(const InviteFetchResult& m) const {
             map.set("box", CborValue::bytes(m.box));
             map.set("expires_in", number(m.expires_in));
+            if (m.peer_user_id) map.set("peer_user_id", text(*m.peer_user_id));   // verze 4
         }
         void operator()(const InviteAcceptResult& m) const { map.set("expires_in", number(m.expires_in)); }
         void operator()(const InviteStatusResult& m) const {
@@ -850,6 +899,7 @@ bool readResult(MessageType request_type, const CborValue& value, ResultBody& ou
             InviteFetchResult m;
             fields.inviteBox("box", m.box);
             fields.number("expires_in", 1, kInviteExpiresInMax, m.expires_in);
+            fields.optionalUserId("peer_user_id", m.peer_user_id);   // verze 4
             out = std::move(m);
             break;
         }
@@ -904,6 +954,8 @@ bool readResult(MessageType request_type, const CborValue& value, ResultBody& ou
         case MessageType::PushRegister:
         case MessageType::PushUnregister:
         case MessageType::MailboxAck:
+        case MessageType::DeviceAddAccount:
+        case MessageType::DeviceAddSigned:
             out = EmptyResult{};
             break;
         default:
@@ -958,7 +1010,9 @@ CborValue notificationValue(const Notification& notification) {
             map.set("device_class", text(identity::deviceClassName(m.device_class)));
             map.set("signing_key", bytes(m.signing_key));
             map.set("key_agreement_key", bytes(m.key_agreement_key));
-            map.set("key_agreement_signature", bytes(m.key_agreement_signature));
+            if (m.key_agreement_signature.has_value()) {
+                map.set("key_agreement_signature", bytes(*m.key_agreement_signature));
+            }
             map.set("requested_at", number(m.requested_at));
             map.set("expires_at", number(m.expires_at));
             map.set("client_address", text(m.client_address));
@@ -1008,6 +1062,7 @@ CborValue notificationValue(const Notification& notification) {
             map.set("handle", bytes(m.handle));
             map.set("box", CborValue::bytes(m.box));
             map.set("expires_in", number(m.expires_in));
+            if (m.peer_user_id) map.set("peer_user_id", text(*m.peer_user_id));   // verze 4
         }
         void operator()(const InviteResult& m) const {
             map.set("handle", bytes(m.handle));
@@ -1029,6 +1084,14 @@ CborValue notificationValue(const Notification& notification) {
         }
         void operator()(const MailboxAvailable& m) const { map.set("pending_items", number(m.pending_items)); }
         void operator()(const ContactAccountReset& m) const { map.set("user_id", text(m.user_id)); }
+        void operator()(const DeviceAddAccountDelivered& m) const {
+            map.set("pairing_id", bytes(m.pairing_id));
+            map.set("sealed", CborValue::bytes(m.sealed));
+        }
+        void operator()(const DeviceAddSignature& m) const {
+            map.set("pairing_id", bytes(m.pairing_id));
+            map.set("key_agreement_signature", bytes(m.key_agreement_signature));
+        }
     };
     std::visit(Visitor{map}, notification);
     return map;
@@ -1081,7 +1144,7 @@ bool readNotification(MessageType type, Fields& fields, Notification& out) {
             fields.deviceClass("device_class", m.device_class);
             fields.bytes("signing_key", m.signing_key);
             fields.bytes("key_agreement_key", m.key_agreement_key);
-            fields.bytes("key_agreement_signature", m.key_agreement_signature);
+            fields.optionalBytes("key_agreement_signature", m.key_agreement_signature);
             fields.timestamp("requested_at", m.requested_at);
             fields.timestamp("expires_at", m.expires_at);
             fields.text("client_address", m.client_address, validClientAddress);
@@ -1151,6 +1214,7 @@ bool readNotification(MessageType type, Fields& fields, Notification& out) {
             fields.bytes("handle", m.handle);
             fields.inviteBox("box", m.box);
             fields.number("expires_in", 1, kInviteExpiresInMax, m.expires_in);
+            fields.optionalUserId("peer_user_id", m.peer_user_id);   // verze 4
             out = std::move(m);
             break;
         }
@@ -1203,6 +1267,20 @@ bool readNotification(MessageType type, Fields& fields, Notification& out) {
             out = std::move(m);
             break;
         }
+        case MessageType::DeviceAddAccountDelivered: {
+            DeviceAddAccountDelivered m;
+            fields.bytes("pairing_id", m.pairing_id);
+            fields.sealedAccount("sealed", m.sealed);
+            out = std::move(m);
+            break;
+        }
+        case MessageType::DeviceAddSignature: {
+            DeviceAddSignature m;
+            fields.bytes("pairing_id", m.pairing_id);
+            fields.bytes("key_agreement_signature", m.key_agreement_signature);
+            out = m;
+            break;
+        }
         default:
             return false;
     }
@@ -1241,6 +1319,10 @@ bool isVersion2Type(MessageType type) noexcept {
 
 bool isVersion3Type(MessageType type) noexcept {
     return static_cast<uint8_t>(type) >= static_cast<uint8_t>(MessageType::ContactAccountReset);
+}
+
+bool isVersion4Type(MessageType type) noexcept {
+    return static_cast<uint8_t>(type) >= static_cast<uint8_t>(MessageType::DeviceAddAccount);
 }
 
 std::optional<MessageType> messageTypeFromName(std::string_view name) noexcept {

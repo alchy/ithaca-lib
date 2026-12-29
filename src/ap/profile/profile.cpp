@@ -54,6 +54,35 @@ bool fileExists(const std::string& path) {
     return std::filesystem::is_regular_file(util::u8path(path), ec);
 }
 
+// Je soubor na ceste jiste nepritomny? Jen "neexistuje" (ENOENT, visici odkaz); chyba stat (napr. slozka
+// bez prava hledani) = nevime, tedy ne "chybi".
+bool surelyMissing(const std::string& path) {
+    std::error_code ec;
+    const std::filesystem::file_status status = std::filesystem::status(util::u8path(path), ec);
+    if (ec && ec != std::errc::no_such_file_or_directory) return false;
+    return status.type() == std::filesystem::file_type::not_found;
+}
+
+// Selhane cteni souboru stavu nebo seznamu zarizeni. Predpona "profile is damaged" (aplikace radi zarizeni
+// nastavit znovu) jen pro soubor, ktery chybel pred ctenim i po nem (missing_before z surelyMissing pred
+// ctenim - atomicka vymena souboru behem cteni tak neni "chybi"), soubor, ktery neni obycejny, a soubor
+// nad limit cteni. Jina chyba cteni (prava, I/O, soubor zamceny jinym programem) = Io bez predpony:
+// opakovani muze projit, profil se nema zakladat znovu. Vfs hlasi kazde selhani otevreni jako NotFound,
+// proto se trida chyby urcuje ze stavu souboru, ne z kodu.
+Error readFailure(const std::string& path, const Error& error, bool missing_before) {
+    const std::string damaged = "profile is damaged: " + path;
+    if (missing_before && surelyMissing(path)) return fail(ErrorCode::Format, damaged + " is missing");
+    std::error_code ec;
+    const std::filesystem::file_status status = std::filesystem::status(util::u8path(path), ec);
+    if (!ec && std::filesystem::exists(status) && !std::filesystem::is_regular_file(status)) {
+        return fail(ErrorCode::Format, damaged + " is not a regular file");
+    }
+    // readAll vraci InvalidArgument jen pro soubor nad limit (overeno pred ctenim).
+    if (error.code == ErrorCode::InvalidArgument) return fail(ErrorCode::Format, damaged + " is too large (" + error.message + ")");
+    return fail(ErrorCode::Io, "cannot read profile file " + path + " (" + error.message +
+                                   "); check its permissions and whether another program holds it, then retry");
+}
+
 void removeFile(const std::string& path) {
     std::error_code ec;
     std::filesystem::remove(util::u8path(path), ec);
@@ -321,7 +350,10 @@ Status Profile::loadSettings() {
     config_->setDefault("direct", "auto");
     config_->setDefault("connection.user_disconnected", "false");
     const Status loaded = config_->loadUser(io::nativeVfs(), file(kSettingsSuffix));
-    if (!loaded.ok()) return fail(ErrorCode::Format, "profile is damaged: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
+    // Nastaveni se cte tolerantne (FlatJson, chybejici / necitelny soubor = prazdna vrstva); selze jen
+    // cteni nad limit nebo chyba cteni otevreneho souboru. To neni poskozeni
+    // profilu - aplikace by podle predpony "profile is damaged" radila zarizeni nastavit znovu.
+    if (!loaded.ok()) return fail(ErrorCode::Format, "settings file is invalid: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
     config_->applyEnvironment(kEnvPrefix);
     // `proxy` z AP_PROXY by se tvarilo jako volba uzivatele (dostalo by ucet Windows a heslo):
     // z prostredi se cte jen HTTPS_PROXY, a to jako zdroj prostredi.
@@ -354,8 +386,9 @@ Status Profile::load() {
     const std::string state_path = file(kStateSuffix);
     const auto damaged = [&](const std::string& what) { return fail(ErrorCode::Format, "profile is damaged: " + state_path + " " + what); };
 
+    const bool state_missing = surelyMissing(state_path);
     const Result<std::string> text = io::readText(io::nativeVfs(), state_path, 1u << 20);
-    if (!text.ok()) return damaged("cannot be read (" + text.error().message + ")");
+    if (!text.ok()) return readFailure(state_path, text.error(), state_missing);
     const Result<io::Json> parsed = io::parseJson(text.value());
     if (!parsed.ok() || !parsed.value().is_object()) return damaged("is not a JSON object");
     const io::Json& state = parsed.value();
@@ -432,13 +465,19 @@ Status Profile::load() {
 // Soubory uctu: seznam zarizeni (povinny) a obaleny uzivatelsky klic (chybi u telefonu).
 Status Profile::loadAccount() {
     const std::string list_path = file(kListSuffix);
+    const bool list_missing = surelyMissing(list_path);
     Result<std::vector<uint8_t>> list = io::readAll(io::nativeVfs(), list_path, 1u << 20);
-    if (!list.ok()) return fail(ErrorCode::Format, "profile is damaged: cannot read " + list_path + " (" + list.error().message + ")");
+    if (!list.ok()) return readFailure(list_path, list.error(), list_missing);
     const Result<identity::ListDecision> decision = checkList(list.value(), *account_, account_realm_, {});
     if (!decision.ok()) return decision.error();
     if (decision.value().verdict != identity::ListVerdict::Accepted) {
+        // Profil z doby pred ridicimi zpravami verze 4 ma seznam se zaznamy ap-ka/1 (bez vazby na ucet):
+        // ten uz neplati nikde a nemigruje se (relay ucty s nim maze) - profil je treba zalozit znovu.
+        // Stary tvar knihovna od neplatneho zamerne nerozlisuje (secure/signatures.cpp), proto napoveda.
         return fail(ErrorCode::VerificationFailed, "profile is damaged: " + list_path + " is not a valid device list of this account (" +
-                                                       identity::listVerdictName(decision.value().verdict) + ")");
+                                                       identity::listVerdictName(decision.value().verdict) +
+                                                       "); a profile created before control protocol version 4 (ap-ka/1 "
+                                                       "device list) cannot be migrated and must be created again");
     }
     if (decision.value().list.version < highest_version_) {
         return fail(ErrorCode::VerificationFailed,

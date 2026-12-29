@@ -1,8 +1,10 @@
-# Párování se závazkem: QR a krátký kód (verze 2 řídicích zpráv)
+# Párování se závazkem: QR a krátký kód (verze 2 a 4 řídicích zpráv)
 
 Stav: **hotové v knihovně** (ap_secure, ap_control, ap_connection, ap_device, C API i Python;
 v C API je párování se závazkem od `AP_API_VERSION` 10100, `*_confirm_pairing_sas` a
-`require_pairing_commitment` od 10200). Relay (`ap-relay`) musí doplnit svou část – kap. 8. Zprávy a pole:
+`require_pairing_commitment` od 10200). **Od `AP_API_VERSION` 10800 jde zařízení přidat jen ve
+verzi 4** (párování se závazkem + vazba záznamu zařízení na účet, kap. 3a); verze 1–3 zařízení
+nepřidají. Relay (`ap-relay`) musí doplnit svou část – kap. 8. Zprávy a pole:
 [`../protocols/ap-messages.md`](../protocols/ap-messages.md), kap. 9.1; schéma
 [`ap-messages.cddl`](../protocols/ap-messages.cddl).
 
@@ -125,8 +127,14 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
   a uživatel začne znovu (`requestDeviceAdd`). Žádost verze 1 se po restartu naváže jako dřív.
   Žádost se závazkem je vázaná na spojení B, které ji založilo: **skončí-li toto spojení, relay
   žádost ukončí jako vypršelou** (A dostane `device_add_resolved`, `outcome == "expired"`), protože
-  B bez `nonce_b` žádné nové `device_add_challenged` nedokončí. `commitment_lost` vydá knihovna B hned po novém připojení (relay v odpovědi na `hello` hlásí
-  rozpracovanou žádost, kterou B bez `nonce_b` nedokončí). **Platí i pro žádost už schválenou**
+  B bez `nonce_b` žádné nové `device_add_challenged` nedokončí. Při **výpadku spojení za běhu** (i po `disconnect()`) vydá
+  knihovna B `commitment_lost` hned při konci spojení (od `AP_API_VERSION` 11100; automat hlásí
+  `discard_reason` `link_closed`), i když relay na žádost ještě neodpověděl (`pairing_id` jsou pak nuly);
+  po novém připojení fasáda žádný další konec téhož přidání nehlásí (ani `commitment_lost`, ani `rejected`
+  z odpovědi na `hello`; tatáž žádost = stejné `pairing_id`, nebo jakákoli, když relay žádost před koncem
+  spojení nepřijal). Konec jiné žádosti se hlásí. Platí jen pro protokol verze 2 a vyšší: ve verzi 1 závazek není a žádost po
+  výpadku pokračuje z `hello.pending`. **Po restartu aplikace** vydá `commitment_lost` hned po
+  novém připojení (relay v odpovědi na `hello` hlásí rozpracovanou žádost, kterou B bez `nonce_b` nedokončí). **Platí i pro žádost už schválenou**
   (relay ji v `hello` hlásí jako `approved`): výsledek schválení B po výpadku nepřijme, protože
   potvrzení SAS se neukládá. Relay proto po konci spojení B schválení nepřijme (`expired`, viz
   kap. 8) a zbývá jen úzké okno „relay schválení přijal, B spadlo dřív, než dostalo
@@ -153,6 +161,13 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
 | A | po `pairing_sas_ready` (`approver`) | po ověřeném QR rovnou `approveDeviceAdd`; bez QR nejdřív `confirmPairingSas` (uživatel potvrdil shodu kódů), pak `approveDeviceAdd`; `rejectDeviceAdd` | `device_add_resolved` | `approveDeviceAdd` bez QR i bez `confirmPairingSas` = `InvalidArgument` (knihovna to hlídá sama) |
 | A | po `device_add_claimed_elsewhere` | nic (žádost skrýt) | `device_add_resolved` | vše = `InvalidArgument` |
 
+Odpověď na `confirmDeviceAdd`, která dorazí až po `discardDeviceAdd()` (nebo patří jinému `pairing_id`),
+klient zahodí: nevznikne `pairing_code_ready` ani `operation_failed` a přidání zůstane ukončené
+(log `device_add_reply_ignored`). Aplikace nic filtrovat nemusí – kontrolu dělá knihovna; po
+`discardDeviceAdd()` (vrací chybu jen tehdy, když žádné přidání neběží) přijde `device_add_ended`
+s `discarded` a další události tohoto přidání už ne. Log aplikace nečte; slouží k diagnostice, např.
+`{"event":"device_add_reply_ignored","pairing_id":"…","reason":"wrong_step"}` (WARNING, `ap.service`).
+
 Platnost žádosti: **5 minut** od `device_add_request` (`expires_at` v `device_add_started` a
 `device_add_requested`, sekundy od epochy). Po ní B dostane `device_add_ended` s důvodem
 `expired` a A `device_add_resolved` s `outcome == "expired"`. Zrušit smí B kdykoli
@@ -165,6 +180,18 @@ Platnost žádosti: **5 minut** od `device_add_request` (`expires_at` v `device_
 | v2 | v1 | libovolné | vyjedná se verze 1: B ukáže `pairing_code` (bez QR), párování verze 1 |
 | v1 | v2 | v2 | žádost bez závazku A **zamítne** (`version_incompatible`, viz pravidla výše); B dostane `device_add_ended` s `rejected`. Starší zařízení verze 1 přidejte přes počítač, který vyjednal jen verzi 1 (bez `require_pairing_commitment`), nebo ho aktualizujte |
 | v2 | v2 | jen v1 | relay žádost se závazkem zařízení verze 1 **nepošle**; je-li online jen schvalující zařízení verze 1, odpoví relay na `device_add_confirm` chybou **`peer_offline`** (B ji dostane hned jako `operation_failed`, `error == "peer_offline"`). UI B: „Žádný počítač, který umí párování QR, není online – aktualizujte schvalující aplikaci.“ Žádost zůstává (do 5 min): až je počítač verze 2 online, B zavolá znovu `confirmDeviceAdd` s novým TOTP; jinak `discardDeviceAdd()`. Totéž platí pro `peer_offline` u verze 1 (žádný počítač účtu online). |
+
+Verze 4 (kap. 3a) – přidání zařízení běží jen na verzi 4 u B, relay i A. Nižší verzi spojení
+vyjednat může, přidání se pak ale nezahájí (`Unsupported`) nebo ho relay odmítne
+(`version_incompatible`); přidání se nikdy nepřepne na nižší verzi:
+
+| B | Relay | A | Co se stane |
+|---|---|---|---|
+| v4 | v4 | v4 | párování verze 4 (kap. 3a) |
+| nabízí jen 4 | jen 1–3 | libovolné | `hello` skončí chybou `version_incompatible`; B se k relay nepřipojí |
+| nabízí i 1–3 | jen 1–3 | libovolné | vyjedná se nižší verze; `startDeviceAdd()` / `requestDeviceAdd()` vrátí `Unsupported` |
+| jen 1–3 | v4 | libovolné | relay odpoví na `device_add_request` chybou `version_incompatible` (audit `device_add` krok `request`) |
+| v4 | v4 | jen 1–3 | `device_add_pending` bez podpisu dostanou jen spojení verze 4; bez takového počítače online odpoví relay na `device_add_confirm` chybou `peer_offline` (jako u verze 2 výše) |
 
 Pravidlo nasazení: verzi 2 zapínejte na nových zařízeních až poté, co ji umí schvalující počítače
 účtu (nejdřív aktualizovat počítače). Vědomě **není** přechod zpět na verzi 1 u téže žádosti –
@@ -202,6 +229,109 @@ o žádost verze 1. `already_resolved` u
 `device_add_challenge` = žádost otevřelo jiné zařízení (přijde i `device_add_claimed_elsewhere`
 s `pairing_id`); `expired` = žádost vypršela; `peer_offline` = B nemá spojení.
 
+## 3a. Verze 4: záznam zařízení vázaný na účet
+
+**Proč.** Ve verzích 1–3 podepisovalo B svůj dohodovací klíč bez účtu (ap-ka/1:
+`"ap-ka/1" ‖ device_id ‖ key_agreement_key`). Takový záznam zařízení platil v seznamu
+**libovolného** účtu: kdo záznam viděl (relay, kontakt), mohl ho vložit do seznamu jiného účtu
+a zařízení by se tvářilo jako jeho člen. Od verze 4 B podepisuje dohodovací klíč **pro jeden
+účet** (ap-ka/2: `"ap-ka/2" ‖ device_id ‖ key_agreement_key ‖ L(realm) ‖ L(user_id)`, `L` =
+délka u16 big-endian a bajty textu). Podepíše ho, až když ví, ke kterému účtu se přidává: podle
+podpisu účtu `user_sig` (ap-add-account/1, kap. 4), který udělal uživatelský klíč ověřený přes QR
+nebo krátký kód. `ka_sig` ve schématu níže = tento podpis ap-ka/2.
+
+**Jak se zapne.** Obě strany nabídnou verzi 4 (`protocol_versions = {1, 2, 3, 4}`) a relay ji
+vybere. Verze 4 obsahuje vše z verze 2 (závazek, QR, SAS) – kap. 2 a 3 platí beze změny. Bez
+vyjednané verze 4 (spojení verze 1–3):
+
+- B: `startDeviceAdd()` / `requestDeviceAdd()` vrátí **`Unsupported`** (nic se nepošle);
+- relay postavený na knihovně odpoví na `device_add_request` chybou **`version_incompatible`**;
+- ap-ka/1 se nepřijme nikde (seznam zařízení, obal klíče, zapečetění pro kontakt) – staré
+  zařízení musí aktualizovat knihovnu a projít přidáním znovu.
+
+**Průběh** (navazuje na kap. 3 – po `PairingSasReady` na obou stranách):
+
+```
+ B (nové zařízení)                  relay                       A (schvalující počítač)
+ device_add_request{…, commit}      (bez key_agreement_signature)
+ … confirm, QR, challenge, reveal, SAS jako ve verzi 2 …
+                                                                approveDeviceAdd(pairing_id):
+                                                                  user_sig = podpis uživ. klíčem
+                                                                  (ap-add-account/1, kap. 4)
+                                                                  sealed = zapečetit pro B
+                                   ◄─── device_add_account{pairing_id, sealed}
+ ◄── device_add_account_delivered{pairing_id, sealed}
+ otevře sealed, ověří realm,
+ nonce_a a user_sig proti
+ user_public_key ze SAS/QR
+ ka_sig = ap-ka/2(realm, user_id)
+ device_add_signed{pairing_id, ka_sig} ───►  relay ověří ap-ka/2
+                                             pro (realm, user_id z confirm)
+                                   ───► device_add_signature{pairing_id, ka_sig}
+                                                                ověří ap-ka/2 pro svůj účet;
+                                                                zapíše B do seznamu, obalí klíč
+                                   ◄─── device_add_approve{…}
+ ◄── device_add_result{approved, …}
+ přijme seznam jen tohoto účtu
+ DeviceAddCompleted
+```
+
+`sealed` = `secure::sealToDevice` pro dohodovací klíč B (AD = `"ap-add-account/1" ‖ pairing_id`).
+B ještě nemá podpis ap-ka/2, proto A zapečetí na klíč ověřený závazkem: `commit` váže
+`signing_key` a `key_agreement_key` B a A ho ověřilo při reveal spolu s QR nebo SAS. Je to jediná
+výjimka z pravidla „zapečetit jen na klíč s ověřeným ap-ka/2“ (ap-protocol kap. 8.1). Zapečetěný obsah:
+CBOR `{realm, user_id, nonce_a, user_sig}`; velikost 83–512 B. Relay obsah nevidí a změnit
+ho neumí (B by ho neotevřelo).
+
+**API se nemění.** Aplikace volá stejné metody jako ve verzi 2: A `approveDeviceAdd()` (knihovna
+nejdřív pošle účet a schválení odešle sama, až dorazí a ověří se podpis B), B `confirmPairingCode()`.
+Druhé `approveDeviceAdd()` před příchodem podpisu vrátí `InvalidArgument`. Při chybě relay u
+`device_add_account` jde `approveDeviceAdd()` zavolat znovu.
+
+Pravidla, která hlídá knihovna sama:
+
+- **B** podepíše dohodovací klíč pro účet **jen** z otevřeného `sealed`, jehož `realm` je realm
+  konfigurace B, `nonce_a` je to z této žádosti a `user_sig` ověří uživatelský klíč, ze kterého
+  B počítalo SAS/QR. Jinak nic nepodepíše a přidání zahodí (`device_add_ended`, důvod
+  **`account_invalid`**).
+- **B** přijme výsledek přidání (`device_add_result` i schválený výsledek v `hello`) jen pro
+  párování, ve kterém podepsalo, a jen se seznamem právě toho účtu (`user_id` a `realm`); jinak
+  důvod **`account_mismatch`**. Nepodaří-li se odeslat `device_add_signed`, důvod
+  **`signed_failed`**.
+- **A** ověří ap-ka/2 od B pro **svůj** `realm` a `user_id`. Neplatný podpis = A žádost samo
+  zamítne (`device_add_reject`, log `device_add_rejected` s důvodem
+  `key_agreement_signature_invalid`) a do seznamu nic nezapíše. Protože relay podpis před předáním
+  ověřil, zapíše A navíc **`device_add_signature_forged`** (ERROR): podezření na podvrh relay,
+  ne běžná chyba zařízení B. Od 11300 dostane aplikace na A navíc událost
+  **`pairing_signature_invalid`** (`pairing_id`), aby mohla ukázat bezpečnostní upozornění.
+- **Relay** (`ControlServer`) přijme `device_add_account` jen od zařízení, které žádost otevřelo
+  a dostalo reveal, a jen do prvního výsledku `ok` (po `not_allowed`, `peer_offline` nebo
+  `unavailable` smí A účet poslat znovu); `device_add_signed` jen od B, po doručení účtu, s ap-ka/2
+  platným pro `realm` spojení a `user_id` z `device_add_confirm` – jediný pokus (neplatný podpis
+  = `invalid`, další pokus = `not_allowed`; ani po výsledku `peer_offline` nebo `unavailable` se
+  podpis znovu nepřijme – B přidání stejně zahodí jako `signed_failed`). Podpis ověřuje podpisovým klíčem B z obalu relay
+  (`signing_key` spojení B). `user_id` je účet, ke kterému relay žádost přiřadil, když ověřil kód
+  z telefonu v `device_add_confirm`. Schválení (`device_add_approve`) přijme až poté, co vázanému A
+  doručil podpis B (`device_add_signature`).
+
+**Výpadek spojení B po schválení (verze 4).** Stav párování B (`nonce_b`, podpis pro účet) je jen
+v paměti spojení. Když spojení B skončí poté, co relay schválení přijal, ale dřív, než B dostalo
+`device_add_result`, B po novém připojení žádost zahodí (`device_add_ended`, důvod
+`commitment_lost`) a nic si neuloží. V seznamu účtu ale B už je, i když nemá uživatelský klíč. Je to
+stejné úzké okno jako ve verzi 2 (kap. 3). **Náprava:**
+
+1. A ukáže v seznamu zařízení (`devices()`) i toto zařízení. UI na A ho nesmí skrýt, protože
+   jinak by ho uživatel nemohl odvolat.
+2. Uživatel na A zařízení odvolá (`revoke`).
+3. Na B se párování zopakuje od začátku (`requestDeviceAdd`).
+
+Knihovna sama nic neodvolává: rozhodnutí patří uživateli na A.
+
+**Hrozby, které verze 4 zavírá:** relay ani kontakt nemohou vložit záznam zařízení do seznamu
+cizího účtu (podpis platí jen pro jeden `realm` + `user_id`); relay nemůže B podstrčit jiný účet,
+než jehož uživatelský klíč B ověřilo krátkým kódem (`user_sig`), ani přehrát `user_sig` z jiného
+párování (podpis váže `pairing_id`, `nonce_a`, `nonce_b` a klíče B).
+
 ## 4. Kryptografie (závazné; ověřeno zlatým vektorem `tests/fixtures/ap/pairing-sas.json`)
 
 `‖` = spojení bajtů, `H` = SHA-256. Klíče jsou nekomprimované body P-256 (65 B), `pairing_id`
@@ -213,6 +343,11 @@ s `pairing_id`); `expired` = žádost vypršela; `peer_offline` = B nemá spojen
 | SAS digest | `H("ap-pair-sas/1" ‖ pairing_id ‖ signing_key_B ‖ key_agreement_key_B ‖ user_public_key ‖ nonce_a ‖ nonce_b)` |
 | `pairing_sas` | prvních 8 B digestu jako u64 big-endian, `mod 1 000 000`, 6 číslic s nulami zleva (`"042917"`; zobrazení `"042 917"`) |
 | QR tag | `H("ap-pair-qr/1" ‖ pairing_id ‖ signing_key_B ‖ key_agreement_key_B ‖ user_public_key ‖ commit)` |
+| `user_sig` (verze 4, 64 B) | ECDSA-P256 uživatelským klíčem nad `"ap-add-account/1" ‖ pairing_id ‖ nonce_a ‖ nonce_b ‖ signing_key_B ‖ key_agreement_key_B ‖ L(realm) ‖ L(user_id)` (zlatý vektor `add-account-signature.json`) |
+| `key_agreement_signature` (verze 4, ap-ka/2, 64 B) | ECDSA-P256 podpisovým klíčem B nad `"ap-ka/2" ‖ device_id_B ‖ key_agreement_key_B ‖ L(realm) ‖ L(user_id)` (zlatý vektor `key-agreement-signature-account.json`) |
+
+`L(x)` = délka textu jako u16 big-endian a jeho bajty UTF-8. `realm` a `user_id` musí mít tvar
+podle registru (jinak `InvalidArgument`).
 
 ### Formát QR
 
@@ -563,7 +698,7 @@ a `protocol_version`.
 | `pairing_commit_mismatch` (`PairingCommitMismatch`) | A | `pairing_id`, `new_device_id` | varovat; žádost je už zamítnutá |
 | `device_add_claimed_elsewhere` (`DeviceAddClaimedElsewhere`; ze zprávy relay `device_add_claimed`) | ostatní počítače | `pairing_id`, `claimed_by_device_id` | žádost skrýt |
 | `operation_failed` | A | `operation = "device_add_challenge"`, `error` (`already_resolved` = otevřelo jiné zařízení, `expired`) | |
-| `device_add_ended` | B | `reason` = `commitment_lost` (výpadek spojení před koncem) | začít znovu |
+| `device_add_ended` | B | `reason` = `commitment_lost` (výpadek spojení před koncem: hned při konci spojení, po restartu po `hello`) | začít znovu |
 
 Zprávy `device_add_challenged` a `device_add_revealed` zpracuje knihovna sama (B odhalí
 `nonce_b`, A ověří závazek) – aplikace je jako události nedostává, vidí až `pairing_sas_ready`.
@@ -628,7 +763,42 @@ Knihovna zapisuje pevně pojmenované události ([`../protocols/ap-log-events.md
   `pairing_commit_mismatch` (**ERROR**), `device_add_discarded` (ERROR, `reason` = `commitment_lost`, …),
   `pairing_qr_checked` (`outcome` = `match` · `mismatch` ·
   `other_request` · `malformed` · `unsupported`), `device_add_claimed_received`;
-- relay (audit): `device_add` s krokem `challenge` a `reveal`.
+- nové zařízení B (WARNING): `device_add_reply_ignored` (`reason` = `other_pairing` · `wrong_step` ·
+  `stale_request`) – odpověď relay na `device_add_confirm`, která už nepatří probíhajícímu přidání (přišla
+  po `discardDeviceAdd`, nebo nese jiné `pairing_id`), se zahodí: neohlásí `pairing_code_ready` ani
+  `operation_failed` a krok přidání nezmění. Totéž platí pro odpověď (i chybu) na starší
+  `device_add_request`, kterou `discardDeviceAdd` zahodil a nahradila ji nová žádost (`stale_request`):
+  neohlásí `device_add_started`, kód z telefonu tak jde vždy k poslední žádosti;
+- relay (audit): `device_add` s krokem `challenge` a `reveal`;
+- verze 4 (INFO, `ap.service`): `device_add_account_sent` (A poslalo účet pro B),
+  `device_add_key_signed` (B podepsalo dohodovací klíč pro účet), `device_add_signature_received`
+  (A ověřilo podpis B); dále (ERROR, jako výše) `device_add_discarded` s `reason` =
+  `account_invalid` · `account_mismatch` · `signed_failed` (aplikace dostane `device_add_ended` se
+  stejným důvodem); `device_add_rejected` s `key_agreement_signature_invalid` a k němu `device_add_signature_forged`
+  (podezření na podvrh relay); audit relay
+  `device_add` s kroky `account` a `signed`. `sealed`, `user_sig` ani `realm`/`user_id` z obsahu
+  `sealed` se nelogují.
+
+Audit relay verze 4 (`ControlServer`, událost `device_add`, pole kroku a výsledku):
+
+| Krok | Výsledek | Kdy |
+|---|---|---|
+| `account` | `expired` · `already_resolved` · `not_allowed` | kontrola žádosti v `ControlServer` (jako u `approve`): žádost neexistuje nebo vypršela, už je rozhodnutá, nebo posílající zařízení není počítač v seznamu účtu, nebo žádost se závazkem otevřelo jiné zařízení |
+| `account` | `not_allowed` | kontrola `ControlServer`: posílá zařízení, které žádost neotevřelo nebo nedostalo reveal, nebo účet už jednou dostal výsledek `ok` (první `ok` další pokusy ukončí) |
+| `account` | `ok` · `expired` · `not_allowed` · `peer_offline` · `unavailable` | výsledek příkazu `DeviceAddAccountCmd` od relay (B offline = `peer_offline`); po jiném výsledku než `ok` smí A účet poslat znovu (`approveDeviceAdd()`), po `expired` je žádost pryč |
+| `signed` | `expired` | na tomto spojení B neběží žádost s tímto `pairing_id` |
+| `signed` | `not_allowed` | špatný krok (bez reveal nebo bez doručeného účtu), druhý pokus |
+| `signed` | `invalid` | podpis ap-ka/2 neplatí pro `realm` spojení a `user_id` z `device_add_confirm` |
+| `signed` | `ok` · `expired` · `not_allowed` · `peer_offline` · `unavailable` | výsledek příkazu `DeviceAddSignedCmd` od relay |
+
+Bez auditu jen odpoví `not_allowed`: `device_add_account` na neregistrovaném spojení a `device_add_signed` na registrovaném spojení (zprávu poslala nesprávná strana).
+
+Odpověď relay na `device_add_signed` jiná než výsledek `ok` (`invalid`, `expired`, `not_allowed`,
+`peer_offline`, `unavailable`) znamená pro B konec přidání: B zapíše `device_add_failed` s krokem
+`signed` a kódem chyby a přidání zahodí jako `device_add_discarded` / `device_add_ended` s důvodem
+`signed_failed`. Podpis se posílá jen jednou, proto ani `peer_offline` nebo `unavailable` nevede
+k opakování (relay by druhý pokus odmítl `not_allowed`). Odmítnutí `device_add_account` zapíše A
+jako `device_add_failed` s krokem `account`; `approveDeviceAdd()` jde pak zavolat znovu.
 
 **Nikdy se neloguje:** `pairing_sas`, `nonce_a`, `nonce_b`, `commit`, text QR, TOTP kód.
 Neshoda závazku je `pairing_commit_mismatch` (ERROR), neshoda QR `pairing_qr_checked` s
@@ -667,14 +837,28 @@ spojení). Uživatel drží obě zařízení v ruce a vidí obě obrazovky. Úto
 - `device_add_challenge`: atomicky svázat žádost s prvním zařízením (např. Redis `SET NX`);
   další → `already_resolved`. Poslat B `device_add_challenged`, ostatním počítačům účtu
   `device_add_claimed`.
-- `device_add_reveal`: přeposlat `nonce_b` vázanému zařízení jako `device_add_revealed`.
+- `device_add_reveal`: ověřit `nonce_b` proti uloženému `commit` (nesedí → `invalid`) a přeposlat
+  ho vázanému zařízení jako `device_add_revealed`. A ověřuje znovu sám; kontrola na relay je
+  první vrstva (kap. 3, „Co uvidí B při podvrhu“).
 - `device_add_approve` u žádosti se závazkem přijmout jen od vázaného zařízení a jen po reveal.
 - `device_add_confirm` žádosti se závazkem: není-li online žádný počítač účtu s verzí 2 →
-  `peer_offline` (B to hned ukáže; žádosti verze 1 se to netýká).
+  `peer_offline` (B to hned ukáže; žádosti verze 1 se to netýká). U žádosti verze 4 platí totéž
+  pro počítače s verzí 4: `device_add_pending` bez podpisu dohodového klíče dostanou jen spojení verze 4.
 - Skončí-li spojení B, které žádost se závazkem založilo, žádost ukončit jako `expired`
   (`device_add_resolved` ostatním počítačům); `device_add_approve` přišlé potom odmítnout
   `expired` (zabrání zařízení v seznamu bez klíče).
 - Audit `device_add` s kroky `challenge` a `reveal`; `protocol_versions` nabízet `[1, 2]`.
+- **Verze 4** (kap. 3a): nabízet `[1, 2, 3, 4]`. `device_add_request` bez podpisu, uložený
+  podpis u žádosti je prázdný. `device_add_account` (jen od vázaného A, B offline = `peer_offline`)
+  přeposlat B jako `device_add_account_delivered`; `device_add_signed` (podpis už ověřilo
+  `ControlServer`) uložit u žádosti a poslat vázanému A jako `device_add_signature`. Při nasazení
+  smazat nebo zneplatnit uložené seznamy, žádosti a pozvánky s ap-ka/1 (nejde je převést).
+- Audit `device_add` s kroky `account` a `signed` (výsledky v kap. 6).
+- **Trvalé `user_id` (požadavek na relay):** `user_id` se nikdy nepřidělí znovu – ani po smazání účtu, uvolnění slotu
+  nebo nedokončené registraci. Vydané `user_id` si relay pamatuje (náhrobek) a nově vylosované
+  kontroluje proti živým účtům i náhrobkům; reset účtu `user_id` zachová. Důvod: podpis ap-ka/2
+  platí pro (`realm`, `user_id`) i po smazání účtu; kdyby `user_id` dostal jiný účet, šlo by staré
+  zařízení zařadit do jeho seznamu.
 
 Knihovna (`ControlServer`) to na jednom spojení hlídá sama – viz [`../api/ap_control.md`](../api/ap_control.md).
 

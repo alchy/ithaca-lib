@@ -73,13 +73,13 @@ TEST_CASE("zlaty vektor: soubor s obalenym uzivatelskym klicem (obal pro vlastni
     const io::Json& recipient = fixture.file.at("recipient");
     auto keys = ap_test::deviceKeys(recipient);
     const crypto::P256PublicKey user_public_key = hexArray<65>(fixture.file.at("user_public_key"));
-    const Result<crypto::P256Signature> signature = signKeyAgreementKey(*keys);
+    const Result<crypto::P256Signature> signature = signKeyAgreementKeyForAccount(*keys, "ap", fixture.user_id);
     REQUIRE(signature.ok());
 
     QueuedRandomSource random = randomWith(fixture.file.at("ephemeral_private_scalar"));
     const Result<std::vector<uint8_t>> wrapped =
-        wrapUserKey(hexBytes(fixture.file.at("secret")), fixture.user_id, keys->signingPublicKey(), keys->keyAgreementPublicKey(),
-                    signature.value(), &random);
+        wrapUserKey(hexBytes(fixture.file.at("secret")), "ap", fixture.user_id, keys->signingPublicKey(),
+                    keys->keyAgreementPublicKey(), signature.value(), &random);
     REQUIRE_MESSAGE(wrapped.ok(), errorText(wrapped.error()));
     CHECK(toHex(wrapped.value()) == fixture.file.at("wrapped").get<std::string>());
 
@@ -133,25 +133,52 @@ TEST_CASE("unwrapUserKey: klic se prijme jen pri shode s user_public_key, ktery 
     CHECK(unwrapUserKey(longer, fixture.user_id, *keys, user_public_key).error().code == ErrorCode::InvalidArgument);
 }
 
-TEST_CASE("wrapUserKey: obaluje se jen na dohodovy klic s platnym podpisem prijemce") {
+TEST_CASE("wrapUserKey: obaluje se jen na dohodovy klic s podpisem platnym pro ucet (ap-ka/2)") {
     const Fixture fixture;
     auto recipient = ap_test::deviceKeys(fixture.wrap.at("recipient"));
     auto other = ap_test::deviceKeys(fixture.file.at("recipient"));
     const std::vector<uint8_t> secret = hexBytes(fixture.wrap.at("secret"));
-    const crypto::P256Signature valid = signKeyAgreementKey(*recipient).value();
+    const crypto::P256Signature valid = signKeyAgreementKeyForAccount(*recipient, "ap", fixture.user_id).value();
+    const crypto::P256PublicKey& signing = recipient->signingPublicKey();
+    const crypto::P256PublicKey& agreement = recipient->keyAgreementPublicKey();
 
-    CHECK(wrapUserKey(secret, fixture.user_id, recipient->signingPublicKey(), recipient->keyAgreementPublicKey(), valid).ok());
+    CHECK(wrapUserKey(secret, "ap", fixture.user_id, signing, agreement, valid).ok());
     // Podvrzeny dohodovy klic (napr. od relay) s podpisem, ktery k nemu nepatri.
-    CHECK(wrapUserKey(secret, fixture.user_id, recipient->signingPublicKey(), other->keyAgreementPublicKey(), valid).error().code ==
+    CHECK(wrapUserKey(secret, "ap", fixture.user_id, signing, other->keyAgreementPublicKey(), valid).error().code ==
           ErrorCode::VerificationFailed);
     crypto::P256Signature broken = valid;
     broken[5] ^= 0x01;
-    CHECK(wrapUserKey(secret, fixture.user_id, recipient->signingPublicKey(), recipient->keyAgreementPublicKey(), broken).error().code ==
+    CHECK(wrapUserKey(secret, "ap", fixture.user_id, signing, agreement, broken).error().code == ErrorCode::VerificationFailed);
+    // Podpis pro jiny ucet (squat) ani podpis bez uctu (ap-ka/1) neprojde.
+    CHECK(wrapUserKey(secret, "ap", "u_00000000000000000000000000000000", signing, agreement, valid).error().code ==
           ErrorCode::VerificationFailed);
-    CHECK(wrapUserKey(std::vector<uint8_t>(31, 1), fixture.user_id, recipient->signingPublicKey(), recipient->keyAgreementPublicKey(),
-                      valid)
-              .error()
-              .code == ErrorCode::InvalidArgument);
+    CHECK(wrapUserKey(secret, "jiny", fixture.user_id, signing, agreement, valid).error().code == ErrorCode::VerificationFailed);
+    const crypto::P256Signature old_format = signKeyAgreementKey(*recipient).value();
+    CHECK(wrapUserKey(secret, "ap", fixture.user_id, signing, agreement, old_format).error().code ==
+          ErrorCode::VerificationFailed);
+    CHECK(wrapUserKey(std::vector<uint8_t>(31, 1), "ap", fixture.user_id, signing, agreement, valid).error().code ==
+          ErrorCode::InvalidArgument);
+    // Tvar uctu mimo format = InvalidArgument (chyba volajiciho, ne podvrh).
+    CHECK(wrapUserKey(secret, "Ap", fixture.user_id, signing, agreement, valid).error().code == ErrorCode::InvalidArgument);
+}
+
+TEST_CASE("wrapUserKey bez realm (zastarale): vzdy VerificationFailed, nic se neobali") {
+    const Fixture fixture;
+    auto recipient = ap_test::deviceKeys(fixture.wrap.at("recipient"));
+    const std::vector<uint8_t> secret = hexBytes(fixture.wrap.at("secret"));
+    for (const crypto::P256Signature& signature : {signKeyAgreementKey(*recipient).value(),
+                                                   signKeyAgreementKeyForAccount(*recipient, "ap", fixture.user_id).value()}) {
+        const Result<std::vector<uint8_t>> wrapped = wrapUserKey(secret, fixture.user_id, recipient->signingPublicKey(),
+                                                                 recipient->keyAgreementPublicKey(), signature);
+        REQUIRE_FALSE(wrapped.ok());
+        CHECK(wrapped.error().code == ErrorCode::VerificationFailed);
+    }
+    // I pri spatne delce klice je chyba stejna (zastarala funkce nic nekontroluje ani neobali).
+    const Result<std::vector<uint8_t>> short_key =
+        wrapUserKey(std::vector<uint8_t>(31, 1), fixture.user_id, recipient->signingPublicKey(),
+                    recipient->keyAgreementPublicKey(), signKeyAgreementKey(*recipient).value());
+    REQUIRE_FALSE(short_key.ok());
+    CHECK(short_key.error().code == ErrorCode::VerificationFailed);
 }
 
 TEST_CASE("wrapSecret / unwrapSecret: meze, ucel a nahoda") {

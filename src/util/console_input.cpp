@@ -203,6 +203,15 @@ bool readConsoleLineLocked(HANDLE input, std::string& line, size_t max_bytes) {
 
 }  // namespace
 
+bool inputBuffered() noexcept {
+#if defined(_WIN32)
+    const std::lock_guard<std::mutex> lock(g_mutex);
+    return g_pending.begin != g_pending.end || g_pending.high_surrogate != 0;
+#else
+    return false;
+#endif
+}
+
 size_t readInput(uint8_t* out, size_t capacity) noexcept {
     if (out == nullptr || capacity < 4) return 0;
     const std::lock_guard<std::mutex> lock(g_mutex);

@@ -107,8 +107,13 @@ TEST_CASE("keeper: neznama verze a hash v logu u seznamu, ktery nejde precist ne
     CHECK(fixture.log.events.back().message ==
           "{\"event\":\"device_list_rejected\",\"source\":\"device\",\"version\":0,\"list_hash\":\"\",\"reason\":\"invalid\"}");
     // Neplatny podpis: hash prijatych bajtu je znamy, verze ne (obsah se pred overenim podpisu necte).
-    CHECK(keeper.accept(fixture.caseList("zmeneny posledni bajt podpisu"), ListSource::Peer).value() == ListVerdict::BadSignature);
-    CHECK(fixture.log.events.back().message.find("\"source\":\"peer\",\"version\":0,\"list_hash\":\"75187019") != std::string::npos);
+    const std::vector<uint8_t> forged = fixture.caseList("zmeneny posledni bajt podpisu");
+    CHECK(keeper.accept(forged, ListSource::Peer).value() == ListVerdict::BadSignature);
+    const std::vector<uint8_t> forged_bytes = decodeSignedDeviceList(forged).value().list_bytes;
+    std::string hash = ap_test::toHex(deviceListHash(forged_bytes).value());
+    for (char& c : hash) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    CHECK(fixture.log.events.back().message.find("\"source\":\"peer\",\"version\":0,\"list_hash\":\"" + hash) !=
+          std::string::npos);
     CHECK(fixture.log.events.back().message.find("\"reason\":\"bad_signature\"") != std::string::npos);
     CHECK_FALSE(keeper.hasList());
     CHECK(keeper.changeCount() == 0);

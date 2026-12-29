@@ -25,6 +25,8 @@ CONTEXT_PAIR = b"ap-pair/1"
 CONTEXT_RELAY = b"ap/1 relay"
 CONTEXT_E2E = b"ap/1 e2e"
 CONTEXT_KEY_AGREEMENT = b"ap-ka/1"
+CONTEXT_KEY_AGREEMENT_ACCOUNT = b"ap-ka/2"
+CONTEXT_ADD_ACCOUNT = b"ap-add-account/1"
 CONTEXT_LIST = b"ap-list/1"
 CONTEXT_WRAP = b"ap-wrap/1"
 CONTEXT_SEAL = b"ap-seal/1"
@@ -141,6 +143,23 @@ def handshake_signature_input(context, role, handshake_hash):
 
 def key_agreement_signature_input(device_id, key_agreement_key):
     return CONTEXT_KEY_AGREEMENT + device_id + key_agreement_key
+
+
+def key_agreement_signature_input_for_account(device_id, key_agreement_key, realm, user_id):
+    """ap-ka/2: dohodovy klic vazany na ucet (realm, user_id); L(x) = delka 2 B big-endian + bajty.
+
+    Referencni vystup pro generator vektoru: NEOVERUJE tvar realm a user_id ani delky klicu (to dela
+    knihovna; zaporne vektory tak jde vyrobit i z neplatnych vstupu)."""
+    return (CONTEXT_KEY_AGREEMENT_ACCOUNT + device_id + key_agreement_key
+            + _prefixed(realm.encode("ascii")) + _prefixed(user_id.encode("ascii")))
+
+
+def add_account_signature_input(pairing_id, nonce_a, nonce_b, signing_key, key_agreement_key, realm, user_id):
+    """ap-add-account/1: ucet pro nove zarizeni B, podepisuje uzivatelsky klic (zarizeni A po SAS).
+
+    Referencni vystup pro generator vektoru: NEOVERUJE tvar realm a user_id ani delky (to dela knihovna)."""
+    return (CONTEXT_ADD_ACCOUNT + pairing_id + nonce_a + nonce_b + signing_key + key_agreement_key
+            + _prefixed(realm.encode("ascii")) + _prefixed(user_id.encode("ascii")))
 
 
 def e2e_prologue(initiator_device_id, responder_device_id, application=""):
@@ -275,7 +294,8 @@ DEVICE_KEYS = {"device_id", "name", "device_class", "signing_key", "key_agreemen
                "key_agreement_signature", "added_at"}
 
 
-def device_entry(name, device_class, signing_private, key_agreement_private, added_at):
+def device_entry(name, device_class, signing_private, key_agreement_private, added_at, realm, user_id):
+    """Zaznam zarizeni pro seznam uctu (realm, user_id): podpis dohodoveho klice je ap-ka/2 pro tento ucet."""
     signing_key = p256_public_bytes(signing_private)
     key_agreement_key = p256_public_bytes(key_agreement_private)
     device_id = fingerprint(ROLE_DEVICE, signing_key)
@@ -283,7 +303,7 @@ def device_entry(name, device_class, signing_private, key_agreement_private, add
         "device_id": device_id, "name": name, "device_class": device_class,
         "signing_key": signing_key, "key_agreement_key": key_agreement_key,
         "key_agreement_signature": ecdsa_sign(
-            signing_private, key_agreement_signature_input(device_id, key_agreement_key)),
+            signing_private, key_agreement_signature_input_for_account(device_id, key_agreement_key, realm, user_id)),
         "added_at": added_at,
     }
 
@@ -365,9 +385,11 @@ def parse_list(encoded_list):
             return None
         if not _is_uint(device["added_at"], MAXIMUM_TIMESTAMP):
             return None
+        # ap-ka/2: podpis plati jen pro ucet seznamu (zaznam ciziho uctu = invalid).
         signature = device["key_agreement_signature"]
         if not isinstance(signature, bytes) or not ecdsa_verify(
-                signing_key, key_agreement_signature_input(device_id, agreement_key), signature):
+                signing_key, key_agreement_signature_input_for_account(device_id, agreement_key, value["realm"],
+                                                                       value["user_id"]), signature):
             return None
     return value
 

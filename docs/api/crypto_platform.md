@@ -162,7 +162,7 @@ Python (`from ithaca.ap import platform`): `ensure_private_directory(cesta)`, `i
 z `metadata_dir` jako `profileIdFromDirectory`), `PlatformDeviceKeys.delete(service, metadata_dir, *, account=None)`.
 Chyby všech funkcí `platform.*` (i `ensure_private_directory` a zakládání složky v `PlatformDeviceKeys.open`)
 jsou výjimky `ap.ApError` (podtřídy `InvalidArgumentError`, `FormatError`, `VerificationFailedError`,
-`InternalError`; ostatní kódy jako `ap.ApError` s `name` = `"NotFound"`, `"Busy"`, `"Device"`, `"Unsupported"`, `"Io"`).
+`InternalError`, `NotFoundError`, `UnsupportedError`; ostatní kódy jako `ap.ApError` s `name` = `"Busy"`, `"Device"`, `"Io"`).
 
 ## `PlatformDeviceKeys`
 
@@ -452,10 +452,38 @@ def open_profile_keys(profile: str):
 
 ## Testy
 
-- `test_crypto_platform_device_keys` – založení, podpis a dohoda, znovuotevření, značka bez
+**Úložiště OS jen na vyžádání.** Testy, které zapisují do skutečného úložiště OS (macOS klíčenka
+uživatele, Windows DPAPI / CNG), běžný běh nespouští. Jsou oddělené od ostatních:
+- programy `test_crypto_platform_os_device_keys` a `test_crypto_platform_os_secret_store`
+  (`tests/crypto_platform/os_keystore/`) a `test_crypto_platform_example`;
+- v `test_ap_python` testy `test_platform.py` nad `macos_keychain` / `windows_dpapi`.
+
+Pravidla:
+- Spustí je až proměnná prostředí `ITHACA_TEST_OS_KEYSTORE=1`:
+  - ctest (macOS, Linux): `ITHACA_TEST_OS_KEYSTORE=1 ctest --test-dir build -L os_keystore`;
+  - ctest (PowerShell): `$env:ITHACA_TEST_OS_KEYSTORE='1'; ctest --test-dir build -C Release -L os_keystore`;
+  - Python: `ITHACA_TEST_OS_KEYSTORE=1 ctest --test-dir build -R test_ap_python`, nebo přímo
+    `python -m unittest test_platform` ve složce `python/tests/ap_api` (s `AP_LIBRARY` jako v ctest).
+- Bez ní hlásí ctest ty tři programy jako **Skipped**: mají štítek `os_keystore` a vypíší
+  `ITHACA_OS_KEYSTORE_SKIPPED`. Testy Pythonu se přeskočí s důvodem; ten je vidět jen ve výpisu
+  unittest, ctest hlásí `test_ap_python` jako Passed (štítek nemá, ostatní testy Pythonu běží vždy).
+- `test_crypto_platform_device_keys` a `test_crypto_platform_secret_store` (neplatné argumenty, jména,
+  `Unsupported`) do úložiště nezapisují a běží vždy.
+- `ithaca-lib-run.sh` a `ithaca-lib-run.ps1` bez proměnné štítek `os_keystore` vynechají (`ctest -LE os_keystore`).
+- Proměnnou neexportuj natrvalo. Testy zakládají položky (`ithaca.test.*`, `ithaca.example.test.*`,
+  služba `ithaca.ap`) a po sobě je mažou, ale při pádu může položka zůstat.
+- macOS: položka, kterou založil jiný build testovacího programu, může vyvolat dialog přístupu ke klíčence.
+- Linux: programy `os_keystore/` skutečný trezor nepoužívají ani s proměnnou: vypíší značku a ctest je
+  hlásí jako Skipped (linuxové úložiště zkouší `test_crypto_platform_linux_*` s falešným trezorem, viz níže). Příklad
+  `test_crypto_platform_example` s proměnnou ale zapisuje do skutečného úložiště: Secret Service, nebo
+  soubor `linux_file`.
+
+- `test_crypto_platform_os_device_keys` – založení, podpis a dohoda, znovuotevření, značka bez
   tajemství (171 B), chybějící klíč v OS → `Device`, osiřelý klíč → `Format`, poškozená značka,
   volná práva značky, `Busy`, `deleteStoredKeys`, `use_hardware = false` (macOS, Windows).
-- `test_crypto_platform_secret_store` – neplatné argumenty na všech systémech, založení / načtení /
+- `test_crypto_platform_device_keys` – neplatné volby a id profilu, `Unsupported` bez úložiště, jména úložišť.
+- `test_crypto_platform_secret_store` – jméno backendu, neplatné argumenty a bajt 0 na všech systémech, `Unsupported`.
+- `test_crypto_platform_os_secret_store` – založení / načtení /
   přepis / smazání, jiná délka se nepřepíše, ve složce není tajemství v otevřeném tvaru, 8 vláken
   `loadOrCreateSecret` dostane stejnou hodnotu.
 - Testy na macOS zkouší `macos_keychain` (Secure Enclave nepodepsaný testovací program nedostane).

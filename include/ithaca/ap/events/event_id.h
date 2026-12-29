@@ -120,10 +120,15 @@ enum class EventId : uint16_t {
     PairingSasConfirmed = 104,   // pairing_sas_confirmed
     DeviceAddClaimedIgnored = 105,   // device_add_claimed_ignored
     ContactAccountResetReceived = 106,   // contact_account_reset_received
+    DeviceAddReplyIgnored = 107,   // device_add_reply_ignored
+    DeviceAddAccountSent = 108,   // device_add_account_sent
+    DeviceAddKeySigned = 109,   // device_add_key_signed
+    DeviceAddSignatureReceived = 110,   // device_add_signature_received
+    DeviceAddSignatureForged = 111,   // device_add_signature_forged
 };
 
 // Pocet udalosti katalogu.
-inline constexpr size_t kEventCount = 107;
+inline constexpr size_t kEventCount = 112;
 
 // Nejdelsi mozna zprava katalogu v bajtech UTF-8 (pole na nejvetsich delkach).
 inline constexpr size_t kEventMessageMaxBytes = 2551;

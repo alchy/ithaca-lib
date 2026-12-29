@@ -56,18 +56,19 @@ struct Fixture {
     }
 };
 
-// Nove zarizeni s vlastnimi klici a platnym podpisem dohodoveho klice.
+// Nove zarizeni s vlastnimi klici a platnym podpisem dohodoveho klice pro ucet vektoru (ap-ka/2).
 struct TestDevice {
     std::unique_ptr<crypto::SoftwareDeviceKeys> keys;
     NewDevice                                   device;
 
-    explicit TestDevice(const std::string& name) {
+    explicit TestDevice(const std::string& name, const Account& account = Fixture().account) {
         const std::vector<uint8_t> seed = ap_test::bytesOf("test device " + name);
         keys = crypto::SoftwareDeviceKeys::fromSeed(seed).take();
         device.name = name;
         device.signing_key = keys->signingPublicKey();
         device.key_agreement_key = keys->keyAgreementPublicKey();
-        device.key_agreement_signature = ap::secure::signKeyAgreementKey(*keys).value();
+        device.key_agreement_signature =
+            ap::secure::signKeyAgreementKeyForAccount(*keys, account.realm, account.user_id).value();
     }
 };
 
@@ -146,7 +147,7 @@ TEST_CASE("zlaty retez: rozbor, hash, podpis a obal verzi 1-3 bajt po bajtu") {
 TEST_CASE("zlate vektory: vsech 24 pripadu pravidel prijeti") {
     const Fixture fixture;
     const io::Json& cases = fixture.json.at("cases");
-    REQUIRE(cases.size() == 24);
+    REQUIRE(cases.size() == 26);
     const std::map<std::string, size_t> held_versions = {{"version_1", 1}, {"version_2", 2}, {"version_3", 3}};
     std::map<std::string, int> seen;
     for (const io::Json& item : cases) {
@@ -245,7 +246,8 @@ TEST_CASE("platnost obsahu: pole mimo schema a meze") {
     list.realm = std::string(33, 'a');
     CHECK(rejected(list));
     list.realm = "a-" + std::string(30, '9');
-    CHECK(encodeDeviceList(list).ok());
+    // Realm ma platny tvar; seznam neprojde jen proto, ze zaznamy jsou podepsane pro realm "ap" (ap-ka/2).
+    CHECK(encodeDeviceList(list).error().message.find("key_agreement_signature") != std::string::npos);
     list = base;
     list.devices.clear();
     CHECK(rejected(list));
@@ -359,6 +361,15 @@ TEST_CASE("pridani zarizeni: overeni podpisu dohodoveho klice, nahrazeni podle j
         forged = device.device;
         forged.key_agreement_signature[3] ^= 0x01;
         CHECK(addDeviceToList(held, forged, now, fixture.user_private_key).error().code == ErrorCode::VerificationFailed);
+        // Podpis bez uctu (ap-ka/1) ani podpis pro jiny ucet do seznamu nepatri.
+        forged = device.device;
+        forged.key_agreement_signature = ap::secure::signKeyAgreementKey(*device.keys).value();
+        CHECK(addDeviceToList(held, forged, now, fixture.user_private_key).error().code == ErrorCode::VerificationFailed);
+        Account stranger = fixture.account;
+        stranger.user_id = "u_00000000000000000000000000000000";
+        const TestDevice squatted("Tablet", stranger);
+        CHECK(addDeviceToList(held, squatted.device, now, fixture.user_private_key).error().code ==
+              ErrorCode::VerificationFailed);
         CHECK(createFirstDeviceList(fixture.account.user_id, fixture.account.realm, forged, now, fixture.user_private_key)
                   .error()
                   .code == ErrorCode::VerificationFailed);
@@ -548,4 +559,16 @@ TEST_CASE("jmena vyctu") {
     CHECK(std::string(listVerdictName(ListVerdict::BrokenChain)) == "broken_chain");
     CHECK(std::string(deviceClassName(DeviceClass::Computer)) == "computer");
     CHECK(std::string(deviceClassName(DeviceClass::Phone)) == "phone");
+}
+
+// Verejne pravidlo shody jmen (od AP_API_VERSION 10600): totez, podle ceho seznam nahrazuje zarizeni.
+// Stejne vektory overuje ap_c (test_ap_c.cpp) i Python (python/tests/ap_api/test_primitives.py).
+TEST_CASE("sameDeviceName: velikost pismen ASCII, Latin-1 a Latin Extended-A se nerozlisuje") {
+    CHECK(sameDeviceName("Office-PC", "office-pc"));
+    CHECK(sameDeviceName("\xC4\x8Cte\xC4\x8Dka", "\xC4\x8DTE\xC4\x8C" "KA"));   // Čtečka = čTEČKA
+    CHECK(sameDeviceName("\xC5\xB8", "\xC3\xBF"));                               // Ÿ = ÿ
+    CHECK(sameDeviceName("PC", "PC"));
+    CHECK_FALSE(sameDeviceName("PC", "PC2"));
+    CHECK_FALSE(sameDeviceName("Stra\xC3\x9F" "e", "STRASSE"));                  // ß se nerozepisuje
+    CHECK_FALSE(sameDeviceName("\xCE\xA9", "\xCF\x89"));                         // Ω / ω: recka mimo pravidlo
 }

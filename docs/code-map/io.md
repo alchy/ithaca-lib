@@ -88,7 +88,7 @@ flowchart LR
         n_tests_crypto_platform_example_crypto_platform_cpp["example_crypto_platform.cpp"]:::c55
         n_tests_crypto_platform_linux_test_secret_file_cpp["test_secret_file.cpp"]:::c55
         n_tests_crypto_platform_linux_test_store_cpp["test_store.cpp"]:::c55
-        n_tests_crypto_platform_test_device_keys_cpp["test_device_keys.cpp"]:::c55
+        n_tests_crypto_platform_os_keystore_test_device_keys_cpp["test_device_keys.cpp"]:::c55
     end
     subgraph n_sg_examples["examples"]
         n_examples_hello_3d_main_cpp["main.cpp"]:::c56
@@ -320,7 +320,7 @@ flowchart LR
     n_tests_crypto_platform_example_crypto_platform_cpp --> n_include_ithaca_io_private_file_h
     n_tests_crypto_platform_linux_test_secret_file_cpp --> n_include_ithaca_io_private_file_h
     n_tests_crypto_platform_linux_test_store_cpp --> n_include_ithaca_io_private_file_h
-    n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_io_private_file_h
+    n_tests_crypto_platform_os_keystore_test_device_keys_cpp --> n_include_ithaca_io_private_file_h
     n_tests_gui_example_gui_cpp --> n_include_ithaca_io_image_h
     n_tests_gui_gui_test_app_h --> n_include_ithaca_io_image_h
     n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_io_image_h

@@ -1,0 +1,47 @@
+{
+  "description": "Podpis uctu pri pridani zarizeni = ECDSA-P256-SHA256(\"ap-add-account/1\" || pairing_id || nonce_a || nonce_b || signing_key || key_agreement_key || L(realm) || L(user_id)) soukromym klicem uzivatele; klice jsou noveho zarizeni B. ap-protocol.md, kap. 3.",
+  "fields": {
+    "user_public_key": "verejny klic uzivatele (65 B), ktery vstoupil do SAS",
+    "pairing_id": "16 B",
+    "nonce_a": "32 B (z device_add_challenged)",
+    "nonce_b": "32 B (B)",
+    "signing_key": "podpisovy klic B (65 B)",
+    "key_agreement_key": "dohodovy klic B (65 B)",
+    "message": "presne podepisovane bajty (16 + 16 + 32 + 32 + 65 + 65 + 2 + realm + 2 + 34 B)",
+    "signature": "r || s (64 B), deterministicky podle RFC 6979"
+  },
+  "user_public_key": "046af28dd8c34d144c6a6328b9b8854fe9e7543f68076de723a2b308b6f63fff21f7a76e599d6ddff27249a5af57dba745e1cd5f8761ae6a8721b3f873e108f3d9",
+  "user_private_scalar": "ea9b4281703b6c470e272a969584d80cb05043ec14fbe80c52d128e646718c75",
+  "pairing_id": "bcc4b01220c609cbb86150221527cea4",
+  "nonce_a": "1732e9d113764b831b1c49ee602f375415c53aa2c98a814f5633caf9093821f5",
+  "nonce_b": "9a08082e00d6e9d48bc26c11859fe988dd366879c5c8e6051c98fcf4ea7a552b",
+  "signing_key": "0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf",
+  "key_agreement_key": "04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+  "realm": "ap",
+  "user_id": "u_2d91a74e3a0580cfd72068479b22e968",
+  "message": "61702d6164642d6163636f756e742f31bcc4b01220c609cbb86150221527cea41732e9d113764b831b1c49ee602f375415c53aa2c98a814f5633caf9093821f59a08082e00d6e9d48bc26c11859fe988dd366879c5c8e6051c98fcf4ea7a552b0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f000261700022755f3264393161373465336130353830636664373230363834373962323265393638",
+  "signature": "184593b4427f9a6da4bb78b838bffea5fa3c704c34ecaa38444ab8058d9d1d0b4e0414bfae74d77189c2cb38f43efa515c86ed7a3568a04165bf08e7f5edb4df",
+  "negative": [
+    {
+      "description": "podpis jineho uzivatele",
+      "realm": "ap",
+      "user_id": "u_2d91a74e3a0580cfd72068479b22e968",
+      "signature": "f3c5a632c24e8483119544ffda17fbdae730b2557ef289a5efe5f573a7706c752a832cf5e5314954907ba82fb3680b090aa98e3061ae308237857a0f2189e33f",
+      "valid": false
+    },
+    {
+      "description": "podpis pro jiny user_id, overeni pro user_id uctu",
+      "realm": "ap",
+      "user_id": "u_2d91a74e3a0580cfd72068479b22e968",
+      "signature": "77de8f83eafb8284e12af37a5883d7e3e0df10f47cd63655ab50df542d3011b6202bf05899f48dd82edef93ca3b51e9928ea1d924488214242e36c249fb44faa",
+      "valid": false
+    },
+    {
+      "description": "podpis pro jine parovani (pairing_id)",
+      "realm": "ap",
+      "user_id": "u_2d91a74e3a0580cfd72068479b22e968",
+      "signature": "a22a5c41908b120c7f030484b45ec530aed4f226d5f14111140106577cc228db6ee1fd1f5034aecf6fa5b658346a15b57aebbf49624640a34515686210be5403",
+      "valid": false
+    }
+  ]
+}

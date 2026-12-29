@@ -339,7 +339,7 @@ a fuzzing); nic jiného.
   svázané s výsledkem), AES-256-GCM. Příjemce po rozbalení ověří, že veřejná část rozbaleného
   uživatelského klíče = `user_public_key`, ze kterého počítal párovací kód (relay nepodstrčí
   cizí obal). Obaluje se **jen** na dohodový klíč, jehož `key_agreement_signature`
-  odesílatel ověřil podpisovým klíčem příjemce (L4).
+  odesílatel ověřil podpisovým klíčem příjemce pro účet, do kterého klíč patří (ap-ka/2, L4).
 - **Klíče médií** – HKDF z ap obalu pro datagramy L3 (explicitní nonce, okno proti přehrání).
 - Formát `docs/protocols/ap-protocol.md`; zlaté vektory; **fuzzing je podmínka vydání**.
 
@@ -404,8 +404,9 @@ v nadřazené aplikaci mimo `ithaca-lib`. Jak se rozhodly otevřené body:
   a hashuje jen `list_bytes`**, nikdy podpis; zlaté vektory a test, že dva podpisy téhož seznamu
   jsou bajtově shodné. `version` = verze seznamu (jen roste),
   `previous_list_hash` = SHA-256 bajtů předchozí verze (řetěz, první seznam 32 nul),
-  `key_agreement_signature` = `ECDSA-P256-SHA256("ap-ka/1" ‖ device_id ‖ key_agreement_key)`
-  podpisovým klíčem čipu. **Obal:** CBOR pole `[list_bytes, signature]` – podpis se ověřuje nad
+  `key_agreement_signature` = `ECDSA-P256-SHA256("ap-ka/2" ‖ device_id ‖ key_agreement_key ‖
+  L(realm) ‖ L(user_id))` podpisovým klíčem čipu – podpis váže záznam na účet seznamu, takže ho
+  nejde přenést do seznamu cizího účtu (do `AP_API_VERSION` 10800 ap-ka/1 bez účtu, dnes neplatí). **Obal:** CBOR pole `[list_bytes, signature]` – podpis se ověřuje nad
   přijatými bajty, **nikdy se nekóduje znovu**; pole `devices` seřazené podle `device_id`.
 - **Pravidla přijetí seznamu:** podpis se ověřuje vždy a jako první, proti `user_public_key`
   uloženému v profilu; vyšší `version` → přijmout, přičemž u verze **o 1 vyšší** musí navazovat
@@ -414,7 +415,8 @@ v nadřazené aplikaci mimo `ithaca-lib`. Jak se rozhodly otevřené body:
   varování v UI, nic se nemění); nižší → odmítnout. Proti zadržení a vrácení seznamu relayem:
   zařízení si **uvnitř ap obalu vymění `(version, hash)`** a novější seznam si předají přímo;
   `hello` nese aktuální seznam zařízení a relay převezme vyšší platný (i po obnově Redisu ze
-  zálohy). Při schválení přidání schvalující počítač **ověří `key_agreement_signature`**
+  zálohy). Při schválení přidání schvalující počítač **ověří `key_agreement_signature`** (ap-ka/2
+  pro svůj účet; nové zařízení ho podepíše až po ověření účtu, [pairing.md](pairing.md) kap. 3a)
   podpisovým klíčem, jehož otisk uživatel porovnal, a **sám** ze svého seznamu určí, které
   zařízení se nahrazuje (údaj od relay je jen nápověda); podpisový klíč nového zařízení kryje
   párovací kód, který uživatel porovnal. Uživatelský klíč je odemčený jen po
@@ -470,11 +472,15 @@ role téže logiky.
   E-mail se ukládá malými písmeny a je **jedinečný v realmu**. **Registrace otevřená všem**
   (rozsah se nepředpokládá velký): ověření e-mailu, limity, služba neprozradí existenci účtu,
   smazání účtu smaže registr, schránku, obalená tajemství i data na ithaca-drive; logy metadat
-  30 dní. Nová registrace téhož e-mailu nahradí rozpracovanou (stará → `expired`); má-li e-mail už
+  30 dní. Nová registrace téhož e-mailu z téhož zařízení nahradí rozpracovanou (stará → `expired`);
+  z jiného zařízení rozpracovanou nezruší (obě doběhnou odkazem nebo lhůtou). Má-li e-mail už
   **aktivní účet**, je to **reset účtu** (R3).
-- **Limity (Redis `INCR` + TTL):** registrace 5 za hodinu na IP a 3 za hodinu na e-mail; přidání
-  zařízení 5 za hodinu na IP (**mez jen podle e-mailu tu není** – cizí člověk by jí zablokoval
-  přidání majiteli účtu; kódy hlídá blokace na dvojici účet × zařízení níže); `compat` a `realms`
+- **Limity (Redis `INCR` + TTL):** registrace 5 za hodinu na IP, 3 za hodinu na e-mail
+  z jedné adresy a nejvýš 6 za hodinu na e-mail (už zahájenou registraci jiná žádost nezruší);
+  přidání zařízení 5 za hodinu na IP (**mez žádostí jen podle e-mailu tu není**; kódy hlídá blokace
+  na dvojici e-mail × zařízení níže a měkká mez 30 špatných kódů za hodinu na e-mail, po které se
+  ověřování kódů pro e-mail na 15 minut zamkne; zámek lze obnovit dalšími špatnými kódy a správce
+  relay ho může zrušit); `compat` a `realms`
   60 za minutu na IP; neregistrované řídicí spojení nejvýš 35 minut. Zásah meze jde do auditu
   s polem `limit`, je-li znám realm; jinak do provozního logu (`request_throttled`).
 - **Neodeslaný e-mail:** zařízení dostane `unavailable` s `retry_after`, relay zapíše auditní
@@ -677,6 +683,15 @@ while (auto event = client->nextEvent()) {            // z vlákna aplikace, nik
 
 Vrstvy: L6 `Registration` · L5 registrace, e-mail, 5min okno, 2FA · L4 uživatelský klíč, první
 seznam zařízení · L2 obal relay · L1 cesta ke službě · L0 identita v čipu.
+
+**Invariant (požadavek na relay): `user_id` se nikdy nepřidělí znovu** – ani po smazání účtu,
+uvolnění slotu nebo registraci nedokončené v kroku 5. Relay si musí každé vydané `user_id`
+pamatovat (náhrobek) a nově vylosované kontrolovat proti živým účtům i náhrobkům. Reset účtu
+(založení znovu pod stejným e-mailem, R3) `user_id` i slot zachová
+(tatáž osoba, nový uživatelský klíč a nový seznam verze 1). Důvod: podpis dohodového klíče ap-ka/2
+(A6) váže záznam zařízení na (`realm`, `user_id`) a po smazání účtu dál platí; kdyby `user_id`
+dostal jiný účet, šlo by staré zařízení zařadit do jeho seznamu. Povinnost relay viz
+[pairing.md](pairing.md) kap. 8.
 
 ### R2 – Přidání dalšího zařízení
 

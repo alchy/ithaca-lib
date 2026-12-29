@@ -255,8 +255,10 @@ TEST_CASE("RtRetireQueue: push() nealokuje pamet (0 alokaci)") {
     long probe_allocs = 0;
     {
         AllocationCounter counter;
-        void* volatile x = ::operator new(sizeof(int));
-        ::operator delete(x);
+        // Direct call of the replaceable operator: an optimiser may drop a new/delete pair
+        // (new-expression elision), which would leave the probe at 0 in Release builds.
+        void* probe = ::operator new(sizeof(int));
+        ::operator delete(probe);
         probe_allocs = counter.count();
     }
     CHECK(probe_allocs >= 1);

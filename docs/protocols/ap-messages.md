@@ -1,4 +1,4 @@
-# ap – katalog zpráv (verze 1 až 3)
+# ap – katalog zpráv (verze 1 až 4)
 
 Zprávy mezi zařízením a `ap-relay` pro kroky 0 → V3.
 Návrh: [`../ap/design.md`](../ap/design.md) (vrstva A).
@@ -73,8 +73,8 @@ operaci založilo (identitu zná z obalu relay), takže nejsou tajemstvím.
 | Stav zařízení | Dovolené požadavky |
 |---|---|
 | před `hello` | jen `hello` (a `ping`) |
-| `unregistered` | `hello`, `register`, `register_confirm`, `account_init`, `register_cancel`, `device_add_request`, `device_add_confirm`, `ping`; verze 2: `device_add_reveal` |
-| `registered` | `hello`, `device_add_approve`, `device_add_reject`, `connect`, `invite_*`, `contact_remove`, `group_edges_sync`, `ping`; verze 2: `device_add_challenge`, `push_register`, `push_unregister`, `mailbox_put`, `mailbox_fetch`, `mailbox_ack` |
+| `unregistered` | `hello`, `register`, `register_confirm`, `account_init`, `register_cancel`, `device_add_request`, `device_add_confirm`, `ping`; verze 2: `device_add_reveal`; verze 4: `device_add_signed` |
+| `registered` | `hello`, `device_add_approve`, `device_add_reject`, `connect`, `invite_*`, `contact_remove`, `group_edges_sync`, `ping`; verze 2: `device_add_challenge`, `push_register`, `push_unregister`, `mailbox_put`, `mailbox_fetch`, `mailbox_ack`; verze 4: `device_add_account` |
 
 - Registrované zařízení **nesmí** poslat `register` ani `device_add_request` (účet se resetuje
   jen ze zařízení bez účtu, R3).
@@ -155,14 +155,17 @@ Schéma: `compat_response`, `realms_response`.
 
 | Zpráva | Směr | Pole | Výsledek | Chyby |
 |---|---|---|---|---|
-| `device_add_request` | nové zařízení → relay | `email`, `device_name`, `device_class`, `key_agreement_key`, `key_agreement_signature` | `{pairing_id, expires_at}` | – |
+| `device_add_request` | nové zařízení → relay | `email`, `device_name`, `device_class`, `key_agreement_key`, `key_agreement_signature` (jen verze 1–3) | `{pairing_id, expires_at}` | – |
 | `device_add_confirm` | nové zařízení → relay | `pairing_id`, `totp_code` | `{user_public_key}` | `bad_code`, `expired`, `peer_offline` |
-| `device_add_pending` | relay → počítače účtu (oznámení) | `pairing_id`, `device_name`, `device_class`, `signing_key`, `key_agreement_key`, `key_agreement_signature`, `requested_at`, `expires_at`, `client_address`, `replaces_device_id?` | – | – |
+| `device_add_pending` | relay → počítače účtu (oznámení) | `pairing_id`, `device_name`, `device_class`, `signing_key`, `key_agreement_key`, `key_agreement_signature` (jen verze 1–3), `requested_at`, `expires_at`, `client_address`, `replaces_device_id?` | – | – |
 | `device_add_approve` | počítač → relay | `pairing_id`, `device_list`, `wrapped_user_key?` | `{}` | `expired`, `already_resolved`, `stale_list` |
 | `device_add_reject` | počítač → relay | `pairing_id` | `{}` | `expired`, `already_resolved` |
 | `device_add_result` | relay → nové zařízení (oznámení) | `pairing_id`, `outcome`, `device_list?`, `wrapped_user_key?` | – | – |
 | `device_add_resolved` | relay → ostatní počítače účtu (oznámení) | `pairing_id`, `outcome`, `resolved_by_device_id?` | – | – |
 
+- **Od verze 4 se zařízení přidává jen ve verzi 4 (kap. 11)**; `device_add_request` po spojení
+  nižší verze relay odmítne `version_incompatible`. Odstavce níže popisují verze 1–3 (podpis
+  ap-ka/1 v žádosti); knihovna od `AP_API_VERSION` 10800 ap-ka/1 nikde nepřijme.
 - `device_add_request`: `device_name` a `device_class` shodné s `hello`. Nové zařízení tu posílá
   svůj dohodový klíč a jeho podpis (`key_agreement_signature`, [`ap-protocol.md`](ap-protocol.md),
   kap. 3); relay podpis ověří klíčem `signing_key` z obalu relay (neplatný → `invalid`) a oba
@@ -187,8 +190,8 @@ Schéma: `compat_response`, `realms_response`.
   žádosti (počítač podle něj ukáže odpočet a žádost sám uklidí). Platí první rozhodnutí, ostatní
   dostanou `device_add_resolved`. `resolved_by_device_id` = počítač, který rozhodl; u výsledku
   `expired` nerozhodl nikdo a pole **chybí**.
-- **Meze přidání:** kódy z telefonu se počítají na dvojici účet × zařízení, žádosti podle adresy.
-  Mez jen podle e-mailu tu není – cizí člověk by jí uměl zablokovat přidání majiteli účtu.
+- **Meze přidání:** kódy z telefonu se počítají na dvojici e-mail × zařízení (i když účet neexistuje), žádosti podle adresy.
+  Mez **žádostí** jen podle e-mailu tu není; špatné kódy mají navíc měkkou mez na e-mail (viz design).
 - `outcome` = `approved` · `rejected` · `expired`. Při `approved` nese `device_add_result` seznam
   a (počítači) zamčený uživatelský klíč; u ostatních výsledků žádné pole navíc. Nové zařízení je
   uloží jen po potvrzení párovacího kódu a po kontrolách v [registry](ap-registry.md), kap. 6.
@@ -282,7 +285,8 @@ jde omezení do provozního logu (`request_throttled`). Viz [`ap-log-events.md`]
 
 ## 9. Verze 2: párování se závazkem, offline schránka, push
 
-Verze 2 **jen přidává**: nové zprávy a volitelná pole. Posílají se jen po spojení, které
+Verze 2 **jen přidává**: nové zprávy a volitelná pole. (Verze 4 naopak mění přidání zařízení –
+kap. 11.) Posílají se jen po spojení, které
 v `hello` vyjednalo verzi 2 (`protocol_versions` obou stran obsahuje 2). Zpráva verze 2 po spojení
 verze 1 = `unknown_type`; protějšek bez verze 2 = `version_incompatible` (jen když verzi 2 vyžaduje).
 Příklady v CBOR: `tests/fixtures/ap/messages.json`, pole `version_2`.
@@ -344,3 +348,54 @@ a rozhraní: [`../ap/invite-notices.md`](../ap/invite-notices.md).
 - `contact_account_reset` je **neověřené tvrzení relay**: nenese nový klíč, kontakt se jen
   označí. Může přijít opakovaně.
 
+
+## 11. Verze 4: přidání zařízení vázané na účet
+
+Verze 4 obsahuje vše z verze 2 a 3 a **mění** přidání zařízení: záznam zařízení se podepisuje
+pro jeden účet (ap-ka/2). Zařízení jde přidat jen po spojení, které v `hello` vyjednalo verzi 4;
+`device_add_request` po nižší verzi = `version_incompatible`. Průběh, kryptografie a hrozby:
+[`../ap/pairing.md`](../ap/pairing.md), kap. 3a. Příklady v CBOR: `tests/fixtures/ap/messages.json`,
+pole `version_2` (zprávy verze 4 jsou na jeho konci).
+
+| Zpráva | Směr | Pole | Výsledek | Chyby |
+|---|---|---|---|---|
+| `device_add_request` | B → relay | `email`, `device_name`, `device_class`, `key_agreement_key`, `commit` – **bez** `key_agreement_signature` | `{pairing_id, expires_at}` | `invalid` (podpis navíc, chybí `commit`, klíč není bod), `version_incompatible` |
+| `device_add_pending` | relay → A | jako ve verzi 2, **bez** `key_agreement_signature` | – | – |
+| `device_add_account` | A → relay | `pairing_id`, `sealed` (83–512 B) | `{}` | `not_allowed` (žádost neotevřelo toto zařízení, chybí reveal, účet už poslán), `expired`, `already_resolved`, `peer_offline` (B nemá spojení), `unavailable` |
+| `device_add_account_delivered` | relay → B (oznámení) | `pairing_id`, `sealed` | – | – |
+| `device_add_signed` | B → relay | `pairing_id`, `key_agreement_signature` (ap-ka/2) | `{}` | `invalid` (podpis neplatí pro účet), `not_allowed` (před doručením účtu, druhý pokus), `expired`, `peer_offline`, `unavailable` |
+| `device_add_signature` | relay → A (oznámení) | `pairing_id`, `key_agreement_signature` | – | – |
+
+- `sealed` = zapečetěno pro dohodovací klíč B (`secure::sealToDevice`, AD = `"ap-add-account/1" ‖
+  pairing_id`), uvnitř CBOR `{realm, user_id, nonce_a, user_sig}`. Relay ho jen přeposílá. Mez
+  83–512 B je mez této zprávy: 82 B režie zapečetění + obsah (CBOR s textem realm ≤ 32 B, `user_id`
+  34 B, `nonce_a` 32 B, `user_sig` 64 B) s rezervou; obecná mez zapečetění v ap-protocol kap. 8.1
+  je vyšší.
+- `key_agreement_signature` v `device_add_signed` = ap-ka/2 pro `realm` spojení a `user_id`, ke
+  kterému relay žádost přiřadil při `device_add_confirm`. Relay ho ověří (jediný pokus) a uloží
+  k žádosti. A ho zapíše do záznamu B v seznamu zařízení.
+- `device_add_approve` relay přijme až po doručení `device_add_signature` vázanému A.
+- `device_add_account` smí poslat jen zařízení, které žádost otevřelo (`device_add_challenge`) a
+  dostalo `device_add_revealed`, a jen jednou.
+
+### 11.1 Účet protějšku pozvánky (od `AP_API_VERSION` 11000)
+
+Ve verzi 4 relay připojí k pozvánce účet protějšku tak, jak ho zná sám:
+
+| Zpráva | Směr | Pole | Povinné |
+|---|---|---|---|
+| výsledek `invite_fetch` | relay → příjemce | + `peer_user_id` = účet tvůrce pozvánky (`"u_"` + 32 hex malými) | ve verzi 4 ano |
+| `invite_request` | relay → tvůrce (oznámení) | + `peer_user_id` = účet příjemce, který pozvánku přijal | ve verzi 4 ano |
+
+- Relay bere účet jen ze svých záznamů: účet tvůrce ze záznamu pozvánky (zapsaný při
+  `invite_create` z ověřeného spojení), účet příjemce z ověřeného spojení, které poslalo
+  `invite_accept`. Nikdy ne z boxu ani z jiného pole zprávy.
+- Box pozvánky nese podepsaný seznam zařízení. Seznam podepisuje jen klíč uživatele protějšku,
+  takže jeho `user_id` relay nijak nepotvrzuje. Aplikace má po otevření boxu porovnat `user_id`
+  seznamu s `peer_user_id` a při neshodě pozvánku odmítnout.
+- Klient verze 4 výsledek `invite_fetch` nebo oznámení `invite_request` bez `peer_user_id` (nebo
+  s hodnotou jiného tvaru) odmítne jako neplatné a spojení ukončí (`invalid`). `ControlServer` ve
+  verzi 4 výsledek ani oznámení bez platného `peer_user_id` neodešle (chyba volajícího).
+- Spojení s verzí nižší než 4 pole nedostane. Když ho přesto dostane, klient platnou hodnotu
+  ignoruje; hodnota jiného tvaru je chyba dekódování v každé verzi (kodek pole čte vždy). Bez pole
+  mají zprávy stejné bajty jako dříve.

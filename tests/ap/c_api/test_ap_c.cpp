@@ -334,6 +334,25 @@ TEST_CASE("ap_c: network functions - arguments, a connection to a closed port, c
     ap_device_keys_free(keys);
 }
 
+TEST_CASE("ap_c: ap_same_device_name - pravidlo nahrazeni seznamu, chybne argumenty (od 10600)") {
+    CHECK(ap_api_version() >= 10600u);
+    int32_t same = -1;
+    REQUIRE(ap_same_device_name("Office-PC", "office-pc", &same) == AP_OK);
+    CHECK(same == 1);
+    REQUIRE(ap_same_device_name("\xC4\x8Cte\xC4\x8Dka", "\xC4\x8DTE\xC4\x8C" "KA", &same) == AP_OK);
+    CHECK(same == 1);
+    REQUIRE(ap_same_device_name("PC", "PC2", &same) == AP_OK);
+    CHECK(same == 0);
+    REQUIRE(ap_same_device_name("\xCE\xA9", "\xCF\x89", &same) == AP_OK);
+    CHECK(same == 0);
+    same = -1;
+    CHECK(ap_same_device_name(nullptr, "a", &same) == AP_INVALID_ARGUMENT);
+    CHECK(same == 0);
+    CHECK(ap_same_device_name("a", nullptr, &same) == AP_INVALID_ARGUMENT);
+    CHECK(ap_same_device_name("a", "a", nullptr) == AP_INVALID_ARGUMENT);
+    CHECK(ap_same_device_name("\xC3", "a", &same) == AP_INVALID_ARGUMENT);   // neuplne UTF-8
+}
+
 TEST_CASE("c_api: NULL buffer s nenulovou delkou vraci AP_INVALID_ARGUMENT") {
     ap_device_keys* keys = nullptr;
     ap_buffer       buffer{};
@@ -457,6 +476,12 @@ TEST_CASE("c_api: ap_device_keys_callbacks, ap_device_open_with_keys and ap_devi
     REQUIRE_MESSAGE(ap_device_keys_describe(hw_keys, &buf) == AP_OK, lastError());
     const std::string hw_desc = take(buf);
     CHECK(extractField(hw_desc, "device_id") == expected_device_id);
+    // Od 10800 describe nepodepisuje (podpis bez uctu uz neplati); podpis da az describe_for_account.
+    CHECK(hw_desc.find("key_agreement_signature") == std::string::npos);
+    CHECK(ctx1->sign_calls == 0);
+    REQUIRE_MESSAGE(ap_device_keys_describe_for_account(hw_keys, "ap", "u_0123456789abcdef0123456789abcdef", &buf) == AP_OK,
+                    lastError());
+    (void)take(buf);
     CHECK(ctx1->sign_calls == 1);
     ap_device_keys_free(hw_keys);
     CHECK(destroyed == 1);
@@ -533,7 +558,7 @@ TEST_CASE("c_api: ap_device_keys_callbacks, ap_device_open_with_keys and ap_devi
 
     ap_device_keys* hw3 = nullptr;
     REQUIRE_MESSAGE(ap_device_keys_from_callbacks(&cb3, &hw3) == AP_OK, lastError());
-    REQUIRE(ap_device_keys_describe(hw3, &buf) == AP_OK);
+    REQUIRE(ap_device_keys_describe_for_account(hw3, "ap", "u_0123456789abcdef0123456789abcdef", &buf) == AP_OK);
     const std::string desc3 = take(buf);
     CHECK(extractField(desc3, "key_agreement_signature") ==
           "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
@@ -647,4 +672,119 @@ TEST_CASE("ap_c: ap_device_self_user_key a ap_device_profile_created (od 10300)"
         ap_device_free(device);
     }
     std::filesystem::remove_all(tmp, ec);
+}
+
+TEST_CASE("ap_c: ap_device_connect_to_retry_after - argumenty a odmitnuti bez spojeni (od 10900)") {
+    CHECK(ap_api_version() >= 10900u);
+    const uint8_t       target[32] = {7};
+    ap_device_session*  session = nullptr;
+    int32_t             failure = -1;
+    uint32_t            retry_after = 99;
+    CHECK(ap_device_connect_to_retry_after(nullptr, target, sizeof target, "chat", 0, &session, &failure, &retry_after) ==
+          AP_INVALID_ARGUMENT);
+    CHECK(failure == 9);   // other
+    CHECK(retry_after == 0u);
+
+    const std::filesystem::path tmp = std::filesystem::temp_directory_path() / "ithaca_test_ap_c_connect_retry_after";
+    std::error_code ec;
+    std::filesystem::remove_all(tmp, ec);
+    const std::string opts = std::string(R"({"profile":")") + tmp.generic_string() + R"(","log":false})";
+    ap_device* device = nullptr;
+    REQUIRE_MESSAGE(ap_device_open(bytes(opts), opts.size(), &device) == AP_OK, lastError());
+    CHECK(ap_device_connect_to_retry_after(device, target, sizeof target, "chat", 0, &session, &failure, nullptr) ==
+          AP_INVALID_ARGUMENT);
+    CHECK(ap_device_connect_to_retry_after(device, target, 31, "chat", 0, &session, &failure, &retry_after) ==
+          AP_INVALID_ARGUMENT);
+    CHECK(failure == 2);   // invalid
+    retry_after = 99;
+    CHECK(ap_device_connect_to_retry_after(device, target, sizeof target, "chat", 0, &session, &failure, &retry_after) ==
+          AP_IO);   // bez spojeni s relay
+    CHECK(failure == 1);   // not_connected
+    CHECK(retry_after == 0u);
+    CHECK(session == nullptr);
+    ap_device_free(device);
+    std::filesystem::remove_all(tmp, ec);
+}
+
+namespace {
+
+// Hodnota pole "name" (hex) z JSON describe, prevedena na bajty.
+std::vector<uint8_t> hexField(const std::string& json, const std::string& name) {
+    const std::string key = "\"" + name + "\":\"";
+    const size_t start = json.find(key);
+    REQUIRE(start != std::string::npos);
+    const size_t from = start + key.size();
+    const std::string hex_text = json.substr(from, json.find('"', from) - from);
+    std::vector<uint8_t> out;
+    for (size_t index = 0; index + 1 < hex_text.size(); index += 2) {
+        out.push_back(static_cast<uint8_t>(std::stoi(hex_text.substr(index, 2), nullptr, 16)));
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("ap_c: ap-ka/2 a ap-add-account/1 - describe_for_account, overeni pro ucet, podpis uctu (od 10700)") {
+    constexpr const char* kRealm = "ap";
+    constexpr const char* kUserId = "u_0123456789abcdef0123456789abcdef";
+    constexpr const char* kOtherUserId = "u_fedcba9876543210fedcba9876543210";
+    ap_device_keys* keys = nullptr;
+    REQUIRE(ap_device_keys_generate(&keys) == AP_OK);
+    ap_buffer described{};
+    REQUIRE(ap_device_keys_describe_for_account(keys, kRealm, kUserId, &described) == AP_OK);
+    const std::string json = take(described);
+    const std::vector<uint8_t> signing = hexField(json, "signing_key");
+    const std::vector<uint8_t> agreement = hexField(json, "key_agreement_key");
+    const std::vector<uint8_t> signature = hexField(json, "key_agreement_signature");
+    REQUIRE(signing.size() == 65);
+    REQUIRE(signature.size() == 64);
+
+    CHECK(ap_verify_key_agreement_signature_for_account(signing.data(), signing.size(), agreement.data(), agreement.size(),
+                                                        kRealm, kUserId, signature.data(), signature.size()) == AP_OK);
+    CHECK(ap_verify_key_agreement_signature_for_account(signing.data(), signing.size(), agreement.data(), agreement.size(),
+                                                        kRealm, kOtherUserId, signature.data(),
+                                                        signature.size()) == AP_VERIFICATION_FAILED);
+    // Od 10800 ap_device_keys_describe podpis bez uctu (ap-ka/1) nevraci a zastarale overeni ho neprijme.
+    REQUIRE(ap_device_keys_describe(keys, &described) == AP_OK);
+    CHECK(take(described).find("key_agreement_signature") == std::string::npos);
+    CHECK(ap_verify_key_agreement_signature(signing.data(), signing.size(), agreement.data(), agreement.size(),
+                                            signature.data(), signature.size()) == AP_VERIFICATION_FAILED);
+    CHECK(ap_device_keys_describe_for_account(keys, "Ap", kUserId, &described) == AP_INVALID_ARGUMENT);
+    CHECK(described.data == nullptr);
+    CHECK(ap_device_keys_describe_for_account(keys, kRealm, nullptr, &described) == AP_INVALID_ARGUMENT);
+    CHECK(ap_verify_key_agreement_signature_for_account(signing.data(), signing.size(), agreement.data(), agreement.size(),
+                                                        nullptr, kUserId, signature.data(),
+                                                        signature.size()) == AP_INVALID_ARGUMENT);
+
+    // ap-add-account/1: uzivatelsky klic z ap_device_keys_serialize_for_tests (prvni skalar = soukromy klic P-256).
+    ap_buffer serialized{};
+    REQUIRE(ap_device_keys_serialize_for_tests(keys, &serialized) == AP_OK);
+    const std::vector<uint8_t> user_private(serialized.data, serialized.data + 32);
+    ap_buffer_free(&serialized);
+    const std::vector<uint8_t>& user_public = signing;   // verejny klic k prvnimu skalaru
+    const std::vector<uint8_t> pairing_id(16, 0x11);
+    const std::vector<uint8_t> nonce_a(32, 0x22);
+    std::vector<uint8_t> nonce_b(32, 0x33);
+    ap_buffer sig{};
+    REQUIRE(ap_sign_add_account(user_private.data(), user_private.size(), pairing_id.data(), pairing_id.size(),
+                                nonce_a.data(), nonce_a.size(), nonce_b.data(), nonce_b.size(), signing.data(),
+                                signing.size(), agreement.data(), agreement.size(), kRealm, kUserId, &sig) == AP_OK);
+    REQUIRE(sig.size == 64);
+    const std::vector<uint8_t> add(sig.data, sig.data + sig.size);
+    ap_buffer_free(&sig);
+    auto verify = [&](const std::vector<uint8_t>& b, const char* user_id, size_t pairing_size) {
+        return ap_verify_add_account(user_public.data(), user_public.size(), pairing_id.data(), pairing_size,
+                                     nonce_a.data(), nonce_a.size(), b.data(), b.size(), signing.data(), signing.size(),
+                                     agreement.data(), agreement.size(), kRealm, user_id, add.data(), add.size());
+    };
+    CHECK(verify(nonce_b, kUserId, 16) == AP_OK);
+    CHECK(verify(nonce_b, kOtherUserId, 16) == AP_VERIFICATION_FAILED);
+    nonce_b[0] ^= 1;
+    CHECK(verify(nonce_b, kUserId, 16) == AP_VERIFICATION_FAILED);
+    CHECK(verify(nonce_b, kUserId, 15) == AP_INVALID_ARGUMENT);
+    CHECK(ap_sign_add_account(user_private.data(), user_private.size(), pairing_id.data(), pairing_id.size(),
+                              nonce_a.data(), nonce_a.size(), nonce_b.data(), nonce_b.size(), signing.data(),
+                              signing.size(), agreement.data(), agreement.size(), kRealm, kUserId,
+                              nullptr) == AP_INVALID_ARGUMENT);
+    ap_device_keys_free(keys);
 }

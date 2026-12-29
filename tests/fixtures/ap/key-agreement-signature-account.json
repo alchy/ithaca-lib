@@ -1,0 +1,85 @@
+{
+  "description": "key_agreement_signature ap-ka/2 = ECDSA-P256-SHA256(\"ap-ka/2\" || device_id || key_agreement_key || L(realm) || L(user_id)) podpisovym klicem zarizeni; L = delka 2 B big-endian + ASCII. ap-protocol.md, kap. 3.",
+  "fields": {
+    "device": "klice zarizeni (soukrome skalary jen pro test; v provozu jsou v cipu)",
+    "realm": "realm uctu ([a-z][a-z0-9-]{0,31})",
+    "user_id": "user_id uctu (\"u_\" + 32 hex)",
+    "message": "presne podepisovane bajty (7 + 32 + 65 + 2 + realm + 2 + 34 B)",
+    "key_agreement_signature": "r || s (64 B); deterministicky podle RFC 6979, cip podepisuje nahodne",
+    "valid": "ocekavany vysledek overeni klicem signing_key zarizeni pro dany ucet"
+  },
+  "signatures": [
+    {
+      "device": {
+        "name": "PC-pracovna",
+        "seed_signing_key": "device PC-pracovna signing key",
+        "seed_key_agreement_key": "device PC-pracovna key agreement key",
+        "signing_private_scalar": "5d42883be42957cfd480a49e09bbf67bd4df3ab313ad278978fa5bb6115d37c4",
+        "key_agreement_private_scalar": "155f3eaa75dc35958207fe9094b3359206d1b3e2db727586646fabb00eccef94",
+        "signing_key": "0413f1a4a1919cdd87e6e5200959ee61c083b526ced7be29378144d4a1b3a7e92a57344e6f2475a1e937c8688c4a6405bd83512cc4ef6a6bfd07fc610fcb14f4b2",
+        "key_agreement_key": "04e24b6d6244d5d5457d8621d2ac59088b2ec49e8bfd2203a8b4079a98a31aef528efc7dc60961c5c27983b8c6f895336466458234bb35a6770965f67e04b50560",
+        "device_id": "25be6af8ed0f04f9e0cad2ea66edc68d8ba0b1a5aa4c978e919c7b132fe71f80"
+      },
+      "realm": "ap",
+      "user_id": "u_2d91a74e3a0580cfd72068479b22e968",
+      "message": "61702d6b612f3225be6af8ed0f04f9e0cad2ea66edc68d8ba0b1a5aa4c978e919c7b132fe71f8004e24b6d6244d5d5457d8621d2ac59088b2ec49e8bfd2203a8b4079a98a31aef528efc7dc60961c5c27983b8c6f895336466458234bb35a6770965f67e04b50560000261700022755f3264393161373465336130353830636664373230363834373962323265393638",
+      "key_agreement_signature": "caec085f99acbed49f40be2e135a5fd29a1fe9f9b8987a670f68bb8497f455a96ef28de3e9d1fbe76aa664f59d350fe0e7d7be4dbf313f9b2919afc457cd37f7",
+      "valid": true
+    },
+    {
+      "device": {
+        "name": "MacBook",
+        "seed_signing_key": "device MacBook signing key",
+        "seed_key_agreement_key": "device MacBook key agreement key",
+        "signing_private_scalar": "bfa16f4141b5740d6428e1ee1fa6dea8ee7d587220a6ca2f3149826fa9a61b2e",
+        "key_agreement_private_scalar": "373e27bd61c2bdcbe61331d2d02d91ce6c1f2a73d18d7048d67e04bf03b9bbd9",
+        "signing_key": "0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf",
+        "key_agreement_key": "04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+        "device_id": "0c33ff65503060d5fae4da49754021d342e0799a911254a52dcda3b94aad528e"
+      },
+      "realm": "ap",
+      "user_id": "u_2d91a74e3a0580cfd72068479b22e968",
+      "message": "61702d6b612f320c33ff65503060d5fae4da49754021d342e0799a911254a52dcda3b94aad528e04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f000261700022755f3264393161373465336130353830636664373230363834373962323265393638",
+      "key_agreement_signature": "1c853b4d14f24ae6ff3aac5680e837142561f19ff64f9d449cb968103974c2f80282ca18ffb0638e4e4557c63e3cd71ce7752a9afcb5fc02e5460da790f8bbf0",
+      "valid": true
+    }
+  ],
+  "negative": [
+    {
+      "description": "podpis MacBooku pro jiny user_id, overeni pro user_id uctu",
+      "signing_key": "0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf",
+      "key_agreement_key": "04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+      "realm": "ap",
+      "user_id": "u_2d91a74e3a0580cfd72068479b22e968",
+      "key_agreement_signature": "f2c2fcdf6c73611a6907e874af1dd58260509ad20a8b63e4461ecae98092f18137f2af148e2e04a6412550436a26f31fcc601e62cb3d95b182eeb216d5aa06f9",
+      "valid": false
+    },
+    {
+      "description": "podpis MacBooku pro jiny realm, overeni pro realm uctu",
+      "signing_key": "0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf",
+      "key_agreement_key": "04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+      "realm": "ap",
+      "user_id": "u_2d91a74e3a0580cfd72068479b22e968",
+      "key_agreement_signature": "9d669ef6cc38cc0626aa9e249f820b8c297e5917c8f9d7e51ccfb1972473d6591dd1a7aeadf128c1477e5991ac3785d64e651cd6ede7d4930503551be4e5991b",
+      "valid": false
+    },
+    {
+      "description": "starsi podpis ap-ka/1 (bez uctu)",
+      "signing_key": "0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf",
+      "key_agreement_key": "04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+      "realm": "ap",
+      "user_id": "u_2d91a74e3a0580cfd72068479b22e968",
+      "key_agreement_signature": "1bdfd7e31a48363d7bb8664f739fad4fd3e5c1d41c9a772dd220261837fd25796ba0fb2d8c37e6965db75421833e7e65b0e17dc465060bdf245933b12c60e173",
+      "valid": false
+    },
+    {
+      "description": "podpis ciziho klice pro ucet",
+      "signing_key": "0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf",
+      "key_agreement_key": "04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+      "realm": "ap",
+      "user_id": "u_2d91a74e3a0580cfd72068479b22e968",
+      "key_agreement_signature": "8cce629a512f8586b80bfa012ecbe97d279b8aa794e861719dd2b8f46fea7ac0463eea42b96bda97f3ab84d70b2ad99139b95365c28ed1ff7931f902143351e6",
+      "valid": false
+    }
+  ]
+}

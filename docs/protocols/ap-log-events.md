@@ -75,6 +75,11 @@ Relay si připojí odběratele a z každého záznamu složí jeden řádek JSON
   Řádek končí `LF`.
 - Kanál `ap.audit` jde do auditní stopy realmu a nikam jinam; `ap.relay` do provozního logu.
   Jméno auditní události (`connect`, `register`, …) je v klíči `event`.
+- Audit `device_add` s krokem `expired` píše relay jednou za žádost, s `outcome` `expired` a poli
+  žádosti (`device_id`, `client_address` a `email_hint` žadatele, `user_id` účtu nebo `""`, `pairing_id`
+  žádosti, `limit` `""`). Pole `reason` říká proč: `deadline` = vypršela lhůta žádosti, `replaced` =
+  totéž zařízení založilo novou operaci (registraci nebo žádost) a stará skončila, `link_closed` = skončilo
+  spojení žadatele u žádosti se závazkem (bez něj ji žadatel nedokončí). U ostatních kroků je `reason` `""`.
 
 ## 5. Katalog
 
@@ -228,7 +233,7 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 | `register` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16, `step` výčet audit_register_step, `email_hint` text, `limit` výčet audit_limit | krok registrace |
 | `account_created` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16 | účet je aktivní (nový) |
 | `account_reset` | WARNING | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16 | účet založen znovu pod stejným e-mailem; starý registr smazán |
-| `device_add` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `step` výčet audit_device_add_step, `email_hint` text, `limit` výčet audit_limit | krok přidání zařízení |
+| `device_add` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `step` výčet audit_device_add_step, `email_hint` text, `limit` výčet audit_limit, `reason` výčet audit_device_add_expiry | krok přidání zařízení |
 | `device_added` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `new_device_id` id32, `replaced_device_id` id32, `device_list_version` integer | zařízení přidáno do účtu |
 | `device_list_stored` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint | relay převzal novější seznam |
 | `device_list_refused` | WARNING | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint, `reason` výčet list_rejection | relay seznam odmítl |
@@ -299,6 +304,32 @@ Klient. Box výsledku pozvánky ani `user_id` kontaktu z `contact_account_reset`
 |---|---|---|---|---|
 | `contact_account_reset_received` | INFO | `ap.service` | – | přišlo `contact_account_reset` (účet kontaktu byl obnoven; jen tvrzení relay) |
 
+### Přidání zařízení – opožděné odpovědi relay
+
+Klient, nové zařízení. Odpověď, která už nepatří probíhajícímu přidání, se zahodí a nehlásí se aplikaci.
+
+| Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
+|---|---|---|---|---|
+| `device_add_reply_ignored` | WARNING | `ap.service` | `pairing_id` id16, `reason` výčet device_add_reply_ignore | odpověď relay na `device_add_confirm` se ignoruje: `other_pairing` = patří jinému párování než probíhajícímu, `wrong_step` = přišla mimo krok odeslaného kódu (např. po `discardDeviceAdd`); `pairing_id` = id z požadavku. `stale_request` = odpověď na starší `device_add_request`, kterou `discardDeviceAdd` zahodil a nahradila ji nová žádost (`pairing_id` z odpovědi, u chyby nuly) |
+
+### Přidání zařízení vázané na účet (verze 4)
+
+Klient. B = nové zařízení, A = schvalující zařízení. Účet (realm, user_id) ani podpisy se nelogují.
+
+| Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
+|---|---|---|---|---|
+| `device_add_account_sent` | INFO | `ap.service` | `pairing_id` id16, `new_device_id` id32 | A po ověření krátkého kódu poslalo účet zapečetěný pro B (`device_add_account`) |
+| `device_add_key_signed` | INFO | `ap.service` | `pairing_id` id16 | B ověřilo podpis účtu uživatelským klíčem z SAS a podepsalo dohodový klíč pro účet (`device_add_signed`) |
+| `device_add_signature_received` | INFO | `ap.service` | `pairing_id` id16, `new_device_id` id32 | A ověřilo podpis dohodového klíče B pro vlastní účet; schválení může pokračovat |
+
+### Podezření na podvrh při přidání zařízení (verze 4)
+
+Klient A. Podpis ani účet se nelogují.
+
+| Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
+|---|---|---|---|---|
+| `device_add_signature_forged` | ERROR | `ap.service` | `pairing_id` id16, `new_device_id` id32 | podpis dohodového klíče B v `device_add_signature` neplatí pro účet A, ač ho relay měl ověřit; žádost se zamítá (možný podvrh relay, ne běžná chyba zařízení B) |
+
 ### Výčty
 
 | Výčet | Hodnoty |
@@ -318,9 +349,9 @@ Klient. Box výsledku pozvánky ani `user_id` kontaktu z `contact_account_reset`
 | list_rejection | `invalid` · `bad_signature` · `wrong_account` · `older` · `fork` · `broken_chain` |
 | list_action | `none` · `send` · `receive` |
 | registration_step | `register` · `confirm` · `account_init` |
-| device_add_step | `request` · `confirm` · `result` · `challenge` · `reveal` |
+| device_add_step | `request` · `confirm` · `result` · `challenge` · `reveal` · `account` · `signed` |
 | device_add_outcome | `approved` · `rejected` · `expired` |
-| device_add_discard | `not_confirmed` · `list_rejected` · `user_key_mismatch` · `unwrap_failed` · `commitment_lost` · `reveal_failed` · `sas_failed` |
+| device_add_discard | `not_confirmed` · `list_rejected` · `user_key_mismatch` · `unwrap_failed` · `commitment_lost` · `reveal_failed` · `sas_failed` · `account_invalid` · `account_mismatch` · `signed_failed` · `link_closed` · `result_unexpected` |
 | device_add_rejection | `user_rejected` · `device_id_mismatch` · `key_agreement_signature_invalid` · `pending_conflict` · `commitment_missing` · `sas_failed` |
 | session_refusal | `role_client` · `unknown_device` · `self` |
 | message_rejection | `invalid` · `unknown_type` · `too_large` · `unexpected_reply` |
@@ -328,12 +359,14 @@ Klient. Box výsledku pozvánky ani `user_id` kontaktu z `contact_account_reset`
 | audit_limit | `""` · `registration_address` · `registration_email` · `device_add_address` · `totp` |
 | email_kind | `registration` · `account_reset` · `device_added` |
 | audit_register_step | `register` · `email_sent` · `email_confirmed` · `confirm` · `account_init` · `expired` · `cancelled` |
-| audit_device_add_step | `request` · `confirm` · `approve` · `reject` · `expired` · `challenge` · `reveal` |
+| audit_device_add_step | `request` · `confirm` · `approve` · `reject` · `expired` · `challenge` · `reveal` · `account` · `signed` |
 | write_setting | `slots_total` · `locked` |
 | pairing_qr_outcome | `match` · `mismatch` · `other_request` · `malformed` · `unsupported` |
 | push_platform | `fcm` · `apns` |
 | push_wake_reason | `mailbox` · `device_add` · `incoming_session` |
 | mailbox_operation | `push_register` · `push_unregister` · `mailbox_put` · `mailbox_fetch` · `mailbox_ack` |
 | device_add_pending_ignore | `duplicate` · `finished` · `limit` |
+| device_add_reply_ignore | `other_pairing` · `wrong_step` · `stale_request` |
+| audit_device_add_expiry | `""` · `deadline` · `replaced` · `link_closed` |
 
 <!-- END katalog -->

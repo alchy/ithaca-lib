@@ -180,7 +180,9 @@
       "confirm",
       "result",
       "challenge",
-      "reveal"
+      "reveal",
+      "account",
+      "signed"
     ],
     "device_add_outcome": [
       "approved",
@@ -194,7 +196,12 @@
       "unwrap_failed",
       "commitment_lost",
       "reveal_failed",
-      "sas_failed"
+      "sas_failed",
+      "account_invalid",
+      "account_mismatch",
+      "signed_failed",
+      "link_closed",
+      "result_unexpected"
     ],
     "device_add_rejection": [
       "user_rejected",
@@ -251,7 +258,9 @@
       "reject",
       "expired",
       "challenge",
-      "reveal"
+      "reveal",
+      "account",
+      "signed"
     ],
     "write_setting": [
       "slots_total",
@@ -284,6 +293,17 @@
       "duplicate",
       "finished",
       "limit"
+    ],
+    "device_add_reply_ignore": [
+      "other_pairing",
+      "wrong_step",
+      "stale_request"
+    ],
+    "audit_device_add_expiry": [
+      "",
+      "deadline",
+      "replaced",
+      "link_closed"
     ]
   },
   "events": [
@@ -1691,6 +1711,10 @@
         {
           "name": "limit",
           "type": "enum:audit_limit"
+        },
+        {
+          "name": "reason",
+          "type": "enum:audit_device_add_expiry"
         }
       ]
     },
@@ -2594,6 +2618,77 @@
       "level": "INFO",
       "channel": "ap.service",
       "fields": []
+    },
+    {
+      "event": "device_add_reply_ignored",
+      "level": "WARNING",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "reason",
+          "type": "enum:device_add_reply_ignore"
+        }
+      ]
+    },
+    {
+      "event": "device_add_account_sent",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        }
+      ]
+    },
+    {
+      "event": "device_add_key_signed",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        }
+      ]
+    },
+    {
+      "event": "device_add_signature_received",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        }
+      ]
+    },
+    {
+      "event": "device_add_signature_forged",
+      "level": "ERROR",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        }
+      ]
     }
   ],
   "maximum_message_bytes": 2551,
@@ -2720,22 +2815,22 @@
     {
       "channel": "ap.identity",
       "level": "INFO",
-      "message": "{\"event\":\"device_list_signed\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\",\"device_count\":2}"
+      "message": "{\"event\":\"device_list_signed\",\"version\":2,\"list_hash\":\"CC1D12A9C8DBF75B6E9AD82E6D838988EABB513B61137324B3C6BA3E585739DE\",\"device_count\":2}"
     },
     {
       "channel": "ap.identity",
       "level": "INFO",
-      "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\",\"device_count\":2}"
+      "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"CC1D12A9C8DBF75B6E9AD82E6D838988EABB513B61137324B3C6BA3E585739DE\",\"device_count\":2}"
     },
     {
       "channel": "ap.identity",
       "level": "DEBUG",
-      "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\"}"
+      "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"CC1D12A9C8DBF75B6E9AD82E6D838988EABB513B61137324B3C6BA3E585739DE\"}"
     },
     {
       "channel": "ap.identity",
       "level": "WARNING",
-      "message": "{\"event\":\"device_list_rejected\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\",\"reason\":\"fork\"}"
+      "message": "{\"event\":\"device_list_rejected\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"CC1D12A9C8DBF75B6E9AD82E6D838988EABB513B61137324B3C6BA3E585739DE\",\"reason\":\"fork\"}"
     },
     {
       "channel": "ap.identity",
@@ -3001,9 +3096,9 @@
     {
       "channel": "ap.audit",
       "level": "INFO",
-      "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}",
+      "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}",
       "timestamp_us": 1797120000072000,
-      "relay_line": "{\"time\":1797120000072,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}\n"
+      "relay_line": "{\"time\":1797120000072,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\",\"reason\":\"\"}\n"
     },
     {
       "channel": "ap.audit",
@@ -3015,16 +3110,16 @@
     {
       "channel": "ap.audit",
       "level": "INFO",
-      "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\"}",
+      "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"CC1D12A9C8DBF75B6E9AD82E6D838988EABB513B61137324B3C6BA3E585739DE\"}",
       "timestamp_us": 1797120000074000,
-      "relay_line": "{\"time\":1797120000074,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\"}\n"
+      "relay_line": "{\"time\":1797120000074,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"CC1D12A9C8DBF75B6E9AD82E6D838988EABB513B61137324B3C6BA3E585739DE\"}\n"
     },
     {
       "channel": "ap.audit",
       "level": "WARNING",
-      "message": "{\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\",\"reason\":\"older\"}",
+      "message": "{\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"CC1D12A9C8DBF75B6E9AD82E6D838988EABB513B61137324B3C6BA3E585739DE\",\"reason\":\"older\"}",
       "timestamp_us": 1797120000075000,
-      "relay_line": "{\"time\":1797120000075,\"level\":\"warning\",\"component\":\"ap.audit\",\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\",\"reason\":\"older\"}\n"
+      "relay_line": "{\"time\":1797120000075,\"level\":\"warning\",\"component\":\"ap.audit\",\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"CC1D12A9C8DBF75B6E9AD82E6D838988EABB513B61137324B3C6BA3E585739DE\",\"reason\":\"older\"}\n"
     },
     {
       "channel": "ap.audit",
@@ -3208,6 +3303,31 @@
       "channel": "ap.service",
       "level": "INFO",
       "message": "{\"event\":\"contact_account_reset_received\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"device_add_reply_ignored\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"reason\":\"other_pairing\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_account_sent\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_key_signed\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_signature_received\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "ERROR",
+      "message": "{\"event\":\"device_add_signature_forged\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\"}"
     }
   ],
   "encoding_examples": [

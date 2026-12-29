@@ -359,12 +359,27 @@ TEST_CASE("device: sealToDevice / openFromDevice - kontakt s dohodovym klicem, v
     // ani pri nesouhlasnem device_id taky ne (VerificationFailed).
     CHECK(me->sealToDevice(peer.device_id, text, aad).error().code == ErrorCode::NotFound);
     std::unique_ptr<crypto::SoftwareDeviceKeys> other_keys = crypto::SoftwareDeviceKeys::generate().take();
-    const Result<crypto::P256Signature> foreign = secure::signKeyAgreementKey(*other_keys);
+    // Kontakt s ucetem z pripnuteho zaznamu (ap-ka/2 se overuje proti nemu).
+    const std::string peer_user_id = "u_0123456789abcdef0123456789abcdef";
+    const Result<crypto::P256Signature> foreign = secure::signKeyAgreementKeyForAccount(*other_keys, "ap", peer_user_id);
     REQUIRE(foreign.ok());
     peer.key_agreement_signature = foreign.value();
     me->setContactPeers({peer});
+    // Podpis bez uctu kontaktu (realm, user_id) se nepouzije.
+    CHECK(me->sealToDevice(peer.device_id, text, aad).error().code == ErrorCode::NotFound);
+    peer.realm = "ap";
+    peer.user_id = peer_user_id;
+    me->setContactPeers({peer});
     CHECK(me->sealToDevice(peer.device_id, text, aad).error().code == ErrorCode::VerificationFailed);
-    const Result<crypto::P256Signature> peer_signature = secure::signKeyAgreementKey(*peer_keys);
+    // Podpis kontaktu bez uctu (ap-ka/1) ani pro jiny ucet (squat) neprojde.
+    peer.key_agreement_signature = secure::signKeyAgreementKey(*peer_keys).value();
+    me->setContactPeers({peer});
+    CHECK(me->sealToDevice(peer.device_id, text, aad).error().code == ErrorCode::VerificationFailed);
+    peer.key_agreement_signature =
+        secure::signKeyAgreementKeyForAccount(*peer_keys, "ap", "u_ffffffffffffffffffffffffffffffff").value();
+    me->setContactPeers({peer});
+    CHECK(me->sealToDevice(peer.device_id, text, aad).error().code == ErrorCode::VerificationFailed);
+    const Result<crypto::P256Signature> peer_signature = secure::signKeyAgreementKeyForAccount(*peer_keys, "ap", peer_user_id);
     REQUIRE(peer_signature.ok());
     peer.key_agreement_signature = peer_signature.value();
     device::ContactPeer wrong_id = peer;
@@ -426,19 +441,19 @@ TEST_CASE("device: selfUserKey a profileCreated - bez uctu NotFound, s uctem kli
         CHECK_FALSE(held.created());
         Result<crypto::P256KeyPair> user = crypto::p256GenerateKeyPair();
         REQUIRE(user.ok());
-        const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(held.deviceKeys());
+        const char* const user_id = "u_0123456789abcdef0123456789abcdef";
+        const Result<crypto::P256Signature> signature = secure::signKeyAgreementKeyForAccount(held.deviceKeys(), "ap", user_id);
         REQUIRE(signature.ok());
         identity::NewDevice entry;
         entry.name = "PC-pracovna";
         entry.signing_key = held.deviceKeys().signingPublicKey();
         entry.key_agreement_key = held.deviceKeys().keyAgreementPublicKey();
         entry.key_agreement_signature = signature.value();
-        const char* const user_id = "u_0123456789abcdef0123456789abcdef";
         const Result<identity::SignedListResult> list =
             identity::createFirstDeviceList(user_id, "ap", entry, 1700000000, user.value().private_key.view());
         REQUIRE_MESSAGE(list.ok(), errorText(list.error()));
         const Result<std::vector<uint8_t>> wrapped = secure::wrapUserKey(
-            user.value().private_key.view(), user_id, entry.signing_key, entry.key_agreement_key, entry.key_agreement_signature);
+            user.value().private_key.view(), "ap", user_id, entry.signing_key, entry.key_agreement_key, entry.key_agreement_signature);
         REQUIRE(wrapped.ok());
         control::ClientAccount account;
         account.user_id = user_id;

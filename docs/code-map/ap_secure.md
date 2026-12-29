@@ -17,7 +17,7 @@ flowchart LR
         n_include_ithaca_ap_secure_relay_channel_h["<b>relay_channel.h</b><br/>RelayChannelClient<br/>Config<br/>create()<br/>receive()<br/>sendMessage()<br/>takeOutput()<br/>takeMessages()<br/>checkTimeout()<br/>… +6"]:::c21
         n_include_ithaca_ap_secure_seal_h["<b>seal.h</b><br/>openFromDevice()"]:::c21
         n_include_ithaca_ap_secure_secret_wrap_h["<b>secret_wrap.h</b>"]:::c21
-        n_include_ithaca_ap_secure_signatures_h["<b>signatures.h</b><br/>handshakeSignatureInput()<br/>keyAgreementSignatureInput()<br/>signKeyAgreementKey()"]:::c21
+        n_include_ithaca_ap_secure_signatures_h["<b>signatures.h</b><br/>handshakeSignatureInput()<br/>keyAgreementSignatureInput()<br/>signKeyAgreementKey()<br/>AddAccountBinding"]:::c21
         n_include_ithaca_ap_secure_types_h["<b>types.h</b><br/>handshakeRoleName()<br/>HandshakeFailure<br/>handshakeFailureName()<br/>ChannelState"]:::c21
         n_src_ap_secure_auth_frame_cpp["<b>auth_frame.cpp</b><br/>validProtocolVersions()<br/>encodeAuthFrame()<br/>codec::encodeCbor()<br/>decodeAuthFrame()<br/>checkAuthFrame()<br/>encodeListStateFrame()<br/>decodeListStateFrame()"]:::c21
         n_src_ap_secure_channel_support_h["<b>channel_support.h</b><br/>bytesOf()<br/>ByteView()<br/>prologue()<br/>ephemeralPrivateKey()<br/>key()<br/>encodeAuthFrame()"]:::c21
@@ -30,7 +30,7 @@ flowchart LR
         n_src_ap_secure_relay_channel_cpp["<b>relay_channel.cpp</b><br/>RelayChannelClient::create()<br/>channel()<br/>RelayChannelClient::fail()<br/>makeError()<br/>RelayChannelClient::finishHandshake()<br/>okStatus()<br/>RelayChannelClient::receive()<br/>RelayChannelClient::sendMessage()<br/>… +10"]:::c21
         n_src_ap_secure_seal_cpp["<b>seal.cpp</b><br/>appendPrefixed()<br/>info()<br/>sealKey()<br/>crypto::hkdfSha256()<br/>ephemeralKeyPair()<br/>makeError()<br/>openFromDevice()"]:::c21
         n_src_ap_secure_secret_wrap_cpp["<b>secret_wrap.cpp</b><br/>validPurpose()<br/>validUserId()<br/>appendPrefixed()<br/>bytesOf()<br/>ByteView()<br/>info()<br/>wrapKey()<br/>crypto::hkdfSha256()<br/>… +4"]:::c21
-        n_src_ap_secure_signatures_cpp["<b>signatures.cpp</b><br/>handshakeSignatureInput()<br/>keyAgreementSignatureInput()<br/>signKeyAgreementKey()"]:::c21
+        n_src_ap_secure_signatures_cpp["<b>signatures.cpp</b><br/>appendBytes()<br/>appendPrefixed()<br/>validAccountRealm()<br/>validAccountUserId()<br/>checkAccount()<br/>okStatus()<br/>handshakeSignatureInput()<br/>keyAgreementSignatureInput()<br/>… +4"]:::c21
         n_src_ap_secure_types_cpp["<b>types.cpp</b><br/>handshakeRoleName()<br/>handshakeFailureName()"]:::c21
     end
     subgraph n_sg_ap_c["ap_c"]
@@ -65,6 +65,7 @@ flowchart LR
         n_tests_ap_control_test_device_session_cpp["test_device_session.cpp"]:::c10
         n_tests_ap_control_test_flows_cpp["test_flows.cpp"]:::c10
         n_tests_ap_control_test_flows_v2_cpp["test_flows_v2.cpp"]:::c10
+        n_tests_ap_control_test_flows_v4_cpp["test_flows_v4.cpp"]:::c10
         n_tests_ap_control_test_server_cpp["test_server.cpp"]:::c10
     end
     subgraph n_sg_ap_device["ap_device"]
@@ -96,6 +97,7 @@ flowchart LR
     end
     subgraph n_sg_ap_secure_tests["ap_secure-tests"]
         n_tests_ap_secure_example_ap_secure_cpp["example_ap_secure.cpp"]:::c22
+        n_tests_ap_secure_test_account_signatures_cpp["test_account_signatures.cpp"]:::c22
         n_tests_ap_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c22
         n_tests_ap_secure_test_device_channel_cpp["test_device_channel.cpp"]:::c22
         n_tests_ap_secure_test_fingerprint_cpp["test_fingerprint.cpp"]:::c22
@@ -197,6 +199,7 @@ flowchart LR
     n_include_ithaca_ap_secure_secret_wrap_h --> n_include_ithaca_crypto_device_keys_h
     n_include_ithaca_ap_secure_secret_wrap_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_ap_secure_secret_wrap_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_ap_secure_signatures_h --> n_include_ithaca_ap_secure_pairing_h
     n_include_ithaca_ap_secure_signatures_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_secure_signatures_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_signatures_h --> n_include_ithaca_crypto_device_keys_h
@@ -211,12 +214,14 @@ flowchart LR
     n_src_ap_c_api_c_api_support_h --> n_include_ithaca_ap_secure_random_source_h
     n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_control_control_client_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_src_ap_control_control_client_cpp --> n_include_ithaca_ap_secure_seal_h
     n_src_ap_control_control_client_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_src_ap_control_control_client_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_src_ap_control_control_server_cpp --> n_include_ithaca_ap_secure_auth_frame_h
     n_src_ap_control_control_server_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_control_control_server_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_auth_frame_h
+    n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_seal_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_src_ap_device_device_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_device_device_cpp --> n_include_ithaca_ap_secure_seal_h
@@ -278,6 +283,11 @@ flowchart LR
     n_tests_ap_control_test_flows_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_flows_v2_cpp --> n_include_ithaca_ap_secure_pairing_h
     n_tests_ap_control_test_flows_v2_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_tests_ap_control_test_flows_v4_cpp --> n_include_ithaca_ap_secure_pairing_h
+    n_tests_ap_control_test_flows_v4_cpp --> n_include_ithaca_ap_secure_seal_h
+    n_tests_ap_control_test_flows_v4_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
+    n_tests_ap_control_test_flows_v4_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_pairing_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_relay_channel_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_signatures_h
@@ -296,6 +306,7 @@ flowchart LR
     n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_secure_example_ap_secure_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_secure_example_ap_secure_cpp --> n_include_ithaca_ap_secure_relay_channel_h
+    n_tests_ap_secure_test_account_signatures_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_secure_test_auth_frame_cpp --> n_include_ithaca_ap_secure_auth_frame_h
     n_tests_ap_secure_test_auth_frame_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_secure_test_auth_frame_cpp --> n_include_ithaca_ap_secure_signatures_h
@@ -441,7 +452,7 @@ flowchart LR
 | `include/ithaca/ap/secure/relay_channel.h` | Obal relay (Noise NK + podpis cipem): stavove automaty zarizeni (RelayChannelClient) a relay (RelayChannelServer) bez I/O. | core, crypto, log | any | `RelayChannelClient`, `Config`, `create()`, `receive()`, `sendMessage()`, `takeOutput()`, `takeMessages()`, `checkTimeout()`, `transportClosed()`, `fail()`, `finishHandshake()`, `RelayChannelServer`, `readFirstMessage()`, `readAuthFrame()` |
 | `include/ithaca/ap/secure/seal.h` | Zapeceteni dat pro jedno zarizeni (offline schranka): jednorazovy P-256 + dohodovy klic prijemce, HKDF-SHA256, AES-256-GCM s pridruzenymi daty. | core, crypto | any | `openFromDevice()` |
 | `include/ithaca/ap/secure/secret_wrap.h` | Obaleni tajemstvi pro jedno zarizeni (jednorazovy P-256 + dohodovy klic, HKDF-SHA256, AES-256-GCM) a obaleny uzivatelsky klic. | core, crypto | any | – |
-| `include/ithaca/ap/secure/signatures.h` | Podpisy s kontextem vrstvy L2: vstup podpisu handshaku a podpis dohodoveho klice (ap-ka/1). | core, crypto | any | `handshakeSignatureInput()`, `keyAgreementSignatureInput()`, `signKeyAgreementKey()` |
+| `include/ithaca/ap/secure/signatures.h` | Podpisy s kontextem vrstvy L2: vstup podpisu handshaku, podpis dohodoveho klice vazany na ucet (ap-ka/2, starsi ap-ka/1) a podpis uctu pri pridani zarizeni (ap-add-account/1). | core, crypto | any | `handshakeSignatureInput()`, `keyAgreementSignatureInput()`, `signKeyAgreementKey()`, `AddAccountBinding` |
 | `include/ithaca/ap/secure/types.h` | Spolecne typy vrstvy L2 protokolu ap: id zarizeni, role, obal, duvody selhani, meze ramcu. | crypto | any | `handshakeRoleName()`, `HandshakeFailure`, `handshakeFailureName()`, `ChannelState` |
 | `src/ap/secure/auth_frame.cpp` | Implementace overovaciho ramce, jeho kontrol 1-5 a ramce stavu seznamu. | ap_codec | any | `validProtocolVersions()`, `encodeAuthFrame()`, `codec::encodeCbor()`, `decodeAuthFrame()`, `checkAuthFrame()`, `encodeListStateFrame()`, `decodeListStateFrame()` |
 | `src/ap/secure/channel_support.h` | Vnitrni pomocnici obalu: prolog ap obalu, sestaveni podepsaneho overovaciho ramce, jednorazovy klic z portu nahody. | core, crypto | any | `bytesOf()`, `ByteView()`, `prologue()`, `ephemeralPrivateKey()`, `key()`, `encodeAuthFrame()` |
@@ -454,5 +465,5 @@ flowchart LR
 | `src/ap/secure/relay_channel.cpp` | Implementace obalu relay: automat zarizeni (Noise NK, overovaci ramec) a automat relay (kontroly 1, 4 a 5). | ap_events | any | `RelayChannelClient::create()`, `channel()`, `RelayChannelClient::fail()`, `makeError()`, `RelayChannelClient::finishHandshake()`, `okStatus()`, `RelayChannelClient::receive()`, `RelayChannelClient::sendMessage()`, `RelayChannelClient::checkTimeout()`, `RelayChannelClient::transportClosed()`, `RelayChannelServer::create()`, `RelayChannelServer::fail()`, `RelayChannelServer::readFirstMessage()`, `RelayChannelServer::readAuthFrame()`, `RelayChannelServer::receive()`, `RelayChannelServer::sendMessage()`, `RelayChannelServer::checkTimeout()`, `RelayChannelServer::transportClosed()` |
 | `src/ap/secure/seal.cpp` | Implementace zapeceteni pro jedno zarizeni (ECDH P-256, HKDF-SHA256, AES-256-GCM s pridruzenymi daty). | crypto | any | `appendPrefixed()`, `info()`, `sealKey()`, `crypto::hkdfSha256()`, `ephemeralKeyPair()`, `makeError()`, `openFromDevice()` |
 | `src/ap/secure/secret_wrap.cpp` | Implementace obaleni tajemstvi (ECDH P-256, HKDF-SHA256, AES-256-GCM) a obaleneho uzivatelskeho klice. | crypto | any | `validPurpose()`, `validUserId()`, `appendPrefixed()`, `bytesOf()`, `ByteView()`, `info()`, `wrapKey()`, `crypto::hkdfSha256()`, `ephemeralKeyPair()`, `makeError()`, `wrapped()`, `wrapSecret()` |
-| `src/ap/secure/signatures.cpp` | Implementace podpisu s kontextem: vstup podpisu handshaku a podpis dohodoveho klice. | – | any | `handshakeSignatureInput()`, `keyAgreementSignatureInput()`, `signKeyAgreementKey()` |
+| `src/ap/secure/signatures.cpp` | Implementace podpisu s kontextem: vstup podpisu handshaku, podpis dohodoveho klice (ap-ka/1, ap-ka/2) a podpis uctu pri pridani zarizeni. | – | any | `appendBytes()`, `appendPrefixed()`, `validAccountRealm()`, `validAccountUserId()`, `checkAccount()`, `okStatus()`, `handshakeSignatureInput()`, `keyAgreementSignatureInput()`, `signKeyAgreementKey()`, `makeError()`, `crypto::p256Verify()`, `crypto::p256Sign()` |
 | `src/ap/secure/types.cpp` | Jmena roli a duvodu selhani obalu podle katalogu logu. | – | any | `handshakeRoleName()`, `handshakeFailureName()` |

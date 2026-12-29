@@ -301,6 +301,8 @@ void version2EventJson(const ClientEvent& event, Json& value) {
         value["pending_items"] = available->pending_items;
     } else if (const auto* reset = std::get_if<ContactAccountResetReceived>(&event)) {
         value["user_id"] = reset->user_id;   // verze 3
+    } else if (const auto* invalid = std::get_if<PairingSignatureInvalid>(&event)) {
+        value["pairing_id"] = hexOf(invalid->pairing_id);   // since 11300
     }
 }
 
@@ -406,6 +408,7 @@ Json clientEventJson(const ClientEvent& event) {
         value["handle"] = hexOf(inv_fetch->handle);
         value["box"] = hexOf(inv_fetch->box);
         value["expires_in"] = inv_fetch->expires_in;
+        if (!inv_fetch->peer_user_id.empty()) value["peer_user_id"] = inv_fetch->peer_user_id;   // verze 4
     } else if (const auto* inv_accept = std::get_if<InviteAccepted>(&event)) {
         value["handle"] = hexOf(inv_accept->handle);
         value["expires_in"] = inv_accept->expires_in;
@@ -422,6 +425,7 @@ Json clientEventJson(const ClientEvent& event) {
         value["handle"] = hexOf(inv_req->handle);
         value["box"] = hexOf(inv_req->box);
         value["expires_in"] = inv_req->expires_in;
+        if (!inv_req->peer_user_id.empty()) value["peer_user_id"] = inv_req->peer_user_id;   // verze 4
     } else if (const auto* inv_res = std::get_if<InviteResultReceived>(&event)) {
         value["handle"] = hexOf(inv_res->handle);
         value["outcome"] = inviteOutcomeName(inv_res->outcome);
@@ -503,7 +507,7 @@ Json commandJson(const ServerCommand& command) {
         value["device_class"] = identity::deviceClassName(add->device_class);
         value["signing_key"] = hexOf(add->signing_key);
         value["key_agreement_key"] = hexOf(add->key_agreement_key);
-        value["key_agreement_signature"] = hexOf(add->key_agreement_signature);
+        if (add->key_agreement_signature.has_value()) value["key_agreement_signature"] = hexOf(*add->key_agreement_signature);
         if (add->commit.has_value()) value["commit"] = hexOf(*add->commit);
     } else if (const auto* verify = std::get_if<VerifyDeviceAddCode>(&command.body)) {
         value["pairing_id"] = hexOf(verify->pairing_id);
@@ -611,6 +615,16 @@ Json commandJson(const ServerCommand& command) {
         Json ids = Json::array();
         for (const MailboxItemId& id : ack->item_ids) ids.push_back(hexOf(id));
         value["item_ids"] = std::move(ids);
+    } else if (const auto* account = std::get_if<DeviceAddAccountCmd>(&command.body)) {   // verze 4
+        value["realm"] = account->realm;
+        value["user_id"] = account->user_id;
+        value["pairing_id"] = hexOf(account->pairing_id);
+        value["sealed"] = hexOf(account->sealed);
+    } else if (const auto* signed_key = std::get_if<DeviceAddSignedCmd>(&command.body)) {   // verze 4
+        value["realm"] = signed_key->realm;
+        value["user_id"] = signed_key->user_id;
+        value["pairing_id"] = hexOf(signed_key->pairing_id);
+        value["key_agreement_signature"] = hexOf(signed_key->key_agreement_signature);
     }
     return value;
 }
@@ -708,6 +722,7 @@ Result<CommandResult> commandResultFromJson(const Json& value) {
     result.leg_node = reader.textOr("leg_node", "");
     (void)reader.optionalFixed("handle", result.invite_handle);
     result.invite_box = reader.bytesOr("box");
+    result.invite_peer_user_id = reader.textOr("peer_user_id", "");   // invite_fetch, verze 4
     result.expires_in = static_cast<uint32_t>(std::min<uint64_t>(reader.numberOr("expires_in", 0), UINT32_MAX));
     const std::string outcome_name = reader.textOr("outcome", "");
     if (!outcome_name.empty()) {
@@ -755,7 +770,8 @@ Result<Notification> notificationFromJson(const Json& value) {
         message.device_class = readDeviceClass(reader, "device_class");
         message.signing_key = reader.fixed<65>("signing_key");
         message.key_agreement_key = reader.fixed<65>("key_agreement_key");
-        message.key_agreement_signature = reader.fixed<64>("key_agreement_signature");
+        crypto::P256Signature signature{};   // jen verze 1-3; verze 4 ho neposila
+        if (reader.optionalFixed("key_agreement_signature", signature)) message.key_agreement_signature = signature;
         message.requested_at = reader.number("requested_at");
         message.expires_at = reader.number("expires_at");
         message.client_address = reader.text("client_address");
@@ -825,6 +841,7 @@ Result<Notification> notificationFromJson(const Json& value) {
         message.handle = reader.fixed<8>("handle");
         message.box = reader.bytes("box");
         message.expires_in = static_cast<uint32_t>(std::min<uint64_t>(reader.number("expires_in"), UINT32_MAX));
+        if (reader.has("peer_user_id")) message.peer_user_id = reader.text("peer_user_id");   // verze 4 (overi kodek)
         notification = std::move(message);
     } else if (type == "invite_result") {
         InviteResult message;
@@ -850,6 +867,10 @@ Result<Notification> notificationFromJson(const Json& value) {
         notification = MailboxAvailable{static_cast<uint32_t>(std::min<uint64_t>(reader.number("pending_items"), UINT32_MAX))};
     } else if (type == "contact_account_reset") {
         notification = ContactAccountReset{reader.text("user_id")};   // verze 3
+    } else if (type == "device_add_account_delivered") {   // verze 4
+        notification = DeviceAddAccountDelivered{reader.fixed<16>("pairing_id"), reader.bytes("sealed")};
+    } else if (type == "device_add_signature") {   // verze 4
+        notification = DeviceAddSignature{reader.fixed<16>("pairing_id"), reader.fixed<64>("key_agreement_signature")};
     } else if (!reader.failed()) {
         reader.fail("unknown type (bye is sent by close)");
     }

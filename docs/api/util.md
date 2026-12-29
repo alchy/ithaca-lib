@@ -48,7 +48,7 @@ Vychází z `sdk/util` a `lib/util` v `ithaca-legacy`; kód pro Raspberry Pi a �
 | `ithaca/util/crc32.h` | `crc32`, `crc32Update` (IEEE, jako zlib) |
 | `ithaca/util/endian.h` | `putBe16/32/64`, `getBe16/32/64`, `putLe16/32/64`, `getLe16/32/64` – čísla do bajtů a zpět v daném pořadí ([Pořadí bajtů](#pořadí-bajtů-endianh)) |
 | `ithaca/util/utf8_path.h` | `u8path`, `u8str`, `processIsUtf8`, `requireProcessUtf8` (první krok `main`: při chybě hláška na stderr, u GUI i okno; pak exit 2), `ConsoleUtf8` (výstup do konzole v UTF-8 po dobu života objektu, jen Windows; stránku vstupu nemění) |
-| `ithaca/util/console_input.h` | `readInput` (kus stdin, např. pro vzdálený shell), `readInputLine` (řádek, i heslo bez realokace) – vždy UTF-8; na Windows z konzole přes `ReadConsoleW`, z roury/souboru beze změny |
+| `ithaca/util/console_input.h` | `readInput` (kus stdin, např. pro vzdálený shell), `readInputLine` (řádek, i heslo bez realokace), `inputBuffered` (data připravená bez dalšího čtení – Windows konzole; kdo čeká na handle konzole, má čekání při true přeskočit) – vždy UTF-8; na Windows z konzole přes `ReadConsoleW`, z roury/souboru beze změny |
 | `ithaca/util/parallel.h` | `parallelFor`, `loaderWorkers`, `workerBudget`, `workerBudgetFrom`, `kWorkerBudgetEnv`, `kMaxWorkerBudget` |
 | `ithaca/util/iso_time.h` | `nowMicros`, `microsToIso`, `nowIso` |
 | `ithaca/util/i18n.h` | `i18n::tr`, `add`, `addDefault`, `addScoped`, `Scope`, `setLang` – vláknově bezpečný mechanismus překladu bez tabulky |
@@ -245,6 +245,45 @@ ithaca::Status readFrame(const std::vector<uint8_t>& frame, uint16_t& type, uint
     return ithaca::okStatus();
 }
 ```
+
+## Čtení vstupu (`console_input.h`)
+
+Jmenný prostor `ithaca::util`, hlavička `<ithaca/util/console_input.h>`. Všechny funkce jsou `noexcept`, výjimky nehází a nevracejí `Result`: konec vstupu i chyba čtení se hlásí stejně (0 / `false`) a nerozlišují se.
+
+| Funkce | Co dělá |
+|---|---|
+| `size_t readInput(uint8_t* out, size_t capacity) noexcept` | Přečte ze stdin nejvýš `capacity` bajtů UTF-8 do `out` a vrátí jejich počet. Blokuje, dokud nepřijde aspoň jeden znak; přerušit ho jiná událost nemůže (na Windows lze blokující čtení zrušit jen `CancelSynchronousIo` z jiného vlákna). `capacity` musí být aspoň 4 B (jeden znak UTF-8), jinak vrátí hned 0. Znak se mezi volání nerozdělí: co se nevejde, vrátí příští volání. **0 = konec vstupu nebo chyba**, nikdy „zatím nic“. Windows konzole: čte přes `ReadConsoleW` jen znaky (události myši, fokusu a uvolnění klávesy přeskočí a čeká dál); roura a soubor: bajty beze změny. |
+| `bool readInputLine(std::string& line, size_t max_bytes) noexcept` | Jeden řádek bez konce řádku; `false` = konec vstupu nebo chyba. Podrobnosti (délka, Ctrl+Z, míchání s `readInput`) v komentáři hlavičky. |
+| `bool inputBuffered() noexcept` | `true` = `readInput` má data, aniž by četl ze systému: na Windows konzoli bajty z posledního `ReadConsoleW`, které si volající ještě nevzal (např. vložený text delší než jeden `readInput`), nebo nespárovaný horní surrogát. Taková data **nemění stav handle konzole** (handle už nemusí být signalizovaný), takže kdo před `readInput` čeká na handle (`WaitForMultipleObjects`), by čekal zbytečně, i navždy: při `true` čekání přeskočí a čte hned. `false` = v mezipaměti nic, čekat na handle. Stav je jeden pro celý proces (stdin procesu). Jiné systémy a roura: vždy `false`. Sám nečte ze systému a nečeká na vstup. |
+
+Vlákna: stdin čte najednou jedno vlákno, funkce se vzájemně vylučují jedním zámkem. `inputBuffered` bere týž zámek: volat ho ze čtecího vlákna (z jiného by čekal za probíhajícím `readInput`).
+
+Čtecí vlákno na Windows konzoli (stop = událost, kterou nastaví jiné vlákno):
+
+<!-- doc-check: skip - jen Windows (windows.h) -->
+```cpp
+#include <ithaca/util/console_input.h>
+
+#include <windows.h>
+
+#include <cstdint>
+#include <vector>
+
+// false = konec vstupu, chyba cekani nebo stop; jinak `size` bajtu UTF-8 v `buffer`.
+bool readSome(HANDLE stop, std::vector<uint8_t>& buffer, size_t& size) {
+    const HANDLE console = GetStdHandle(STD_INPUT_HANDLE);
+    if (!ithaca::util::inputBuffered()) {   // data v mezipameti: handle uz nesignalizuje, necekat
+        const HANDLE waits[2] = {stop, console};
+        if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) return false;   // stop / WAIT_FAILED
+    }
+    size = ithaca::util::readInput(buffer.data(), buffer.size());   // buffer.size() >= 4
+    return size > 0;   // 0 = konec vstupu nebo chyba
+}
+```
+
+Pozor: signalizovaný handle konzole může nést jen události bez znaku; `readInput` je přeskočí a blokuje do další klávesy. Kdo potřebuje stop vidět i tehdy, zahodí je před čtením sám (`PeekConsoleInputW` / `ReadConsoleInputW`).
+
+Zastavení čtecího vlákna: stop (událost s ručním resetem, `CreateEventW(nullptr, TRUE, FALSE, nullptr)`) zabere jen během čekání. Když vlákno už blokuje v `readInput` (roura bez dat, konzole po události bez znaku), jiné vlákno zavolá `CancelSynchronousIo` na handle čtecího vlákna (opakovaně, dokud vlákno neskončí – zrušení těsně před vstupem do čtení se mine); `readInput` pak vrátí 0 a vlákno podle stopu pozná, že nejde o konec vstupu. Handle konzole je `GetStdHandle(STD_INPUT_HANDLE)`; stdin je konzole, když `GetConsoleMode(handle, &mode)` uspěje (roura, soubor, chybějící stdin: selže). Na handle roury se čekat nedá (je stále signalizovaný), z roury se proto čte rovnou. Handle čtecího vlákna: s `std::thread` (jeho `native_handle()` není na všech překladačích `HANDLE`) si ho vlákno vezme samo – `DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &self, 0, FALSE, DUPLICATE_SAME_ACCESS)`, záloha `OpenThread(THREAD_TERMINATE | SYNCHRONIZE, FALSE, GetCurrentThreadId())`; s `CreateThread` stačí jeho vrácený handle. `CancelSynchronousIo` potřebuje právo `THREAD_TERMINATE`; `FALSE` s `ERROR_NOT_FOUND` = vlákno zrovna nečte (běžné, opakovat), zruší jen blokující čtení, ne `WaitForMultipleObjects` (to ukončí stop). Opakovat po desítkách ms (např. 20 ms) s mezí (např. 2 s). Když čtení ani pak neskončí, rozhoduje **aplikace** (knihovna proces nikdy neukončuje): vlákno nepřipojí (`std::thread::detach`), vlákno dál drží zámek čtení ithaca, proto aplikace po svém úklidu skončí bez statických destruktorů (`fflush` + `ExitProcess`), aby na zámek nečekaly. Ctrl+C v konzoli: se `ENABLE_PROCESSED_INPUT` ho dostane obsluha `SetConsoleCtrlHandler` (ta nastaví stop a zruší čtení jako výše), bez něj přijde jako bajt 0x03 ve vstupu. Po zrušení zůstane stav čtení konzistentní (nic nepřečteno). `WAIT_FAILED` u čekání = konec čtení (jinak by smyčka točila naprázdno). Čtenář stdin smí být v procesu jen jeden (stav `inputBuffered` je společný). Jinde než na Windows je `inputBuffered` vždy `false` a čeká se přes `poll` na stdin spolu s vlastní rourou probuzení; `readInput` pak data má a neblokuje.
 
 ## Chyby
 

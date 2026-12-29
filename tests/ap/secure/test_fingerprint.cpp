@@ -114,8 +114,10 @@ TEST_CASE("zlate vektory key-agreement-signature.json: zprava, podpis cipem a ov
         const Result<crypto::P256Signature> signature = signKeyAgreementKey(*keys);
         REQUIRE(signature.ok());
         CHECK(toHex(signature.value()) == item.at("key_agreement_signature").get<std::string>());
-        CHECK(verifyKeyAgreementSignature(keys->signingPublicKey(), keys->keyAgreementPublicKey(), signature.value()).ok() ==
-              item.at("valid").get<bool>());
+        // ap-ka/1 uz neplati: spravne spocitany stary podpis ma tutez chybu jako neplatny podpis.
+        const Status verified = verifyKeyAgreementSignature(keys->signingPublicKey(), keys->keyAgreementPublicKey(), signature.value());
+        CHECK(verified.ok() == item.at("valid").get<bool>());
+        CHECK(verified.code == ErrorCode::VerificationFailed);
     }
     REQUIRE(fixture.at("negative").size() == 2);
     for (const io::Json& item : fixture.at("negative")) {

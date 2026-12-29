@@ -206,6 +206,7 @@ struct InviteFetched {
     InviteHandle         handle{};
     std::vector<uint8_t> box;
     uint32_t             expires_in = 0;
+    std::string          peer_user_id;   // verze 4: ucet tvurce podle relay; pod verzi 4 prazdne
 };
 struct InviteAccepted {
     InviteHandle handle{};
@@ -227,6 +228,7 @@ struct InviteRequestReceived {
     InviteHandle         handle{};
     std::vector<uint8_t> box;
     uint32_t             expires_in = 0;
+    std::string          peer_user_id;   // verze 4: ucet prijemce podle relay; pod verzi 4 prazdne
 };
 struct InviteResultReceived {
     InviteHandle  handle{};
@@ -264,6 +266,14 @@ struct PairingCommitMismatch {
 struct DeviceAddClaimedElsewhere {
     Id16     pairing_id{};
     DeviceId claimed_by_device_id{};
+};
+
+// Approving device (since 11300): the key agreement signature of the new device in device_add_signature
+// does not verify for this device's own account, although the relay was expected to check it. The
+// request was rejected on its own (see log events in ap-log-events.md); the layer above the state
+// machine shows a security alert. Emitted once per request.
+struct PairingSignatureInvalid {
+    Id16 pairing_id{};
 };
 
 // ---- Verze 2: push a offline schranka --------------------------------------------------------------
@@ -310,7 +320,7 @@ using ClientEvent = std::variant<HelloCompleted, OperationFailed, RegistrationCr
                                  InviteCancelledReceived, ContactRemoved, GroupEdgesSynced,
                                  PairingSasReady, PairingCommitMismatch, DeviceAddClaimedElsewhere, PushRegistered,
                                  PushUnregistered, MailboxStored, MailboxFetched, MailboxAcked, MailboxAvailableReceived,
-                                 ContactAccountResetReceived>;
+                                 ContactAccountResetReceived, PairingSignatureInvalid>;
 // Jmeno udalosti ("hello_completed", "operation_failed", ...). Vlakno: libovolne, RT-SAFE.
 const char* clientEventName(const ClientEvent& event) noexcept;
 
@@ -322,9 +332,13 @@ struct ContactPeer {
     crypto::P256PublicKey                signing_public_key{};
     std::array<uint8_t, 32>              user_fp{};
     std::optional<crypto::P256PublicKey> key_agreement_public_key;
-    // Podpis dohodoveho klice podpisovym klicem kontaktu (secure::verifyKeyAgreementSignature).
-    // Device::sealToDevice zapeceti kontaktu jen s overenym podpisem (bez nej NotFound).
+    // Podpis dohodoveho klice podpisovym klicem kontaktu pro jeho ucet (ap-ka/2,
+    // secure::verifyKeyAgreementSignatureForAccount). Device::sealToDevice zapeceti kontaktu jen
+    // s podpisem overenym pro `realm` a `user_id` (bez nich nebo bez podpisu NotFound).
     std::optional<crypto::P256Signature> key_agreement_signature;
+    // Ucet kontaktu z pripnuteho zaznamu kontaktu (nikdy z pole zpravy).
+    std::string                          realm;
+    std::string                          user_id;
 };
 
 class ControlClient {
@@ -419,8 +433,10 @@ public:
     Status cancelRegistration(uint64_t now_ms);
 
     // ---- Pridani zarizeni: nove zarizeni (R2) ----
-    // Posle `device_add_request` s podepsanym dohodovym klicem. Vysledek: DeviceAddCreated. InvalidArgument
-    // i kdyz hello s novym jmenem (setOwnDeviceName) skoncilo chybou - jmeno zadat znovu.
+    // Posle `device_add_request` (dohodovy klic se zavazkem, bez podpisu: ten vznikne az pro ucet, ktery
+    // po SAS posle schvalujici zarizeni - device_add_account, kontrola user_sig, device_add_signed).
+    // Vysledek: DeviceAddCreated. InvalidArgument i kdyz hello s novym jmenem (setOwnDeviceName) skoncilo
+    // chybou - jmeno zadat znovu. Unsupported, kdyz spojeni nevyjednalo verzi 4.
     Status startDeviceAdd(std::string_view email, uint64_t now_ms);
     // Posle `device_add_confirm`. Vysledek: DeviceAddCodeReady (parovaci kod k porovnani).
     Status confirmDeviceAdd(std::string_view totp_code, uint64_t now_ms);
@@ -439,6 +455,11 @@ public:
     // Verze 2: u zadosti se zavazkem jen po PairingSasReady a zaroven po overenem QR
     // (verifyPairingQr == ok) nebo potvrzene shode kratkeho kodu (confirmPairingSas); po neshode QR
     // nikdy. Jinak InvalidArgument.
+    // Verze 4: prvni volani posle novemu zarizeni ucet zapeceteny pro jeho dohodovy klic a podepsany
+    // uzivatelskym klicem (`device_add_account`) a schvaleni dokonci samo, az prijde podpis dohodoveho
+    // klice pro vlastni ucet (`device_add_signature`, overi se proti realm a user_id tohoto zarizeni).
+    // Neplatny podpis = zadost se zamitne (DeviceAddDecided{approved = false}). Druhe volani pred
+    // podpisem = InvalidArgument.
     Status approveDeviceAdd(const Id16& pairing_id, uint64_t now_ms);
     // Posle `device_add_reject`. Vysledek: DeviceAddDecided.
     Status rejectDeviceAdd(const Id16& pairing_id, uint64_t now_ms);
@@ -582,6 +603,11 @@ private:
         bool                 refused = false;          // automat zadost zamitl sam (podpis, zavazek, podvrh)
         bool                 nonce_a_drawn = false;    // nonce_a vylosovane (pro pairing_id jen jednou)
         secure::PairingNonce nonce_a{};
+        // Verze 4: ucet pro nove zarizeni a jeho podpis dohodoveho klice (ap-ka/2).
+        secure::PairingNonce nonce_b{};                // z device_add_revealed (zavazek sedi)
+        bool                 account_sent = false;     // device_add_account odeslan
+        bool                 approve_requested = false;   // approveDeviceAdd ceka na podpis
+        bool                 signature_verified = false;  // device_add_signature plati pro vlastni ucet
     };
     // Kolik zadosti (rozpracovanych i ukoncenych) si automat pamatuje; dalsi device_add_pending ignoruje.
     static constexpr size_t kMaxKnownPairings = 256;
@@ -617,13 +643,26 @@ private:
 
     Status sendAccountInit(uint64_t now_ms);
     void   completeRegistration();
+    // Odpoved na device_add_confirm patri probihajicimu parovani (stejne pairing_id, krok CodeSent)?
+    // Jinak zaloguje device_add_reply_ignored a vrati false.
+    bool   confirmReplyCurrent(const OutstandingRequest& request);
+    // Odpoved na device_add_request patri posledni odeslane zadosti (krok Requested)? Jinak zaloguje
+    // device_add_reply_ignored (stale_request) a vrati false.
+    bool   addRequestReplyCurrent(const OutstandingRequest& request, const Id16& pairing_id);
+    // Konec spojeni: rozpracovane pridani tohoto zarizeni skonci (DeviceAddEnded, discard link_closed).
+    // Jen od verze 2 (kControlProtocolVersionPairingMailbox); ve verzi 1 zadost pokracuje z `hello.pending`.
+    void   endDeviceAddOnClose();
     void   pairingCodeKnown(const crypto::P256PublicKey& user_public_key);
     void   tryCompleteDeviceAdd(uint64_t now_ms);
     Status revealIfChallenged(uint64_t now_ms);
     void   handleChallenged(const DeviceAddChallenged& challenged, uint64_t now_ms);
     void   handleRevealed(const DeviceAddRevealed& revealed, uint64_t now_ms);
+    void   handleAccountDelivered(const DeviceAddAccountDelivered& delivered, uint64_t now_ms);
+    void   handleSignature(const DeviceAddSignature& signature, uint64_t now_ms);
+    Status sendAccount(Approval& approval, uint64_t now_ms);
     Status requireVersion2(bool registered) const;
     bool   version3() const noexcept { return protocol_version_ >= kControlProtocolVersionInviteNotices; }
+    bool   version4() const noexcept { return protocol_version_ >= kControlProtocolVersionAccountBinding; }
     Status fillRandom(std::span<uint8_t> output);
     void   discardResult(const char* reason);
     void   endDeviceAdd(DeviceAddEnd end, const char* reason);
@@ -688,6 +727,9 @@ private:
 
     // Pridani zarizeni (nove zarizeni).
     DeviceAddStep         device_add_step_ = DeviceAddStep::None;
+    // request_id posledni odeslane device_add_request: odpoved (i chyba) na starsi zadost, zahozenou
+    // discardDeviceAdd() a nahrazenou novou, se ignoruje (kod by jinak sel ke stare zadosti).
+    uint32_t              device_add_request_id_ = 0;
     Id16                  pairing_id_{};
     crypto::P256PublicKey pairing_user_public_key_{};
     bool                  pairing_code_confirmed_ = false;
@@ -698,6 +740,9 @@ private:
     std::optional<secure::PairingNonce> pairing_nonce_a_;
     bool                  pairing_revealed_ = false;
     bool                  pairing_sas_known_ = false;
+    // Verze 4 (nove zarizeni): ucet, pro ktery toto zarizeni podepsalo dohodovy klic (jen jednou).
+    std::string           pairing_account_user_id_;
+    bool                  pairing_signed_ = false;
 
     // Pridani zarizeni (schvalujici pocitac): zadosti podle pairing_id.
     std::map<Id16, Approval> approvals_;

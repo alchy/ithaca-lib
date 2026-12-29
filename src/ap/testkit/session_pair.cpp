@@ -70,8 +70,10 @@ ap::transport::LinkOpener onceOpener(std::unique_ptr<ap::transport::Link> link) 
     };
 }
 
-Result<ap::identity::NewDevice> describe(crypto::DeviceKeys& keys, std::string name) {
-    Result<crypto::P256Signature> signature = ap::secure::signKeyAgreementKey(keys);
+// Zaznam zarizeni docasneho uctu: dohodovy klic podepsany pro ucet (ap-ka/2).
+Result<ap::identity::NewDevice> describe(crypto::DeviceKeys& keys, std::string name, const ap::identity::Account& account) {
+    Result<crypto::P256Signature> signature =
+        ap::secure::signKeyAgreementKeyForAccount(keys, account.realm, account.user_id);
     if (!signature.ok()) return signature.error();
     ap::identity::NewDevice device;
     device.name = std::move(name);
@@ -125,9 +127,9 @@ Result<SessionPair> sessionPair(const SessionPairOptions& options) {
     account.user_public_key = user_key.value().public_key;
     account.user_id = "u_" + std::string(32, '0');
     account.realm = kRealm;
-    Result<ap::identity::NewDevice> caller_device = describe(*caller_side.value().keys, "caller");
+    Result<ap::identity::NewDevice> caller_device = describe(*caller_side.value().keys, "caller", account);
     if (!caller_device.ok()) return caller_device.error();
-    Result<ap::identity::NewDevice> target_device = describe(*target_side.value().keys, "target");
+    Result<ap::identity::NewDevice> target_device = describe(*target_side.value().keys, "target", account);
     if (!target_device.ok()) return target_device.error();
     Result<ap::identity::SignedListResult> first = ap::identity::createFirstDeviceList(
         account.user_id, account.realm, caller_device.value(), kIssuedAt, user_key.value().private_key.view());

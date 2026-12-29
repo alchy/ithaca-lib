@@ -15,7 +15,11 @@ flowchart LR
         n_tests_util_test_i18n_cpp["<b>test_i18n.cpp</b><br/>sampler()"]:::c95
         n_tests_util_test_i18n_threads_cpp["<b>test_i18n_threads.cpp</b>"]:::c95
         n_tests_util_test_rt_retire_queue_cpp["<b>test_rt_retire_queue.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>TrackedItem<br/>TrackedItem()<br/>resetTrackedCounters()<br/>new()"]:::c95
+        n_tests_util_test_rt_retire_queue_cpp["<b>test_rt_retire_queue.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>TrackedItem<br/>TrackedItem()<br/>resetTrackedCounters()<br/>new()"]:::c95
+        n_tests_util_test_rt_retire_queue_cpp["<b>test_rt_retire_queue.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>TrackedItem<br/>TrackedItem()<br/>resetTrackedCounters()<br/>new()"]:::c95
         n_tests_util_test_system_cpp["<b>test_system.cpp</b><br/>hits()"]:::c95
+        n_tests_util_test_triple_buffer_cpp["<b>test_triple_buffer.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>NonDefault<br/>ThrowOnAssign<br/>ThrowOnAssign()<br/>StressFrame<br/>… +5"]:::c95
+        n_tests_util_test_triple_buffer_cpp["<b>test_triple_buffer.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>NonDefault<br/>ThrowOnAssign<br/>ThrowOnAssign()<br/>StressFrame<br/>… +5"]:::c95
         n_tests_util_test_triple_buffer_cpp["<b>test_triple_buffer.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>NonDefault<br/>ThrowOnAssign<br/>ThrowOnAssign()<br/>StressFrame<br/>… +5"]:::c95
         n_tests_util_test_utf8_path_cpp["<b>test_utf8_path.cpp</b><br/>temp()<br/>in()"]:::c95
         n_tests_util_util_test_dir_h["<b>util_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>setEnv()"]:::c95
@@ -184,7 +188,11 @@ flowchart LR
 | `tests/util/test_i18n.cpp` | Test mechanismu prekladu: jazyk, spolecne preklady, oblasti, chybejici preklad. | util | – | `sampler()` |
 | `tests/util/test_i18n_threads.cpp` | Vicevlaknovy stress test util::i18n: soubezna registrace spolecnych i oblastnich prekladu a cteni tr() ze 4 vlaken. | util | – | – |
 | `tests/util/test_rt_retire_queue.cpp` | Testy RtRetireQueue: plna fronta, nullptr, collect, destruktor, MPMC stress, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `TrackedItem`, `TrackedItem()`, `resetTrackedCounters()`, `new()` |
+| `tests/util/test_rt_retire_queue.cpp` | Testy RtRetireQueue: plna fronta, nullptr, collect, destruktor, MPMC stress, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `TrackedItem`, `TrackedItem()`, `resetTrackedCounters()`, `new()` |
+| `tests/util/test_rt_retire_queue.cpp` | Testy RtRetireQueue: plna fronta, nullptr, collect, destruktor, MPMC stress, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `TrackedItem`, `TrackedItem()`, `resetTrackedCounters()`, `new()` |
 | `tests/util/test_system.cpp` | Test drobnych nastroju: pamet pocitace, cas ISO, parallelFor, denormaly, nastaveni audio vlakna. | util | – | `hits()` |
+| `tests/util/test_triple_buffer.cpp` | Testy TripleBuffer: zakladni operace, latest-wins, SPSC stress 1M, vyjimky, zarovnani, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `NonDefault`, `ThrowOnAssign`, `ThrowOnAssign()`, `StressFrame`, `frameChecksum()`, `new()`, `buf()`, `Pair`, `PodState` |
+| `tests/util/test_triple_buffer.cpp` | Testy TripleBuffer: zakladni operace, latest-wins, SPSC stress 1M, vyjimky, zarovnani, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `NonDefault`, `ThrowOnAssign`, `ThrowOnAssign()`, `StressFrame`, `frameChecksum()`, `new()`, `buf()`, `Pair`, `PodState` |
 | `tests/util/test_triple_buffer.cpp` | Testy TripleBuffer: zakladni operace, latest-wins, SPSC stress 1M, vyjimky, zarovnani, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `NonDefault`, `ThrowOnAssign`, `ThrowOnAssign()`, `StressFrame`, `frameChecksum()`, `new()`, `buf()`, `Pair`, `PodState` |
 | `tests/util/test_utf8_path.cpp` | Test prevodu cest UTF-8: znaky mimo ASCII, zapis a cteni souboru v takove slozce. | util | – | `temp()`, `in()` |
 | `tests/util/util_test_dir.h` | Docasna slozka pro testy: jedinecna pro proces i volani, po testu se smaze. | – | – | `processId()`, `_getpid()`, `TempDir`, `TempDir()`, `setEnv()` |
