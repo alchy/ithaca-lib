@@ -178,8 +178,8 @@ const uint8_t* px(const io::Image& image, int x, int y) {
 }
 
 bool isColor(const uint8_t* p, int r, int g, int b) {
-    auto near = [](int a, int c) { return a >= c - 8 && a <= c + 8; };
-    return near(p[0], r) && near(p[1], g) && near(p[2], b);
+    auto is_near = [](int a, int c) { return a >= c - 8 && a <= c + 8; };
+    return is_near(p[0], r) && is_near(p[1], g) && is_near(p[2], b);
 }
 
 }  // namespace

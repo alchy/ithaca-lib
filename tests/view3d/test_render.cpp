@@ -7,6 +7,12 @@
 // kodem 77 a CTest ho oznaci jako preskoceny. Okno je po celou dobu SKRYTE.
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <doctest.h>
+#if defined(_WIN32)
+// doctest pri DOCTEST_CONFIG_IMPLEMENT vklada <windows.h>, ktery definuje 16bitova makra near/far
+// kolidujici s clenem view3d::LabelPlacement::far.
+#  undef near
+#  undef far
+#endif
 
 #include "view3d_test_app.h"
 

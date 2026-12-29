@@ -9,17 +9,20 @@
 #   (bez prikazu)  zkontroluje nastroje, nakonfiguruje a prelozi (jen co je potreba) a pusti testy
 #   build          jen konfigurace a preklad
 #   test           preklad (jen co je potreba) a testy
+#   gui            konfigurace, preklad a testy s GUI (Direct3D 11 gui_embedded + SDL3/OpenGL), zvukem, MIDI a 3D
 #   clean          smaze slozku sestaveni a vse prelozi a otestuje znovu
 #   help           tato napoveda
 #
-# Volby CMake (napr. -DITHACA_LIB_WITH_AP=ON) se predaji konfiguraci. Bez nich plati vychozi
-# sestaveni pro Windows: bez okna, zvuku, MIDI a 3D (jedine sestaveni overene na Windows).
+# Volby CMake (napr. -DITHACA_LIB_WITH_AP=ON nebo -DITHACA_LIB_WITH_GUI=ON) se predaji konfiguraci.
+# Bez nich plati vychozi rychle sestaveni pro Windows bez okna, zvuku, MIDI a 3D; pro plne GUI
+# sestaveni na Windows pouzij prikaz "gui" (protejsek z macOS/Linuxu: ./ithaca-lib-run.sh cross-windows).
 # Volby se pouziji jen pri prvni konfiguraci slozky; zmena se projevi po "clean".
 #
 # Promenne prostredi (nepovinne):
-#   ITHACA_JOBS            pocet vlaken prekladu a testu (vychozi: polovina jader stroje)
-#   ITHACA_LIB_BUILD_TYPE  typ sestaveni CMake (vychozi Release); zmena se projevi po "clean"
-#   ITHACA_LIB_BUILD_DIR   slozka sestaveni (vychozi .\build-win)
+#   ITHACA_JOBS               pocet vlaken prekladu a testu (vychozi: polovina jader stroje)
+#   ITHACA_LIB_BUILD_TYPE     typ sestaveni CMake (vychozi Release); zmena se projevi po "clean"
+#   ITHACA_LIB_BUILD_DIR      slozka sestaveni (vychozi .\build-win)
+#   ITHACA_LIB_GUI_BUILD_DIR  slozka GUI sestaveni pro prikaz "gui" (vychozi .\build-win-gui)
 #
 # Prekladac MSVC se hleda pres vswhere (Visual Studio 2022 nebo Build Tools s C++); skript si
 # prostredi vcvars64 nacte sam, neni treba "Developer PowerShell".
@@ -155,10 +158,24 @@ function Invoke-Clean {
     Invoke-Tests
 }
 
+function Invoke-Gui {
+    $script:Build = if ($env:ITHACA_LIB_GUI_BUILD_DIR) { $env:ITHACA_LIB_GUI_BUILD_DIR } else { Join-Path $Root 'build-win-gui' }
+    $script:BuildLog = Join-Path $Logs 'ithaca-lib-gui-build.log'
+    $script:TestLog = Join-Path $Logs 'ithaca-lib-gui-test.log'
+    $script:DefaultOptions = @('-DITHACA_LIB_WITH_GUI=ON', '-DITHACA_LIB_WITH_AUDIO=ON',
+                               '-DITHACA_LIB_WITH_MIDI=ON', '-DITHACA_LIB_WITH_VIEW3D=ON')
+    Invoke-Tests
+}
+
 switch ($Command) {
     'all'   { Invoke-Tests }
     'build' { Invoke-Build }
     'test'  { Invoke-Tests }
+    'gui'   { Invoke-Gui }
+    'cross-windows' {
+        Write-Host 'pozn.: na Windows bezi nativni MSVC sestaveni primo; pro GUI + Direct3D 11 spust .\ithaca-lib-run.ps1 gui'
+        Invoke-Gui
+    }
     'clean' { Invoke-Clean }
     { $_ -in 'help', '-h', '--help' } {
         # Napoveda = uvodni komentar skriptu (od 5. radku po prvni prazdny radek).
