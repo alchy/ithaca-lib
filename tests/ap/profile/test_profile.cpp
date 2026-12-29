@@ -42,12 +42,17 @@ std::unique_ptr<profile::Profile> openProfile(const std::string& directory) {
 }
 
 // Soubor bez prav ke cteni (POSIX). false = test to tu overit nemuze (Windows, root cte vse).
+// Preskoceni je videt ve vystupu testu (MESSAGE "skipped: ...").
 bool makeUnreadable(const std::filesystem::path& path) {
 #if defined(_WIN32)
     (void)path;
+    MESSAGE("skipped: unreadable file needs POSIX permissions");
     return false;
 #else
-    if (::geteuid() == 0) return false;
+    if (::geteuid() == 0) {
+        MESSAGE("skipped: running as root, an unreadable file cannot be simulated");
+        return false;
+    }
     std::filesystem::permissions(path, std::filesystem::perms::none);
     return true;
 #endif

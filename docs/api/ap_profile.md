@@ -83,7 +83,9 @@ existuje, ale nejde přečíst (práva, chyba I/O, soubor zamčený jiným progr
 profile file …“ bez předpony „profile is damaged“: opakování může projít a profil se nemá zakládat znovu.
 Předponu „profile is damaged“ má jen soubor, který chyběl před čtením i po něm, cesta, která není
 obyčejný soubor (např. složka), soubor nad limit čtení a neplatný obsah. Chyba zjištění stavu souboru
-(např. složka profilu bez práva hledání) „chybí“ neznamená a hlásí se jako `Io`.
+(např. složka profilu bez práva hledání) „chybí“ neznamená a hlásí se jako `Io`; stejně `ENOTDIR` a jiné
+chyby stat na nadřazené složce cesty – „chybí“ je jen `ENOENT` (soubor nebo některá složka cesty
+neexistuje).
 
 Obnova ze zálohy musí práva zachovat (0600); jinak profil nemazat, ale
 opravit vlastníka a práva (POSIX `chmod 600`, Windows ACL jen pro uživatele) a otevřít znovu. Aplikace
