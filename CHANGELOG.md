@@ -10,6 +10,8 @@ Behaviour changes of the public API that callers should know about. Newest first
   `ThemeId::AutumnLight` (`"autumn_light"`, index 15) are appended at the end; `kThemeCount` is now 16.
   Existing indexes, keys and the library default (`N1`) are unchanged. The light variant keeps the
   0xEE brightness ceiling.
+- **AutumnDark coral is now `0xDD8484` (was `0xD97777`).** Danger text on the canvas `0x0B334D`
+  reaches 4.83:1 instead of 4.30:1 (WCAG AA 4.5). Value change only; no API change.
 
 ### ap
 
