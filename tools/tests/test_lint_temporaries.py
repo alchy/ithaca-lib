@@ -1,7 +1,7 @@
 """Tests of the two-temporaries range lint (tools/lint_temporaries.py).
 
 @component tools/tests
-@purpose Accessor calls returning a value are reported, reference accessors and single copies are not.
+@purpose Ranges over two calls of a by-value accessor are reported in every covered form; reference accessors, single copies and mismatched pairs are not.
 @depends tools
 """
 
@@ -29,6 +29,38 @@ class LintTemporaries(unittest.TestCase):
 
     def test_different_calls_are_not_a_range_of_one_object(self):
         self.assertEqual(lint_temporaries.findings("f(a().begin(), b().end());"), [])
+
+    def test_call_with_arguments_is_reported(self):
+        self.assertEqual(len(lint_temporaries.findings("f(s.part(1, g(2)).begin(), s.part(1, g(2)).end());")), 1)
+
+    def test_chained_calls_are_reported(self):
+        self.assertEqual(len(lint_temporaries.findings("f(a.b().c().begin(), a.b().c().end());")), 1)
+        self.assertEqual(len(lint_temporaries.findings("f(a->b(x).c().begin(), a->b(x).c().end());")), 1)
+
+    def test_std_begin_end_is_reported(self):
+        self.assertEqual(len(lint_temporaries.findings("f(std::begin(s.id()), std::end(s.id()));")), 1)
+        self.assertEqual(len(lint_temporaries.findings("f(std::cbegin(s.id()), std::cend(s.id()));")), 1)
+
+    def test_c_r_variants_with_matching_end_are_reported(self):
+        for prefix in ("c", "r", "cr"):
+            with self.subTest(prefix=prefix):
+                text = f"f(s.id().{prefix}begin(), s.id().{prefix}end());"
+                self.assertEqual(len(lint_temporaries.findings(text)), 1)
+
+    def test_mismatched_variants_are_not_a_range(self):
+        self.assertEqual(lint_temporaries.findings("f(s.id().begin(), s.id().rend());"), [])
+        self.assertEqual(lint_temporaries.findings("f(std::begin(s.id()), std::cend(s.id()));"), [])
+
+    def test_whitespace_around_operators_is_reported(self):
+        text = "f(s . id ( ) . begin ( ) ,\n  s.id().end());\nf(p -> q() .begin(),p->q().end());"
+        self.assertEqual([line for line, _ in lint_temporaries.findings(text)], [1, 3])
+
+    def test_different_arguments_are_not_a_range_of_one_object(self):
+        self.assertEqual(lint_temporaries.findings("f(s.part(1).begin(), s.part(2).end());"), [])
+
+    def test_allowed_accessor_at_end_of_chain_is_clean(self):
+        self.assertEqual(lint_temporaries.findings("f(r.value().view().begin(), r.value().view().end());"), [])
+        self.assertEqual(lint_temporaries.findings("f(std::begin(j.at(\"k\")), std::end(j.at(\"k\")));"), [])
 
 
 if __name__ == "__main__":
