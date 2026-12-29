@@ -698,6 +698,7 @@ Result<io::Image> AppHost::Impl::capture() {
     if (!windowed) return makeError(ErrorCode::Unsupported, "captureFrame: no window (headless run)");
     if (!has_draw_data) return makeError(ErrorCode::InvalidArgument, "captureFrame: no frame has been drawn yet");
     if (imgui_ == nullptr) return makeError(ErrorCode::Internal, "captureFrame: ImGui context is not ready");
+    if (window != nullptr && gl_context != nullptr) SDL_GL_MakeCurrent(window, gl_context);
     ScopedGuiContext ctx_guard(imgui_, gui_state_);
     int width = 0;
     int height = 0;
@@ -728,6 +729,7 @@ render::RendererStats AppHost::Impl::close() {
     closed = true;
     ImGuiContext* ctx_to_destroy = nullptr;
     {
+        if (windowed && window != nullptr && gl_context != nullptr) SDL_GL_MakeCurrent(window, gl_context);
         std::optional<ScopedGuiContext> ctx_guard;
         if (imgui_ != nullptr) ctx_guard.emplace(imgui_, gui_state_);
         if (app) app->onShutdown();
@@ -765,7 +767,10 @@ render::RendererStats AppHost::Impl::close() {
     gl_context = nullptr;
     if (window) SDL_DestroyWindow(window);
     window = nullptr;
-    if (sdl_ready) SDL_Quit();
+    if (sdl_ready) {
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        if (SDL_WasInit(0) == 0) SDL_Quit();
+    }
     sdl_ready = false;
     return final_stats;
 }
@@ -815,6 +820,9 @@ Result<std::unique_ptr<AppHost>> AppHost::open(const AppSpec& spec, const AppFac
 bool AppHost::frame() {
     Impl& impl = *impl_;
     if (impl.closed || impl.quit || impl.imgui_ == nullptr) return false;
+    if (impl.windowed && impl.window != nullptr && impl.gl_context != nullptr) {
+        SDL_GL_MakeCurrent(impl.window, impl.gl_context);
+    }
     ScopedGuiContext ctx_guard(impl.imgui_, impl.gui_state_);
     const Clock::time_point frame_start = Clock::now();
 
