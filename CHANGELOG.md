@@ -13,6 +13,11 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- **Settings read failure is not reported as damage.** A `.json` settings file that cannot be read
+  (over the read limit, or an I/O error on the open file; its content is read tolerantly) now fails with "settings file is invalid: …"
+  instead of "profile is damaged: …". Message
+  text only; the code stays `Format`. Every other "profile is damaged" message is unchanged, so an
+  application can keep telling real damage from a settings mistake by that prefix.
 - **Clearer error for a profile from before control protocol version 4.** When the profile's own device
   list does not verify for the account, `Profile` / `Device` open fails as before (`VerificationFailed`,
   "profile is damaged"); the message now adds that a profile created before version 4 (ap-ka/1 device

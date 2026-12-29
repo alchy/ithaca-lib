@@ -321,7 +321,10 @@ Status Profile::loadSettings() {
     config_->setDefault("direct", "auto");
     config_->setDefault("connection.user_disconnected", "false");
     const Status loaded = config_->loadUser(io::nativeVfs(), file(kSettingsSuffix));
-    if (!loaded.ok()) return fail(ErrorCode::Format, "profile is damaged: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
+    // Nastaveni se cte tolerantne (FlatJson, chybejici / necitelny soubor = prazdna vrstva); selze jen
+    // cteni nad limit nebo chyba cteni otevreneho souboru. To neni poskozeni
+    // profilu - aplikace by podle predpony "profile is damaged" radila zarizeni nastavit znovu.
+    if (!loaded.ok()) return fail(ErrorCode::Format, "settings file is invalid: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
     config_->applyEnvironment(kEnvPrefix);
     // `proxy` z AP_PROXY by se tvarilo jako volba uzivatele (dostalo by ucet Windows a heslo):
     // z prostredi se cte jen HTTPS_PROXY, a to jako zdroj prostredi.
