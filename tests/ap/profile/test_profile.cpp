@@ -293,7 +293,7 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
     }
     SUBCASE("prilis velke nastaveni = chyba nastaveni, ne poskozeni (#557)") {
         // Obsah se cte tolerantne a chybejici / necitelny soubor = prazdna vrstva; selze jen cteni nad limit.
-        writeText(settings_path, "{\"name\":\"" + std::string(io::kDefaultReadLimit, 'x') + "\"}");
+        std::filesystem::resize_file(settings_path, io::kDefaultReadLimit + 1);   // limit se overi pred ctenim
         const Error error = openError(dir.str());
         CHECK(error.code == ErrorCode::Format);
         CHECK(error.message.rfind("settings file is invalid: ", 0) == 0);
