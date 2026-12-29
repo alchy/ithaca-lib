@@ -193,6 +193,7 @@ Json eventJson(const device::Event& event) {
             [](const device::PairingCommitMismatch& ev) {
                 return Json{{"pairing_id", hexOf(ev.pairing_id)}, {"new_device_id", hexOf(ev.new_device_id)}};
             },
+            [](const device::PairingSignatureInvalid& ev) { return Json{{"pairing_id", hexOf(ev.pairing_id)}}; },
             [](const device::DeviceAddClaimedElsewhere& ev) {
                 return Json{{"pairing_id", hexOf(ev.pairing_id)}, {"claimed_by_device_id", hexOf(ev.claimed_by_device_id)}};
             },

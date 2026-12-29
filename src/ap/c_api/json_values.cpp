@@ -301,6 +301,8 @@ void version2EventJson(const ClientEvent& event, Json& value) {
         value["pending_items"] = available->pending_items;
     } else if (const auto* reset = std::get_if<ContactAccountResetReceived>(&event)) {
         value["user_id"] = reset->user_id;   // verze 3
+    } else if (const auto* invalid = std::get_if<PairingSignatureInvalid>(&event)) {
+        value["pairing_id"] = hexOf(invalid->pairing_id);   // since 11300
     }
 }
 

@@ -327,6 +327,9 @@ TEST_CASE("ap_control v4: relay podstrci schvalujicimu neplatny ap-ka/2 - zadost
     CHECK(logged(s.pc->peer->log, "\"reason\":\"key_agreement_signature_invalid\""));
     CHECK(logged(s.pc->peer->log, "\"event\":\"device_add_signature_forged\""));
     CHECK_FALSE(logged(s.pc->peer->log, "\"event\":\"device_add_signature_received\""));
+    // since 11300: the application gets one event to show a security alert
+    REQUIRE(s.pc->last<PairingSignatureInvalid>() != nullptr);
+    CHECK(s.pc->last<PairingSignatureInvalid>()->pairing_id == s.pc->last<DeviceAddDecided>()->pairing_id);
     CHECK(s.pc->client->deviceList()->list().version == 1);
     CHECK(s.relay.account()->list.version == 1);
     REQUIRE(s.pc->last<DeviceAddDecided>() != nullptr);
@@ -642,5 +645,6 @@ TEST_CASE("ap_control v4: mistni selhani schvaleni po podpisu B hlasi unavailabl
     s.relay.pump();
     CHECK(sent<DeviceAddApprove>(*s.pc) == 1);
     REQUIRE(s.pc->last<DeviceAddDecided>() != nullptr);
+    CHECK(s.pc->last<PairingSignatureInvalid>() == nullptr);   // valid signature: no alert event
     CHECK(s.pc->last<DeviceAddDecided>()->approved);
 }

@@ -15,6 +15,12 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- **New event `pairing_signature_invalid` (add-only, `AP_API_VERSION` 11300).** On the approving device,
+  when the new device's key agreement signature in `device_add_signature` does not verify for this
+  device's own account, the request is still rejected on its own as before, and the application now also
+  gets `PairingSignatureInvalid{pairing_id}` (C event `pairing_signature_invalid` with `"pairing_id"`), so it
+  can show a security alert. Emitted at most once per request. Existing events are unchanged.
+
 - **Settings read failure is not reported as damage.** A `.json` settings file that cannot be read
   (over the read limit, or an I/O error on the open file; its content is read tolerantly) now fails with "settings file is invalid: …"
   instead of "profile is damaged: …". Message

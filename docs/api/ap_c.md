@@ -193,6 +193,14 @@ Kontrola u volajícího: `ap_api_version() >= 10500`. Jen přidává (kromě př
 |---|---|
 | verze 3 řídicích zpráv | `int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);` (starší, beze změny: `int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size);` a záložní dotaz `int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);`, který verzi 3 nepotřebuje) – dokončení pozvánky s neprůhledným boxem výsledku pro příjemce (1–256 B). Bez vyjednané verze 3 (volba `"protocol_versions": [1, 2, 3]`) `AP_UNSUPPORTED`; prázdný nebo delší box `AP_INVALID_ARGUMENT`. Události `invite_result_received` a `invite_status_received` (stejná jména pro `ap_device` i automat) nesou `"box"` (hex; jen u `outcome` `done`, když ho tvůrce poslal). Nová událost `contact_account_reset` (`ap_device`) / `contact_account_reset_received` (automat) s `"user_id"` – neověřené tvrzení relay, může přijít opakovaně. Relay (`ap_server_*`): příkaz `invite_done` nese `"box"` (hex), oznámení `contact_account_reset` (`user_id`) a `invite_result` s `"box"` přes `ap_server_notify`. Událost `operation_failed` u `group_edges_sync` nese `"remove"` (bool, příznak odmítnutého požadavku). Změna chování relay C API: pole `"box"` ve výsledku příkazu `invite_status` se dřív ignorovalo; od 10500 se kontroluje (jen `outcome` `done`, 1–256 B, jinak chyba) a spojení verze 3 se předá. Podrobně viz [`../ap/invite-notices.md`](../ap/invite-notices.md). |
 
+### Obsah verze 11300
+
+Kontrola u volajícího: `ap_api_version() >= 11300`. Jen přidává.
+
+| Oblast | Co přibylo |
+|---|---|
+| přidání zařízení – schvalující zařízení A | Nová událost `pairing_signature_invalid` (`ap_device_wait_events`, automat stejné jméno; C++ `PairingSignatureInvalid`) s `"pairing_id"`: podpis dohodového klíče nového zařízení v `device_add_signature` neplatí pro účet tohoto zařízení, ačkoli ho relay měl ověřit. Žádost se zamítne sama jako dřív (log `device_add_rejected` s `key_agreement_signature_invalid` a `device_add_signature_forged`); událost jen dovolí aplikaci ukázat bezpečnostní upozornění. Přijde nejvýš jednou na žádost. |
+
 ### Obsah verze 11200
 
 Kontrola u volajícího: `ap_api_version() >= 11200`. Jen přidává.

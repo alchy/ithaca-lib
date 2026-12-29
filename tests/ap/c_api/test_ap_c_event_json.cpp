@@ -42,3 +42,9 @@ TEST_CASE("ap_c event json: device_add_ended nese reason a pairing_id") {
     CHECK(json.at("reason") == "commitment_lost");
     CHECK(json.at("pairing_id") == "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf");
 }
+
+TEST_CASE("ap_c event json: pairing_signature_invalid nese pairing_id (od 11300)") {
+    const c_api::Json json = c_api::deviceEventJson(device::Event{device::PairingSignatureInvalid{sampleId()}});
+    CHECK(json.at("event") == "pairing_signature_invalid");
+    CHECK(json.at("pairing_id") == "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf");
+}

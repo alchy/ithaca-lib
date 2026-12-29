@@ -104,7 +104,7 @@ const char* clientEventName(const ClientEvent& event) noexcept {
         "invite_cancelled_received", "contact_removed", "group_edges_synced",
         "pairing_sas_ready", "pairing_commit_mismatch", "device_add_claimed_elsewhere", "push_registered",
         "push_unregistered", "mailbox_stored", "mailbox_fetched", "mailbox_acked", "mailbox_available_received",
-        "contact_account_reset_received",
+        "contact_account_reset_received", "pairing_signature_invalid",
     };
     static_assert(std::size(kNames) == std::variant_size_v<ClientEvent>);
     return kNames[event.index()];
@@ -1794,6 +1794,7 @@ void ControlClient::handleSignature(const DeviceAddSignature& signature, uint64_
         approval.approve = false;
         log(EventId::DeviceAddRejected,
             {Field::bytes(request.pairing_id), Field::bytes(approval.new_device_id), Field::text("key_agreement_signature_invalid")});
+        emit(PairingSignatureInvalid{request.pairing_id});   // since 11300: lets the application show an alert
         return;
     }
     approval.request.key_agreement_signature = signature.key_agreement_signature;

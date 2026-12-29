@@ -207,6 +207,9 @@ using MailboxAcked = control::MailboxAcked;
 using MailboxAvailable = control::MailboxAvailableReceived;
 // Verze 3: ucet kontaktu byl obnoven (neovereno, jen oznacit; popis v control_client.h).
 using ContactAccountResetReceived = control::ContactAccountResetReceived;
+// Since 11300: signature of the new device's key agreement key failed verification on the approving
+// device; the request is rejected (description in control_client.h).
+using PairingSignatureInvalid = control::PairingSignatureInvalid;
 
 using Event = std::variant<ConnectionChanged, Connected, AccountLost, RegistrationStarted, RegistrationEmailConfirmed,
                            RegistrationCompleted, RegistrationEnded, DeviceAddStarted, PairingCodeReady, DeviceAddCompleted,
@@ -216,7 +219,7 @@ using Event = std::variant<ConnectionChanged, Connected, AccountLost, Registrati
                            InviteResultReceived, InviteCancelledReceived, ContactRemoved, GroupEdgesSynced,
                            PairingSasReady, PairingCommitMismatch, DeviceAddClaimedElsewhere, PushRegistered,
                            PushUnregistered, MailboxStored, MailboxFetched, MailboxAcked, MailboxAvailable,
-                           ContactAccountResetReceived>;
+                           ContactAccountResetReceived, PairingSignatureInvalid>;
 // "connection_changed", "connected", "account_lost", "registration_started", ... Vlakno: libovolne, RT-SAFE.
 const char* eventName(const Event& event) noexcept;
 

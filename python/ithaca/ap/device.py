@@ -290,7 +290,8 @@ class Device(_Handle):
 
     def claim_device_add(self, pairing_id: bytes) -> None:
         """Schvalujici zarizeni: uzivatel zadost otevrel. -> pairing_sas_ready {pairing_id, pairing_sas,
-        approver: True} (kod porovnat s novym zarizenim) | pairing_commit_mismatch | operation_failed
+        approver: True} (kod porovnat s novym zarizenim) | pairing_commit_mismatch | operation_failed;
+        pozdeji (od 11300) pairing_signature_invalid {pairing_id}, kdyz podpis noveho zarizeni neplati
         (device_add_challenge / already_resolved = resi jine zarizeni). Schvalit jde az po overenem QR
         (verify_pairing_qr) nebo po confirm_pairing_sas()."""
         check(lib.ap_device_claim_device_add(self.pointer, *data(pairing_id)))

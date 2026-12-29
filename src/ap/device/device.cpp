@@ -162,6 +162,7 @@ const char* eventName(const Event& event) noexcept {
                           [](const MailboxAcked&) { return "mailbox_acked"; },
                           [](const MailboxAvailable&) { return "mailbox_available"; },
                           [](const ContactAccountResetReceived&) { return "contact_account_reset"; },
+                          [](const PairingSignatureInvalid&) { return "pairing_signature_invalid"; },
                       },
                       event);
 }
@@ -857,6 +858,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             [&](const control::MailboxAcked& ev) { push(ev); },
             [&](const control::MailboxAvailableReceived& ev) { push(ev); },
             [&](const control::ContactAccountResetReceived& ev) { push(ev); },
+            [&](const control::PairingSignatureInvalid& ev) { push(ev); },
         },
         event);
     if (!std::holds_alternative<control::ConnectionClosed>(event)) {

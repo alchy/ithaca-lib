@@ -587,6 +587,7 @@ začít znovu.
 | `pairing_sas_ready` | `PairingSasReady` | verze 2: krátký kód je známý (obě strany) | `pairing_id`, `pairing_sas`, `approver` |
 | `pairing_commit_mismatch` | `PairingCommitMismatch` | verze 2: závazek nesedí, žádost zamítnuta (A) | `pairing_id`, `new_device_id` |
 | `device_add_claimed_elsewhere` | `DeviceAddClaimedElsewhere` | verze 2: žádost otevřelo jiné zařízení | `pairing_id`, `claimed_by_device_id` |
+| `pairing_signature_invalid` | `PairingSignatureInvalid` | od 11300, verze 4: podpis dohodového klíče nového zařízení neplatí pro účet tohoto zařízení, žádost zamítnuta (A); aplikace ukáže bezpečnostní upozornění | `pairing_id` |
 | `push_registered` / `push_unregistered` | `PushRegistered` / `PushUnregistered` | verze 2: relay přijal / zapomněl token | `platform` / – |
 | `mailbox_stored` | `MailboxStored` | verze 2: box je ve schránce cíle | `item_id`, `target_device_id`, `expires_at` |
 | `mailbox_fetched` | `MailboxFetched` | verze 2: položky schránky | `items` [`item_id`, `from_device_id`, `box`, `stored_at`, `expires_at`], `more` |

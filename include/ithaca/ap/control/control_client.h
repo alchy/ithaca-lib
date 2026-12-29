@@ -268,6 +268,14 @@ struct DeviceAddClaimedElsewhere {
     DeviceId claimed_by_device_id{};
 };
 
+// Approving device (since 11300): the key agreement signature of the new device in device_add_signature
+// does not verify for this device's own account, although the relay was expected to check it. The
+// request was rejected on its own (logged as device_add_signature_forged); the layer above the state
+// machine shows a security alert. Emitted once per request.
+struct PairingSignatureInvalid {
+    Id16 pairing_id{};
+};
+
 // ---- Verze 2: push a offline schranka --------------------------------------------------------------
 
 struct PushRegistered {
@@ -312,7 +320,7 @@ using ClientEvent = std::variant<HelloCompleted, OperationFailed, RegistrationCr
                                  InviteCancelledReceived, ContactRemoved, GroupEdgesSynced,
                                  PairingSasReady, PairingCommitMismatch, DeviceAddClaimedElsewhere, PushRegistered,
                                  PushUnregistered, MailboxStored, MailboxFetched, MailboxAcked, MailboxAvailableReceived,
-                                 ContactAccountResetReceived>;
+                                 ContactAccountResetReceived, PairingSignatureInvalid>;
 // Jmeno udalosti ("hello_completed", "operation_failed", ...). Vlakno: libovolne, RT-SAFE.
 const char* clientEventName(const ClientEvent& event) noexcept;
 

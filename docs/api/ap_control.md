@@ -302,7 +302,8 @@ Aplikace volá **stejné metody jako ve verzi 2**; knihovna přidá kroky sama:
 - Neplatný podpis B pro účet A: A žádost **samo zamítne** (`device_add_reject`, log
   `device_add_rejected` s důvodem `key_agreement_signature_invalid` a ERROR
   `device_add_signature_forged` – relay podpis měl ověřit, jde o podezření na podvrh), aplikace dostane
-  `DeviceAddDecided{approved = false}` a do seznamu se nic nezapíše.
+  `DeviceAddDecided{approved = false}` a od 11300 i `PairingSignatureInvalid{pairing_id}` (k bezpečnostnímu
+  upozornění); do seznamu se nic nezapíše.
 - Stav čekání na podpis drží automat jen v paměti spojení, stejně jako ve verzi 2. Podpis relay
   předá jen spojení, které účet poslalo; po ztrátě spojení A podpis nedostane, žádost na relay
   vyprší (B dostane `DeviceAddEnded` s `expired`) a přidání se začíná znovu.

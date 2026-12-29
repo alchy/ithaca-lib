@@ -302,7 +302,8 @@ Pravidla, která hlídá knihovna sama:
   zamítne (`device_add_reject`, log `device_add_rejected` s důvodem
   `key_agreement_signature_invalid`) a do seznamu nic nezapíše. Protože relay podpis před předáním
   ověřil, zapíše A navíc **`device_add_signature_forged`** (ERROR): podezření na podvrh relay,
-  ne běžná chyba zařízení B.
+  ne běžná chyba zařízení B. Od 11300 dostane aplikace na A navíc událost
+  **`pairing_signature_invalid`** (`pairing_id`), aby mohla ukázat bezpečnostní upozornění.
 - **Relay** (`ControlServer`) přijme `device_add_account` jen od zařízení, které žádost otevřelo
   a dostalo reveal, a jen do prvního výsledku `ok` (po `not_allowed`, `peer_offline` nebo
   `unavailable` smí A účet poslat znovu); `device_add_signed` jen od B, po doručení účtu, s ap-ka/2

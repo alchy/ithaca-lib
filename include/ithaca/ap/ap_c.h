@@ -117,7 +117,9 @@ extern "C" {
 // odpoved na zahozenou starsi device_add_request se ignoruje (log device_add_reply_ignored stale_request).
 // 11200 (jen pridava): udalost device_add_ended nese "detail" - duvod zahozeni z automatu ("not_confirmed"
 // = zrusil uzivatel, jinak selhani overeni, napr. "account_invalid"); u ostatnich koncu "".
-#define AP_API_VERSION 11200
+// 11300 (add-only): new event pairing_signature_invalid {"pairing_id"} on the approving device when the
+// new device's key agreement signature does not verify for its own account (the request is rejected).
+#define AP_API_VERSION 11300
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
