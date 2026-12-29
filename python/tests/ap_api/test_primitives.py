@@ -301,5 +301,49 @@ class SameDeviceNameTests(unittest.TestCase):
             core.same_device_name(b"PC", "PC")   # bajty nejsou text (neplatne UTF-8 se z Pythonu predat neda)
 
 
+class Pbkdf2Tests(unittest.TestCase):
+    """PBKDF2-HMAC-SHA256 a PBKDF2-HMAC-SHA512 (od 11400) porovnane proti hashlib.pbkdf2_hmac."""
+
+    def test_matches_hashlib(self):
+        vectors = [
+            (b"password", b"salt", 1, 32),
+            (b"password", b"salt", 2, 32),
+            (b"password", b"salt", 4096, 32),
+            (b"passwordPASSWORDpassword", b"saltSALTsaltSALTsaltSALTsaltSALTsalt", 4096, 40),
+            (b"pass\x00word", b"sa\x00lt", 100, 16),
+            (b"", b"", 1, 32),
+            (b"password", b"salt", 10, 64),
+        ]
+        for pwd, salt, iters, dklen in vectors:
+            self.assertEqual(
+                p.pbkdf2_hmac_sha256(pwd, salt, iters, dklen),
+                hashlib.pbkdf2_hmac("sha256", pwd, salt, iters, dklen),
+            )
+            self.assertEqual(
+                p.pbkdf2_hmac_sha512(pwd, salt, iters, dklen),
+                hashlib.pbkdf2_hmac("sha512", pwd, salt, iters, dklen),
+            )
+        # Re-export na ithaca.ap.
+        self.assertEqual(
+            ap.pbkdf2_hmac_sha256(b"password", b"salt", 1, 32),
+            hashlib.pbkdf2_hmac("sha256", b"password", b"salt", 1, 32),
+        )
+        self.assertEqual(
+            ap.pbkdf2_hmac_sha512(b"password", b"salt", 1, 64),
+            hashlib.pbkdf2_hmac("sha512", b"password", b"salt", 1, 64),
+        )
+
+    def test_invalid_arguments(self):
+        for fn in (p.pbkdf2_hmac_sha256, p.pbkdf2_hmac_sha512):
+            with self.assertRaises(ap.InvalidArgumentError):
+                fn(b"p", b"s", 0, 32)
+            with self.assertRaises(ap.InvalidArgumentError):
+                fn(b"p", b"s", 10_000_001, 32)
+            with self.assertRaises(ap.InvalidArgumentError):
+                fn(b"p", b"s", 1, 0)
+            with self.assertRaises(ap.InvalidArgumentError):
+                fn(b"p", b"s", 1, 1025)
+
+
 if __name__ == "__main__":
     unittest.main()

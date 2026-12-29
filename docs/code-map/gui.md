@@ -12,7 +12,7 @@ flowchart LR
         n_include_ithaca_gui_images_h["<b>images.h</b><br/>PixelRect<br/>Images<br/>load()<br/>create()<br/>update()<br/>release()<br/>size()<br/>postUpdate()<br/>… +10"]:::c57
         n_include_ithaca_gui_system_h["<b>system.h</b><br/>TrayMenuItem<br/>TrayIcon<br/>NotificationPrivacy<br/>Notification<br/>SystemNotification<br/>SystemEventKind<br/>SystemEvent<br/>SystemState<br/>… +7"]:::c57
         n_include_ithaca_gui_texts_h["<b>texts.h</b><br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c57
-        n_include_ithaca_gui_theme_h["<b>theme.h</b><br/>ThemeId<br/>setTheme()<br/>currentTheme()<br/>isDarkTheme()<br/>themeKey()<br/>themeLabel()<br/>setUiScale()<br/>uiScale()<br/>… +1"]:::c57
+        n_include_ithaca_gui_theme_h["<b>theme.h</b><br/>ThemeId<br/>calmThemeIndex()<br/>themeDisplayName()<br/>setTheme()<br/>currentTheme()<br/>isDarkTheme()<br/>themeKey()<br/>themeLabel()<br/>… +3"]:::c57
         n_src_gui_app_host_cpp["<b>app_host.cpp</b><br/>DialogCall<br/>onDialogDone()<br/>SdlDialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>makeCall()<br/>WindowState<br/>… +55"]:::c57
         n_src_gui_d3d11_renderer_cpp["<b>d3d11_renderer.cpp</b><br/>ComPtr<br/>reset()<br/>put()<br/>fromBorrow()<br/>imageBytes()<br/>expandToRgba8()<br/>out()<br/>makeSampler()<br/>… +24"]:::c57
         n_src_gui_d3d11_renderer_h["<b>d3d11_renderer.h</b><br/>d3d11TargetRtv()"]:::c57
@@ -39,7 +39,7 @@ flowchart LR
         n_src_gui_system_ports_h["<b>system_ports.h</b><br/>makeNativeSystemPort()<br/>makeNullSystemPort()<br/>validateTrayIcon()<br/>applyNotificationPrivacy()"]:::c57
         n_src_gui_system_windows_cpp["<b>system_windows.cpp</b><br/>toWide()<br/>out()<br/>copyField()<br/>makeIcon()<br/>WindowsSystemPort<br/>showTray()<br/>hideTray()<br/>showNotification()<br/>… +10"]:::c57
         n_src_gui_texts_cpp["<b>texts.cpp</b><br/>TextPair<br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c57
-        n_src_gui_theme_cpp["<b>theme.cpp</b><br/>ThemeDef<br/>themeDef()<br/>setTheme()<br/>setUiScale()<br/>themeFromKey()<br/>colorOf()<br/>IM_COL32()<br/>mixRgb()<br/>… +2"]:::c57
+        n_src_gui_theme_cpp["<b>theme.cpp</b><br/>ThemeDef<br/>themeDef()<br/>setTheme()<br/>setUiScale()<br/>themeDisplayName()<br/>themeFromKey()<br/>colorOf()<br/>IM_COL32()<br/>… +3"]:::c57
         n_src_gui_theme_internal_h["<b>theme_internal.h</b><br/>Palette<br/>palette()<br/>colorOf()<br/>mixRgb()<br/>accentRgb()<br/>applyImGuiStyle()<br/>S()"]:::c57
     end
     subgraph n_sg_core["core"]
@@ -77,35 +77,35 @@ flowchart LR
         n_include_ithaca_log_log_h["log.h"]:::c70
     end
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["opengl.h"]:::c84
+        n_include_ithaca_render_opengl_h["opengl.h"]:::c86
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c86
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c86
+        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c88
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c88
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c94
-        n_include_ithaca_util_i18n_h["i18n.h"]:::c94
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c94
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c96
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c96
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c96
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["app.h"]:::c96
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c96
-        n_include_ithaca_view_dialogs_h["dialogs.h"]:::c96
-        n_include_ithaca_view_format_h["format.h"]:::c96
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c96
-        n_include_ithaca_view_input_h["input.h"]:::c96
-        n_include_ithaca_view_spacing_h["spacing.h"]:::c96
-        n_include_ithaca_view_style_h["style.h"]:::c96
-        n_include_ithaca_view_ui_h["ui.h"]:::c96
+        n_include_ithaca_view_app_h["app.h"]:::c98
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c98
+        n_include_ithaca_view_dialogs_h["dialogs.h"]:::c98
+        n_include_ithaca_view_format_h["format.h"]:::c98
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c98
+        n_include_ithaca_view_input_h["input.h"]:::c98
+        n_include_ithaca_view_spacing_h["spacing.h"]:::c98
+        n_include_ithaca_view_style_h["style.h"]:::c98
+        n_include_ithaca_view_ui_h["ui.h"]:::c98
     end
     subgraph n_sg_view3d["view3d"]
-        n_src_view3d_viewport_cpp["viewport.cpp"]:::c98
+        n_src_view3d_viewport_cpp["viewport.cpp"]:::c100
     end
     subgraph n_sg_view3d_tests["view3d-tests"]
-        n_tests_view3d_test_input_cpp["test_input.cpp"]:::c99
-        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c99
-        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c99
+        n_tests_view3d_test_input_cpp["test_input.cpp"]:::c101
+        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c101
+        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c101
     end
     n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_app_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_images_h
@@ -277,6 +277,7 @@ flowchart LR
     n_src_gui_texts_cpp --> n_include_ithaca_gui_texts_h
     n_src_gui_texts_cpp --> n_include_ithaca_util_i18n_h
     n_src_gui_theme_cpp --> n_include_ithaca_gui_theme_h
+    n_src_gui_theme_cpp --> n_include_ithaca_util_i18n_h
     n_src_gui_theme_cpp --> n_include_ithaca_view_spacing_h
     n_src_gui_theme_cpp --> n_src_gui_fonts_h
     n_src_gui_theme_cpp --> n_src_gui_gui_context_h
@@ -286,6 +287,7 @@ flowchart LR
     n_src_view3d_viewport_cpp --> n_include_ithaca_gui_images_h
     n_tests_gui_example_gui_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_gui_test_app_h --> n_include_ithaca_gui_app_h
+    n_tests_gui_test_dialogs_theme_cpp --> n_include_ithaca_gui_texts_h
     n_tests_gui_test_dialogs_theme_cpp --> n_include_ithaca_gui_theme_h
     n_tests_gui_test_dialogs_theme_cpp --> n_src_gui_dialog_results_h
     n_tests_gui_test_dialogs_theme_cpp --> n_src_gui_theme_internal_h
@@ -415,6 +417,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -426,7 +430,7 @@ flowchart LR
 | `include/ithaca/gui/images.h` | Obrazky pro Ui a Canvas (Images): nacteni, zmena za behu i z jineho vlakna s rozpoctem nahravani na snimek. | core, io, view, render_api | gui | `PixelRect`, `Images`, `load()`, `create()`, `update()`, `release()`, `size()`, `postUpdate()`, `postRegion()`, `version()`, `setUploadBudget()`, `wrapTexture()`, `textureOf()`, `UploadReport`, `ImageStore`, `ImageStore()`, `pumpUploads()`, `count()` |
 | `include/ithaca/gui/system.h` | Systemova integrace okna: ikona v oznamovaci oblasti, lokalni notifikace se skrytim textu, udalosti okna a relace OS, necinnost uzivatele; port SystemPort pro adaptery OS a testy. | core, io | gui | `TrayMenuItem`, `TrayIcon`, `NotificationPrivacy`, `Notification`, `SystemNotification`, `SystemEventKind`, `SystemEvent`, `SystemState`, `SystemPort`, `showTray()`, `hideTray()`, `showNotification()`, `userIdleMilliseconds()`, `sessionLocked()`, `takeEvents()` |
 | `include/ithaca/gui/texts.h` | Ceske preklady textu, ktere vypisuje sama knihovna (seznam uloh, odznak uloh, ovladani sluzby, prohlizec slozek, stavy uloh a sluzeb). | – | gui | `addLibraryTranslations()`, `libraryTextKeys()` |
-| `include/ithaca/gui/theme.h` | Motivy rozhrani: vyber motivu (ThemeId), klice do predvoleb a dotaz svetly / tmavy. | – | gui | `ThemeId`, `setTheme()`, `currentTheme()`, `isDarkTheme()`, `themeKey()`, `themeLabel()`, `setUiScale()`, `uiScale()`, `themeFromKey()` |
+| `include/ithaca/gui/theme.h` | Motivy rozhrani: vyber motivu (ThemeId), klice do predvoleb a dotaz svetly / tmavy. | – | gui | `ThemeId`, `calmThemeIndex()`, `themeDisplayName()`, `setTheme()`, `currentTheme()`, `isDarkTheme()`, `themeKey()`, `themeLabel()`, `setUiScale()`, `uiScale()`, `themeFromKey()` |
 | `src/gui/app_host.cpp` | Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, sluzby okna vcetne systemove integrace, snimek okna. | log, util, io, render_api, render | gui | `DialogCall`, `onDialogDone()`, `SdlDialogs`, `openFile()`, `openFolder()`, `saveFile()`, `makeCall()`, `WindowState`, `positionVisible()`, `setNativeWindowCaptureProtection()`, `markNativeClipboardSensitive()`, `AppHost`, `setTitle()`, `openUrl()`, `revealInFileManager()`, `setFramePacing()`, `setWindowSize()`, `setClipboardText()`, `clipboardText()`, `setSensitiveClipboardText()`, `setScreenCaptureProtected()`, `isScreenCaptureProtected()`, `setTrayIcon()`, `showNotification()`, `setWindowVisible()`, `defer()`, `windowSize()`, `displays()`, `isFullscreen()`, `setFullscreen()`, `openWindow()`, `openHeadless()`, `loadWindowState()`, `saveWindowState()`, `pollEvents()`, `dispatchSystemEvents()`, `capture()`, `close()`, `AppHost::Impl::loadWindowState()`, `AppHost::Impl::saveWindowState()`, `AppHost::Impl::openWindow()`, `ctx_guard()`, `okStatus()`, `AppHost::Impl::openHeadless()`, `AppHost::Impl::pollEvents()`, `AppHost::Impl::dispatchSystemEvents()`, `AppHost::Impl::capture()`, `AppHost::Impl::close()`, `AppHost::open()`, `host()`, `AppHost::frame()`, `AppHost::framePixelSize()`, `AppHost::lastBox()`, `AppHost::injectMouseMove()`, `AppHost::injectMouseButton()`, `AppHost::injectMouseWheel()`, `AppHost::injectKey()`, `AppHost::injectModifiers()`, `AppHost::injectText()`, `AppHost::injectDrop()`, `positiveInt()`, `runApp()`, `runHeadless()` |
 | `src/gui/d3d11_renderer.cpp` | Implementace render::IRenderer nad Direct3D 11: 2D textury (Gray8/Rgb8/Rgba8 -> DXGI_FORMAT_R8G8B8A8_UNORM), offscreen cile, readTarget pres staging texturu a vlastni RAII ComPtr bez ATL. | core, log, io, render_api | gui | `ComPtr`, `reset()`, `put()`, `fromBorrow()`, `imageBytes()`, `expandToRgba8()`, `out()`, `makeSampler()`, `D3D11Renderer`, `updateTexture()`, `updateTextureRegion()`, `destroyTexture()`, `textureSize()`, `createMesh()`, `updateMeshPositions()`, `createTarget()`, `resizeTarget()`, `destroyTarget()`, `beginTarget()`, `endTarget()`, `targetTexture()`, `readTarget()`, `beginFrame()`, `setViewport()`, `stats()`, `nativeHandle()`, `targetRtv()`, `Texture`, `Target`, `buildTargetResources()`, `countUpload()`, `d3d11TargetRtv()` |
 | `src/gui/d3d11_renderer.h` | 2D renderer nad Direct3D 11 (implementace render::IRenderer pro Windows EmbeddedView) a pomocny pristup k RTV offscreen cile. | core, io, render_api | gui | `d3d11TargetRtv()` |
@@ -453,5 +457,5 @@ flowchart LR
 | `src/gui/system_ports.h` | Vnitrni tovarny portu systemove integrace a pravidla nad portem: kontrola ikony v oznamovaci oblasti a skryti textu notifikace podle urovne soukromi. | core | gui | `makeNativeSystemPort()`, `makeNullSystemPort()`, `validateTrayIcon()`, `applyNotificationPrivacy()` |
 | `src/gui/system_windows.cpp` | Adapter SystemPort pro Windows: jedno skryte okno pro ikonu v oblasti oznameni a jeji menu (Shell_NotifyIcon), notifikace jako bublina (NIF_INFO, Windows 10+ ji ukaze jako toast), zamceni relace (WTS_SESSION_LOCK) a necinnost (GetLastInputInfo). | log | gui | `toWide()`, `out()`, `copyField()`, `makeIcon()`, `WindowsSystemPort`, `showTray()`, `hideTray()`, `showNotification()`, `userIdleMilliseconds()`, `sessionLocked()`, `takeEvents()`, `baseData()`, `addOrUpdateIcon()`, `removeIcon()`, `balloonGone()`, `showMenu()`, `handle()`, `windowProc()` |
 | `src/gui/texts.cpp` | Tabulka vychozich ceskych prekladu textu knihovny (viz gui/texts.h). | util | gui | `TextPair`, `addLibraryTranslations()`, `libraryTextKeys()` |
-| `src/gui/theme.cpp` | Tabulka motivu (N1..M4 a 10 klidnych produkcnich motivu), prevod roli barev a styl ovladacu ImGui. | view | gui | `ThemeDef`, `themeDef()`, `setTheme()`, `setUiScale()`, `themeFromKey()`, `colorOf()`, `IM_COL32()`, `mixRgb()`, `accentRgb()`, `applyImGuiStyle()` |
+| `src/gui/theme.cpp` | Tabulka motivu (N1..M4 a 10 klidnych produkcnich motivu), prevod roli barev a styl ovladacu ImGui. | view, util | gui | `ThemeDef`, `themeDef()`, `setTheme()`, `setUiScale()`, `themeDisplayName()`, `themeFromKey()`, `colorOf()`, `IM_COL32()`, `mixRgb()`, `accentRgb()`, `applyImGuiStyle()` |
 | `src/gui/theme_internal.h` | Vnitrni cast motivu: paleta, prevod roli barev (Ink, Paint) na barvu ImGui a styl ovladacu. | view | gui | `Palette`, `palette()`, `colorOf()`, `mixRgb()`, `accentRgb()`, `applyImGuiStyle()`, `S()` |

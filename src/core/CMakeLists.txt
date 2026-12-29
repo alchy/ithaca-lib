@@ -24,7 +24,9 @@ add_library(ithaca_core STATIC
     "${_ithaca_util_dir}/iso_time.cpp"
     "${_ithaca_util_dir}/parallel.cpp"
     "${_ithaca_util_dir}/rt_priority.cpp"
+    "${_ithaca_util_dir}/safe_filename.cpp"
     "${_ithaca_util_dir}/sysinfo.cpp"
+    "${_ithaca_util_dir}/utf8.cpp"
     "${_ithaca_util_dir}/utf8_path.cpp"
     "${_ithaca_util_dir}/console_input.cpp")
 add_library(ithaca::core ALIAS ithaca_core)

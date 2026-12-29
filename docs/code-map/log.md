@@ -96,20 +96,20 @@ flowchart LR
         n_src_process_worker_process_cpp["worker_process.cpp"]:::c82
     end
     subgraph n_sg_render["render"]
-        n_src_render_gl_renderer_cpp["gl_renderer.cpp"]:::c84
-        n_src_render_gl_scene_cpp["gl_scene.cpp"]:::c84
+        n_src_render_gl_renderer_cpp["gl_renderer.cpp"]:::c86
+        n_src_render_gl_scene_cpp["gl_scene.cpp"]:::c86
     end
     subgraph n_sg_tasks["tasks"]
-        n_src_tasks_job_manager_cpp["job_manager.cpp"]:::c87
+        n_src_tasks_job_manager_cpp["job_manager.cpp"]:::c89
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c94
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c94
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c94
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c94
+        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c96
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c96
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c96
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c96
     end
     subgraph n_sg_view3d["view3d"]
-        n_src_view3d_viewport_cpp["viewport.cpp"]:::c98
+        n_src_view3d_viewport_cpp["viewport.cpp"]:::c100
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_log_log_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_log_log_h
@@ -284,6 +284,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

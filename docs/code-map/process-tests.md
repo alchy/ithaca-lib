@@ -31,8 +31,8 @@ flowchart LR
         n_include_ithaca_process_worker_process_h["worker_process.h"]:::c82
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c87
-        n_include_ithaca_tasks_service_h["service.h"]:::c87
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c89
+        n_include_ithaca_tasks_service_h["service.h"]:::c89
     end
     n_tests_process_example_process_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_process_example_process_cpp --> n_include_ithaca_process_json_lines_h
@@ -168,6 +168,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

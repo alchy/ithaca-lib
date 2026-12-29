@@ -35,30 +35,30 @@ flowchart LR
         n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c83
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c87
-        n_include_ithaca_tasks_service_h["service.h"]:::c87
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c89
+        n_include_ithaca_tasks_service_h["service.h"]:::c89
     end
     subgraph n_sg_tasks_tests["tasks-tests"]
-        n_tests_tasks_example_tasks_cpp["example_tasks.cpp"]:::c88
-        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c88
-        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c88
-        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c88
+        n_tests_tasks_example_tasks_cpp["example_tasks.cpp"]:::c90
+        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c90
+        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c90
+        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c90
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c89
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c89
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c91
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c91
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c90
-        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c90
+        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c92
+        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c92
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_ui_h["ui.h"]:::c96
+        n_include_ithaca_view_ui_h["ui.h"]:::c98
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_example_view_cpp["example_view.cpp"]:::c97
-        n_tests_view_sample_page_h["sample_page.h"]:::c97
-        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c97
+        n_tests_view_example_view_cpp["example_view.cpp"]:::c99
+        n_tests_view_sample_page_h["sample_page.h"]:::c99
+        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c99
     end
     n_examples_hello_gui_main_cpp --> n_include_ithaca_hooks_jobs_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_hooks_params_h
@@ -211,6 +211,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

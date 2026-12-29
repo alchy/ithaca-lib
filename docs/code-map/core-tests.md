@@ -10,14 +10,18 @@ flowchart LR
         n_tests_core_example_core_cpp["<b>example_core.cpp</b><br/>parsePort()<br/>checkLibraryVersion()<br/>ithaca::okStatus()<br/>describePort()"]:::c51
         n_tests_core_test_base32_cpp["<b>test_base32.cpp</b><br/>base32Error()<br/>crockfordError()"]:::c51
         n_tests_core_test_base45_cpp["<b>test_base45.cpp</b><br/>decodeError()"]:::c51
+        n_tests_core_test_c_abi_guard_cpp["<b>test_c_abi_guard.cpp</b><br/>deep()"]:::c51
         n_tests_core_test_c_buffer_cpp["<b>test_c_buffer.cpp</b>"]:::c51
+        n_tests_core_test_jni_raii_cpp["<b>test_jni_raii.cpp</b><br/>MockByteArray<br/>MockString<br/>JNIEnv<br/>GetByteArrayRegion()<br/>SetByteArrayRegion()<br/>NewByteArray()<br/>GetStringUTFRegion()<br/>GetStringUTFChars()<br/>… +6"]:::c51
         n_tests_core_test_result_cpp["<b>test_result.cpp</b><br/>divide()<br/>checkPositive()<br/>ithaca::okStatus()<br/>r()"]:::c51
         n_tests_core_test_version_cpp["<b>test_version.cpp</b>"]:::c51
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_base32_h["base32.h"]:::c50
         n_include_ithaca_core_base45_h["base45.h"]:::c50
+        n_include_ithaca_core_c_abi_guard_h["c_abi_guard.h"]:::c50
         n_include_ithaca_core_c_buffer_h["c_buffer.h"]:::c50
+        n_include_ithaca_core_jni_raii_h["jni_raii.h"]:::c50
         n_include_ithaca_core_result_h["result.h"]:::c50
         n_include_ithaca_core_version_h["version.h"]:::c50
     end
@@ -28,8 +32,11 @@ flowchart LR
     n_tests_core_test_base32_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_base45_cpp --> n_include_ithaca_core_base45_h
     n_tests_core_test_base45_cpp --> n_include_ithaca_core_result_h
+    n_tests_core_test_c_abi_guard_cpp --> n_include_ithaca_core_c_abi_guard_h
     n_tests_core_test_c_buffer_cpp --> n_include_ithaca_core_c_buffer_h
     n_tests_core_test_c_buffer_cpp --> n_include_ithaca_core_result_h
+    n_tests_core_test_jni_raii_cpp --> n_include_ithaca_core_c_buffer_h
+    n_tests_core_test_jni_raii_cpp --> n_include_ithaca_core_jni_raii_h
     n_tests_core_test_result_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_version_cpp --> n_include_ithaca_core_version_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -137,6 +144,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -146,6 +155,8 @@ flowchart LR
 | `tests/core/example_core.cpp` | Prekladany priklad ze stranky docs/api/core.md (kod mezi znackami je v dokumentaci). | core | – | `parsePort()`, `checkLibraryVersion()`, `ithaca::okStatus()`, `describePort()` |
 | `tests/core/test_base32.cpp` | Test Base32 (vektory RFC 4648, kap. 10) a Crockford Base32 (abeceda a aliasy podle specifikace): kodovani, striktni dekodovani a negativni pripady. | core | – | `base32Error()`, `crockfordError()` |
 | `tests/core/test_base45.cpp` | Test Base45: vektory RFC 9285 (kap. 4.3 a 4.4), meze z kap. 6 ("FGW" platne, "GGW" ne) a negativni pripady. | core | – | `decodeError()` |
+| `tests/core/test_c_abi_guard.cpp` | Test c_abi_guard.h: wipeMemory/wipeString, hex prevody, checkJsonDepthLimit a guardedCAbiCall bez nlohmann/json. | core | – | `deep()` |
 | `tests/core/test_c_buffer.cpp` | Test hlavicky core/c_buffer.h: preklad cistym C, shoda AP_* s ErrorCode, plneni a uvolneni bufferu s nulovanim. | core | – | – |
+| `tests/core/test_jni_raii.cpp` | Test core/jni_raii.h s minimalnim mockem JavaVM/JNIEnv (bez zavislosti na Android NDK nebo JDK). | core | – | `MockByteArray`, `MockString`, `JNIEnv`, `GetByteArrayRegion()`, `SetByteArrayRegion()`, `NewByteArray()`, `GetStringUTFRegion()`, `GetStringUTFChars()`, `ReleaseStringUTFChars()`, `JavaVM`, `GetEnv()`, `AttachCurrentThread()`, `DetachCurrentThread()`, `countingBufferFree()` |
 | `tests/core/test_result.cpp` | Test Result<T>, Status a pomocnych funkci pro chyby. | core | – | `divide()`, `checkPositive()`, `ithaca::okStatus()`, `r()` |
 | `tests/core/test_version.cpp` | Test verze knihovny: retezec odpovida makrum i cislum z funkci. | core | – | – |

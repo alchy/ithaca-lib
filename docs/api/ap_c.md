@@ -25,9 +25,9 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 Volba `default_realm` v `ap_device_open` určuje realm nového profilu (volí aplikace; bez ní vychozí realm knihovny `ap`). Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
 zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné jméno aplikace nezná).
 
-**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10800`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
+**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`11400`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
 důvod spojení – [Obsah verze 10100](#obsah-verze-10100); 10200: potvrzení krátkého kódu a
-`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500); 10600: shoda jmen zařízení – [Obsah verze 10600](#obsah-verze-10600); 10700: podpisy vázané na účet – [Obsah verze 10700](#obsah-verze-10700); 10800: záznam zařízení platí jen pro svůj účet, přidání zařízení ve verzi 4 – **zdokumentovaná bezpečnostní výjimka**, mění chování stávajících funkcí – [Obsah verze 10800](#obsah-verze-10800); 10900: `retry_after` z odmítnutého spojení – [Obsah verze 10900](#obsah-verze-10900)). Funkci označenou „od N“
+`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500); 10600: shoda jmen zařízení – [Obsah verze 10600](#obsah-verze-10600); 10700: podpisy vázané na účet – [Obsah verze 10700](#obsah-verze-10700); 10800: záznam zařízení platí jen pro svůj účet, přidání zařízení ve verzi 4 – **zdokumentovaná bezpečnostní výjimka**, mění chování stávajících funkcí – [Obsah verze 10800](#obsah-verze-10800); 10900: `retry_after` z odmítnutého spojení – [Obsah verze 10900](#obsah-verze-10900); 11000–11300: `peer_user_id` v pozvánkách, ukončení přidání při konci spojení, `detail` v `device_add_ended`, `pairing_signature_invalid`; 11400: PBKDF2-HMAC-SHA256/512, klíče v `ap_device_devices` a sdílená stráž `ap_device_keys_callbacks` – [Obsah verze 11400](#obsah-verze-11400)). Funkci označenou „od N“
 volejte jen po kontrole `ap_api_version() >= N`.
 Funkce konkrétních koncových aplikací (vzdálená správa, chat aj.) v této hlavičce nejsou;
 aplikace je může přidat do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
@@ -117,9 +117,16 @@ Chyby: `InvalidArgument` (NULL, chybí povinné volání, neplatný veřejný kl
 `destroy` (po `out_arm`), jinak do konce používání klíčů. Python tuto funkci nepotřebuje – má stejný
 adaptér přes `ap_device_keys_from_callbacks` / `ap.HardwareKeys` ([ap_python](ap_python.md)).
 
-**Typ `ap_buffer` a kódy `AP_*` bez `ap_c.h`:** knihovna s vlastním C ABI (např. enkláva) vloží jen
-`ithaca/core/c_buffer.h` ([core](core.md)). Typ je tentýž; obě hlavičky smí být v jednom překladu
-v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
+**Typ `ap_buffer` a `ap_device_keys_callbacks` bez `ap_c.h`:** knihovna s vlastním C ABI (např. enkláva) vloží jen
+`ithaca/core/c_buffer.h` ([core](core.md)) a pro externí klíče `ithaca/crypto/c_device_keys.h`
+([crypto](crypto.md#callback-devicekeys-ve-statické-knihovně-c_device_keysh)). Typy jsou totožné;
+všechny hlavičky smí být v jednom překladu v libovolném pořadí (sdílené stráže
+`ITHACA_AP_BUFFER_DEFINED` a `ITHACA_AP_DEVICE_KEYS_CALLBACKS_DEFINED`).
+
+**Sdílený Python CFFI loader (`ithaca._cffi_loader`):** vyhledání hlavičky a sdílené knihovny,
+extrakce `cdef` mezi značkami i uvolňování bufferů sdílí `ithaca.ap._native` i `ithaca.gui._native`
+ze společného modulu `python/ithaca/_cffi_loader.py` (komponenta `python-core`), který mohou přímo
+využívat i nadstavbové Python balíčky.
 ## Pravidla rozhraní
 
 - **Každá funkce vrací kód chyby** (`AP_OK` = 0; hodnoty shodné s `ithaca::ErrorCode`). Text
@@ -144,7 +151,7 @@ v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10900`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu, `10400` seznam zařízení účtu, `10500` řídicí zprávy verze 3, `10600` shoda jmen zařízení, `10700` podpisy vázané na účet, `10800` bezpečnostní výjimka z pravidla „jen přidává“ (záznam zařízení vázaný na účet), `10900` `retry_after` z odmítnutého spojení – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200), [Obsah verze 10300](#obsah-verze-10300), [Obsah verze 10500](#obsah-verze-10500), [Obsah verze 10600](#obsah-verze-10600), [Obsah verze 10700](#obsah-verze-10700), [Obsah verze 10800](#obsah-verze-10800) a [Obsah verze 10900](#obsah-verze-10900));
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `11400`; viz přehledy verzí `10100` až `11400` níže);
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí. **Pozor:** štítky „1.1.0“ – „1.3.0“ u skupin funkcí
@@ -192,6 +199,16 @@ Kontrola u volajícího: `ap_api_version() >= 10500`. Jen přidává (kromě př
 | Oblast | Co přibylo |
 |---|---|
 | verze 3 řídicích zpráv | `int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);` (starší, beze změny: `int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size);` a záložní dotaz `int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);`, který verzi 3 nepotřebuje) – dokončení pozvánky s neprůhledným boxem výsledku pro příjemce (1–256 B). Bez vyjednané verze 3 (volba `"protocol_versions": [1, 2, 3]`) `AP_UNSUPPORTED`; prázdný nebo delší box `AP_INVALID_ARGUMENT`. Události `invite_result_received` a `invite_status_received` (stejná jména pro `ap_device` i automat) nesou `"box"` (hex; jen u `outcome` `done`, když ho tvůrce poslal). Nová událost `contact_account_reset` (`ap_device`) / `contact_account_reset_received` (automat) s `"user_id"` – neověřené tvrzení relay, může přijít opakovaně. Relay (`ap_server_*`): příkaz `invite_done` nese `"box"` (hex), oznámení `contact_account_reset` (`user_id`) a `invite_result` s `"box"` přes `ap_server_notify`. Událost `operation_failed` u `group_edges_sync` nese `"remove"` (bool, příznak odmítnutého požadavku). Změna chování relay C API: pole `"box"` ve výsledku příkazu `invite_status` se dřív ignorovalo; od 10500 se kontroluje (jen `outcome` `done`, 1–256 B, jinak chyba) a spojení verze 3 se předá. Podrobně viz [`../ap/invite-notices.md`](../ap/invite-notices.md). |
+
+### Obsah verze 11400
+
+Kontrola u volajícího: `ap_api_version() >= 11400`. Jen přidává.
+
+| Oblast | Co přibylo |
+|---|---|
+| primitiva KDF | `ap_pbkdf2_hmac_sha256` a `ap_pbkdf2_hmac_sha512` (PBKDF2 podle RFC 8018 bez globálního PSA zámku; `iterations` `1..10 000 000`, `output_size` `1..1024` B; výstupní buffer před uvolněním nuluje `ap_buffer_free`) |
+| seznam zařízení (`ap_device_devices`) | každý objekt v JSON poli nově nese ověřené klíče z podepsaného seznamu: `"signing_key"` (65 B hex), `"key_agreement_key"` (65 B hex) a `"key_agreement_signature"` (64 B hex); Python `Device.devices()` je automaticky dekóduje na `bytes` |
+| C11 sdílení vtable | `ap_device_keys_callbacks` obaleno stráží `ITHACA_AP_DEVICE_KEYS_CALLBACKS_DEFINED` sdílenou s `<ithaca/crypto/c_device_keys.h>` (obě hlavičky lze vkládat v libovolném pořadí v C11 i C++; `AP-CDEF-BEGIN..END` zůstává 100 % CFFI-čisté) |
 
 ### Obsah verze 11300
 
@@ -792,6 +809,7 @@ z Pythonu je volá `ithaca.ap.primitives` ([ap_python](ap_python.md#12-primitiva
 | `ap_blake2b(key, key_size, data, size, output_size, out_digest)` | `crypto::blake2bKeyed` (`key_size` 0 = bez klíče) |
 | `ap_sha256_stream_create(&stream)`, `ap_sha256_stream_update(stream, data, size)`, `ap_sha256_stream_finish(stream, out_digest)`, `ap_sha256_stream_reset(stream)`, `ap_sha256_stream_free(stream)` | `crypto::Sha256Stream`; jeden objekt v jednu chvíli jen jedno vlákno (střídání se synchronizací smí) |
 | `ap_argon2id(password, password_size, salt, salt_size, secret, secret_size, associated_data, associated_data_size, memory_kib, iterations, parallelism, output_size, out_key)` | `crypto::argon2idWithSecret` (prázdné `secret` a AAD = `argon2id`) |
+| `ap_pbkdf2_hmac_sha256(password, password_size, salt, salt_size, iterations, output_size, out)`, `ap_pbkdf2_hmac_sha512(…)` (od 11400) | `crypto::pbkdf2HmacSha256` / `pbkdf2HmacSha512` (RFC 8018, bez globálního PSA zámku) |
 | `ap_seal_to_device_overhead_bytes()` | `secure::kSealToDeviceOverheadBytes` (82) |
 | `ap_seal_to_device(plaintext, size, associated_data, size, recipient_device_id, 32, key_agreement_key, 65, out_sealed)` | `secure::sealToDevice` |
 | `ap_verify_key_agreement_signature(signing_key, 65, key_agreement_key, 65, signature, 64)` | **zastaralé** (`secure::verifyKeyAgreementSignature`): od 10800 vždy `AP_VERIFICATION_FAILED`; před zapečetěním použít variantu pro účet |

@@ -22,7 +22,7 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 
 | Cíl CMake | Co dává | Stránka |
 |---|---|---|
-| `ithaca::core` | chyby jako hodnoty (s volným upřesněním `subcode`), verze, logger, nástroje (adresář konfigurace, zpráva o pádu, i18n), kódování textu Base32 / Crockford / Base45; `core/c_buffer.h` pro vlastní C ABI | [core](docs/api/core.md), [log](docs/api/log.md), [util](docs/api/util.md) |
+| `ithaca::core` | chyby jako hodnoty (s volným upřesněním `subcode`), verze, logger, nástroje (adresář konfigurace, zpráva o pádu, i18n, UTF-8 validace + deterministické NFC bez ICU, sanitizace názvů souborů `safe_filename.h`), kódování textu Base32 / Crockford (včetně bitového proudu a `StrictCaseInsensitive`) / Base45; `core/c_buffer.h`, `core/c_abi_guard.h` a podmíněné `core/jni_raii.h` pro vlastní C ABI / JNI | [core](docs/api/core.md), [log](docs/api/log.md), [util](docs/api/util.md) |
 | `ithaca::io` | soubory za rozhraním `Vfs`, JSON, předvolby, obrázek v paměti, soukromý soubor (zápis, fail-closed čtení, skartace) | [io](docs/api/io.md) |
 | `ithaca::artifact` | normalizovaný soubor mezi moduly (hlavička + přílohy, atomický zápis) | [artifact](docs/api/artifact.md) |
 | `ithaca::hooks`, `ithaca::view` | kontrakty mezi logikou a GUI; kreslení a ovládání bez ImGui | [hooks](docs/api/hooks.md), [view](docs/api/view.md) |
@@ -33,7 +33,7 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 | `ithaca::view3d_core`, `ithaca::view3d` | matematika 3D pohledu a viewport | [view3d](docs/api/view3d.md) |
 | `ithaca::testkit` | testy stránek bez okna, soubory v paměti, falešný renderer | [testkit](docs/api/testkit.md) |
 | `ithaca::ap_testkit` | testy kódu nad relací ap: `sessionPair()` – dvě propojené relace v paměti (jen s ap) | [testkit](docs/api/testkit.md#relace-v-paměti-ap_testkit) |
-| `ithaca::crypto` | obálka nad mbedTLS (SHA-256 i po částech, HMAC-SHA1/256/512, HKDF, AEAD, X25519, P-256) a referenčním Argon2 (Argon2id, BLAKE2b), port identity zařízení `DeviceKeys`, klient TLS s ověřením certifikátu úložištěm systému | [crypto](docs/api/crypto.md) |
+| `ithaca::crypto` | obálka nad mbedTLS (SHA-256 i po částech, HMAC-SHA1/256/512, HKDF, PBKDF2-HMAC-SHA256/512, AEAD včetně sans-I/O stránkového/chunkovaného kodeku `aead_pages.h`, X25519, P-256) a referenčním Argon2 (Argon2id, BLAKE2b), port identity zařízení `DeviceKeys` a C11 callback továrna `c_device_keys.h`, klient TLS s ověřením certifikátu úložištěm systému | [crypto](docs/api/crypto.md) |
 | `ithaca::net` | sokety TCP (Winsock, BSD sokety): spojení podle jména, neblokující čtení a zápis, čekání s budíkem | [net](docs/api/net.md) |
 | `ithaca::ap_codec` | přísné deterministické CBOR, hex, UTF-8 | [ap_codec](docs/api/ap_codec.md) |
 | `ithaca::ap_events` | deterministický log protokolu ap (katalog událostí, kodér) | [ap_events](docs/api/ap_events.md) |
@@ -120,6 +120,7 @@ ctest --test-dir build --output-on-failure
 | `ITHACA_LIB_WITH_VIEW3D` | `ON` | 3D pohled (vyžaduje GUI) |
 | `ITHACA_LIB_WITH_AP` | `OFF` | protokol ap: `crypto` nad mbedTLS, komponenty `ap_*` a sdílená knihovna `ap` |
 | `ITHACA_LIB_POSITION_INDEPENDENT_CODE` | `ON` | překlad s `-fPIC`, aby šly knihovny přilinkovat do sdílené knihovny |
+| `ITHACA_LIB_SANITIZERS` | `OFF` | per-target ASan + UBSan pro cíle volající `ithaca_enable_release_hardening` |
 | `ITHACA_LIB_BUILD_TESTS` | `ON`, když je knihovna kořenový projekt | testy knihovny |
 
 Proměnné prostředí skriptů: `ITHACA_JOBS` (počet vláken, výchozí polovina jader),
@@ -170,7 +171,7 @@ Pomocné funkce CMake pro aplikace popisuje
 | `cmake/` | volby, cíle cizích knihoven, pomocné funkce |
 | `docs/` | návrh, stránky API, závazné formáty a protokoly, mapa kódu |
 | `tools/` | kontrola příkladů v dokumentaci (`doc_examples.py`), referenční generátor formátů ap (`tools/ap/`) |
-| `python/`, `orchestrator/`, `examples/` | moduly Pythonu (`ithaca_artifact` pro artefakty, `ap` nad C API protokolu), orchestrátor – samostatný nástroj: pasivní projektový portál pro vývoj s AI agenty, jeden vstupní bod `orchestrator/orchestrator.py`, k němu mapa kódu a lint hlaviček a vrstev `orchestrator/codemap.py` (není součástí knihovny, potřebuje jen Python 3.9+; zprovoznění v jiném repozitáři: [orchestrator/README.md](orchestrator/README.md)), ukázky |
+| `python/`, `orchestrator/`, `examples/` | moduly Pythonu (`ithaca._cffi_loader` sdílený CFFI loader, `ithaca_artifact` pro artefakty, `ithaca.ap` nad C API protokolu, `ithaca.gui` nad `libithaca_gui`), orchestrátor – samostatný nástroj: pasivní projektový portál pro vývoj s AI agenty, jeden vstupní bod `orchestrator/orchestrator.py`, k němu mapa kódu a lint hlaviček a vrstev `orchestrator/codemap.py` (není součástí knihovny, potřebuje jen Python 3.9+; zprovoznění v jiném repozitáři: [orchestrator/README.md](orchestrator/README.md)), ukázky |
 
 ## Pro toho, kdo knihovnu mění
 

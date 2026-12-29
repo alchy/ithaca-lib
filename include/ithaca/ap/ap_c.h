@@ -34,10 +34,11 @@
 //     prikazech a udalostech, ktere je nesou z povahy veci (verify_*_code, connect_accepted).
 //
 // Deklarace mezi znackami AP-CDEF-BEGIN a AP-CDEF-END musi zustat v podmnozine C, kterou
-// umi cffi (zadna podminena kompilace, zadna makra s parametry). Jedina vyjimka je straz
-// `#ifndef ITHACA_AP_BUFFER_DEFINED` / `#endif` kolem ap_buffer: stejny typ definuje i
-// <ithaca/core/c_buffer.h> a obe hlavicky smi byt v jednom prekladu v libovolnem poradi.
-// Nacitac balicku Pythonu radky `#ifndef` a `#endif` pred predanim cffi vypusti.
+// umi cffi (zadna podminena kompilace, zadna makra s parametry). Jedine vyjimky jsou straze
+// `#ifndef ITHACA_AP_BUFFER_DEFINED` / `#endif` kolem ap_buffer (sdilene s <ithaca/core/c_buffer.h>)
+// a `#ifndef ITHACA_AP_DEVICE_KEYS_CALLBACKS_DEFINED` / `#endif` kolem ap_device_keys_callbacks
+// (sdilene s <ithaca/crypto/c_device_keys.h>); obe dvojice hlavicek smi byt v jednom prekladu
+// v libovolnem poradi. Nacitac balicku Pythonu radky `#ifndef` a `#endif` pred predanim cffi vypusti.
 #ifndef ITHACA_AP_AP_C_H
 #define ITHACA_AP_AP_C_H
 
@@ -119,7 +120,10 @@ extern "C" {
 // = zrusil uzivatel, jinak selhani overeni, napr. "account_invalid"); u ostatnich koncu "".
 // 11300 (add-only): new event pairing_signature_invalid {"pairing_id"} on the approving device when the
 // new device's key agreement signature does not verify for its own account (the request is rejected).
-#define AP_API_VERSION 11300
+// 11400 (jen pridava): ap_pbkdf2_hmac_sha256 a ap_pbkdf2_hmac_sha512 (PBKDF2 RFC 8018 bez PSA zamku),
+// overene klice zarizeni "signing_key", "key_agreement_key" a "key_agreement_signature" v JSON
+// ap_device_devices, sdilena straz ITHACA_AP_DEVICE_KEYS_CALLBACKS_DEFINED s <ithaca/crypto/c_device_keys.h>.
+#define AP_API_VERSION 11400
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -176,6 +180,9 @@ AP_API const char* ap_error_name(int32_t code);
 // Windows TPM 2.0 aj.). Vsechny 4 krypto callbacky jsou povinne; key_store_name, destroy a
 // delete_keys jsou nepovinne (NULL = vychozi "external", bez uvolneni, resp. AP_UNSUPPORTED).
 // destroy(user_data) se vola prave jednou pri zaniku vytvoreneho objektu (nevola se, pokud vytvoreni selze).
+// Totozny typ je v <ithaca/crypto/c_device_keys.h>.
+#ifndef ITHACA_AP_DEVICE_KEYS_CALLBACKS_DEFINED
+#define ITHACA_AP_DEVICE_KEYS_CALLBACKS_DEFINED 1
 typedef struct ap_device_keys_callbacks {
     // Verejny podpisovy klic P-256 (65 B SEC1 uncompressed). Vraci AP_OK (0) pri uspechu.
     int32_t (*signing_public_key)(void* user_data, uint8_t* out_key, size_t out_capacity);
@@ -194,6 +201,7 @@ typedef struct ap_device_keys_callbacks {
     // Volitelne smazani klicu ve vnejsim/HW ulozisti; NULL = AP_UNSUPPORTED.
     int32_t (*delete_keys)(void* user_data);
 } ap_device_keys_callbacks;
+#endif
 
 // Nova nahodna softwarova identita zarizeni.
 AP_API int32_t ap_device_keys_generate(ap_device_keys** out_keys);
@@ -656,8 +664,9 @@ AP_API int32_t ap_device_pending_requests(const ap_device* device, ap_buffer* ou
 AP_API int32_t ap_device_approve_device_add(ap_device* device, const uint8_t* pairing_id, size_t size);
 AP_API int32_t ap_device_reject_device_add(ap_device* device, const uint8_t* pairing_id, size_t size);
 // Zarizeni uctu: JSON pole [{"device_id","name","device_class","added_at","this_device","status_known",
-// "online", a kdyz status_known: "device_info":{...},"recent_addresses":[{"address","seen_at"}]}].
-// Zaznamy jsou z podepsaneho seznamu (overeno); online, device_info a adresy jsou od relay (neovereno).
+// "online","signing_key","key_agreement_key","key_agreement_signature" (hex; od 11400),
+// a kdyz status_known: "device_info":{...},"recent_addresses":[{"address","seen_at"}]}].
+// Zaznamy a klice jsou z podepsaneho seznamu (overeno); online, device_info a adresy jsou od relay (neovereno).
 AP_API int32_t ap_device_devices(const ap_device* device, ap_buffer* out_json);
 // Nove jmeno / odvolani zarizeni uctu (device_id 32 B); jako ap_connection_rename_device / revoke_device.
 AP_API int32_t ap_device_rename(ap_device* device, const uint8_t* device_id, size_t size, const char* name);
@@ -768,6 +777,16 @@ AP_API int32_t ap_argon2id(const uint8_t* password, size_t password_size, const 
                            const uint8_t* secret, size_t secret_size, const uint8_t* associated_data,
                            size_t associated_data_size, uint32_t memory_kib, uint32_t iterations, uint32_t parallelism,
                            size_t output_size, ap_buffer* out_key);
+// PBKDF2-HMAC-SHA256 a PBKDF2-HMAC-SHA512 (RFC 8018; od 11400). Bez globalniho PSA zamku.
+// iterations: 1..10000000, output_size: 1..1024 B. Vystup je tajny klic (vynuluje ap_buffer_free).
+AP_API int32_t ap_pbkdf2_hmac_sha256(const uint8_t* password, size_t password_size,
+                                     const uint8_t* salt, size_t salt_size,
+                                     uint32_t iterations, size_t output_size,
+                                     ap_buffer* out);
+AP_API int32_t ap_pbkdf2_hmac_sha512(const uint8_t* password, size_t password_size,
+                                     const uint8_t* salt, size_t salt_size,
+                                     uint32_t iterations, size_t output_size,
+                                     ap_buffer* out);
 
 // Rezie zapeceteni v bajtech (82): velikost vystupu = velikost dat + tato hodnota.
 AP_API size_t ap_seal_to_device_overhead_bytes(void);

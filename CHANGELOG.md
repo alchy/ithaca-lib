@@ -4,6 +4,52 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ## Unreleased
 
+### core, util, crypto, python, cmake
+
+- **PBKDF2-HMAC-SHA256 / SHA-512 (add-only, `AP_API_VERSION` 11400).** New
+  `ithaca/crypto/pbkdf2.h` (`crypto::pbkdf2HmacSha256`, `crypto::pbkdf2HmacSha512`, enabling
+  `MBEDTLS_PKCS5_C` over `mbedtls_pkcs5_pbkdf2_hmac_ext` without holding the global PSA lock),
+  C API `ap_pbkdf2_hmac_sha256` / `ap_pbkdf2_hmac_sha512`, and Python
+  `ithaca.ap.primitives.pbkdf2_hmac_sha256` / `pbkdf2_hmac_sha512` (re-exported on `ithaca.ap`).
+- **Sans-I/O paged and chunked AEAD codec (add-only).** New `ithaca/crypto/aead_pages.h`
+  (`deriveAeadSubkey`, `sealAeadPage`, `openAeadPageInto`, `deriveChunkNonce`, `sealAeadChunk`,
+  `openAeadChunk`, `sealAeadChunkWithNonce`, `openAeadChunkWithNonce`) in `ithaca::crypto`
+  (zero file I/O, zero SQLite dependency, wipes output buffers on failure).
+- **Static callback `DeviceKeys` factory (add-only).** New C11/C++ header
+  `ithaca/crypto/c_device_keys.h` with shared guard `ITHACA_AP_DEVICE_KEYS_CALLBACKS_DEFINED`
+  (compatible in any include order with `ithaca/ap/ap_c.h`) and
+  `ithaca::crypto::makeCallbackDeviceKeys(...)` in static `ithaca::crypto`;
+  `ap::c_extension::makeCallbackDeviceKeys` forwards directly to it.
+- **Crockford Base32 extensions (add-only).** `core::CrockfordInput::StrictCaseInsensitive`
+  (case-insensitive, skips `-`, strictly rejects `I, L, O, U`), `crockfordBitBufferSize`,
+  `crockfordEncodeBits`, and `crockfordDecodeBitsInto` for MSB-first bit streams and grouped codes.
+- **UTF-8 RFC 3629, deterministic NFC, and safe filenames (add-only).** New `ithaca/util/utf8.h`
+  (`isValidUtf8`, `utf8PrefixSize`, `utf8TruncateBytes`, `utf8CodepointCount`, `normalizeUtf8Nfc`,
+  `utf8NfcEncodedSize`, `normalizeUtf8NfcInto` without ICU and with RAII volatile wiping of
+  temporary buffers; `ap_codec/text.cpp` now delegates to `util/utf8.h`) and
+  `ithaca/util/safe_filename.h` (`sanitizeFilename` with path-traversal stripping, Windows reserved
+  device name protection, Unicode BiDi control removal including RLO `U+202A..202E` / `U+2066..2069`,
+  and UTF-8-boundary truncation).
+- **Self-contained C ABI helpers, conditional JNI RAII, and shared Python CFFI loader (add-only).**
+  New `ithaca/core/c_abi_guard.h` (header-only, zero `nlohmann/json`: `wipeMemory`, `wipeString`,
+  `toHexLower`, `appendHexLower`, `hexNibble`, `parseHexFixed`, `checkJsonDepthLimit`,
+  `guardedCAbiCall`), conditional `ithaca/core/jni_raii.h` (`JniThreadEnv`, `ScopedCBuffer`,
+  `ScopedJniSecretBytes`, `ScopedJniSecretCString`, `ScopedJniUtfChars`, `wipeJavaByteArray`,
+  `makeJavaByteArray`, `utf8ToJavaByteArray`), and `python/ithaca/_cffi_loader.py` (`python-core`,
+  reused by `ithaca.ap._native` and `ithaca.gui._native`).
+- **Verified device keys in `DeviceRecord` and `ap_device_devices` (add-only, `AP_API_VERSION` 11400).**
+  `device::DeviceRecord` gains `signing_key`, `key_agreement_key`, and `key_agreement_signature`;
+  `ap_device_devices` exposes them as lowercase hex (decoded to `bytes` in Python `Device.devices()`).
+- **Calm theme helpers and localization (add-only).** `ithaca/gui/theme.h` gains
+  `kCalmThemeCount` (10, including `AutumnDark`/`AutumnLight`), `kCalmThemes`, `isCalmTheme`,
+  `calmThemeIndex`, and `themeDisplayName` backed by default Czech translations in `src/gui/texts.cpp`.
+- **Per-target CMake helpers (add-only).** `cmake/IthacaLib.cmake` gains per-target
+  `ithaca_enable_release_hardening`, `ithaca_apply_shared_c_abi_exports` (also used by
+  `ithaca_ap_shared` and `ithaca_gui_shared`), and `ithaca_assert_no_forbidden_links`, plus option
+  `ITHACA_LIB_SANITIZERS` (default `OFF`) in `cmake/IthacaLibOptions.cmake`.
+- **Documentation fix.** Updated outdated Linux backend comment in
+  `include/ithaca/crypto/platform_secret_store.h` to reflect `"linux_keyring"` and `"linux_file"`.
+
 ### gui
 
 - New `EmbeddedView`, `EmbeddedViewSpec`, and `NativeViewHandle` in

@@ -90,6 +90,11 @@ if(_lint_python)
     add_test(NAME test_lint_temporaries_tool
         COMMAND "${_lint_python}" "${ITHACA_LIB_SOURCE_DIR}/tools/tests/test_lint_temporaries.py")
     set_tests_properties(test_lint_temporaries_tool PROPERTIES TIMEOUT 120)
+    # Test sdileneho nacitace CFFI (python/ithaca/_cffi_loader.py) - bez cffi a bez sdilene knihovny.
+    add_test(NAME test_python_cffi_loader
+        COMMAND "${_lint_python}" -m unittest discover -v
+                -s "${ITHACA_LIB_SOURCE_DIR}/python/tests" -p "test_cffi_loader.py")
+    set_tests_properties(test_python_cffi_loader PROPERTIES TIMEOUT 60)
     # Priklady kodu v docs/api a docs/ap: ```cpp / ```c preklad -fsyntax-only, ```python syntaxe.
     # Jen prekladace s -fsyntax-only (Clang, GCC); MSVC ho nema.
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU" AND CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")

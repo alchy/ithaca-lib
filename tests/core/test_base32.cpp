@@ -128,3 +128,77 @@ TEST_CASE("crockford: striktni dekodovani - negativni pripady") {
     CHECK(crockfordError("ZZZ") == ErrorCode::Format);                                 // nemozna delka
     CHECK(crockfordError("C-S", CrockfordInput::Human) == ErrorCode::Format);          // 2 znaky + pomlcka: nenulove bity
 }
+
+TEST_CASE("crockford: StrictCaseInsensitive - mala pismena a pomlcky ano, I/L/O/U prisne odmitne") {
+    CHECK(core::crockfordValue('a', CrockfordInput::StrictCaseInsensitive) == 10);
+    CHECK(core::crockfordValue('z', CrockfordInput::StrictCaseInsensitive) == 31);
+    CHECK(core::crockfordValue('I', CrockfordInput::StrictCaseInsensitive) == -1);
+    CHECK(core::crockfordValue('i', CrockfordInput::StrictCaseInsensitive) == -1);
+    CHECK(core::crockfordValue('L', CrockfordInput::StrictCaseInsensitive) == -1);
+    CHECK(core::crockfordValue('l', CrockfordInput::StrictCaseInsensitive) == -1);
+    CHECK(core::crockfordValue('O', CrockfordInput::StrictCaseInsensitive) == -1);
+    CHECK(core::crockfordValue('o', CrockfordInput::StrictCaseInsensitive) == -1);
+    CHECK(core::crockfordValue('U', CrockfordInput::StrictCaseInsensitive) == -1);
+    CHECK(core::crockfordValue('u', CrockfordInput::StrictCaseInsensitive) == -1);
+
+    const auto ok = core::crockfordDecode("csqp-yrk1-e8", CrockfordInput::StrictCaseInsensitive);
+    REQUIRE(ok.ok());
+    CHECK(ok.value() == bytesOf("foobar"));
+
+    CHECK(crockfordError("csqp-yrkI-e8", CrockfordInput::StrictCaseInsensitive) == ErrorCode::Format);
+    CHECK(crockfordError("csqp-yrkL-e8", CrockfordInput::StrictCaseInsensitive) == ErrorCode::Format);
+    CHECK(crockfordError("csqp-yrkO-e8", CrockfordInput::StrictCaseInsensitive) == ErrorCode::Format);
+    CHECK(crockfordError("csqp-yrkU-e8", CrockfordInput::StrictCaseInsensitive) == ErrorCode::Format);
+}
+
+TEST_CASE("crockford: bitovy proud MSB-first (202 bitu / 41 znaku a 120 bitu / 24 znaku) se seskupovanim") {
+    CHECK(core::crockfordBitBufferSize(0) == 0);
+    CHECK(core::crockfordBitBufferSize(24) == 15);   // 120 bitu
+    CHECK(core::crockfordBitBufferSize(41) == 26);   // 205 bitu (napr. 202 bitu + 3 nulove dolni bity)
+
+    // 120 bitu = 15 bajtu -> 24 znaku po 4 se 5 pomlckami.
+    std::array<uint8_t, 15> phrase_bits{};
+    for (size_t i = 0; i < phrase_bits.size(); ++i) phrase_bits[i] = static_cast<uint8_t>(0xA0 + i);
+    const auto encoded_24 = core::crockfordEncodeBits(phrase_bits, 24, 4);
+    REQUIRE(encoded_24.ok());
+    CHECK(encoded_24.value().size() == 24 + 5);
+    CHECK(encoded_24.value()[4] == '-');
+
+    std::string messy = "  " + encoded_24.value() + "\n";
+    for (char& ch : messy) {
+        if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+    }
+    std::array<uint8_t, 15> decoded_24{};
+    decoded_24.fill(0xFF);
+    CHECK(core::crockfordDecodeBitsInto(messy, 24, CrockfordInput::StrictCaseInsensitive, decoded_24, true).ok());
+    CHECK(decoded_24 == phrase_bits);
+
+    // Bez skip_whitespace mezera selze a vystup se vynuluje.
+    decoded_24.fill(0x77);
+    CHECK(core::crockfordDecodeBitsInto(messy, 24, CrockfordInput::StrictCaseInsensitive, decoded_24, false).code ==
+          ErrorCode::Format);
+    CHECK(decoded_24 == std::array<uint8_t, 15>{});
+
+    // 41 znaku (205 bitu -> 26 bajtu; dolni 3 bity posledniho bajtu po dekodovani jsou 0).
+    std::array<uint8_t, 26> invite_bits{};
+    for (size_t i = 0; i < invite_bits.size(); ++i) invite_bits[i] = static_cast<uint8_t>(0x13 * (i + 1));
+    invite_bits[25] &= 0xF8u;   // horni 5 bitu posledniho bajtu (celkem 205 bitu)
+    const auto encoded_41 = core::crockfordEncodeBits(invite_bits, 41, 5);
+    REQUIRE(encoded_41.ok());
+    CHECK(encoded_41.value().size() == 41 + 8);
+
+    std::array<uint8_t, 26> decoded_41{};
+    decoded_41.fill(0xEE);
+    CHECK(core::crockfordDecodeBitsInto(encoded_41.value(), 41, CrockfordInput::StrictCaseInsensitive, decoded_41).ok());
+    CHECK(decoded_41 == invite_bits);
+
+    // Spatny pocet znaku nebo maly buffer.
+    CHECK(core::crockfordEncodeBits(std::span<const uint8_t>(invite_bits).first(25), 41).error().code ==
+          ErrorCode::InvalidArgument);
+    CHECK(core::crockfordDecodeBitsInto(encoded_41.value(), 40, CrockfordInput::StrictCaseInsensitive, decoded_41).code ==
+          ErrorCode::Format);
+    CHECK(decoded_41 == std::array<uint8_t, 26>{});
+    CHECK(core::crockfordDecodeBitsInto(encoded_41.value(), 41, CrockfordInput::StrictCaseInsensitive,
+                                        std::span<uint8_t>(decoded_41).first(25))
+              .code == ErrorCode::InvalidArgument);
+}

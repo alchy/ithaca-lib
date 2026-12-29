@@ -484,6 +484,15 @@ TEST_CASE("device: selfUserKey a profileCreated - bez uctu NotFound, s uctem kli
     REQUIRE(parsed.ok());
     REQUIRE(parsed.value().devices.size() == 1);
     CHECK(parsed.value().devices[0].device_id == reopened->status().device_id);
+    // DeviceRecord nese overene klice ze seznamu zarizeni (signing_key, key_agreement_key, key_agreement_signature).
+    const std::vector<device::DeviceRecord> records = reopened->devices();
+    REQUIRE(records.size() == 1);
+    CHECK(records[0].device_id == reopened->status().device_id);
+    CHECK(records[0].signing_key == parsed.value().devices[0].signing_key);
+    CHECK(records[0].key_agreement_key == parsed.value().devices[0].key_agreement_key);
+    CHECK(records[0].key_agreement_signature == parsed.value().devices[0].key_agreement_signature);
+    CHECK(records[0].signing_key[0] == 0x04);
+    CHECK(records[0].key_agreement_key[0] == 0x04);
     CHECK_FALSE(reopened->status().pairing_id.has_value());   // B bez rozpracovaneho pridani
     // Po resetAccount (bez spojeni) klic ani seznam zase nejsou.
     REQUIRE(reopened->resetAccount().ok());

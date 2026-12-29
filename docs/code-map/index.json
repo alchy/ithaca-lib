@@ -427,6 +427,16 @@
       "file": "process-tests.md"
     },
     {
+      "name": "python-core",
+      "title": "python-core",
+      "file": "python-core.md"
+    },
+    {
+      "name": "python-core-tests",
+      "title": "python-core-tests",
+      "file": "python-core-tests.md"
+    },
+    {
       "name": "render",
       "title": "render",
       "file": "render.md"

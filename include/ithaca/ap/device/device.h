@@ -320,6 +320,10 @@ struct DeviceRecord {
     bool                 online = false;
     control::DeviceInfo  info;
     std::vector<control::RecentAddress> recent_addresses;
+    // Overene klice zarizeni ze seznamu zarizeni uctu (identity::DeviceEntry).
+    crypto::P256PublicKey signing_key{};
+    crypto::P256PublicKey key_agreement_key{};
+    crypto::P256Signature key_agreement_signature{};
 };
 
 // Zadost o pridani zarizeni, ktera ceka na rozhodnuti tohoto pocitace.

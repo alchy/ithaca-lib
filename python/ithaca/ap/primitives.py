@@ -1,7 +1,7 @@
 """Primitiva pod protokolem ap pro Python: kodovani, hashe, Argon2id, zapeceteni pro zarizeni a soukromy soubor.
 
 @component ap-python
-@purpose Funkce base32/crockford/base45, hmac_sha1/hmac_sha512, blake2b, Sha256Stream, argon2id, seal_to_device/open_from_device, overeni podpisu dohodoveho klice (ap-ka/1, ap-ka/2), podpis uctu pri pridani zarizeni (ap-add-account/1) a read_private_file/shred_file nad C API.
+@purpose Funkce base32/crockford/base45, hmac_sha1/hmac_sha512, blake2b, Sha256Stream, argon2id, pbkdf2_hmac_sha256/512, seal_to_device/open_from_device, overeni podpisu dohodoveho klice (ap-ka/1, ap-ka/2), podpis uctu pri pridani zarizeni (ap-add-account/1) a read_private_file/shred_file nad C API.
 @depends -
 
 Zadna vlastni logika ani kryptografie: kazda funkce je jedno volani funkce z ap_c.h (C++ jadro).
@@ -17,7 +17,7 @@ from ._native import call_bytes, call_text, check, data, ffi, lib, text
 
 __all__ = [
     "base32_encode", "base32_decode", "crockford_encode", "crockford_decode", "base45_encode", "base45_decode",
-    "hmac_sha1", "hmac_sha512", "blake2b", "Sha256Stream", "argon2id",
+    "hmac_sha1", "hmac_sha512", "blake2b", "Sha256Stream", "argon2id", "pbkdf2_hmac_sha256", "pbkdf2_hmac_sha512",
     "SEAL_TO_DEVICE_OVERHEAD_BYTES", "verify_key_agreement_signature", "verify_key_agreement_signature_for_account",
     "sign_add_account", "verify_add_account", "seal_to_device", "open_from_device", "read_private_file", "shred_file",
 ]
@@ -126,6 +126,16 @@ def argon2id(password: bytes, salt: bytes, *, memory_kib: int, iterations: int, 
     """Argon2id RFC 9106 -> klic `output_size` B. Sul aspon 8 B. CPU a pamet narocne (memory_kib KiB)."""
     return call_bytes(lib.ap_argon2id, *data(password), *data(salt), *data(secret), *data(associated_data),
                       memory_kib, iterations, parallelism, output_size)
+
+
+def pbkdf2_hmac_sha256(password: bytes, salt: bytes, iterations: int, output_size: int = 32) -> bytes:
+    """PBKDF2-HMAC-SHA256 (RFC 8018 / RFC 6070; od 11400). iterations: 1..10000000, output_size: 1..1024 B."""
+    return call_bytes(lib.ap_pbkdf2_hmac_sha256, *data(password), *data(salt), iterations, output_size)
+
+
+def pbkdf2_hmac_sha512(password: bytes, salt: bytes, iterations: int, output_size: int = 64) -> bytes:
+    """PBKDF2-HMAC-SHA512 (RFC 8018; od 11400). iterations: 1..10000000, output_size: 1..1024 B."""
+    return call_bytes(lib.ap_pbkdf2_hmac_sha512, *data(password), *data(salt), iterations, output_size)
 
 
 # --- zapeceteni pro zarizeni (C++ ithaca::ap::secure) ----------------------------------------------

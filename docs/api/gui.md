@@ -73,7 +73,7 @@ obrazovky, `examples/hello-gui`): čas snímku v klidu průměr 0,12 ms (nejdel�
 | `ithaca/gui/system.h` | typy systémové integrace (`TrayIcon`, `TrayMenuItem`, `Notification`, `NotificationPrivacy`, `SystemEvent`, `SystemEventKind`, `SystemState`) a port `SystemPort` pro adaptéry OS |
 | `ithaca/gui/fake_system_port.h` | `FakeSystemPort` pro testy: zaznamená, co by viděl OS, a vydá podstrčené události, nečinnost a zamčení |
 | `ithaca/gui/images.h` | `Images` (rozhraní), `ImageStore` (implementace nad rendererem), `PixelRect`, `UploadReport` |
-| `ithaca/gui/theme.h` | `ThemeId` (6 uměleckých palet `N1..M4` + 10 klidných produkčních motivů), `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey`, `setUiScale`, `uiScale` |
+| `ithaca/gui/theme.h` | `ThemeId` (6 uměleckých palet `N1..M4` + 10 klidných produkčních motivů), `kCalmThemeCount`, `kCalmThemes`, `isCalmTheme`, `calmThemeIndex`, `themeDisplayName`, `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey`, `setUiScale`, `uiScale` |
 | `ithaca/gui/gui_c.h` | ploché C11 ABI sdílené knihovny `libithaca_gui` (cíl `ithaca::gui_shared`) pro C a Python balíček [`ithaca.gui`](gui_python.md) |
 
 Rozhraní dialogů je ve `view` (`ithaca/view/dialogs.h`), hooky aplikace také (`ithaca/view/app.h`).
@@ -261,10 +261,11 @@ resizeAndDetachPluginEditor(std::unique_ptr<ithaca::gui::EmbeddedView>& view,
 
 Knihovna nemá vlastní tabulku překladů – tu registruje aplikace (`util::i18n::add`). Texty, které
 vypisuje sama knihovna (seznam a odznak úloh, stavy úloh a služby, ovládání služby, prohlížeč složek,
-vypínač panelu parametrů), mají v `gui/texts.h` výchozí české překlady: `AppHost::open` je
-zaregistruje přes `i18n::addDefault`, takže **překlad aplikace má vždy přednost** (i když ho
-zaregistrovala dřív). `gui::libraryTextKeys()` vrací seznam klíčů. Formátovací řetězce se překládají
-přes `Ui::translate` před dosazením čísel („%d running“ → „běží %d“). Test `test_gui_status_texts`.
+vypínač panelu parametrů a názvy všech deseti klidných produkčních motivů), mají v `gui/texts.h`
+výchozí české překlady: `AppHost::open` je zaregistruje přes `i18n::addDefault`, takže **překlad
+aplikace má vždy přednost** (i když ho zaregistrovala dřív). `gui::libraryTextKeys()` vrací seznam
+klíčů. Formátovací řetězce se překládají přes `Ui::translate` před dosazením čísel („%d running“ →
+„běží %d“). Test `test_gui_status_texts`.
 
 ### Motivy a písma
 
@@ -272,11 +273,39 @@ přes `Ui::translate` před dosazením čísel („%d running“ → „běží 
 `M1` Lekníny, `S1` Port-Marly, `M2` Východ slunce, `M3` Vlčí máky, `M4` Stoh obilí) na indexech `0..5`
 doplňuje **deset klidných produkčních motivů** (5 tmavých a 5 světlých):
 
-- `TerracottaDark` (`"terracotta_dark"`) a `TerracottaLight` (`"terracotta_light"`),
 - `NocturnoDark` (`"nocturno_dark"`) a `NocturnoLight` (`"nocturno_light"`),
+- `TerracottaDark` (`"terracotta_dark"`) a `TerracottaLight` (`"terracotta_light"`),
 - `NiceDayDark` (`"niceday_dark"`) a `NiceDayLight` (`"niceday_light"`),
 - `SlateDark` (`"slate_dark"`) a `SlateLight` (`"slate_light"`),
 - `AutumnDark` (`"autumn_dark"`) a `AutumnLight` (`"autumn_light"`) – indexy 14 a 15, přidané na konec.
+
+Pro přepínače motivů v aplikacích nabízí `ithaca/gui/theme.h` přímo kanonický seznam a lokalizaci:
+
+- `kCalmThemeCount` (`10`) a `kCalmThemes` (`std::array<ThemeId, 10>`) – deset klidných motivů v
+  kanonickém pořadí pro přepínač rozhraní,
+- `constexpr bool isCalmTheme(ThemeId id) noexcept` – `true`, pokud motiv patří do `kCalmThemes`,
+- `constexpr int calmThemeIndex(ThemeId id) noexcept` – index `0..9` v `kCalmThemes`, nebo `-1` pro
+  umělecké motivy `N1..M4`,
+- `const char* themeDisplayName(ThemeId id)` – lokalizovaný název přes `util::i18n::tr` (anglický
+  klíč + výchozí český překlad z `gui::addLibraryTranslations()`, např. `"Nocturno Dark"` →
+  `"Nocturno tmavý"`, `"Autumn Light"` → `"Podzim světlý"`; pro `N1..M4` vrací `themeLabel(id)`).
+
+```cpp
+#include <ithaca/gui/texts.h>
+#include <ithaca/gui/theme.h>
+#include <ithaca/util/i18n.h>
+
+static void listCalmThemes() {
+    ithaca::gui::addLibraryTranslations();
+    ithaca::util::i18n::setLang(ithaca::util::i18n::Lang::Cz);
+    for (const ithaca::gui::ThemeId id : ithaca::gui::kCalmThemes) {
+        const char* name = ithaca::gui::themeDisplayName(id);
+        const int index = ithaca::gui::calmThemeIndex(id);
+        (void)name;
+        (void)index;
+    }
+}
+```
 
 **Závazný invariant produkčních světlých motivů (`*Light`):** žádný kanál R, G, B povrchu, pozadí ani
 žádné role barvy nesmí překročit `0xEE` (**0 výskytů čisté `#FFFFFF`**, strop jasu `#EEEEEE` proti

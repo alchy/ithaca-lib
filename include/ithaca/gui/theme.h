@@ -10,6 +10,8 @@
 // impresionistu (M1 Lekniny, S1 Port-Marly, M2 Vychod slunce, M3 Vlci maky, M4 Stoh obili).
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -38,6 +40,39 @@ enum class ThemeId : uint8_t {
 };
 
 inline constexpr int kThemeCount = 16;
+inline constexpr int kCalmThemeCount = 10;
+
+// Deset klidnych produkcnich motivu v kanonickem poradi pro prepinac rozhrani.
+inline constexpr std::array<ThemeId, kCalmThemeCount> kCalmThemes = {
+    ThemeId::NocturnoDark,
+    ThemeId::NocturnoLight,
+    ThemeId::TerracottaDark,
+    ThemeId::TerracottaLight,
+    ThemeId::NiceDayDark,
+    ThemeId::NiceDayLight,
+    ThemeId::SlateDark,
+    ThemeId::SlateLight,
+    ThemeId::AutumnDark,
+    ThemeId::AutumnLight,
+};
+
+// Index v kCalmThemes (0..kCalmThemeCount - 1), nebo -1 pro ostatni (umelecke) motivy.
+// Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
+constexpr int calmThemeIndex(ThemeId id) noexcept {
+    for (int i = 0; i < kCalmThemeCount; ++i) {
+        if (kCalmThemes[static_cast<size_t>(i)] == id) return i;
+    }
+    return -1;
+}
+
+// true = motiv patri mezi deset klidnych produkcnich motivu.
+// Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
+constexpr bool isCalmTheme(ThemeId id) noexcept { return calmThemeIndex(id) >= 0; }
+
+// Lokalizovany nazev motivu pres util::i18n (anglicky klic + vychozi cesky preklad z gui/texts.h).
+// Pro klidne motivy vraci preklad ("Nocturno Dark" -> "Nocturno tmavý"), pro N1..M4 themeLabel(id).
+// Vlakno: GUI. Chybu nehlasi.
+const char* themeDisplayName(ThemeId id);
 
 // Prepne motiv (barvy roli i vzhled ovladacu). Vlakno: GUI, mezi snimky. Chybu nehlasi.
 void setTheme(ThemeId id);

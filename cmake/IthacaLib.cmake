@@ -11,6 +11,11 @@
 #   ithaca_lib_require(VERSION <x.y[.z]>)          kontrola verze knihovny v aplikaci
 #   ithaca_generate_registry(NAME ... ITEMS ... SIGNATURE ... NAMESPACE ... INSTALL_ALL ... [...])
 #                                                  generovany registr modulu / efektu / kroku
+#   ithaca_enable_release_hardening(<cil>)         per-target bezpecnostni volby prekladu a linkovani (+ ITHACA_LIB_SANITIZERS)
+#   ithaca_apply_shared_c_abi_exports(<cil> [MAP_FILE <p>] PATTERNS <vzor>...)
+#                                                  skryta viditelnost + whitelist exportu sdilene C ABI knihovny
+#   ithaca_assert_no_forbidden_links(<cil> <zakazany>...)
+#                                                  rekurzivni overeni, ze cil nelinkuje zakazane cile
 # Podrobny popis: docs/guides/cmake-helpers.md.
 
 # Nastavi cili C++20 / C11 bez rozsireni prekladace a zapne varovani.
@@ -308,4 +313,168 @@ namespace @ARG_NAMESPACE@ {
     endif()
     target_compile_features(${ARG_NAME} PUBLIC cxx_std_20)
     target_link_libraries(${ARG_NAME} PUBLIC ${_libraries} ${ARG_LINK})
+endfunction()
+
+# Per-target bezpecnostni volby prekladu a linkovani (zadne globalni add_compile_options ani
+# add_link_options). Volitelne zapina ASan + UBSan, kdyz je ITHACA_LIB_SANITIZERS=ON.
+function(ithaca_enable_release_hardening target)
+    if(NOT TARGET "${target}")
+        message(FATAL_ERROR "ithaca_enable_release_hardening: cil '${target}' neexistuje")
+    endif()
+    if(MSVC)
+        # /guard:cf se v Debug konfiguraci bezne bije s /RTC1; zapina se v ne-Debug konfiguracich.
+        target_compile_options(${target} PRIVATE /GS $<$<NOT:$<CONFIG:Debug>>:/guard:cf>)
+        target_link_options(${target} PRIVATE
+            /DYNAMICBASE /NXCOMPAT
+            $<$<EQUAL:${CMAKE_SIZEOF_VOID_P},8>:/HIGHENTROPYVA>
+            $<$<NOT:$<CONFIG:Debug>>:/guard:cf>)
+        if(ITHACA_LIB_SANITIZERS)
+            target_compile_options(${target} PRIVATE /fsanitize=address)
+        endif()
+    else()
+        target_compile_options(${target} PRIVATE -fstack-protector-strong)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            target_compile_options(${target} PRIVATE $<$<NOT:$<CONFIG:Debug>>:-D_FORTIFY_SOURCE=2>)
+            target_link_options(${target} PRIVATE
+                "LINKER:-z,relro" "LINKER:-z,now" "LINKER:-z,noexecstack")
+        endif()
+        if(ITHACA_LIB_SANITIZERS)
+            target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+            target_link_options(${target} PRIVATE -fsanitize=address,undefined)
+        endif()
+    endif()
+endfunction()
+
+# Skryta vychozi viditelnost + seznam povolenych exportovanych symbolu sdilene C ABI knihovny.
+#   MAP_FILE <cesta>    soubor version-scriptu pro ELF/Linux (vychozi: <build>/<target>_exports.map)
+#   PATTERNS <vzor>...  vzory exportovanych symbolu bez uvodniho podtrzitka na macOS (napr. "ap_*")
+# Na Windows se exporty ridi pomoci __declspec(dllexport) v hlavicce; viditelnost vlastnosti
+# zustane nastavena jednotne na vsech platformach.
+function(ithaca_apply_shared_c_abi_exports target)
+    if(NOT TARGET "${target}")
+        message(FATAL_ERROR "ithaca_apply_shared_c_abi_exports: cil '${target}' neexistuje")
+    endif()
+    cmake_parse_arguments(ARG "" "MAP_FILE" "PATTERNS" ${ARGN})
+    if(ARG_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "ithaca_apply_shared_c_abi_exports(${target}): nezname argumenty: ${ARG_UNPARSED_ARGUMENTS}")
+    endif()
+    if(NOT ARG_PATTERNS)
+        message(FATAL_ERROR "ithaca_apply_shared_c_abi_exports(${target}): chybi PATTERNS")
+    endif()
+
+    set_target_properties(${target} PROPERTIES
+        C_VISIBILITY_PRESET hidden
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
+
+    if(APPLE)
+        foreach(_pattern IN LISTS ARG_PATTERNS)
+            target_link_options(${target} PRIVATE "LINKER:-exported_symbol,_${_pattern}")
+        endforeach()
+    elseif(UNIX)
+        set(_map_file "${ARG_MAP_FILE}")
+        if(NOT _map_file)
+            set(_map_file "${CMAKE_CURRENT_BINARY_DIR}/${target}_exports.map")
+        endif()
+        set(_global_entries "")
+        foreach(_pattern IN LISTS ARG_PATTERNS)
+            string(APPEND _global_entries "${_pattern}; ")
+        endforeach()
+        set(_map_content "{ global: ${_global_entries}local: *; };\n")
+        set(_needs_write TRUE)
+        if(EXISTS "${_map_file}")
+            file(READ "${_map_file}" _existing_content)
+            if(_existing_content STREQUAL _map_content)
+                set(_needs_write FALSE)
+            endif()
+        endif()
+        if(_needs_write)
+            file(WRITE "${_map_file}" "${_map_content}")
+        endif()
+        target_link_options(${target} PRIVATE
+            "LINKER:--exclude-libs,ALL"
+            "LINKER:--version-script=${_map_file}")
+        set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${_map_file}")
+    endif()
+endfunction()
+
+# Vnitrni: prevede alias cil na jeho kanonicke jmeno (jinak ponecha beze zmeny).
+function(_ithaca_canonical_target_name item out_var)
+    set(_name "${item}")
+    if(TARGET "${_name}")
+        get_target_property(_aliased "${_name}" ALIASED_TARGET)
+        if(_aliased)
+            set(_name "${_aliased}")
+        endif()
+    endif()
+    set(${out_var} "${_name}" PARENT_SCOPE)
+endfunction()
+
+# Overi rekurzivne (BFS pres LINK_LIBRARIES a INTERFACE_LINK_LIBRARIES), ze cil `${target}`
+# primo ani tranzitivne nelinkuje zadny ze zakazanych cilu v seznamu (vcetne aliasu a
+# generator expressionu typu $<LINK_ONLY:...>). Pri nalezu ukonci konfiguraci chybou FATAL_ERROR.
+function(ithaca_assert_no_forbidden_links target)
+    if(NOT TARGET "${target}")
+        message(FATAL_ERROR "ithaca_assert_no_forbidden_links: cil '${target}' neexistuje")
+    endif()
+    set(_forbidden_args ${ARGN})
+    if(NOT _forbidden_args)
+        message(FATAL_ERROR "ithaca_assert_no_forbidden_links(${target}): chybi seznam zakazanych cilu")
+    endif()
+
+    set(_forbidden "")
+    foreach(_f IN LISTS _forbidden_args)
+        list(APPEND _forbidden "${_f}")
+        _ithaca_canonical_target_name("${_f}" _f_canon)
+        if(NOT _f_canon STREQUAL _f)
+            list(APPEND _forbidden "${_f_canon}")
+        endif()
+    endforeach()
+
+    _ithaca_canonical_target_name("${target}" _root)
+    set(_queue "${_root}")
+    set(_visited "${_root}")
+
+    while(_queue)
+        list(POP_FRONT _queue _curr)
+        get_target_property(_type "${_curr}" TYPE)
+        set(_props INTERFACE_LINK_LIBRARIES)
+        if(NOT _type STREQUAL "INTERFACE_LIBRARY")
+            list(APPEND _props LINK_LIBRARIES)
+        endif()
+        foreach(_prop IN LISTS _props)
+            get_target_property(_deps "${_curr}" ${_prop})
+            if(NOT _deps)
+                continue()
+            endif()
+            foreach(_entry IN LISTS _deps)
+                # Rozlozit pripadne generator expressions bez rozbiti '::' v aliasovych nazvech.
+                set(_tokens "${_entry}")
+                if(_entry MATCHES "\\$<")
+                    string(REPLACE "::" "__ITHACA_DC__" _tokens "${_entry}")
+                    string(REPLACE "$<" ";" _tokens "${_tokens}")
+                    string(REPLACE ">" ";" _tokens "${_tokens}")
+                    string(REPLACE "," ";" _tokens "${_tokens}")
+                    string(REPLACE ":" ";" _tokens "${_tokens}")
+                endif()
+                foreach(_raw_tok IN LISTS _tokens)
+                    string(REPLACE "__ITHACA_DC__" "::" _tok "${_raw_tok}")
+                    string(STRIP "${_tok}" _tok)
+                    if(NOT _tok)
+                        continue()
+                    endif()
+                    _ithaca_canonical_target_name("${_tok}" _tok_canon)
+                    if(_tok IN_LIST _forbidden OR _tok_canon IN_LIST _forbidden)
+                        message(FATAL_ERROR
+                            "ithaca_assert_no_forbidden_links(${target}): cil '${target}' tranzitivne linkuje "
+                            "zakazany cil '${_tok}' (pres '${_curr}', vlastnost ${_prop})")
+                    endif()
+                    if(TARGET "${_tok_canon}" AND NOT _tok_canon IN_LIST _visited)
+                        list(APPEND _visited "${_tok_canon}")
+                        list(APPEND _queue "${_tok_canon}")
+                    endif()
+                endforeach()
+            endforeach()
+        endforeach()
+    endwhile()
 endfunction()

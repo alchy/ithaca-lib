@@ -198,15 +198,10 @@ if(WIN32)
     # Na Windows (MSVC i MinGW) ma knihovna vzdy jmeno ithaca_gui.dll (bez predpony "lib"),
     # stejne jako ocekava python/ithaca/gui/_native.py.
     set_target_properties(ithaca_gui_shared PROPERTIES PREFIX "")
-elseif(APPLE)
-    target_link_options(ithaca_gui_shared PRIVATE "LINKER:-exported_symbol,_ithaca_gui_*")
-elseif(UNIX)
-    set(_gui_exports "${CMAKE_CURRENT_BINARY_DIR}/gui_exports.map")
-    file(WRITE "${_gui_exports}" "{ global: ithaca_gui_*; local: *; };\n")
-    target_link_options(ithaca_gui_shared PRIVATE
-        "LINKER:--exclude-libs,ALL" "LINKER:--version-script=${_gui_exports}")
-    set_property(TARGET ithaca_gui_shared APPEND PROPERTY LINK_DEPENDS "${_gui_exports}")
 endif()
+ithaca_apply_shared_c_abi_exports(ithaca_gui_shared
+    MAP_FILE "${CMAKE_CURRENT_BINARY_DIR}/gui_exports.map"
+    PATTERNS "ithaca_gui_*")
 
 include(GNUInstallDirs)
 install(TARGETS ithaca_gui_shared EXCLUDE_FROM_ALL COMPONENT gui

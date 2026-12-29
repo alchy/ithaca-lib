@@ -1,15 +1,18 @@
 // @component gui-tests
-// @purpose   Test uloziste vysledku dialogu (vyzvednuti prave jednou, dokonceni z jineho vlakna), klicu motivu a stropu jasu 0xEE u novych svetlych motivu.
-// @depends   gui, view
+// @purpose   Test uloziste vysledku dialogu (vyzvednuti prave jednou, dokonceni z jineho vlakna), klicu motivu, 10 klidnych motivu a stropu jasu 0xEE u novych svetlych motivu.
+// @depends   gui, view, util
 // @thread    gui
 #include <doctest.h>
 
 #include "dialog_results.h"
 #include "theme_internal.h"
 
+#include <ithaca/gui/texts.h>
 #include <ithaca/gui/theme.h>
+#include <ithaca/util/i18n.h>
 #include <ithaca/view/style.h>
 
+#include <cstring>
 #include <string>
 #include <thread>
 #include <vector>
@@ -101,6 +104,50 @@ TEST_CASE("motivy: klic tam a zpet, tmavy a svetly motiv") {
     gui::setTheme(gui::ThemeId::N1);
 }
 
+TEST_CASE("motivy: deset klidnych motivu (kCalmThemes, isCalmTheme, calmThemeIndex, themeDisplayName)") {
+    CHECK(gui::kCalmThemeCount == 10);
+    CHECK(gui::kCalmThemes.size() == 10);
+
+    // Umelecke motivy N1..M4 nepatri mezi klidne motivy.
+    for (int i = 0; i < 6; ++i) {
+        const gui::ThemeId art = static_cast<gui::ThemeId>(i);
+        CHECK_FALSE(gui::isCalmTheme(art));
+        CHECK(gui::calmThemeIndex(art) == -1);
+    }
+
+    // Vsech deset klidnych motivu (vcetne AutumnDark a AutumnLight) je v kCalmThemes presne jednou.
+    for (int idx = 0; idx < gui::kCalmThemeCount; ++idx) {
+        const gui::ThemeId id = gui::kCalmThemes[static_cast<size_t>(idx)];
+        CHECK(gui::isCalmTheme(id));
+        CHECK(gui::calmThemeIndex(id) == idx);
+    }
+    CHECK(gui::isCalmTheme(gui::ThemeId::AutumnDark));
+    CHECK(gui::isCalmTheme(gui::ThemeId::AutumnLight));
+
+    // Lokalizace nazvu pres util::i18n: EN i vychozi CZ preklad z gui::addLibraryTranslations().
+    util::i18n::clearForTests();
+    gui::addLibraryTranslations();
+    util::i18n::setLang(util::i18n::Lang::En);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::NocturnoDark), "Nocturno Dark") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::AutumnDark), "Autumn Dark") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::AutumnLight), "Autumn Light") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::N1), gui::themeLabel(gui::ThemeId::N1)) == 0);
+
+    util::i18n::setLang(util::i18n::Lang::Cz);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::NocturnoDark), "Nocturno tmavý") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::TerracottaLight), "Terakota světlý") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::AutumnDark), "Podzim tmavý") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::AutumnLight), "Podzim světlý") == 0);
+    for (const gui::ThemeId id : gui::kCalmThemes) {
+        const std::string cz = gui::themeDisplayName(id);
+        util::i18n::setLang(util::i18n::Lang::En);
+        const std::string en = gui::themeDisplayName(id);
+        util::i18n::setLang(util::i18n::Lang::Cz);
+        CHECK_MESSAGE(cz != en, en);
+    }
+    util::i18n::clearForTests();
+}
+
 TEST_CASE("motivy: nove svetle motivy maji strop jasu <= 0xEE a zadnou #FFFFFF ve vsech rolich") {
     const gui::ThemeId light_themes[] = {
         gui::ThemeId::TerracottaLight,
@@ -163,4 +210,48 @@ TEST_CASE("motivy: nove svetle motivy maji strop jasu <= 0xEE a zadnou #FFFFFF v
     }
 
     gui::setTheme(gui::ThemeId::N1);
+}
+
+TEST_CASE("motivy: deset klidnych motivu (kCalmThemes, isCalmTheme, calmThemeIndex, themeDisplayName)") {
+    CHECK(gui::kCalmThemeCount == 10);
+    CHECK(gui::kCalmThemes.size() == 10);
+
+    // Umelecke motivy N1..M4 nepatri mezi klidne motivy.
+    for (int i = 0; i < 6; ++i) {
+        const gui::ThemeId art = static_cast<gui::ThemeId>(i);
+        CHECK_FALSE(gui::isCalmTheme(art));
+        CHECK(gui::calmThemeIndex(art) == -1);
+    }
+
+    // Vsech deset klidnych motivu (vcetne AutumnDark a AutumnLight) je v kCalmThemes presne jednou.
+    for (int idx = 0; idx < gui::kCalmThemeCount; ++idx) {
+        const gui::ThemeId id = gui::kCalmThemes[static_cast<size_t>(idx)];
+        CHECK(gui::isCalmTheme(id));
+        CHECK(gui::calmThemeIndex(id) == idx);
+    }
+    CHECK(gui::isCalmTheme(gui::ThemeId::AutumnDark));
+    CHECK(gui::isCalmTheme(gui::ThemeId::AutumnLight));
+
+    // Lokalizace nazvu pres util::i18n: EN i vychozi CZ preklad z gui::addLibraryTranslations().
+    util::i18n::clearForTests();
+    gui::addLibraryTranslations();
+    util::i18n::setLang(util::i18n::Lang::En);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::NocturnoDark), "Nocturno Dark") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::AutumnDark), "Autumn Dark") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::AutumnLight), "Autumn Light") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::N1), gui::themeLabel(gui::ThemeId::N1)) == 0);
+
+    util::i18n::setLang(util::i18n::Lang::Cz);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::NocturnoDark), "Nocturno tmavý") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::TerracottaLight), "Terakota světlý") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::AutumnDark), "Podzim tmavý") == 0);
+    CHECK(std::strcmp(gui::themeDisplayName(gui::ThemeId::AutumnLight), "Podzim světlý") == 0);
+    for (const gui::ThemeId id : gui::kCalmThemes) {
+        const std::string cz = gui::themeDisplayName(id);
+        util::i18n::setLang(util::i18n::Lang::En);
+        const std::string en = gui::themeDisplayName(id);
+        util::i18n::setLang(util::i18n::Lang::Cz);
+        CHECK_MESSAGE(cz != en, en);
+    }
+    util::i18n::clearForTests();
 }

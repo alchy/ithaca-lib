@@ -143,45 +143,45 @@ flowchart LR
         n_include_ithaca_log_log_h["log.h"]:::c70
     end
     subgraph n_sg_render_tests["render-tests"]
-        n_tests_render_example_render_cpp["example_render.cpp"]:::c85
-        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c85
+        n_tests_render_example_render_cpp["example_render.cpp"]:::c87
+        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c87
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c86
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c88
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c89
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c91
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c90
+        n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c92
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c94
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c94
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c94
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c96
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c96
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c96
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c98
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c100
     end
     subgraph n_sg_view3d_tests["view3d-tests"]
-        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c99
+        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c101
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c102
-        n_include_ithaca_workflow_cli_h["cli.h"]:::c102
-        n_include_ithaca_workflow_session_h["session.h"]:::c102
-        n_include_ithaca_workflow_state_h["state.h"]:::c102
-        n_include_ithaca_workflow_step_h["step.h"]:::c102
-        n_src_workflow_cli_cpp["cli.cpp"]:::c102
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c104
+        n_include_ithaca_workflow_cli_h["cli.h"]:::c104
+        n_include_ithaca_workflow_session_h["session.h"]:::c104
+        n_include_ithaca_workflow_state_h["state.h"]:::c104
+        n_include_ithaca_workflow_step_h["step.h"]:::c104
+        n_src_workflow_cli_cpp["cli.cpp"]:::c104
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c103
-        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c103
-        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c103
-        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c103
-        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c103
-        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c103
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c103
+        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c105
+        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c105
+        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c105
+        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c105
+        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c105
+        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c105
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c105
     end
     n_examples_hello_3d_main_cpp --> n_include_ithaca_io_image_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_io_image_h
@@ -487,6 +487,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

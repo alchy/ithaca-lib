@@ -11,7 +11,7 @@ je v kořenovém [`../README.md`](../README.md).
 | [architecture.md](architecture.md) | závazný návrh: vrstvy, směr závislostí, vlákna, pravidla, pořadí stavby (milníky M0–M9) |
 | [layers.json](layers.json) | strojová podoba povolených závislostí mezi komponentami; hlídá ji test `test_layers` |
 | [api/third_party.md](api/third_party.md) | cizí knihovny: cíle CMake, kde se smí vkládat, známé obezličky |
-| [api/core.md](api/core.md), [api/log.md](api/log.md), [api/util.md](api/util.md) | `ithaca::core`: chyby a verze (`Result<T>`, `Status`), logger (kanály, úrovně, soubor s rotací, odběratelé, real-time fronta, cesta bez ořezu `logFull`), nástroje (adresář konfigurace, zpráva o pádu, i18n, CRC-32, pořadí bajtů `endian.h`), kódování textu Base32 / Crockford / Base45 |
+| [api/core.md](api/core.md), [api/log.md](api/log.md), [api/util.md](api/util.md) | `ithaca::core`: chyby a verze (`Result<T>`, `Status`), logger (kanály, úrovně, soubor s rotací, odběratelé, real-time fronta, cesta bez ořezu `logFull`), nástroje (adresář konfigurace, zpráva o pádu, i18n, CRC-32, pořadí bajtů `endian.h`, UTF-8 validace + deterministické NFC `utf8.h`, bezpečná sanitizace názvů souborů `safe_filename.h`), kódování textu Base32 / Crockford (včetně bitového proudu a `StrictCaseInsensitive`) / Base45, pomocníci vlastního C ABI (`c_buffer.h`, `c_abi_guard.h`) a podmíněné `jni_raii.h` |
 | [api/io.md](api/io.md) | `ithaca::io`: `Vfs` a nativní adaptér, soubory, JSON, předvolby, obrázek v paměti, otisky, soukromý soubor (zápis, fail-closed čtení, skartace) |
 | [api/artifact.md](api/artifact.md) | `ithaca::artifact`: normalizovaný soubor mezi moduly (hlavička + přílohy, atomický zápis, sledování změn) |
 | [api/audio.md](api/audio.md), [api/midi.md](api/midi.md) | `ithaca::audio_port`, `ithaca::audio`, `ithaca::midi_port`, `ithaca::midi`: porty, falešné adaptéry a adaptéry nad miniaudio a RtMidi |
@@ -25,7 +25,7 @@ je v kořenovém [`../README.md`](../README.md).
 | [api/tasks.md](api/tasks.md) | `ithaca::tasks`: správce úloh (strop vláken, fronta, zámky dat, doručení v `pump()`) a služby (příkazy za běhu, snímky s verzí) |
 | [api/process.md](api/process.md) | `ithaca::process`: podproces, JSON Lines, jednorázová úloha v Pythonu, trvalý pracovní proces |
 | [api/workflow.md](api/workflow.md) | `ithaca::workflow`: modul kroku, registr kroků, stav z hlaviček artefaktů, relace, příkazová řádka kroku |
-| [api/crypto.md](api/crypto.md) | `ithaca::crypto` (jen s `ITHACA_LIB_WITH_AP`): obálka nad mbedTLS – SHA-256 (i po částech), HMAC-SHA1/256/512, HKDF, AEAD, X25519, P-256 (deterministický ECDSA, ECDH), náhoda, tajné bajty; Argon2id a BLAKE2b (referenční kód Argon2); port identity zařízení `DeviceKeys` |
+| [api/crypto.md](api/crypto.md) | `ithaca::crypto` (jen s `ITHACA_LIB_WITH_AP`): obálka nad mbedTLS – SHA-256 (i po částech), HMAC-SHA1/256/512, HKDF, PBKDF2-HMAC-SHA256/512, AEAD a sans-I/O stránkové/chunkované AEAD (`aead_pages.h`), X25519, P-256 (deterministický ECDSA, ECDH), náhoda, tajné bajty; Argon2id a BLAKE2b (referenční kód Argon2); port identity zařízení `DeviceKeys` a C11 callback továrna `c_device_keys.h` |
 | [api/crypto_platform.md](api/crypto_platform.md) | `ithaca::crypto_platform` (jen s `ITHACA_LIB_WITH_AP`): klíče zařízení (`PlatformDeviceKeys`: Secure Enclave / klíčenka, TPM / CNG, Linux Secret Service) a tajemství (`PlatformSecretStore`) v úložišti OS; Linux bez trezoru softwarová záloha v souboru profilu (`linux_file`) |
 | [api/net.md](api/net.md) | `ithaca::net` (jen s `ITHACA_LIB_WITH_AP`): sokety TCP nad Winsock a BSD sokety – spojení podle jména s mezí, neblokující čtení a zápis, čekání s budíkem, naslouchání |
 | [api/ap_codec.md](api/ap_codec.md) | `ithaca::ap_codec` (jen s `ITHACA_LIB_WITH_AP`): přísné deterministické CBOR, hex, UTF-8 |
@@ -52,7 +52,7 @@ je v kořenovém [`../README.md`](../README.md).
 | [protocols/job-events.md](protocols/job-events.md) | protokol `ithaca-job-events/1` mezi aplikací a podprocesem (závazně) |
 | [guides/writing-a-page.md](guides/writing-a-page.md) | jak napsat stránku GUI proti `view::Ui` a hook vrstvě a otestovat ji bez okna |
 | [guides/m3b-trial-port.md](guides/m3b-trial-port.md) | brána M3b: zkušební přepis stránky legacy a panelu editoru, kritéria zmrazení kontraktu |
-| [guides/cmake-helpers.md](guides/cmake-helpers.md) | funkce CMake pro aplikace: `ithaca_add_executable` (manifest UTF-8), `ithaca_lib_require`, `ithaca_generate_registry` |
+| [guides/cmake-helpers.md](guides/cmake-helpers.md) | funkce CMake pro aplikace: `ithaca_add_executable` (manifest UTF-8), `ithaca_lib_require`, `ithaca_generate_registry`, per-target `ithaca_enable_release_hardening`, `ithaca_apply_shared_c_abi_exports` a `ithaca_assert_no_forbidden_links` |
 | [guides/file-header.md](guides/file-header.md) | povinná hlavička zdrojového souboru (`@component`, `@purpose`, `@depends`) a lint |
 | [code-map/](code-map/README.md) | mapa kódu generovaná nástrojem `orchestrator/codemap.py` |
 | [../orchestrator/README.md](../orchestrator/README.md) | orchestrátor: projektový portál pro vývoj s AI agenty (samostatný nástroj, není součástí knihovny); příručka [REST API](../orchestrator/docs/api.md) a [webového rozhraní](../orchestrator/docs/web.md) |
@@ -201,6 +201,7 @@ Volby CMake:
 | `ITHACA_LIB_WITH_VIEW3D` | `ON` | 3D pohled (vyžaduje GUI) |
 | `ITHACA_LIB_WITH_AP` | `OFF` | protokol ap: `ithaca::crypto` nad mbedTLS, sokety `ithaca::net`, jádro protokolu `ithaca::ap_codec`, `ap_events`, `ap_secure`, `ap_identity`, `ap_control`, síť `ap_transport` a `ap_connection` a sdílená knihovna `ap` (`ithaca::ap_shared`) |
 | `ITHACA_LIB_POSITION_INDEPENDENT_CODE` | `ON` | překlad cílů knihovny s `-fPIC` (na Windows bez účinku) |
+| `ITHACA_LIB_SANITIZERS` | `OFF` | per-target ASan + UBSan pro cíle volající `ithaca_enable_release_hardening` |
 | `ITHACA_LIB_BUILD_TESTS` | `ON` jen když je knihovna kořenový projekt | testy knihovny |
 
 Skripty `ithaca-lib-run.ps1` (Windows) a `ithaca-lib-run.sh` na Linuxu vypínají `GUI`, `AUDIO`,

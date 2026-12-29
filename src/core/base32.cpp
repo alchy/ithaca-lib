@@ -4,6 +4,8 @@
 // @thread    any
 #include <ithaca/core/base32.h>
 
+#include <limits>
+
 
 namespace ithaca::core {
 
@@ -114,6 +116,15 @@ Result<size_t> crockfordDecodeCanonical(std::string_view text, std::span<uint8_t
 Result<size_t> crockfordDecodeHuman(std::string_view text, std::span<uint8_t> output) {
     return crockfordDecodeInto(text, CrockfordInput::Human, output);
 }
+Result<size_t> crockfordDecodeStrictCaseInsensitive(std::string_view text, std::span<uint8_t> output) {
+    return crockfordDecodeInto(text, CrockfordInput::StrictCaseInsensitive, output);
+}
+
+bool isAsciiWhitespace(char ch) noexcept {
+    return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n';
+}
+
+constexpr size_t kMaxCrockfordBitSymbols = (std::numeric_limits<size_t>::max() - 7) / 5;
 
 }  // namespace
 
@@ -153,8 +164,10 @@ std::string crockfordEncode(std::span<const uint8_t> data) { return encodeWith(d
 char crockfordSymbol(uint8_t value) noexcept { return value < 32 ? kCrockfordAlphabet[value] : '\0'; }
 
 int crockfordValue(char symbol, CrockfordInput input) noexcept {
-    if (input == CrockfordInput::Human) {
+    if (input == CrockfordInput::Human || input == CrockfordInput::StrictCaseInsensitive) {
         if (symbol >= 'a' && symbol <= 'z') symbol = static_cast<char>(symbol - 'a' + 'A');
+    }
+    if (input == CrockfordInput::Human) {
         if (symbol == 'I' || symbol == 'L') return 1;
         if (symbol == 'O') return 0;
     }
@@ -170,12 +183,105 @@ Result<size_t> crockfordDecodeInto(std::string_view text, CrockfordInput input, 
                              [](char symbol) { return symbol == '-' ? -2 : crockfordValue(symbol, CrockfordInput::Human); },
                              "crockford");
     }
+    if (input == CrockfordInput::StrictCaseInsensitive) {
+        return decodeSymbols(
+            text, output,
+            [](char symbol) { return symbol == '-' ? -2 : crockfordValue(symbol, CrockfordInput::StrictCaseInsensitive); },
+            "crockford");
+    }
     return decodeSymbols(text, output, [](char symbol) { return crockfordValue(symbol, CrockfordInput::Canonical); },
                          "crockford");
 }
 
 Result<std::vector<uint8_t>> crockfordDecode(std::string_view text, CrockfordInput input) {
-    return toVector(text, input == CrockfordInput::Human ? crockfordDecodeHuman : crockfordDecodeCanonical);
+    switch (input) {
+        case CrockfordInput::Canonical:             return toVector(text, crockfordDecodeCanonical);
+        case CrockfordInput::Human:                 return toVector(text, crockfordDecodeHuman);
+        case CrockfordInput::StrictCaseInsensitive: return toVector(text, crockfordDecodeStrictCaseInsensitive);
+    }
+    return toVector(text, crockfordDecodeCanonical);
+}
+
+Result<std::string> crockfordEncodeBits(std::span<const uint8_t> msb_bits,
+                                        size_t symbol_count,
+                                        size_t group_size) {
+    if (symbol_count > kMaxCrockfordBitSymbols) {
+        return makeError(ErrorCode::InvalidArgument, "crockfordEncodeBits: symbol_count overflow");
+    }
+    const size_t needed_bytes = crockfordBitBufferSize(symbol_count);
+    if (msb_bits.size() < needed_bytes) {
+        return makeError(ErrorCode::InvalidArgument, "crockfordEncodeBits: input buffer is too small");
+    }
+    if (symbol_count == 0) return std::string{};
+
+    const size_t dashes = (group_size > 0 && symbol_count > group_size) ? ((symbol_count - 1) / group_size) : 0;
+    std::string out;
+    out.reserve(symbol_count + dashes);
+
+    for (size_t sym = 0; sym < symbol_count; ++sym) {
+        if (group_size > 0 && sym > 0 && (sym % group_size) == 0) {
+            out.push_back('-');
+        }
+        uint8_t value = 0;
+        const size_t bit_base = sym * 5;
+        for (size_t bit_offset = 0; bit_offset < 5; ++bit_offset) {
+            const size_t bit = bit_base + bit_offset;
+            const size_t byte_index = bit / 8;
+            const unsigned shift = static_cast<unsigned>(7 - (bit % 8));
+            const uint8_t b = static_cast<uint8_t>((msb_bits[byte_index] >> shift) & 1u);
+            value = static_cast<uint8_t>((value << 1) | b);
+        }
+        out.push_back(kCrockfordAlphabet[value]);
+    }
+    return out;
+}
+
+Status crockfordDecodeBitsInto(std::string_view text,
+                               size_t expected_symbols,
+                               CrockfordInput input,
+                               std::span<uint8_t> out_msb_bits,
+                               bool skip_whitespace) {
+    wipe(out_msb_bits);
+    if (expected_symbols > kMaxCrockfordBitSymbols) {
+        return makeError(ErrorCode::InvalidArgument, "crockfordDecodeBitsInto: expected_symbols overflow");
+    }
+    const size_t needed_bytes = crockfordBitBufferSize(expected_symbols);
+    if (out_msb_bits.size() < needed_bytes) {
+        return makeError(ErrorCode::InvalidArgument, "crockfordDecodeBitsInto: output buffer is too small");
+    }
+
+    const bool skip_dashes = (input != CrockfordInput::Canonical);
+    size_t decoded_symbols = 0;
+    for (const char ch : text) {
+        if (skip_whitespace && isAsciiWhitespace(ch)) continue;
+        if (skip_dashes && ch == '-') continue;
+        const int val = crockfordValue(ch, input);
+        if (val < 0) {
+            wipe(out_msb_bits);
+            return makeError(ErrorCode::Format, "crockford: invalid character");
+        }
+        if (decoded_symbols >= expected_symbols) {
+            wipe(out_msb_bits);
+            return makeError(ErrorCode::Format, "crockford: too many symbols");
+        }
+        const size_t bit_base = decoded_symbols * 5;
+        for (size_t bit_offset = 0; bit_offset < 5; ++bit_offset) {
+            const uint8_t bit_val = static_cast<uint8_t>((val >> (4 - bit_offset)) & 1);
+            if (bit_val != 0) {
+                const size_t bit = bit_base + bit_offset;
+                const size_t byte_index = bit / 8;
+                const unsigned shift = static_cast<unsigned>(7 - (bit % 8));
+                out_msb_bits[byte_index] = static_cast<uint8_t>(out_msb_bits[byte_index] | (1u << shift));
+            }
+        }
+        ++decoded_symbols;
+    }
+
+    if (decoded_symbols != expected_symbols) {
+        wipe(out_msb_bits);
+        return makeError(ErrorCode::Format, "crockford: unexpected symbol count");
+    }
+    return okStatus();
 }
 
 }  // namespace ithaca::core

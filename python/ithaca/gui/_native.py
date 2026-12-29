@@ -2,7 +2,7 @@
 
 @component gui-python
 @purpose Najde hlavicku gui_c.h a sdilenou knihovnu libithaca_gui, nacte ji pres cffi a prevadi buffery a kody chyb.
-@depends -
+@depends python-core
 
 Kde se hleda sdilena knihovna (prvni nalezena):
   0. cesta nastavena pres `ithaca.gui.use_library(path)` pred prvnim pouzitim,
@@ -13,10 +13,16 @@ Hlavicka `gui_c.h`: `ITHACA_GUI_HEADER`, slozka balicku, jinak `include/ithaca/g
 """
 from __future__ import annotations
 
-import os
 import re
-import sys
 from pathlib import Path
+
+from .._cffi_loader import (
+    extract_cdef_between_markers,
+    find_header,
+    find_shared_library,
+    platform_library_name,
+    take_c_buffer_bytes,
+)
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = PACKAGE_DIR.parent.parent.parent
@@ -59,61 +65,51 @@ except ImportError as error:  # pragma: no cover - zalezi na prostredi
 
 
 def library_file_name() -> str:
-    if sys.platform == "win32":
-        return "ithaca_gui.dll"
-    if sys.platform == "darwin":
-        return "libithaca_gui.dylib"
-    return "libithaca_gui.so"
+    return platform_library_name("ithaca_gui")
 
 
 def header_path() -> Path:
     """Vrati cestu k `gui_c.h` nebo vyhodi `LibraryNotFoundError`."""
-    candidates: list[Path] = []
-    if os.environ.get("ITHACA_GUI_HEADER"):
-        candidates.append(Path(os.environ["ITHACA_GUI_HEADER"]))
-    candidates += [
-        PACKAGE_DIR / "gui_c.h",
-        REPO_ROOT / "include" / "ithaca" / "gui" / "gui_c.h",
-    ]
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    searched = ", ".join(str(c) for c in candidates)
-    raise LibraryNotFoundError(f"hlavicka gui_c.h nenalezena (hledano: {searched}); nastav ITHACA_GUI_HEADER")
+    try:
+        return find_header(
+            env_var="ITHACA_GUI_HEADER",
+            package_dir=PACKAGE_DIR,
+            header_name="gui_c.h",
+            repo_candidates=(REPO_ROOT / "include" / "ithaca" / "gui" / "gui_c.h",),
+        )
+    except FileNotFoundError as error:
+        raise LibraryNotFoundError(str(error)) from error
 
 
 def library_path(explicit: Path | None = None) -> Path:
     """Vrati cestu ke sdilene knihovne `libithaca_gui` nebo vyhodi `LibraryNotFoundError`."""
-    if explicit is not None:
-        if not explicit.is_file():
-            raise LibraryNotFoundError(f"knihovna zadana pres use_library() neexistuje: {explicit}")
-        return explicit
-
-    name = library_file_name()
-    candidates: list[Path] = []
-    if os.environ.get("ITHACA_GUI_LIBRARY"):
-        candidates.append(Path(os.environ["ITHACA_GUI_LIBRARY"]))
-    candidates.append(PACKAGE_DIR / name)
-    if REPO_ROOT.is_dir():
-        candidates += sorted(REPO_ROOT.glob("build*/gui/" + name))
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    searched = ", ".join(str(c) for c in candidates) or "-"
-    raise LibraryNotFoundError(
-        f"sdilena knihovna {name} nenalezena (hledano: {searched}). "
-        "Preloz ji s ITHACA_LIB_WITH_GUI=ON nebo nastav ITHACA_GUI_LIBRARY."
-    )
+    search_dirs = sorted(REPO_ROOT.glob("build*/gui")) if REPO_ROOT.is_dir() else ()
+    try:
+        return find_shared_library(
+            stem="ithaca_gui",
+            override=explicit,
+            env_var="ITHACA_GUI_LIBRARY",
+            package_dir=PACKAGE_DIR,
+            search_dirs=search_dirs,
+        )
+    except FileNotFoundError as error:
+        if explicit is not None:
+            raise LibraryNotFoundError(f"knihovna zadana pres use_library() neexistuje: {explicit}") from error
+        raise LibraryNotFoundError(f"{error}. Preloz ji s ITHACA_LIB_WITH_GUI=ON.") from error
 
 
 def declarations(header_text: str) -> str:
     """Vytahne C deklarace mezi znackami ITHACA-GUI-CDEF bez makra ITHACA_GUI_API."""
-    start = header_text.find(CDEF_BEGIN)
-    end = header_text.find(CDEF_END)
-    if start < 0 or end < 0:
-        raise LibraryNotFoundError("v hlavicce gui_c.h chybi znacky ITHACA-GUI-CDEF-BEGIN / END")
-    body = header_text[start + len(CDEF_BEGIN):end]
-    return re.sub(r"\bITHACA_GUI_API\b", "", body)
+    try:
+        return extract_cdef_between_markers(
+            header_text,
+            CDEF_BEGIN,
+            CDEF_END,
+            strip_macros=("ITHACA_GUI_API",),
+            strip_preprocessor=True,
+        )
+    except ValueError as error:
+        raise LibraryNotFoundError("v hlavicce gui_c.h chybi znacky ITHACA-GUI-CDEF-BEGIN / END") from error
 
 
 def function_names(header_text: str) -> list[str]:
@@ -163,10 +159,7 @@ def get_native():
 
 def take_buffer(ffi_inst, lib_inst, buf) -> bytes:
     """Zkopiruje data z `ithaca_gui_buffer*` do Python `bytes` a uvolni nativni pamet."""
-    try:
-        return bytes(ffi_inst.buffer(buf.data, buf.size)) if buf.size else b""
-    finally:
-        lib_inst.ithaca_gui_buffer_free(buf)
+    return take_c_buffer_bytes(ffi_inst, lib_inst.ithaca_gui_buffer_free, buf)
 
 
 def last_error() -> str:

@@ -45,27 +45,27 @@ flowchart LR
         n_include_ithaca_log_log_h["log.h"]:::c70
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c86
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c88
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c89
-        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c89
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c89
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c91
+        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c91
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c91
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_i18n_h["i18n.h"]:::c94
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c96
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["app.h"]:::c96
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c96
-        n_include_ithaca_view_grid_h["grid.h"]:::c96
-        n_include_ithaca_view_input_h["input.h"]:::c96
-        n_include_ithaca_view_keyboard_h["keyboard.h"]:::c96
-        n_include_ithaca_view_style_h["style.h"]:::c96
-        n_include_ithaca_view_ui_h["ui.h"]:::c96
+        n_include_ithaca_view_app_h["app.h"]:::c98
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c98
+        n_include_ithaca_view_grid_h["grid.h"]:::c98
+        n_include_ithaca_view_input_h["input.h"]:::c98
+        n_include_ithaca_view_keyboard_h["keyboard.h"]:::c98
+        n_include_ithaca_view_style_h["style.h"]:::c98
+        n_include_ithaca_view_ui_h["ui.h"]:::c98
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_sample_page_h["sample_page.h"]:::c97
+        n_tests_view_sample_page_h["sample_page.h"]:::c99
     end
     n_tests_gui_example_gui_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_example_gui_cpp --> n_include_ithaca_io_image_h
@@ -79,7 +79,9 @@ flowchart LR
     n_tests_gui_gui_test_app_h --> n_include_ithaca_view_app_h
     n_tests_gui_gui_test_app_h --> n_include_ithaca_view_ui_h
     n_tests_gui_gui_test_app_h --> n_tests_view_sample_page_h
+    n_tests_gui_test_dialogs_theme_cpp --> n_include_ithaca_gui_texts_h
     n_tests_gui_test_dialogs_theme_cpp --> n_include_ithaca_gui_theme_h
+    n_tests_gui_test_dialogs_theme_cpp --> n_include_ithaca_util_i18n_h
     n_tests_gui_test_dialogs_theme_cpp --> n_include_ithaca_view_style_h
     n_tests_gui_test_dialogs_theme_cpp --> n_src_gui_dialog_results_h
     n_tests_gui_test_dialogs_theme_cpp --> n_src_gui_theme_internal_h
@@ -245,6 +247,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -252,7 +256,7 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/gui/example_gui.cpp` | Prekladany priklad ze stranky docs/api/gui.md: aplikace s tlacitkem, obrazkem a odlozenou zmenou, spustena bez okna. | gui, view, io | gui | `CounterApp`, `CounterApp()`, `draw()`, `runCounterHeadless()` |
 | `tests/gui/gui_test_app.h` | Spolecne pomucky testu gui: falesna fasada ukazkove stranky, zkusebni aplikace s tlacitkem a obrazkem, docasna slozka. | gui, view, hooks, io, testkit, view-tests | gui | `TempDir`, `testSpec()`, `solidImage()`, `FakeSampleHooks`, `ProbeLog`, `ProbeApp`, `draw()`, `onDrop()`, `allowClose()`, `SamplePageApp` |
-| `tests/gui/test_dialogs_theme.cpp` | Test uloziste vysledku dialogu (vyzvednuti prave jednou, dokonceni z jineho vlakna), klicu motivu a stropu jasu 0xEE u novych svetlych motivu. | gui, view | gui | – |
+| `tests/gui/test_dialogs_theme.cpp` | Test uloziste vysledku dialogu (vyzvednuti prave jednou, dokonceni z jineho vlakna), klicu motivu, 10 klidnych motivu a stropu jasu 0xEE u novych svetlych motivu. | gui, view, util | gui | – |
 | `tests/gui/test_embedded_view.cpp` | Test vlozeneho pohledu EmbeddedView (bez SDL3 a bez OpenGL): validace vstupu, 2 soubezne instance s ruznymi motivy/meritky/DPI, klik, captureFrame, resize/setPixelScale a detach bez uniku a UAF. | gui, core, io, view, render_api, testkit | gui | `solidImage()`, `NoopApp`, `TestNativeHost`, `InstanceState`, `EmbeddedProbeApp`, `draw()`, `injectClick()`, `distinctColors()`, `host()`, `main()`, `context()` |
 | `tests/gui/test_headless.cpp` | Test behu aplikace bez okna: poradi hooku, vstriknuty vstup (klik, text, klavesa, tah), zavirani, pretazeni, ukazkova stranka ve vsech motivech, neimplementovane funkce. | gui, view | gui | `openProbe()`, `frames()`, `click()`, `EverythingApp`, `draw()` |
 | `tests/gui/test_images.cpp` | Test fronty aktualizaci obrazku bez okna: slucovani, rozpocet nahravani po pruzich, oblasti, zmena rozmeru, jine vlakno. | gui, io, testkit | gui | `solid()`, `firstByte()`, `images()` |

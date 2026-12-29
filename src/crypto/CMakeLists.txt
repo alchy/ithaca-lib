@@ -6,10 +6,13 @@
 if(ITHACA_LIB_WITH_AP)
     add_library(ithaca_crypto STATIC
         aead.cpp
+        aead_pages.cpp
         argon2.cpp
         blake2b.cpp
+        callback_device_keys.cpp
         hash.cpp
         p256.cpp
+        pbkdf2.cpp
         psa_support.cpp
         random.cpp
         secret_bytes.cpp

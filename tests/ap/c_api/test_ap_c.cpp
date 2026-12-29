@@ -1,11 +1,14 @@
 // @component ap_c-tests
 // @purpose   Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello, funkce nad siti proti zavrenemu portu.
-// @depends   core, ap_c
+// @depends   core, crypto, ap_c
 #include <doctest.h>
 
 #include <ithaca/ap/ap_c.h>
-#include <ithaca/core/c_buffer.h>   // poradi ap_c.h, pak c_buffer.h (opacne: header_order_check.c)
+#include <ithaca/core/c_abi_guard.h>
+#include <ithaca/core/c_buffer.h>           // poradi ap_c.h, pak c_buffer.h (opacne: header_order_check.c)
+#include <ithaca/crypto/c_device_keys.h>    // poradi ap_c.h, pak c_device_keys.h (opacne: header_order_check.c)
 
+#include <array>
 #include <cstring>
 #include <filesystem>
 #include <string>
@@ -787,4 +790,37 @@ TEST_CASE("ap_c: ap-ka/2 a ap-add-account/1 - describe_for_account, overeni pro 
                               signing.size(), agreement.data(), agreement.size(), kRealm, kUserId,
                               nullptr) == AP_INVALID_ARGUMENT);
     ap_device_keys_free(keys);
+}
+
+TEST_CASE("ap_c: ap_pbkdf2_hmac_sha256 a ap_pbkdf2_hmac_sha512 (od 11400)") {
+    CHECK(ap_api_version() == 11400u);
+    CHECK(ITHACA_AP_DEVICE_KEYS_CALLBACKS_DEFINED == 1);
+
+    const std::string pwd = "password";
+    const std::string salt = "salt";
+    ap_buffer out{};
+
+    REQUIRE(ap_pbkdf2_hmac_sha256(bytes(pwd), pwd.size(), bytes(salt), salt.size(), 1, 32, &out) == AP_OK);
+    REQUIRE(out.size == 32);
+    std::array<uint8_t, 32> expected256{};
+    REQUIRE(ithaca::core::parseHexFixed("120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b", expected256));
+    CHECK(std::memcmp(out.data, expected256.data(), 32) == 0);
+    ap_buffer_free(&out);
+
+    REQUIRE(ap_pbkdf2_hmac_sha512(bytes(pwd), pwd.size(), bytes(salt), salt.size(), 1, 32, &out) == AP_OK);
+    REQUIRE(out.size == 32);
+    std::array<uint8_t, 32> expected512{};
+    REQUIRE(ithaca::core::parseHexFixed("867f70cf1ade02cff3752599a3a53dc4af34c7a669815ae5d513554e1c8cf252", expected512));
+    CHECK(std::memcmp(out.data, expected512.data(), 32) == 0);
+    ap_buffer_free(&out);
+
+    // Prazdne heslo a sul (NULL, 0) jsou dovolene; chyby argumentu -> AP_INVALID_ARGUMENT.
+    REQUIRE(ap_pbkdf2_hmac_sha256(nullptr, 0, nullptr, 0, 1, 32, &out) == AP_OK);
+    CHECK(out.size == 32);
+    ap_buffer_free(&out);
+
+    CHECK(ap_pbkdf2_hmac_sha256(bytes(pwd), pwd.size(), bytes(salt), salt.size(), 0, 32, &out) == AP_INVALID_ARGUMENT);
+    CHECK(ap_pbkdf2_hmac_sha256(bytes(pwd), pwd.size(), bytes(salt), salt.size(), 1, 0, &out) == AP_INVALID_ARGUMENT);
+    CHECK(ap_pbkdf2_hmac_sha256(bytes(pwd), pwd.size(), bytes(salt), salt.size(), 1, 32, nullptr) == AP_INVALID_ARGUMENT);
+    CHECK(ap_pbkdf2_hmac_sha512(nullptr, 4, bytes(salt), salt.size(), 1, 32, &out) == AP_INVALID_ARGUMENT);
 }

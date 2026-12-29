@@ -40,6 +40,7 @@
 #define MBEDTLS_SHA1_C
 #define MBEDTLS_MD_C
 #define MBEDTLS_HKDF_C
+#define MBEDTLS_PKCS5_C
 
 // --- Sifry a AEAD ------------------------------------------------------------------------------
 #define MBEDTLS_CIPHER_C

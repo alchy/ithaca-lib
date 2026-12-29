@@ -9,7 +9,7 @@ flowchart LR
         n_include_ithaca_ap_codec_cbor_h["<b>cbor.h</b><br/>CborValue<br/>unsignedInteger()<br/>bytes()<br/>text()<br/>boolean()<br/>array()<br/>map()<br/>asText()<br/>… +10"]:::c5
         n_include_ithaca_ap_codec_text_h["<b>text.h</b><br/>toHexLower()<br/>toHexUpper()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c5
         n_src_ap_codec_cbor_cpp["<b>cbor.cpp</b><br/>CborAccess<br/>appendEntry()<br/>writeHead()<br/>encodeText()<br/>encodeItem()<br/>Reader<br/>fail()<br/>take()<br/>… +21"]:::c5
-        n_src_ap_codec_text_cpp["<b>text.cpp</b><br/>toHex()<br/>hexDigit()<br/>utf8CharSize()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c5
+        n_src_ap_codec_text_cpp["<b>text.cpp</b><br/>toHex()<br/>hexDigit()<br/>fromHex()<br/>utf8PrefixSize()<br/>ithaca::util::utf8PrefixSize()"]:::c5
     end
     subgraph n_sg_ap_tests["ap-tests"]
         n_tests_ap_support_ap_test_util_h["ap_test_util.h"]:::c2
@@ -69,6 +69,9 @@ flowchart LR
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c50
     end
+    subgraph n_sg_util["util"]
+        n_include_ithaca_util_utf8_h["utf8.h"]:::c96
+    end
     n_include_ithaca_ap_codec_cbor_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_codec_text_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_control_messages_h --> n_include_ithaca_ap_codec_cbor_h
@@ -77,6 +80,7 @@ flowchart LR
     n_src_ap_codec_cbor_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_codec_cbor_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_codec_text_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_codec_text_cpp --> n_include_ithaca_util_utf8_h
     n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_control_control_client_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_codec_text_h
@@ -206,6 +210,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -214,4 +220,4 @@ flowchart LR
 | `include/ithaca/ap/codec/cbor.h` | Deterministicke CBOR protokolu ap (RFC 8949, 4.2.1): hodnota, koder a prisny dekoder. | core | any | `CborValue`, `unsignedInteger()`, `bytes()`, `text()`, `boolean()`, `array()`, `map()`, `asText()`, `at()`, `keyAt()`, `append()`, `set()`, `find()`, `hasExactKeys()`, `wipe()`, `CborWipeGuard`, `encodeCbor()`, `decodeCbor()` |
 | `include/ithaca/ap/codec/text.h` | Drobne prevody textu pro protokol ap: hex <-> bajty a kontrola a kraceni UTF-8. | core | any | `toHexLower()`, `toHexUpper()`, `fromHex()`, `isValidUtf8()`, `utf8PrefixSize()` |
 | `src/ap/codec/cbor.cpp` | Implementace deterministickeho koderu CBOR a prisneho dekoderu pro protokol ap. | – | any | `CborAccess`, `appendEntry()`, `writeHead()`, `encodeText()`, `encodeItem()`, `Reader`, `fail()`, `take()`, `head()`, `item()`, `CborValue::unsignedInteger()`, `CborValue::bytes()`, `CborValue::text()`, `CborValue::boolean()`, `CborValue::array()`, `CborValue::map()`, `CborValue::asText()`, `std::string_view()`, `CborValue::at()`, `CborValue::keyAt()`, `CborValue::append()`, `CborValue::set()`, `CborValue::find()`, `CborValue::hasExactKeys()`, `zeroMemory()`, `CborValue::wipe()`, `encodeCbor()`, `decodeCbor()`, `reader()` |
-| `src/ap/codec/text.cpp` | Implementace prevodu hex <-> bajty a kontroly a kraceni UTF-8. | – | any | `toHex()`, `hexDigit()`, `utf8CharSize()`, `fromHex()`, `isValidUtf8()`, `utf8PrefixSize()` |
+| `src/ap/codec/text.cpp` | Implementace prevodu hex <-> bajty a kontroly a kraceni UTF-8 (delegovane na ithaca::util::utf8). | util | any | `toHex()`, `hexDigit()`, `fromHex()`, `utf8PrefixSize()`, `ithaca::util::utf8PrefixSize()` |

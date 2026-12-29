@@ -1,6 +1,6 @@
 // @component gui
 // @purpose   Tabulka motivu (N1..M4 a 10 klidnych produkcnich motivu), prevod roli barev a styl ovladacu ImGui.
-// @depends   view
+// @depends   view, util
 // @thread    gui
 //
 // Palety N1..M4 jsou prevzate beze zmeny hodnot z ithaca-legacy (lib/ui/theme.cpp). Deset produkcnich
@@ -12,6 +12,7 @@
 #include "gui_context.h"
 
 #include <ithaca/gui/theme.h>
+#include <ithaca/util/i18n.h>
 #include <ithaca/view/spacing.h>
 
 #include <algorithm>
@@ -119,6 +120,22 @@ ThemeId currentTheme() { return activeGuiContextState().theme; }
 bool isDarkTheme() { return palette().dark; }
 const char* themeKey(ThemeId id) { return themeDef(id).key; }
 const char* themeLabel(ThemeId id) { return themeDef(id).label; }
+
+const char* themeDisplayName(ThemeId id) {
+    switch (id) {
+        case ThemeId::TerracottaDark:  return util::i18n::tr("Terracotta Dark");
+        case ThemeId::TerracottaLight: return util::i18n::tr("Terracotta Light");
+        case ThemeId::NocturnoDark:    return util::i18n::tr("Nocturno Dark");
+        case ThemeId::NocturnoLight:   return util::i18n::tr("Nocturno Light");
+        case ThemeId::NiceDayDark:     return util::i18n::tr("Nice Day Dark");
+        case ThemeId::NiceDayLight:    return util::i18n::tr("Nice Day Light");
+        case ThemeId::SlateDark:       return util::i18n::tr("Slate Dark");
+        case ThemeId::SlateLight:      return util::i18n::tr("Slate Light");
+        case ThemeId::AutumnDark:      return util::i18n::tr("Autumn Dark");
+        case ThemeId::AutumnLight:     return util::i18n::tr("Autumn Light");
+        default:                       return themeLabel(id);
+    }
+}
 
 ThemeId themeFromKey(const std::string& key) {
     for (int i = 0; i < kThemeCount; ++i) {

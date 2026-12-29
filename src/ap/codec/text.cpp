@@ -1,8 +1,9 @@
 // @component ap_codec
-// @purpose   Implementace prevodu hex <-> bajty a kontroly a kraceni UTF-8.
-// @depends   -
+// @purpose   Implementace prevodu hex <-> bajty a kontroly a kraceni UTF-8 (delegovane na ithaca::util::utf8).
+// @depends   util
 // @thread    any
 #include <ithaca/ap/codec/text.h>
+#include <ithaca/util/utf8.h>
 
 namespace ithaca::ap::codec {
 
@@ -25,29 +26,6 @@ int hexDigit(char c) noexcept {
     return -1;
 }
 
-// Delka znaku UTF-8 zacinajiciho na `position`, nebo 0, kdyz tam platny znak neni.
-size_t utf8CharSize(std::string_view text, size_t position) noexcept {
-    const auto byte = [&](size_t offset) { return static_cast<uint8_t>(text[position + offset]); };
-    const auto continuation = [&](size_t offset) { return (byte(offset) & 0xC0) == 0x80; };
-    const size_t left = text.size() - position;
-    const uint8_t lead = byte(0);
-    if (lead < 0x80) return 1;
-    if (lead >= 0xC2 && lead <= 0xDF) return (left >= 2 && continuation(1)) ? 2 : 0;
-    if (lead >= 0xE0 && lead <= 0xEF) {
-        if (left < 3 || !continuation(1) || !continuation(2)) return 0;
-        if (lead == 0xE0 && byte(1) < 0xA0) return 0;    // delsi tvar nez je nutne
-        if (lead == 0xED && byte(1) > 0x9F) return 0;    // nahradni pary U+D800 .. U+DFFF
-        return 3;
-    }
-    if (lead >= 0xF0 && lead <= 0xF4) {
-        if (left < 4 || !continuation(1) || !continuation(2) || !continuation(3)) return 0;
-        if (lead == 0xF0 && byte(1) < 0x90) return 0;    // delsi tvar nez je nutne
-        if (lead == 0xF4 && byte(1) > 0x8F) return 0;    // nad U+10FFFF
-        return 4;
-    }
-    return 0;
-}
-
 }  // namespace
 
 std::string toHexLower(std::span<const uint8_t> bytes) { return toHex(bytes, "0123456789abcdef"); }
@@ -67,26 +45,10 @@ Result<std::vector<uint8_t>> fromHex(std::string_view hex) {
     return bytes;
 }
 
-bool isValidUtf8(std::string_view text) noexcept {
-    size_t position = 0;
-    while (position < text.size()) {
-        const size_t size = utf8CharSize(text, position);
-        if (size == 0) return false;
-        position += size;
-    }
-    return true;
-}
+bool isValidUtf8(std::string_view text) noexcept { return ithaca::util::isValidUtf8(text); }
 
 size_t utf8PrefixSize(std::string_view text, size_t max_code_points) noexcept {
-    size_t position = 0;
-    size_t count = 0;
-    while (position < text.size() && count < max_code_points) {
-        const size_t size = utf8CharSize(text, position);
-        if (size == 0) break;   // neplatny text: konci se pred vadnym bajtem
-        position += size;
-        ++count;
-    }
-    return position;
+    return ithaca::util::utf8PrefixSize(text, max_code_points);
 }
 
 }  // namespace ithaca::ap::codec

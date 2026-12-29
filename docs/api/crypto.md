@@ -8,14 +8,16 @@ Cíl CMake `ithaca::crypto` (statická knihovna). Staví se jen s volbou `ITHACA
 Tenká obálka nad cizí knihovnou mbedTLS 3.6 (rozhraní PSA Crypto). Dává vrstvám protokolu právě ty
 stavební kameny, které potřebují, a nic víc:
 
-- SHA-256 (i po částech), HMAC-SHA256/SHA1/SHA512, HKDF-SHA256, BLAKE2b, Argon2id
-  ([doplňky](#doplňky-hmac-sha1512-sha-256-po-částech-blake2b-argon2id)),
-- ověřené šifrování (AEAD) ChaCha20-Poly1305 a AES-256-GCM,
+- SHA-256 (i po částech), HMAC-SHA256/SHA1/SHA512, HKDF-SHA256, BLAKE2b, Argon2id,
+  PBKDF2-HMAC-SHA256/SHA-512 ([doplňky](#doplňky-hmac-sha1512-sha-256-po-částech-blake2b-argon2id-pbkdf2)),
+- ověřené šifrování (AEAD) ChaCha20-Poly1305 a AES-256-GCM včetně sans-I/O stránkového a chunkovaného
+  kodeku (`aead_pages.h`),
 - X25519 (jednorázové klíče handshaku),
 - křivku P-256: deterministický podpis ECDSA-SHA256 se surovým výstupem `r‖s`, ověření, ECDH,
   validaci veřejného klíče,
 - bezpečnou náhodu, porovnání v konstantním čase, tajné bajty, které se při zániku vynulují,
-- **port identity zařízení `DeviceKeys`** („čip“) a jeho softwarovou implementaci pro testy,
+- **port identity zařízení `DeviceKeys`** („čip“), jeho softwarovou implementaci pro testy a C11
+  callback adaptér `makeCallbackDeviceKeys` (`c_device_keys.h`),
 - **klienta TLS** (`TlsClient`, TLS 1.3 / 1.2) nad cizím proudem bajtů, s ověřením certifikátu
   serveru úložištěm důvěry systému – viz [TLS klient](#tls-klient).
 
@@ -60,10 +62,13 @@ systému na Linuxu). Typy mbedTLS se ve veřejných hlavičkách neobjevují –
 | `ithaca/crypto/hash.h` | `sha256`, `Sha256Stream`, `hmacSha256`, `hmacSha1`, `hmacSha512`, `hkdfSha256`, `hkdfSha256Extract`, `hkdfSha256Expand` |
 | `ithaca/crypto/blake2b.h` | `blake2b`, `blake2bKeyed` (RFC 7693) |
 | `ithaca/crypto/argon2.h` | `Argon2Params`, `argon2id`, `argon2idWithSecret` (RFC 9106), `validateArgon2Params` |
+| `ithaca/crypto/pbkdf2.h` | `pbkdf2HmacSha256`, `pbkdf2HmacSha512` (RFC 8018 / RFC 6070, bez globálního PSA zámku) |
 | `ithaca/crypto/aead.h` | `AeadAlgorithm`, `aeadSeal`, `aeadOpen` |
+| `ithaca/crypto/aead_pages.h` | sans-I/O stránkové a chunkované AEAD: `deriveAeadSubkey`, `sealAeadPage`, `openAeadPageInto`, `deriveChunkNonce`, `sealAeadChunk`, `openAeadChunk`, `sealAeadChunkWithNonce`, `openAeadChunkWithNonce` |
 | `ithaca/crypto/x25519.h` | `X25519KeyPair`, `x25519GenerateKeyPair`, `x25519KeyPairFromPrivateKey`, `x25519SharedSecret` |
 | `ithaca/crypto/p256.h` | `P256KeyPair`, `p256GenerateKeyPair`, `p256KeyPairFromPrivateKey`, `p256ParsePublicKey`, `p256Sign`, `p256Verify`, `p256SharedSecret` |
 | `ithaca/crypto/device_keys.h` | port `DeviceKeys` |
+| `ithaca/crypto/c_device_keys.h` | C11 struktura `ap_device_keys_callbacks` (sdílená s `ap_c.h`) a C++ `makeCallbackDeviceKeys` přímo ve statickém `ithaca::crypto` |
 | `ithaca/crypto/software_device_keys.h` | `SoftwareDeviceKeys` – implementace portu v paměti (testy, M1a) |
 | `ithaca/crypto/tls.h` | `TlsClient`, `TlsTrust`, port `ByteStream`, `TlsStatus`, `TlsFailure` |
 
@@ -120,7 +125,7 @@ jen pro uživatele, dokud nepřibude čip. Skutečný čip (Windows TPM / CNG, m
 další implementace téhož portu; kód nad portem se nezmění.
 
 Ta implementace je dnes [`crypto_platform`](crypto_platform.md) (`PlatformDeviceKeys`: macOS
-Secure Enclave / klíčenka, Windows TPM / CNG; Linux zatím `Unsupported`).
+Secure Enclave / klíčenka, Windows TPM / CNG, Linux Secret Service `"linux_keyring"` i souborová záloha `"linux_file"`).
 
 `fromSeed(seed)` odvozuje klíče tak, aby šly zopakovat v jiném jazyce (zlaté vektory): pro čítač
 0, 1, 2 … se vezme `HKDF-SHA256(salt = prázdné, ikm = semeno, info = popisek ‖ bajt čítače, 32 B)`
@@ -183,7 +188,7 @@ a volající počká na soketu.
 - `protocolVersion()` a `cipherSuite()` dávají text pro log; `failure()` říká, zda selhal proud
   pod TLS, protokol, nebo certifikát.
 
-## Doplňky: HMAC-SHA1/512, SHA-256 po částech, BLAKE2b, Argon2id
+## Doplňky: HMAC-SHA1/512, SHA-256 po částech, BLAKE2b, Argon2id, PBKDF2
 
 Funkce přidané pro aplikace nad protokolem (TOTP, šifrovaná záloha, zámek aplikace, otisk
 přílohy). Stávající funkce se nezměnily. Z Pythonu jsou tytéž funkce v modulu
@@ -200,6 +205,7 @@ volba `ITHACA_LIB_WITH_AP=ON`) – Python ji najde podle [ap_python, kap. 1](ap_
 | `Sha256Stream` | `ithaca/crypto/hash.h` | Mbed TLS (PSA `psa_hash_setup/update/finish`) |
 | `blake2b`, `blake2bKeyed` | `ithaca/crypto/blake2b.h` | referenční BLAKE2b z kódu Argon2 (`3rd-party/argon2`) |
 | `argon2id`, `argon2idWithSecret`, `Argon2Params` | `ithaca/crypto/argon2.h` | referenční Argon2 (`3rd-party/argon2`), přeložený bez vláken |
+| `pbkdf2HmacSha256`, `pbkdf2HmacSha512` | `ithaca/crypto/pbkdf2.h` | Mbed TLS (`MBEDTLS_PKCS5_C`, `mbedtls_pkcs5_pbkdf2_hmac_ext` – **bez globálního PSA zámku**) |
 
 Vlastní kryptografický kód v komponentě nevznikl: Mbed TLS 3.6 nemá Argon2 ani BLAKE2b, proto se
 převzala referenční implementace autorů Argon2 (RFC 9106, licence CC0 / Apache-2.0), jejíž součástí je
@@ -741,6 +747,114 @@ int32_t derive(uint8_t* pin, size_t pin_size, const uint8_t salt[16]) {
     /* key.data, key.size == 32 */
     ap_buffer_free(&key);                  /* vynuluje a uvolní */
     return AP_OK;
+}
+```
+
+### `pbkdf2HmacSha256`, `pbkdf2HmacSha512` (`pbkdf2.h`)
+
+Hlavička `ithaca/crypto/pbkdf2.h`, jmenný prostor `ithaca::crypto`:
+
+<!-- doc-check: skip - výpis podpisů -->
+```cpp
+inline constexpr uint32_t kPbkdf2MinIterations = 1;
+inline constexpr uint32_t kPbkdf2MaxIterations = 10'000'000;
+inline constexpr size_t   kPbkdf2MinOutputSize = 1;
+inline constexpr size_t   kPbkdf2MaxOutputSize = 1024;
+
+Result<SecretBytes> pbkdf2HmacSha256(ByteView password, ByteView salt,
+                                     uint32_t iterations, size_t output_size);
+Result<SecretBytes> pbkdf2HmacSha512(ByteView password, ByteView salt,
+                                     uint32_t iterations, size_t output_size);
+```
+
+- **Účel:** PBKDF2-HMAC-SHA256 a PBKDF2-HMAC-SHA512 podle RFC 8018 / RFC 6070 pro zpětně
+  kompatibilní formáty šifrovaných záloh a exportů (pro nové návrhy preferujte `argon2id`).
+- **Bez globálního PSA zámku:** deleguje přímo na `mbedtls_pkcs5_pbkdf2_hmac_ext` (`MBEDTLS_PKCS5_C`),
+  takže dlouhý výpočet (např. 600 000 iterací) neblokuje TLS ani AEAD běžící na jiných vláknech.
+- **Chyby:** `InvalidArgument` (`iterations` mimo `[1, 10 000 000]` nebo `output_size` mimo `[1, 1024]`),
+  `Internal`. Výstup je v `SecretBytes` (vynuluje se při zániku i při chybě).
+- **C API (od 11400) a Python:** `ap_pbkdf2_hmac_sha256`, `ap_pbkdf2_hmac_sha512` v `ap_c.h` a
+  `ithaca.ap.primitives.pbkdf2_hmac_sha256` / `pbkdf2_hmac_sha512` (re-export také na `ithaca.ap`).
+
+```cpp
+#include <ithaca/crypto/pbkdf2.h>
+
+#include <cstdint>
+#include <vector>
+
+ithaca::Result<ithaca::crypto::SecretBytes> deriveBackupKey(ithaca::crypto::ByteView password,
+                                                            ithaca::crypto::ByteView salt) {
+    return ithaca::crypto::pbkdf2HmacSha256(password, salt, 600'000, 32);
+}
+```
+
+```python
+from ithaca.ap import primitives
+
+key256 = primitives.pbkdf2_hmac_sha256(b"heslo", b"sul-16-bajtu----", 600_000, 32)
+key512 = primitives.pbkdf2_hmac_sha512(b"heslo", b"sul-16-bajtu----", 600_000, 64)
+```
+
+### Stránkové a chunkované AEAD bez I/O (`aead_pages.h`)
+
+Hlavička `ithaca/crypto/aead_pages.h` (jmenný prostor `ithaca::crypto`) poskytuje čistě
+kryptografický sans-I/O kodek (0 souborového I/O, 0 SQLite, bez porušení vrstev `io` ← `crypto`)
+pro šifrované databázové stránky, bloková úložiště, bloby a proudy záloh. Režie záznamu s vloženým
+nonce je `kAeadRecordOverhead = kAeadNonceSize + kAeadTagSize` (28 B).
+
+| Funkce | Formát AAD a výstupu | Použití |
+|---|---|---|
+| `deriveAeadSubkey(master_key, domain)` | HKDF-SHA256 s nulovou solí a `info = domain` → 32 B `SecretBytes` | doménové oddělení klíčů (stránky vs. bloby vs. zálohy) |
+| `sealAeadPage(key, domain, role, page_index, plaintext, alg = Aes256Gcm)` | AAD `domain \|\| 0x00 \|\| role \|\| be64(page_index)`; výstup `[12 B náhodný nonce][ct][16 B tag]` | šifrované stránky s náhodným přístupem (např. tenký adaptér VFS) |
+| `openAeadPageInto(key, domain, role, page_index, record, out_plaintext, alg = Aes256Gcm)` | ověří AAD a dešifruje přímo do `out_plaintext`; při **jakékoli chybě `out_plaintext` vynuluje** | čtení stránky bez zbytečné kopie |
+| `deriveChunkNonce(base_nonce, chunk_index)` | `base_nonce XOR (4x 0x00 \|\| be64(chunk_index))` (`RT-SAFE`, `noexcept`) | deterministické nonce pro streaming proudy chunků |
+| `sealAeadChunk` / `openAeadChunk` | AAD `domain \|\| context_id \|\| be64(chunk_index) \|\| uint8_t(is_final ? 1 : 0)`; `[12 B náhodný nonce][ct][16 B tag]` | šifrované chunky příloh a blobů |
+| `sealAeadChunkWithNonce` / `openAeadChunkWithNonce` | totéž AAD s externím 12 B nonce; výstup jen `[ct][16 B tag]` | deterministické proudy šifrovaných záloh |
+
+```cpp
+#include <ithaca/crypto/aead_pages.h>
+
+#include <cstdint>
+#include <vector>
+
+ithaca::Status pageRoundtrip(ithaca::crypto::ByteView master_key, ithaca::crypto::ByteView page) {
+    const auto subkey = ithaca::crypto::deriveAeadSubkey(master_key, "storage-page/2");
+    if (!subkey.ok()) return subkey.error();
+    const auto record = ithaca::crypto::sealAeadPage(subkey.value().view(), "storage-page/2", 1, 42, page);
+    if (!record.ok()) return record.error();
+    std::vector<uint8_t> opened(page.size());
+    return ithaca::crypto::openAeadPageInto(subkey.value().view(), "storage-page/2", 1, 42, record.value(), opened);
+}
+```
+
+### Callback `DeviceKeys` ve statické knihovně (`c_device_keys.h`)
+
+Hlavička `ithaca/crypto/c_device_keys.h` definuje C11 tabulku `ap_device_keys_callbacks` za
+sdílenou stráží `ITHACA_AP_DEVICE_KEYS_CALLBACKS_DEFINED` (totožnou s `ithaca/ap/ap_c.h` – obě
+hlavičky lze v C11 i C++ vkládat v libovolném pořadí) a v C++ továrnu
+`ithaca::crypto::makeCallbackDeviceKeys(callbacks, out_key_store_name, out_arm)` přímo ve statickém
+cíli `ithaca::crypto`.
+
+Aplikace s vlastní sdílenou knihovnou tak může obalit externí / hardwarové klíče (Android Keystore,
+Secure Enclave, TPM) bez linkování objektové knihovny `ithaca::ap_c` (čímž na Windows neexportuje
+nechtěné symboly `ap_*`). Adaptér vzniká neozbrojený: `callbacks->destroy(user_data)` se při zániku
+zavolá právě jednou, a to výhradně po vyvolání `out_arm()`. `ithaca::ap::c_extension::makeCallbackDeviceKeys`
+deleguje přímo sem.
+
+```cpp
+#include <ithaca/crypto/c_device_keys.h>
+
+#include <functional>
+#include <memory>
+#include <string>
+
+static ithaca::Result<std::shared_ptr<ithaca::crypto::DeviceKeys>>
+wrapExternalKeys(const ap_device_keys_callbacks* callbacks, std::string& store_name) {
+    std::function<void()> arm;
+    auto created = ithaca::crypto::makeCallbackDeviceKeys(callbacks, store_name, arm);
+    if (!created.ok()) return created.error();
+    if (arm) arm();
+    return created.take();
 }
 ```
 

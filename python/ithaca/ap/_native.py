@@ -2,7 +2,7 @@
 
 @component ap-python
 @purpose Najde hlavicku ap_c.h a sdilenou knihovnu ap, nacte ji pres cffi (rezim ABI) a prevadi buffery, JSON a kody chyb.
-@depends -
+@depends python-core
 
 Rezim ABI (ffi.dlopen): deklarace se ctou primo z ap_c.h (cast mezi znackami AP-CDEF),
 zadny prekladac pri instalaci a jeden balicek pro vsechny verze Pythonu na dane platforme.
@@ -17,11 +17,17 @@ Hlavicka: promenna AP_HEADER, slozka balicku, jinak include/ithaca/ap/ap_c.h v r
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
 from pathlib import Path
 
+from .._cffi_loader import (
+    extract_cdef_between_markers,
+    find_header,
+    find_shared_library,
+    platform_library_name,
+    take_c_buffer_bytes,
+)
 from .errors import ERROR_CLASSES, ApError, LibraryNotFoundError
 
 try:
@@ -51,57 +57,54 @@ BYTES_KEYS = frozenset({
 
 
 def library_file_name() -> str:
-    if sys.platform == "win32":
-        return "ap.dll"
-    if sys.platform == "darwin":
-        return "libap.dylib"
-    return "libap.so"
+    return platform_library_name("ap")
 
 
 def header_path() -> Path:
     """Cesta k ap_c.h. Vyjimka LibraryNotFoundError, kdyz neni."""
-    candidates = []
-    if os.environ.get("AP_HEADER"):
-        candidates.append(Path(os.environ["AP_HEADER"]))
-    candidates += [PACKAGE_DIR / "ap_c.h", REPO_ROOT / "include" / "ithaca" / "ap" / "ap_c.h"]
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    raise LibraryNotFoundError("ap: hlavicka ap_c.h nenalezena (hledano: %s); nastav AP_HEADER"
-                               % ", ".join(str(c) for c in candidates))
+    try:
+        return find_header(
+            env_var="AP_HEADER",
+            package_dir=PACKAGE_DIR,
+            header_name="ap_c.h",
+            repo_candidates=(REPO_ROOT / "include" / "ithaca" / "ap" / "ap_c.h",),
+        )
+    except FileNotFoundError as error:
+        raise LibraryNotFoundError(f"ap: {error}") from error
 
 
 def library_path() -> Path:
     """Cesta ke sdilene knihovne. Vyjimka LibraryNotFoundError, kdyz neni."""
-    name = library_file_name()
     chosen = getattr(sys.modules.get(__package__), "_chosen_library", None)
-    if chosen is not None:
-        if not chosen.is_file():
-            raise LibraryNotFoundError("ap: knihovna dana use_library() neexistuje: %s" % chosen)
-        return chosen
-    candidates = []
-    if os.environ.get("AP_LIBRARY"):
-        candidates.append(Path(os.environ["AP_LIBRARY"]))
-    candidates.append(PACKAGE_DIR / name)
-    if REPO_ROOT.is_dir():
-        candidates += sorted(REPO_ROOT.glob("build*/ap/" + name))
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    raise LibraryNotFoundError(
-        "ap: sdilena knihovna %s nenalezena (hledano: %s). Preloz ji (ithaca-lib-run build, volba "
-        "ITHACA_LIB_WITH_AP=ON) nebo nastav AP_LIBRARY na cestu k souboru."
-        % (name, ", ".join(str(c) for c in candidates) or "-"))
+    search_dirs = sorted(REPO_ROOT.glob("build*/ap")) if REPO_ROOT.is_dir() else ()
+    try:
+        return find_shared_library(
+            stem="ap",
+            override=chosen,
+            env_var="AP_LIBRARY",
+            package_dir=PACKAGE_DIR,
+            search_dirs=search_dirs,
+        )
+    except FileNotFoundError as error:
+        if chosen is not None:
+            raise LibraryNotFoundError("ap: knihovna dana use_library() neexistuje: %s" % chosen) from error
+        raise LibraryNotFoundError(
+            f"ap: {error}. Preloz ji (ithaca-lib-run build, volba ITHACA_LIB_WITH_AP=ON)."
+        ) from error
 
 
 def declarations(header_text: str) -> str:
     """Deklarace pro cffi: cast hlavicky mezi znackami bez makra AP_API."""
-    start, end = header_text.find(CDEF_BEGIN), header_text.find(CDEF_END)
-    if start < 0 or end < 0:
-        raise LibraryNotFoundError("ap: v hlavicce ap_c.h chybi znacky AP-CDEF")
-    region = re.sub(r"\bAP_API\b", "", header_text[start + len(CDEF_BEGIN):end])
-    # Straz typu ap_buffer (#ifndef / #endif, viz ap_c.h) cffi neumi; definice zustava.
-    return re.sub(r"(?m)^[ \t]*#[ \t]*(?:ifndef|endif)\b.*$", "", region)
+    try:
+        return extract_cdef_between_markers(
+            header_text,
+            CDEF_BEGIN,
+            CDEF_END,
+            strip_macros=("AP_API",),
+            strip_preprocessor=True,
+        )
+    except ValueError as error:
+        raise LibraryNotFoundError("ap: v hlavicce ap_c.h chybi znacky AP-CDEF") from error
 
 
 def function_names(header_text: str) -> list:
@@ -156,10 +159,7 @@ def check(code: int) -> None:
 
 def take(buffer) -> bytes:
     """Zkopiruje obsah bufferu knihovny a uvolni ho."""
-    try:
-        return bytes(ffi.buffer(buffer.data, buffer.size)) if buffer.size else b""
-    finally:
-        lib.ap_buffer_free(buffer)
+    return take_c_buffer_bytes(ffi, lib.ap_buffer_free, buffer)
 
 
 def call_bytes(function, *arguments) -> bytes:

@@ -41,6 +41,10 @@ endif()
 # Testy knihovny se ve vychozim stavu stavi jen kdyz je knihovna korenovy projekt.
 option(ITHACA_LIB_BUILD_TESTS "Stavet testy knihovny (doctest, CTest)" ${PROJECT_IS_TOP_LEVEL})
 
+# Sanitizery (ASan + UBSan) pro cile s ithaca_enable_release_hardening(<cil>).
+# Vychozi OFF - nezapina se globalne a neovlivni jine cile projektu.
+option(ITHACA_LIB_SANITIZERS "Zapnout ASan + UBSan pro cile s ithaca_enable_release_hardening" OFF)
+
 # 3D viewport kresli do okna, bez GUI nema smysl. Volbu jen vypneme (ne chyba), aby
 # aplikaci bez okna stacilo nastavit ITHACA_LIB_WITH_GUI=OFF.
 if(ITHACA_LIB_WITH_VIEW3D AND NOT ITHACA_LIB_WITH_GUI)

@@ -7,26 +7,32 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_crypto["crypto"]
         n_include_ithaca_crypto_aead_h["<b>aead.h</b><br/>AeadAlgorithm"]:::c52
+        n_include_ithaca_crypto_aead_pages_h["<b>aead_pages.h</b><br/>deriveAeadSubkey()"]:::c52
         n_include_ithaca_crypto_argon2_h["<b>argon2.h</b><br/>Argon2Params<br/>validateArgon2Params()"]:::c52
         n_include_ithaca_crypto_blake2b_h["<b>blake2b.h</b><br/>blake2b()<br/>blake2bKeyed()"]:::c52
+        n_include_ithaca_crypto_c_device_keys_h["<b>c_device_keys.h</b>"]:::c52
         n_include_ithaca_crypto_device_keys_h["<b>device_keys.h</b><br/>DeviceKeys<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>keyAgreementPublicKey()<br/>deleteStoredKeys()"]:::c52
         n_include_ithaca_crypto_hash_h["<b>hash.h</b><br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()<br/>hmacSha1()<br/>hmacSha512()<br/>Sha256Stream<br/>… +3"]:::c52
         n_include_ithaca_crypto_p256_h["<b>p256.h</b><br/>P256KeyPair<br/>p256GenerateKeyPair()<br/>p256KeyPairFromPrivateKey()<br/>p256ParsePublicKey()<br/>p256Sign()<br/>p256NormalizeLowS()<br/>p256DerToRaw64LowS()<br/>p256Verify()<br/>… +1"]:::c52
+        n_include_ithaca_crypto_pbkdf2_h["<b>pbkdf2.h</b>"]:::c52
         n_include_ithaca_crypto_random_h["<b>random.h</b><br/>randomBytes()<br/>randomSecret()"]:::c52
         n_include_ithaca_crypto_secret_bytes_h["<b>secret_bytes.h</b><br/>secureZero()<br/>constantTimeEqual()<br/>SecretBytes<br/>SecretBytes()<br/>clone()<br/>wipe()"]:::c52
         n_include_ithaca_crypto_software_device_keys_h["<b>software_device_keys.h</b><br/>SoftwareDeviceKeys<br/>generate()<br/>fromSeed()<br/>fromSerialized()<br/>serializeForTests()<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>… +1"]:::c52
         n_include_ithaca_crypto_tls_h["<b>tls.h</b><br/>StreamStatus<br/>StreamResult<br/>ByteStream<br/>send()<br/>receive()<br/>TlsTrust<br/>system()<br/>testRoot()<br/>… +16"]:::c52
         n_include_ithaca_crypto_x25519_h["<b>x25519.h</b><br/>X25519KeyPair<br/>x25519GenerateKeyPair()<br/>x25519KeyPairFromPrivateKey()<br/>x25519SharedSecret()"]:::c52
         n_src_crypto_aead_cpp["<b>aead.cpp</b><br/>AeadParameters<br/>parametersOf()<br/>checkSizes()<br/>okStatus()<br/>output()"]:::c52
+        n_src_crypto_aead_pages_cpp["<b>aead_pages.cpp</b><br/>appendBe64()<br/>buildPageAad()<br/>buildChunkAad()<br/>wipeSpan()<br/>deriveAeadSubkey()<br/>info()<br/>okStatus()<br/>aeadSeal()<br/>… +2"]:::c52
         n_src_crypto_argon2_cpp["<b>argon2.cpp</b><br/>writablePointer()<br/>okStatus()<br/>output()<br/>validateArgon2Params()<br/>validate()<br/>derive()"]:::c52
         n_src_crypto_blake2b_cpp["<b>blake2b.cpp</b><br/>blake2b()<br/>blake2bKeyed()<br/>output()"]:::c52
         n_src_crypto_ca_directory_cpp["<b>ca_directory.cpp</b><br/>isRegularFile()<br/>stat()<br/>ParsedFile<br/>ParsedFile()<br/>sameDer()<br/>isRemoved()<br/>addCaDirectory()"]:::c52
+        n_src_crypto_callback_device_keys_cpp["<b>callback_device_keys.cpp</b><br/>CallbackDeviceKeys<br/>create()<br/>sign()<br/>agree()<br/>deleteStoredKeys()"]:::c52
         n_src_crypto_hash_cpp["<b>hash.cpp</b><br/>output()<br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>deriveBytes()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()<br/>hmacSha1()<br/>… +7"]:::c52
         n_src_crypto_mbedtls_ithaca_mbedtls_config_h["<b>ithaca_mbedtls_config.h</b>"]:::c52
         n_src_crypto_mbedtls_ithaca_mbedtls_threading_c["<b>ithaca_mbedtls_threading.c</b><br/>ithaca_mutex_init()<br/>ithaca_mutex_free()<br/>ithaca_mutex_lock()<br/>ithaca_mutex_unlock()<br/>ithaca_threading_once()<br/>ithaca_mbedtls_threading_setup()"]:::c52
         n_src_crypto_mbedtls_ithaca_mbedtls_threading_h["<b>ithaca_mbedtls_threading.h</b><br/>ithaca_mbedtls_threading_setup()"]:::c52
         n_src_crypto_mbedtls_threading_alt_h["<b>threading_alt.h</b>"]:::c52
         n_src_crypto_p256_cpp["<b>p256.cpp</b><br/>isZero32()<br/>lessThan32()<br/>parseDerScalar32()<br/>hasUncompressedShape()<br/>detail::importKey()<br/>exportPublicKey()<br/>p256GenerateKeyPair()<br/>p256KeyPairFromPrivateKey()<br/>… +8"]:::c52
+        n_src_crypto_pbkdf2_cpp["<b>pbkdf2.cpp</b><br/>output()<br/>derivePbkdf2()"]:::c52
         n_src_crypto_psa_support_cpp["<b>psa_support.cpp</b><br/>psaMutex()<br/>psaError()<br/>makeError()<br/>psa_import_key()<br/>inputPointer()"]:::c52
         n_src_crypto_psa_support_h["<b>psa_support.h</b><br/>PsaSession<br/>psaError()<br/>PsaKey<br/>inputPointer()"]:::c52
         n_src_crypto_random_cpp["<b>random.cpp</b><br/>randomBytes()<br/>okStatus()<br/>randomSecret()<br/>secret()"]:::c52
@@ -45,9 +51,12 @@ flowchart LR
     subgraph n_sg_ap_c["ap_c"]
         n_include_ithaca_ap_ap_c_extension_h["ap_c_extension.h"]:::c3
         n_src_ap_c_api_ap_c_cpp["ap_c.cpp"]:::c3
+        n_src_ap_c_api_ap_c_device_cpp["ap_c_device.cpp"]:::c3
         n_src_ap_c_api_ap_c_primitives_cpp["ap_c_primitives.cpp"]:::c3
     end
     subgraph n_sg_ap_c_tests["ap_c-tests"]
+        n_tests_ap_c_api_header_order_check_c["header_order_check.c"]:::c4
+        n_tests_ap_c_api_test_ap_c_cpp["test_ap_c.cpp"]:::c4
         n_tests_ap_c_api_test_ap_c_extension_cpp["test_ap_c_extension.cpp"]:::c4
     end
     subgraph n_sg_ap_connection["ap_connection"]
@@ -147,6 +156,7 @@ flowchart LR
         n_tests_ap_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c25
     end
     subgraph n_sg_core["core"]
+        n_include_ithaca_core_c_buffer_h["c_buffer.h"]:::c50
         n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_crypto_tests["crypto-tests"]
@@ -154,12 +164,15 @@ flowchart LR
         n_tests_crypto_example_crypto_cpp["example_crypto.cpp"]:::c53
         n_tests_crypto_internal_ca_directory_cpp["internal_ca_directory.cpp"]:::c53
         n_tests_crypto_test_aead_cpp["test_aead.cpp"]:::c53
+        n_tests_crypto_test_aead_pages_cpp["test_aead_pages.cpp"]:::c53
         n_tests_crypto_test_argon2_cpp["test_argon2.cpp"]:::c53
         n_tests_crypto_test_blake2b_cpp["test_blake2b.cpp"]:::c53
+        n_tests_crypto_test_callback_device_keys_cpp["test_callback_device_keys.cpp"]:::c53
         n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c53
         n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c53
         n_tests_crypto_test_hmac_cpp["test_hmac.cpp"]:::c53
         n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c53
+        n_tests_crypto_test_pbkdf2_cpp["test_pbkdf2.cpp"]:::c53
         n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c53
         n_tests_crypto_test_sha256_stream_cpp["test_sha256_stream.cpp"]:::c53
         n_tests_crypto_test_system_trust_cpp["test_system_trust.cpp"]:::c53
@@ -230,10 +243,16 @@ flowchart LR
     n_include_ithaca_ap_transport_udp_link_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_aead_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_aead_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_crypto_aead_pages_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_crypto_aead_pages_h --> n_include_ithaca_crypto_aead_h
+    n_include_ithaca_crypto_aead_pages_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_argon2_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_argon2_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_blake2b_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_blake2b_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_crypto_c_device_keys_h --> n_include_ithaca_core_c_buffer_h
+    n_include_ithaca_crypto_c_device_keys_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_crypto_c_device_keys_h --> n_include_ithaca_crypto_device_keys_h
     n_include_ithaca_crypto_device_keys_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_device_keys_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_crypto_device_keys_h --> n_include_ithaca_crypto_secret_bytes_h
@@ -241,6 +260,8 @@ flowchart LR
     n_include_ithaca_crypto_hash_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_p256_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_p256_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_crypto_pbkdf2_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_crypto_pbkdf2_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_crypto_device_keys_h
     n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_crypto_secret_bytes_h
@@ -256,13 +277,16 @@ flowchart LR
     n_include_ithaca_crypto_x25519_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_x25519_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_testkit_session_pair_h --> n_include_ithaca_crypto_device_keys_h
+    n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_c_device_keys_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_p256_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_x25519_h
+    n_src_ap_c_api_ap_c_device_cpp --> n_include_ithaca_crypto_c_device_keys_h
     n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_crypto_argon2_h
     n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_crypto_blake2b_h
     n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_crypto_pbkdf2_h
     n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_crypto_tls_h
     n_src_ap_control_device_session_cpp --> n_include_ithaca_crypto_secret_bytes_h
@@ -295,14 +319,21 @@ flowchart LR
     n_src_ap_transport_websocket_link_cpp --> n_include_ithaca_crypto_random_h
     n_src_crypto_aead_cpp --> n_include_ithaca_crypto_aead_h
     n_src_crypto_aead_cpp --> n_src_crypto_psa_support_h
+    n_src_crypto_aead_pages_cpp --> n_include_ithaca_crypto_aead_pages_h
+    n_src_crypto_aead_pages_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_crypto_aead_pages_cpp --> n_include_ithaca_crypto_random_h
     n_src_crypto_argon2_cpp --> n_include_ithaca_crypto_argon2_h
     n_src_crypto_blake2b_cpp --> n_include_ithaca_crypto_blake2b_h
     n_src_crypto_ca_directory_cpp --> n_src_crypto_tls_internal_h
+    n_src_crypto_callback_device_keys_cpp --> n_include_ithaca_crypto_c_device_keys_h
+    n_src_crypto_callback_device_keys_cpp --> n_include_ithaca_crypto_p256_h
+    n_src_crypto_callback_device_keys_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_crypto_hash_cpp --> n_include_ithaca_crypto_hash_h
     n_src_crypto_hash_cpp --> n_src_crypto_psa_support_h
     n_src_crypto_mbedtls_ithaca_mbedtls_threading_c --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
     n_src_crypto_p256_cpp --> n_include_ithaca_crypto_p256_h
     n_src_crypto_p256_cpp --> n_src_crypto_psa_support_h
+    n_src_crypto_pbkdf2_cpp --> n_include_ithaca_crypto_pbkdf2_h
     n_src_crypto_platform_device_keys_cpp --> n_include_ithaca_crypto_hash_h
     n_src_crypto_platform_linux_store_cpp --> n_include_ithaca_crypto_hash_h
     n_src_crypto_platform_linux_store_cpp --> n_include_ithaca_crypto_p256_h
@@ -338,6 +369,8 @@ flowchart LR
     n_src_crypto_tls_internal_h --> n_include_ithaca_crypto_tls_h
     n_src_crypto_x25519_cpp --> n_include_ithaca_crypto_x25519_h
     n_src_crypto_x25519_cpp --> n_src_crypto_psa_support_h
+    n_tests_ap_c_api_header_order_check_c --> n_include_ithaca_crypto_c_device_keys_h
+    n_tests_ap_c_api_test_ap_c_cpp --> n_include_ithaca_crypto_c_device_keys_h
     n_tests_ap_c_api_test_ap_c_extension_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_crypto_tls_h
     n_tests_ap_control_example_ap_control_cpp --> n_include_ithaca_crypto_software_device_keys_h
@@ -375,8 +408,14 @@ flowchart LR
     n_tests_crypto_internal_ca_directory_cpp --> n_src_crypto_psa_support_h
     n_tests_crypto_internal_ca_directory_cpp --> n_src_crypto_tls_internal_h
     n_tests_crypto_test_aead_cpp --> n_include_ithaca_crypto_aead_h
+    n_tests_crypto_test_aead_pages_cpp --> n_include_ithaca_crypto_aead_h
+    n_tests_crypto_test_aead_pages_cpp --> n_include_ithaca_crypto_aead_pages_h
+    n_tests_crypto_test_aead_pages_cpp --> n_include_ithaca_crypto_hash_h
     n_tests_crypto_test_argon2_cpp --> n_include_ithaca_crypto_argon2_h
     n_tests_crypto_test_blake2b_cpp --> n_include_ithaca_crypto_blake2b_h
+    n_tests_crypto_test_callback_device_keys_cpp --> n_include_ithaca_crypto_c_device_keys_h
+    n_tests_crypto_test_callback_device_keys_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_crypto_test_callback_device_keys_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_crypto_test_device_keys_cpp --> n_include_ithaca_crypto_device_keys_h
     n_tests_crypto_test_device_keys_cpp --> n_include_ithaca_crypto_hash_h
     n_tests_crypto_test_device_keys_cpp --> n_include_ithaca_crypto_p256_h
@@ -384,6 +423,7 @@ flowchart LR
     n_tests_crypto_test_hash_cpp --> n_include_ithaca_crypto_hash_h
     n_tests_crypto_test_hmac_cpp --> n_include_ithaca_crypto_hash_h
     n_tests_crypto_test_p256_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_crypto_test_pbkdf2_cpp --> n_include_ithaca_crypto_pbkdf2_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_random_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_tests_crypto_test_sha256_stream_cpp --> n_include_ithaca_crypto_hash_h
@@ -495,32 +535,40 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/crypto/aead.h` | Overene sifrovani s pridruzenymi daty (AEAD): ChaCha20-Poly1305 (RFC 8439) a AES-256-GCM. | core | any | `AeadAlgorithm` |
+| `include/ithaca/crypto/aead_pages.h` | Sans-I/O strankovy a chunkovany AEAD kodek pro blokova uloziste, bloby a zalohy: HKDF podklice, AAD vazba na domenu/roli/index a deterministicke odvozeni nonce. | core | any | `deriveAeadSubkey()` |
 | `include/ithaca/crypto/argon2.h` | Argon2id (RFC 9106, verze 0x13): odvozeni klice z hesla nebo PINu s volitelnym tajemstvim a pridruzenymi daty. | core | worker | `Argon2Params`, `validateArgon2Params()` |
 | `include/ithaca/crypto/blake2b.h` | BLAKE2b (RFC 7693): hash s volitelnou delkou vystupu 1-64 B, bez klice i s klicem (MAC). | core | any | `blake2b()`, `blake2bKeyed()` |
+| `include/ithaca/crypto/c_device_keys.h` | C11 vtable ap_device_keys_callbacks a C++ tovarna makeCallbackDeviceKeys ve staticke knihovne ithaca::crypto (bez zavislosti na sdilene vrstve ap_c). | core | any | – |
 | `include/ithaca/crypto/device_keys.h` | Port identity zarizeni DeviceKeys ("cip"): podpisovy a dohodovy klic P-256, soukrome klice nevychazeji. | core | any | `DeviceKeys`, `sign()`, `signingPublicKey()`, `agree()`, `keyAgreementPublicKey()`, `deleteStoredKeys()` |
 | `include/ithaca/crypto/hash.h` | SHA-256 (najednou i po castech), HMAC-SHA1/256/512 a HKDF-SHA256 (RFC 5869: cele, jen extract, jen expand). | core | any | `sha256()`, `hmacSha256()`, `hkdfSha256()`, `hkdfSha256Extract()`, `hkdfSha256Expand()`, `hmacSha1()`, `hmacSha512()`, `Sha256Stream`, `update()`, `finish()`, `reset()` |
 | `include/ithaca/crypto/p256.h` | Krivka P-256: par klicu, deterministicky podpis ECDSA-SHA256 (r//s), overeni, ECDH, validace bodu. | core | any | `P256KeyPair`, `p256GenerateKeyPair()`, `p256KeyPairFromPrivateKey()`, `p256ParsePublicKey()`, `p256Sign()`, `p256NormalizeLowS()`, `p256DerToRaw64LowS()`, `p256Verify()`, `p256SharedSecret()` |
+| `include/ithaca/crypto/pbkdf2.h` | Odvozeni klice z hesla PBKDF2-HMAC-SHA256 a PBKDF2-HMAC-SHA512 (RFC 8018 / RFC 6070). | core | any | – |
 | `include/ithaca/crypto/random.h` | Kryptograficky bezpecna nahoda (CTR-DRBG nad entropii operacniho systemu). | core | any | `randomBytes()`, `randomSecret()` |
 | `include/ithaca/crypto/secret_bytes.h` | Tajne bajty, ktere se pri zaniku vynuluji; bezpecne nulovani a porovnani v konstantnim case. | – | any | `secureZero()`, `constantTimeEqual()`, `SecretBytes`, `SecretBytes()`, `clone()`, `wipe()` |
 | `include/ithaca/crypto/software_device_keys.h` | SoftwareDeviceKeys: softwarova implementace portu DeviceKeys s klici v pameti (testy, M1a). | core | any | `SoftwareDeviceKeys`, `generate()`, `fromSeed()`, `fromSerialized()`, `serializeForTests()`, `sign()`, `signingPublicKey()`, `agree()`, `keyAgreementPublicKey()` |
 | `include/ithaca/crypto/tls.h` | Klient TLS 1.3 / 1.2 nad cizim proudem bajtu: handshake se SNI, overeni certifikatu ulozistem duvery systemu, sifrovane cteni a zapis. | core | any | `StreamStatus`, `StreamResult`, `ByteStream`, `send()`, `receive()`, `TlsTrust`, `system()`, `testRoot()`, `TlsStatus`, `TlsResult`, `TlsFailure`, `TlsClient`, `Config`, `create()`, `handshake()`, `read()`, `write()`, `closeNotify()`, `hasBufferedData()`, `failure()`, `error()`, `protocolVersion()`, `cipherSuite()`, `TlsClient()` |
 | `include/ithaca/crypto/x25519.h` | X25519 (RFC 7748): par klicu a sdilene tajemstvi, s odmitnutim nuloveho vysledku. | core | any | `X25519KeyPair`, `x25519GenerateKeyPair()`, `x25519KeyPairFromPrivateKey()`, `x25519SharedSecret()` |
 | `src/crypto/aead.cpp` | AEAD ChaCha20-Poly1305 a AES-256-GCM nad PSA Crypto (seal / open). | – | any | `AeadParameters`, `parametersOf()`, `checkSizes()`, `okStatus()`, `output()` |
+| `src/crypto/aead_pages.cpp` | Implementace sans-I/O strankoveho a chunkovaneho AEAD kodeku (HKDF podklice, AAD a deterministicke nonce). | – | any | `appendBe64()`, `buildPageAad()`, `buildChunkAad()`, `wipeSpan()`, `deriveAeadSubkey()`, `info()`, `okStatus()`, `aeadSeal()`, `aeadOpen()`, `openAeadChunkWithNonce()` |
 | `src/crypto/argon2.cpp` | Argon2id (RFC 9106) nad referencni implementaci Argon2 prelozenou bez vlaken. | – | worker | `writablePointer()`, `okStatus()`, `output()`, `validateArgon2Params()`, `validate()`, `derive()` |
 | `src/crypto/blake2b.cpp` | BLAKE2b (RFC 7693) nad referencni implementaci z kodu Argon2. | – | any | `blake2b()`, `blake2bKeyed()`, `output()` |
 | `src/crypto/ca_directory.cpp` | Nacteni slozky CA ve tvaru Androidu (<hash>.<n>, jeden certifikat na soubor) s vynechanim CA, ktere uzivatel vypnul (slozka cacerts-removed). | – | any (volajici drzi zamek komponenty - PsaSession) | `isRegularFile()`, `stat()`, `ParsedFile`, `ParsedFile()`, `sameDer()`, `isRemoved()`, `addCaDirectory()` |
+| `src/crypto/callback_device_keys.cpp` | Implementace adapteru crypto::DeviceKeys nad C tabulkou ap_device_keys_callbacks. | – | any | `CallbackDeviceKeys`, `create()`, `sign()`, `agree()`, `deleteStoredKeys()` |
 | `src/crypto/hash.cpp` | SHA-256 (i po castech), HMAC-SHA1/256/512 a HKDF-SHA256 nad PSA Crypto. | – | any | `output()`, `sha256()`, `hmacSha256()`, `hkdfSha256()`, `deriveBytes()`, `hkdfSha256Extract()`, `hkdfSha256Expand()`, `hmacSha1()`, `hmacSha512()`, `Sha256Stream`, `abortLocked()`, `Sha256Stream::update()`, `okStatus()`, `Sha256Stream::finish()`, `Sha256Stream::reset()` |
 | `src/crypto/mbedtls/ithaca_mbedtls_config.h` | Konfigurace mbedTLS 3.6 pro ithaca-lib: jen moduly, ktere potrebuje komponenta crypto (PSA Crypto a klient TLS). | – | – | – |
 | `src/crypto/mbedtls/ithaca_mbedtls_threading.c` | Zamky vlaken pro mbedTLS na Windows (SRWLOCK) a jejich jednorazove zapnuti; jen s doplnkem konfigurace od aplikace. | – | any | `ithaca_mutex_init()`, `ithaca_mutex_free()`, `ithaca_mutex_lock()`, `ithaca_mutex_unlock()`, `ithaca_threading_once()`, `ithaca_mbedtls_threading_setup()` |
 | `src/crypto/mbedtls/ithaca_mbedtls_threading.h` | Zapnuti zamku vlaken mbedTLS (jen s doplnkem konfigurace od aplikace): jedno volani pred prvnim pouzitim mbedTLS. | – | any | `ithaca_mbedtls_threading_setup()` |
 | `src/crypto/mbedtls/threading_alt.h` | Typ zamku mbedTLS pro MBEDTLS_THREADING_ALT (Windows, jen s doplnkem konfigurace od aplikace): misto pro jeden SRWLOCK. | – | – | – |
 | `src/crypto/p256.cpp` | P-256 nad PSA Crypto: par klicu, deterministicky ECDSA-SHA256 (r//s), overeni, ECDH, validace bodu. | – | any | `isZero32()`, `lessThan32()`, `parseDerScalar32()`, `hasUncompressedShape()`, `detail::importKey()`, `exportPublicKey()`, `p256GenerateKeyPair()`, `p256KeyPairFromPrivateKey()`, `p256ParsePublicKey()`, `p256Sign()`, `p256NormalizeLowS()`, `p256DerToRaw64LowS()`, `p256Verify()`, `okStatus()`, `p256SharedSecret()`, `secret()` |
+| `src/crypto/pbkdf2.cpp` | Implementace PBKDF2-HMAC-SHA256 a PBKDF2-HMAC-SHA512 nad mbedtls_pkcs5_pbkdf2_hmac_ext bez globalniho zamku PSA. | – | any | `output()`, `derivePbkdf2()` |
 | `src/crypto/psa_support.cpp` | Zamek a inicializace PSA Crypto, prevod stavu PSA na ErrorCode, drzitel klice. | – | any | `psaMutex()`, `psaError()`, `makeError()`, `psa_import_key()`, `inputPointer()` |
 | `src/crypto/psa_support.h` | Vnitrni pomocnici nad PSA Crypto: zamek s inicializaci, prevod chyb, drzitel klice. | core | any | `PsaSession`, `psaError()`, `PsaKey`, `inputPointer()` |
 | `src/crypto/random.cpp` | Bezpecna nahoda z generatoru PSA Crypto (CTR-DRBG nad entropii systemu). | – | any | `randomBytes()`, `okStatus()`, `randomSecret()`, `secret()` |

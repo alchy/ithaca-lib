@@ -23,6 +23,7 @@
 #include <ithaca/ap/secure/random_source.h>
 #include <ithaca/ap/secure/seal.h>
 #include <ithaca/ap/secure/signatures.h>
+#include <ithaca/crypto/c_device_keys.h>
 #include <ithaca/crypto/p256.h>
 #include <ithaca/crypto/platform_device_keys.h>
 #include <ithaca/crypto/secret_bytes.h>
@@ -302,121 +303,6 @@ Status readCommon(ObjectReader& reader, CommonConfig& common) {
     return okStatus();
 }
 
-// Adapter C ABI vtable ap_device_keys_callbacks na crypto::DeviceKeys.
-// Kontroluje meze, platnost bodu P-256 a bezpecne nuluje docasne citlive buffery (secureZero).
-class CallbackDeviceKeys final : public crypto::DeviceKeys {
-public:
-    static Result<std::shared_ptr<CallbackDeviceKeys>> create(const ap_device_keys_callbacks* callbacks) {
-        if (callbacks == nullptr) return invalid("callbacks is NULL");
-        if (callbacks->signing_public_key == nullptr || callbacks->agreement_public_key == nullptr ||
-            callbacks->sign == nullptr || callbacks->agree == nullptr) {
-            return invalid("signing_public_key, agreement_public_key, sign and agree callbacks are required");
-        }
-        std::array<uint8_t, crypto::kP256PublicKeySize> signing_raw{};
-        const int32_t sig_rc = callbacks->signing_public_key(callbacks->user_data, signing_raw.data(), signing_raw.size());
-        if (sig_rc != AP_OK) {
-            return makeError(ErrorCode::Device, "external device keys signing_public_key callback failed");
-        }
-        const Result<crypto::P256PublicKey> signing_key = crypto::p256ParsePublicKey(signing_raw);
-        if (!signing_key.ok()) return signing_key.error();
-
-        std::array<uint8_t, crypto::kP256PublicKeySize> agree_raw{};
-        const int32_t agree_rc = callbacks->agreement_public_key(callbacks->user_data, agree_raw.data(), agree_raw.size());
-        if (agree_rc != AP_OK) {
-            return makeError(ErrorCode::Device, "external device keys agreement_public_key callback failed");
-        }
-        const Result<crypto::P256PublicKey> agree_key = crypto::p256ParsePublicKey(agree_raw);
-        if (!agree_key.ok()) return agree_key.error();
-
-        std::string store_name = "external";
-        if (callbacks->key_store_name != nullptr) {
-            const char* name = callbacks->key_store_name(callbacks->user_data);
-            if (name != nullptr && name[0] != '\0') store_name = name;
-        }
-        return std::shared_ptr<CallbackDeviceKeys>(
-            new CallbackDeviceKeys(*callbacks, signing_key.value(), agree_key.value(), std::move(store_name)));
-    }
-
-    ~CallbackDeviceKeys() override {
-        if (armed_ && callbacks_.destroy != nullptr) callbacks_.destroy(callbacks_.user_data);
-        crypto::secureZero(&callbacks_, sizeof(callbacks_));
-    }
-
-    void arm() noexcept { armed_ = true; }
-
-    const std::string& keyStoreName() const noexcept { return key_store_name_; }
-
-    Result<crypto::P256Signature> sign(ByteView message) override {
-        crypto::P256Signature signature{};
-        const uint8_t dummy = 0;
-        const uint8_t* ptr = message.empty() ? &dummy : message.data();
-        const int32_t rc = callbacks_.sign(callbacks_.user_data, ptr, message.size(), signature.data(), signature.size());
-        if (rc != AP_OK) {
-            crypto::secureZero(signature.data(), signature.size());
-            return makeError(ErrorCode::Device, "external device keys sign callback failed");
-        }
-        Result<crypto::P256Signature> normalized = crypto::p256NormalizeLowS(signature);
-        crypto::secureZero(signature.data(), signature.size());
-        if (!normalized.ok()) return normalized.error();
-        return normalized.take();
-    }
-
-    crypto::P256PublicKey signingPublicKey() const override { return signing_public_key_; }
-
-    Result<crypto::SecretBytes> agree(ByteView peer_public_key) override {
-        if (peer_public_key.size() != crypto::kP256PublicKeySize) {
-            return invalid("peer_public_key must be 65 bytes");
-        }
-        const Result<crypto::P256PublicKey> validated = crypto::p256ParsePublicKey(peer_public_key);
-        if (!validated.ok()) return validated.error();
-
-        std::array<uint8_t, crypto::kP256SharedSecretSize> raw_secret{};
-        const int32_t rc = callbacks_.agree(callbacks_.user_data, peer_public_key.data(), peer_public_key.size(),
-                                            raw_secret.data(), raw_secret.size());
-        if (rc != AP_OK) {
-            crypto::secureZero(raw_secret.data(), raw_secret.size());
-            return makeError(ErrorCode::Device, "external device keys agree callback failed");
-        }
-        static constexpr std::array<uint8_t, crypto::kP256SharedSecretSize> kZero32{};
-        if (crypto::constantTimeEqual(raw_secret, kZero32)) {
-            crypto::secureZero(raw_secret.data(), raw_secret.size());
-            return makeError(ErrorCode::Device, "external device keys agree returned all-zero secret");
-        }
-        crypto::SecretBytes secret(raw_secret.size());
-        std::memcpy(secret.mutableView().data(), raw_secret.data(), raw_secret.size());
-        crypto::secureZero(raw_secret.data(), raw_secret.size());
-        return secret;
-    }
-
-    crypto::P256PublicKey keyAgreementPublicKey() const override { return agreement_public_key_; }
-
-    Status deleteStoredKeys() override {
-        if (callbacks_.delete_keys == nullptr) {
-            return makeError(ErrorCode::Unsupported, "external device keys do not support delete_keys");
-        }
-        const int32_t rc = callbacks_.delete_keys(callbacks_.user_data);
-        if (rc == AP_OK) return okStatus();
-        const ErrorCode mapped =
-            (rc >= 1 && rc <= static_cast<int32_t>(ErrorCode::VerificationFailed)) ? static_cast<ErrorCode>(rc)
-                                                                                    : ErrorCode::Device;
-        return makeError(mapped, "external device keys delete_keys callback failed");
-    }
-
-private:
-    CallbackDeviceKeys(ap_device_keys_callbacks callbacks, crypto::P256PublicKey signing_public_key,
-                       crypto::P256PublicKey agreement_public_key, std::string key_store_name)
-        : callbacks_(callbacks),
-          signing_public_key_(signing_public_key),
-          agreement_public_key_(agreement_public_key),
-          key_store_name_(std::move(key_store_name)) {}
-
-    ap_device_keys_callbacks callbacks_{};
-    crypto::P256PublicKey    signing_public_key_{};
-    crypto::P256PublicKey    agreement_public_key_{};
-    std::string              key_store_name_;
-    bool                     armed_ = false;
-};
-
 }  // namespace
 
 struct ap_device_keys {
@@ -479,12 +365,7 @@ Result<crypto::ByteView> viewOf(const uint8_t* data, size_t size) { return view(
 Result<std::shared_ptr<crypto::DeviceKeys>> makeCallbackDeviceKeys(const ap_device_keys_callbacks* callbacks,
                                                                    std::string& out_key_store_name,
                                                                    std::function<void()>& out_arm) {
-    auto created = CallbackDeviceKeys::create(callbacks);
-    if (!created.ok()) return created.error();
-    std::shared_ptr<CallbackDeviceKeys> ptr = created.take();
-    out_key_store_name = ptr->keyStoreName();
-    out_arm = [ptr]() noexcept { ptr->arm(); };
-    return std::static_pointer_cast<crypto::DeviceKeys>(std::move(ptr));
+    return crypto::makeCallbackDeviceKeys(callbacks, out_key_store_name, out_arm);
 }
 
 Status readClientConfig(ObjectReader& reader, const ap_device_keys* keys, control::ControlClient::Config& config,
@@ -735,11 +616,12 @@ int32_t ap_device_keys_from_callbacks(const ap_device_keys_callbacks* callbacks,
     return guarded([&]() -> Status {
         if (out_keys == nullptr) return invalid("out_keys is NULL");
         *out_keys = nullptr;
-        auto adapter = CallbackDeviceKeys::create(callbacks);
+        std::string store_name;
+        std::function<void()> arm;
+        auto adapter = crypto::makeCallbackDeviceKeys(callbacks, store_name, arm);
         if (!adapter.ok()) return adapter.error();
-        std::shared_ptr<CallbackDeviceKeys> ptr = adapter.take();
-        *out_keys = new ap_device_keys{std::static_pointer_cast<crypto::DeviceKeys>(ptr), nullptr};
-        ptr->arm();
+        *out_keys = new ap_device_keys{adapter.take(), nullptr};
+        if (arm) arm();
         return okStatus();
     });
 }

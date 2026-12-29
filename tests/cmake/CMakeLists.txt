@@ -45,6 +45,8 @@ ithaca_lib_require(VERSION 0.1)
 ithaca_add_executable(test_cmake_helpers
     SOURCES test_cmake_helpers.cpp
     DEPS cmake_test_registry cmake_test_registry_empty ithaca::core)
+ithaca_enable_release_hardening(test_cmake_helpers)
+ithaca_assert_no_forbidden_links(test_cmake_helpers ithaca::io ithaca_io ithaca::ap_device nonexistent_forbidden_target)
 target_compile_definitions(test_cmake_helpers PRIVATE ITHACA_TEST_FOUND_VERSION="${ITHACA_LIB_FOUND_VERSION}")
 add_test(NAME test_cmake_helpers COMMAND test_cmake_helpers)
 set_tests_properties(test_cmake_helpers PROPERTIES TIMEOUT 60)
@@ -57,8 +59,11 @@ add_test(NAME test_cmake_consumer
 add_test(NAME test_cmake_consumer_bad_item
     COMMAND "${CMAKE_COMMAND}" -S "${CMAKE_CURRENT_SOURCE_DIR}/consumer" -B "${_consumer_build}-bad" -G "${CMAKE_GENERATOR}"
             "-DITHACA_LIB_DIR=${ITHACA_LIB_SOURCE_DIR}" -DCONSUMER_BAD_ITEM=ON)
-set_tests_properties(test_cmake_consumer test_cmake_consumer_bad_item PROPERTIES TIMEOUT 180)
-set_tests_properties(test_cmake_consumer_bad_item PROPERTIES WILL_FAIL TRUE)
+add_test(NAME test_cmake_consumer_forbidden_link
+    COMMAND "${CMAKE_COMMAND}" -S "${CMAKE_CURRENT_SOURCE_DIR}/consumer" -B "${_consumer_build}-forbid" -G "${CMAKE_GENERATOR}"
+            "-DITHACA_LIB_DIR=${ITHACA_LIB_SOURCE_DIR}" -DCONSUMER_FORBIDDEN_LINK=ON)
+set_tests_properties(test_cmake_consumer test_cmake_consumer_bad_item test_cmake_consumer_forbidden_link PROPERTIES TIMEOUT 180)
+set_tests_properties(test_cmake_consumer_bad_item test_cmake_consumer_forbidden_link PROPERTIES WILL_FAIL TRUE)
 
 # --- ithaca_lib_require: odmitnuti (skript CMake, bez prekladu) ---
 foreach(_case newer major malformed)

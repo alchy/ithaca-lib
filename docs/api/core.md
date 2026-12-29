@@ -30,7 +30,9 @@ verze knihovny. Knihovna nevyhazuje výjimky.
 |---|---|
 | `ithaca/core/result.h` | `ErrorCode`, `Error` (s `subcode`), `Status`, `Result<T>`, `makeError`, `withSubcode`, `okStatus`, `errorText`, `errorCodeName` |
 | `ithaca/core/c_buffer.h` | pro vlastní C ABI: typ `ap_buffer` a kódy `AP_*` (čisté C, bez `ap_c.h`); v C++ `cResultCode`, `fillCBuffer`, `releaseCBuffer`, `resetCBuffer` |
-| `ithaca/core/base32.h` | `base32Encode`, `base32Decode`, `base32DecodeInto`, `Base32Padding`, `crockfordEncode`, `crockfordDecode`, `crockfordDecodeInto`, `CrockfordInput`, `crockfordSymbol`, `crockfordValue`, `base32DecodedMaxSize` |
+| `ithaca/core/c_abi_guard.h` | hlavičkoví pomocníci pro vlastní C ABI bez `nlohmann/json`: `wipeMemory`, `wipeString`, `toHexLower`, `appendHexLower`, `hexNibble`, `parseHexFixed`, `checkJsonDepthLimit`, `guardedCAbiCall` |
+| `ithaca/core/jni_raii.h` | podmíněné hlavičkové RAII obaly pro JNI (`ITHACA_HAS_JNI`): `JniThreadEnv`, `ScopedCBuffer`, `ScopedJniSecretBytes`, `ScopedJniSecretCString`, `ScopedJniUtfChars`, `wipeJavaByteArray`, `makeJavaByteArray`, `utf8ToJavaByteArray` |
+| `ithaca/core/base32.h` | `base32Encode`, `base32Decode`, `base32DecodeInto`, `Base32Padding`, `crockfordEncode`, `crockfordDecode`, `crockfordDecodeInto`, `CrockfordInput` (včetně `StrictCaseInsensitive`), `crockfordBitBufferSize`, `crockfordEncodeBits`, `crockfordDecodeBitsInto`, `crockfordSymbol`, `crockfordValue`, `base32DecodedMaxSize` |
 | `ithaca/core/base45.h` | `base45Encode`, `base45Decode`, `base45DecodeInto`, `base45DecodedMaxSize` (RFC 9285) |
 | `ithaca/core/version.h` | makra `ITHACA_LIB_VERSION_*` a funkce `ithaca::core::versionString`, `versionMajor/Minor/Patch` |
 
@@ -72,7 +74,10 @@ Typy: `data` je `std::span<const uint8_t>` (vznikne z `std::vector<uint8_t>`, `s
 | `base32Decode(text, padding = Required)` → `Result<std::vector<uint8_t>>` | striktní dekódování |
 | `base32DecodeInto(text, padding, output)` → `Result<size_t>` | totéž do paměti volajícího |
 | `crockfordEncode(data)` → `std::string` | Crockford Base32 velkými písmeny, bez výplně |
-| `crockfordDecode(text, input = Canonical)` / `crockfordDecodeInto(text, input, output)` | striktní dekódování; `CrockfordInput::Human` pro text psaný člověkem |
+| `crockfordDecode(text, input = Canonical)` / `crockfordDecodeInto(text, input, output)` | striktní dekódování; `CrockfordInput::Human` (aliasy `I/L→1`, `O→0`, pomlčky `-`) nebo `CrockfordInput::StrictCaseInsensitive` (malá písmena a `-`, ale přísně odmítá `I, L, O, U`) |
+| `crockfordBitBufferSize(symbol_count)` → `size_t` | nejmenší počet bajtů pro `symbol_count` 5bitových znaků: `ceil(symbol_count * 5 / 8)` (`constexpr`, `RT-SAFE`) |
+| `crockfordEncodeBits(msb_bits, symbol_count, group_size = 0)` → `Result<std::string>` | zakóduje přesně `symbol_count` 5bitových znaků (MSB-first) z bitového bufferu; s `group_size > 0` vloží `-` po každých `group_size` znacích |
+| `crockfordDecodeBitsInto(text, expected_symbols, input, out_msb_bits, skip_whitespace = false)` → `Status` | dekóduje přesně `expected_symbols` znaků do MSB-first bitového bufferu (výstup předem i při chybě bezpečně vynuluje; přebytečné dolní bity posledního bajtu jsou 0) |
 | `crockfordSymbol(uint8_t value)` → `char` | znak pro hodnotu 0–31; jiná hodnota → `'\0'` |
 | `crockfordValue(char symbol, input = Canonical)` → `int` | hodnota 0–31; **neplatný znak → −1** (i `-` v režimu `Human`, pomlčky přeskakuje volající) |
 | `base45Encode(data)` → `std::string` | Base45 RFC 9285 (alfanumerický režim QR kódu); abeceda `0–9 A–Z`, mezera a `$ % * + - . / :` (45 znaků) |
@@ -137,7 +142,12 @@ mezery ani konce řádků knihovna neořezává – text od uživatele si aplika
   `Required` = délka násobkem 8 a výplň jen na konci, `None` = žádné `=`. Mezery a konce řádků jsou chyba.
 - Crockford `Canonical`: jen znaky `0–9 A–Z` bez `I L O U` (přesně výstup kódování). `Human`: malá
   písmena = velká, `I` a `L` = 1, `O` = 0, pomlčky `-` se přeskočí; `U`, mezera a jiné znaky jsou
-  chyba. Délka a doplňkové bity jako u Base32 bez výplně.
+  chyba. `StrictCaseInsensitive`: malá písmena = velká a pomlčky `-` se přeskočí, ale **přísně odmítá**
+  `I, L, O, U` (žádné přemapování) – hodí se pro strojově generované kódy pozvánek a záloh, kde
+  tichá záměna písmene za číslici není žádoucí. Pro kódy nezarovnané na celé bajty (např. 202bitové
+  kódy = 41 znaků nebo 120bitové exportní fráze = 24 znaků) použijte přímo `crockfordEncodeBits`
+  (včetně seskupování `group_size`) a `crockfordDecodeBitsInto` (volitelně se `skip_whitespace = true`).
+  Délka a doplňkové bity u bajtového `crockfordDecode*` jsou jako u Base32 bez výplně.
 - Base45: jen znaky abecedy (malá písmena ne), délka mod 3 není 1, trojice nad 65535 a poslední
   dvojice nad 255 jsou chyba (RFC 9285, kap. 6).
 
@@ -356,6 +366,90 @@ finally:
 
 Balíček `ithaca.ap` má `ap_buffer` a `AP_*` z `ap_c.h` už v sobě (`ithaca.ap._native.ffi`, `lib.AP_OK`);
 knihovna nad ním může udělat `ffi.include(ithaca.ap._native.ffi)` a typ nedeklarovat znovu.
+
+### `c_abi_guard.h` – pomocníci pro vlastní C ABI bez `nlohmann/json`
+
+Hlavičkový soubor `<ithaca/core/c_abi_guard.h>` (jmenný prostor `ithaca::core`, bez třetích stran
+a bez závislosti na `ithaca::crypto` či `nlohmann/json`) doplňuje `c_buffer.h` o opakovaně používané
+stavební kameny vlastních C ABI knihoven a izolovaných enkláv:
+
+| Funkce | Co dělá | Vlákno / poznámka |
+|---|---|---|
+| `wipeMemory(void* data, size_t size)` | bezpečné nulování paměti `volatile` smyčkou bez závislosti na `crypto` | `RT-SAFE`, `noexcept`, `nullptr` dovolen |
+| `wipeString(std::string& text)` | vynuluje bajty `text` a řetězec vyprázdní | `RT-SAFE`, `noexcept` |
+| `toHexLower(bytes)` / `appendHexLower(out, bytes)` | převod bajtů na hex malými písmeny | mimo RT (alokuje) |
+| `hexNibble(char c)` | hodnota hex znaku `0..15` (`0–9`, `a–f`, `A–F`), jinak `-1` | `RT-SAFE`, `noexcept` |
+| `parseHexFixed<N>(hex, std::array<uint8_t, N>& out)` | striktní převod `2*N` hex znaků; při chybě `out` vynuluje a vrátí `false` | `RT-SAFE`, `noexcept` |
+| `checkJsonDepthLimit(raw, max_depth = 32)` | ochrana proti DoS příliš hlubokým JSON před voláním parseru (ignoruje `{` a `[` uvnitř uvozovek včetně escapování `\\`); chyba `Format` | `RT-SAFE` při úspěchu |
+| `guardedCAbiCall(body, [on_success,] on_error)` | bezvýjimkový trampolín pro C ABI: přeloží `Status` na kód `AP_*`, při chybě/výjimce zavolá `on_error(ErrorCode, std::string_view)` | libovolné, `noexcept` |
+
+```cpp
+#include <ithaca/core/c_abi_guard.h>
+
+#include <array>
+#include <string>
+#include <string_view>
+
+extern "C" int32_t enclave_parse_id(const char* hex_id, size_t hex_len, ap_buffer* out) {
+    ithaca::resetCBuffer(out);
+    std::string last_err;
+    return ithaca::core::guardedCAbiCall(
+        [&]() -> ithaca::Status {
+            if (hex_id == nullptr || out == nullptr) {
+                return ithaca::makeError(ithaca::ErrorCode::InvalidArgument, "null argument");
+            }
+            std::array<uint8_t, 16> id{};
+            if (!ithaca::core::parseHexFixed(std::string_view(hex_id, hex_len), id)) {
+                return ithaca::makeError(ithaca::ErrorCode::Format, "expected 32 hex chars");
+            }
+            const std::string normalized = ithaca::core::toHexLower(id);
+            ithaca::core::wipeMemory(id.data(), id.size());
+            return ithaca::fillCBuffer(out, normalized);
+        },
+        [&](ithaca::ErrorCode, std::string_view msg) { last_err = std::string(msg); });
+}
+```
+
+### `jni_raii.h` – podmíněné RAII obaly pro JNI
+
+Hlavičkový soubor `<ithaca/core/jni_raii.h>` (jmenný prostor `ithaca::core::jni`) poskytuje RAII
+obaly pro bezpečnou práci s JNI na Androidu i v desktopovém JDK. Hlavička se podmíněně zapíná, jen
+když je dostupné `<jni.h>` (`__ANDROID__`, `ITHACA_WITH_JNI`, `__has_include(<jni.h>)`, nebo mock
+`ITHACA_TEST_MOCK_JNI`), takže na desktopových sestaveních bez JDK nezpůsobuje chybu překladu
+(nedefinuje makro `ITHACA_HAS_JNI`; definováním `ITHACA_REQUIRE_JNI` lze vyžádat chybu překladu).
+
+| Typ / funkce | Účel |
+|---|---|
+| `JniThreadEnv(JavaVM*)` | získá `JNIEnv*` pro aktuální vlákno; pokud nebylo připojené, zavolá `AttachCurrentThread` (sjednocuje signaturu Android NDK i desktop JDK) a v destruktoru `DetachCurrentThread` |
+| `ScopedCBuffer<BufferT, FreeFn>` | RAII vlastník C ABI bufferu (`ap_buffer` + vlastní `*_buffer_free`), podporuje přesun (`move`) |
+| `ScopedJniSecretBytes(env, jbyteArray)` | zkopíruje tajné bajty přes `GetByteArrayRegion` (nepinuje GC) a v destruktoru je vynuluje přes `wipeMemory` |
+| `ScopedJniSecretCString(env, jstring)` | přečte tajné heslo do UTF-8 přes `GetStringUTFRegion` (nevytváří nekontrolovanou kopii v JVM) a v destruktoru provede `wipeString` |
+| `ScopedJniUtfChars(env, jstring)` | RAII obal nad `GetStringUTFChars` / `ReleaseStringUTFChars` pro netajné texty |
+| `wipeJavaByteArray(env, jbyteArray)` | přepíše obsah Java `byte[]` nulami po 256 B blocích bez heap alokace |
+| `makeJavaByteArray(env, data, size)` / `utf8ToJavaByteArray(env, text)` | vytvoří nové Java `byte[]` s kontrolou výjimek a přetečení `jsize` |
+
+Test `test_core_jni_raii` ověřuje všechny třídy a pomocné funkce na desktopu pomocí minimálního
+mocku `JavaVM` / `JNIEnv` (`ITHACA_TEST_MOCK_JNI`).
+
+<!-- doc-check: skip - vyžaduje <jni.h> (Android NDK / JDK); ověřeno testem test_core_jni_raii -->
+```cpp
+#include <ithaca/core/jni_raii.h>
+
+#ifdef ITHACA_HAS_JNI
+static void jniExample(JavaVM* vm, jbyteArray secret_array) {
+    ithaca::core::jni::JniThreadEnv env(vm);
+    if (!env) return;
+    {
+        ithaca::core::jni::ScopedJniSecretBytes secret(env.get(), secret_array);
+        if (secret.ok()) {
+            const std::span<const uint8_t> bytes = secret.view();
+            (void)bytes;
+        }
+    }  // C++ kopie je bezpečně vynulovaná
+    ithaca::core::jni::wipeJavaByteArray(env.get(), secret_array);
+}
+#endif
+```
 
 - Převzaté porty (`io::Vfs`, zvuk, MIDI) si ponechávají tvar `bool` + `std::string* err`
   (architecture.md, kap. 2.1).

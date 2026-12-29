@@ -40,11 +40,11 @@ flowchart LR
         n_tests_process_test_worker_cpp["test_worker.cpp"]:::c83
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c87
-        n_include_ithaca_tasks_thread_rules_h["thread_rules.h"]:::c87
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c89
+        n_include_ithaca_tasks_thread_rules_h["thread_rules.h"]:::c89
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c94
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c96
     end
     n_include_ithaca_process_json_lines_h --> n_include_ithaca_process_process_h
     n_include_ithaca_process_process_h --> n_include_ithaca_core_result_h
@@ -199,6 +199,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

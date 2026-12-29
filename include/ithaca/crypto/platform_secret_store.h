@@ -8,7 +8,9 @@
 //                              `metadata_dir` se nepouziva, ale kvuli prenositelnosti musi byt neprazdna
 //   Windows  "windows_dpapi"   obalka DPAPI (CryptProtectData, entropie = jmeno sluzby a uctu) v souboru
 //                              <metadata_dir>/.ithaca_pss_<32 hex>.bin s ACL jen pro uzivatele
-//   jinde    "unsupported"     kazda operace vraci Unsupported (Linux: trvale uloziste OS zatim neni)
+//   Linux    "linux_keyring"   systemovy trezor Secret Service (libsecret-1), kdyz je dostupny;
+//                              jinak "linux_file" v <metadata_dir>/.ithaca_pss_<32 hex>.bin s pravy 0600
+//   jinde    "unsupported"     kazda operace vraci Unsupported
 //
 // Tajemstvi identifikuje dvojice (service, account). Selhani se nikdy neresi novym tajemstvim:
 // loadOrCreateSecret vytvori nove VYHRADNE tehdy, kdyz zadne neexistuje (NotFound); zamceny Keychain,
@@ -57,7 +59,7 @@ public:
     // Chyba: InvalidArgument, Unsupported, Device, Io.
     static Status deleteSecret(std::string_view service, std::string_view account, std::string_view metadata_dir);
 
-    // "macos_keychain", "windows_dpapi" nebo "unsupported". Chybu nehlasi.
+    // "macos_keychain", "windows_dpapi", "linux_keyring", "linux_file" nebo "unsupported". Chybu nehlasi.
     static const char* backendName() noexcept;
 };
 

@@ -231,16 +231,9 @@ if(ITHACA_LIB_WITH_AP)
         ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/ap")
     # Objekty primo pripojenych objektovych knihoven jdou do knihovny prave jednou (CMake >= 3.12).
     target_link_libraries(ithaca_ap_shared PRIVATE ithaca_ap_c)
-    if(APPLE)
-        target_link_options(ithaca_ap_shared PRIVATE "LINKER:-exported_symbol,_ap_*")
-    elseif(UNIX)
-        # Seznam exportu pro linker: ven jdou jen ap_* (i slabe symboly sablon std zustanou uvnitr).
-        set(_ap_exports "${CMAKE_CURRENT_BINARY_DIR}/ap_exports.map")
-        file(WRITE "${_ap_exports}" "{ global: ap_*; local: *; };\n")
-        target_link_options(ithaca_ap_shared PRIVATE
-            "LINKER:--exclude-libs,ALL" "LINKER:--version-script=${_ap_exports}")
-        set_property(TARGET ithaca_ap_shared APPEND PROPERTY LINK_DEPENDS "${_ap_exports}")
-    endif()
+    ithaca_apply_shared_c_abi_exports(ithaca_ap_shared
+        MAP_FILE "${CMAKE_CURRENT_BINARY_DIR}/ap_exports.map"
+        PATTERNS "ap_*")
 
     # Instalace sdilene knihovny a hlavicky C API: cmake --install <build> --component ap
     # (mimo vychozi instalaci, aby se nepridavala do instalace aplikace nad knihovnou).

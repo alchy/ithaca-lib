@@ -29,8 +29,8 @@ flowchart LR
         n_include_ithaca_log_log_ring_h["log_ring.h"]:::c70
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c94
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c94
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c96
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c96
     end
     n_tests_log_crash_child_cpp --> n_include_ithaca_core_result_h
     n_tests_log_crash_child_cpp --> n_include_ithaca_log_log_h
@@ -161,6 +161,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

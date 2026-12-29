@@ -1800,6 +1800,9 @@ std::vector<DeviceRecord> Device::devices() const {
         record.device_class = entry.device_class;
         record.added_at = entry.added_at;
         record.this_device = entry.device_id == core.profile->deviceId();
+        record.signing_key = entry.signing_key;
+        record.key_agreement_key = entry.key_agreement_key;
+        record.key_agreement_signature = entry.key_agreement_signature;
         const auto status = core.statuses.find(entry.device_id);
         if (status != core.statuses.end()) {
             record.status_known = true;

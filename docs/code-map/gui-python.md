@@ -12,7 +12,11 @@ flowchart LR
     subgraph n_sg_gui_python_tests["gui-python-tests"]
         n_python_tests_test_gui_py["test_gui.py"]:::c59
     end
+    subgraph n_sg_python_core["python-core"]
+        n_python_ithaca__cffi_loader_py["_cffi_loader.py"]:::c84
+    end
     n_python_ithaca_gui___init___py --> n_python_ithaca_gui__native_py
+    n_python_ithaca_gui__native_py --> n_python_ithaca__cffi_loader_py
     n_python_tests_test_gui_py --> n_python_ithaca_gui___init___py
     n_python_tests_test_gui_py --> n_python_ithaca_gui__native_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -120,10 +124,12 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `python/ithaca/gui/__init__.py` | Jednoduche, primo pouzitelne Python rozhrani pro tvorbu oken, bezokenni UI testy (AppHost) a generovani ISO QR kodu. | – | – | `DiagnosticKind`, `NotificationPrivacy`, `SystemEventKind`, `SystemEvent`, `StatusKind`, `Box`, `center()`, `BannerResult`, `_to_c_box()`, `set_theme()`, `current_theme()`, `is_dark_theme()`, `themes()`, `set_ui_scale()`, `ui_scale()`, `encode_qr()`, `decode_qr_matrix()`, `decode_qr()`, `Ui`, `_require_alive()`, `heading()`, `eyebrow()`, `label()`, `muted_text()`, `wrapped_text()`, `monospace_text()`, `button()`, `primary_button()`, `danger_button()`, `small_button()`, `input_text()`, `input_password()`, `checkbox()`, `toggle()`, `slider_float()`, `combo()`, `progress_bar()`, `row_begin()`, `row_end()`, `row()`, `same_line()`, `panel_begin()`, `panel_end()`, `panel()`, `scroll_begin()`, `scroll_end()`, `scroll()`, `tabs()`, `separator()`, `spacer()`, `set_next_width()`, `place()`, `available()`, `window_size()`, `disabled()`, `scope_id()`, `status_bar()`, `diagnostic_banner()`, `step_header()`, `qr_code()`, `set_theme()`, `current_theme()`, `set_title()`, `set_clipboard()`, `set_sensitive_clipboard()`, `get_clipboard()`, `set_screen_capture_protected()`, `is_screen_capture_protected()`, `request_quit()`, `_CallbackBridge`, `reraise_if_needed()`, `_make_config()`, `bind_str()`, `AppHost`, `_require_open()`, `frame()`, `last_box()`, `click()`, `type_text()`, `press_key()`, `save_screenshot()`, `show_notification()`, `user_idle_ms()`, `session_locked()`, `set_window_visible()`, `next_system_event()`, `inject_system_event()`, `close()`, `run_app()` |
-| `python/ithaca/gui/_native.py` | Najde hlavicku gui_c.h a sdilenou knihovnu libithaca_gui, nacte ji pres cffi a prevadi buffery a kody chyb. | – | – | `GuiError`, `LibraryNotFoundError`, `WidgetNotFoundError`, `library_file_name()`, `header_path()`, `library_path()`, `declarations()`, `function_names()`, `use_library()`, `get_native()`, `take_buffer()`, `last_error()`, `check()`, `c_str()` |
+| `python/ithaca/gui/_native.py` | Najde hlavicku gui_c.h a sdilenou knihovnu libithaca_gui, nacte ji pres cffi a prevadi buffery a kody chyb. | python-core | – | `GuiError`, `LibraryNotFoundError`, `WidgetNotFoundError`, `library_file_name()`, `header_path()`, `library_path()`, `declarations()`, `function_names()`, `use_library()`, `get_native()`, `take_buffer()`, `last_error()`, `check()`, `c_str()` |

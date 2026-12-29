@@ -1,10 +1,12 @@
 # Pomocné funkce CMake pro aplikace
 
 Aplikace, která knihovnu připojila přes `add_subdirectory`, dostane spolu s cíli `ithaca::*` i funkce
-z `cmake/IthacaLib.cmake`. Tento průvodce popisuje tři, které slibuje
-[`architecture.md`](../architecture.md) (kap. 1.2, 1.5 a 9.3): spustitelný program, kontrolu verze
-knihovny a generovaný registr. Malý úplný příklad je v `tests/cmake/` (v sestavení knihovny) a
-`tests/cmake/consumer/` (cizí projekt).
+z `cmake/IthacaLib.cmake`: spustitelný program, kontrolu verze knihovny, generovaný registr a
+per-target bezpečnostní a izolační makra (`ithaca_enable_release_hardening`,
+`ithaca_apply_shared_c_abi_exports`, `ithaca_assert_no_forbidden_links`). Žádná funkce knihovny
+nikdy nenastavuje globální `add_compile_options` ani `add_link_options` – vše působí výhradně na
+zvolený cíl. Malý úplný příklad je v `tests/cmake/` (v sestavení knihovny) a `tests/cmake/consumer/`
+(cizí projekt).
 
 ```cmake
 set(ITHACA_LIB_WITH_AUDIO OFF)                                   # volby před připojením
@@ -120,6 +122,61 @@ target_include_directories(ithaca_legacy_builtin_effects PUBLIC "${PROJECT_SOURC
 Registr kroků workflow je totéž se `SIGNATURE "ithaca::workflow::Registrar&"` a funkcí, kterou
 aplikace předá `StepRegistry::install`.
 
+## `ithaca_enable_release_hardening(<cíl>)` a volba `ITHACA_LIB_SANITIZERS`
+
+Nastaví vybranému cíli (`PRIVATE`, nikdy globálně) doporučené bezpečnostní volby překladu a linkování:
+
+- **MSVC (Windows):** `/GS`, v ne-Debug konfiguracích `/guard:cf`, link `/DYNAMICBASE`, `/NXCOMPAT`
+  (a `/HIGHENTROPYVA` na 64bitové platformě); při `ITHACA_LIB_SANITIZERS=ON` přidá `/fsanitize=address`.
+- **Clang / GCC (macOS, Linux, BSD):** `-fstack-protector-strong`; na Linuxu navíc v ne-Debug
+  konfiguracích `-D_FORTIFY_SOURCE=2` a linkovací příznaky `-Wl,-z,relro`, `-Wl,-z,now`,
+  `-Wl,-z,noexecstack`; při `ITHACA_LIB_SANITIZERS=ON` přidá `-fsanitize=address,undefined` a
+  `-fno-omit-frame-pointer` (překlad i linkování).
+
+Volba `ITHACA_LIB_SANITIZERS` (`cmake/IthacaLibOptions.cmake`, výchozí `OFF`) ovlivňuje výhradně
+cíle, na kterých je zavoláno `ithaca_enable_release_hardening`.
+
+```cmake
+ithaca_add_executable(my-service SOURCES src/main.cpp DEPS ithaca::core ithaca::ap_device)
+ithaca_enable_release_hardening(my-service)
+```
+
+## `ithaca_apply_shared_c_abi_exports(<cíl> [MAP_FILE <cesta>] PATTERNS <vzor1> [<vzor2> …])`
+
+Omezí exportované symboly sdílené C ABI knihovny na explicitní whitelist vzorů – stejné makro
+používají i interní sdílené cíle knihovny `ithaca_ap_shared` (`PATTERNS "ap_*"`) a
+`ithaca_gui_shared` (`PATTERNS "ithaca_gui_*"`):
+
+- nastaví `C_VISIBILITY_PRESET hidden`, `CXX_VISIBILITY_PRESET hidden` a `VISIBILITY_INLINES_HIDDEN ON`,
+- na **macOS (`APPLE`)** předá linkeru `LINKER:-exported_symbol,_<vzor>` pro každý vzor,
+- na **Linuxu a ostatních UNIX systémech** vygeneruje version script `MAP_FILE` (výchozí
+  `${CMAKE_CURRENT_BINARY_DIR}/<cíl>_exports.map`) tvaru `{ global: <vzory>; local: *; };`, přidá
+  `LINKER:--exclude-libs,ALL`, `LINKER:--version-script=<MAP_FILE>` a závislost `LINK_DEPENDS`,
+- na **Windows** se viditelnost řídí atributem `__declspec(dllexport)` v hlavičce.
+
+```cmake
+add_library(my_enclave_shared SHARED src/enclave_c.cpp)
+ithaca_target_defaults(my_enclave_shared)
+ithaca_apply_shared_c_abi_exports(my_enclave_shared
+    MAP_FILE "${CMAKE_CURRENT_BINARY_DIR}/enclave_exports.map"
+    PATTERNS "enclave_*")
+```
+
+## `ithaca_assert_no_forbidden_links(<cíl> <zakázaný_cíl1> [<zakázaný_cíl2> …])`
+
+Při konfiguraci CMake rekurzivně (BFS) projde `LINK_LIBRARIES` a `INTERFACE_LINK_LIBRARIES` cíle
+(včetně aliasů typu `ithaca::ap_device` ↔ `ithaca_ap_device` i generator expressionů typu
+`$<LINK_ONLY:...>`). Pokud najde jakoukoli přímou nebo tranzitivní vazbu na zakázaný cíl, okamžitě
+ukončí konfiguraci chybou `FATAL_ERROR` s uvedením cesty závislosti.
+
+Hodí se zejména pro **izolované enklávy** (např. offline krypto modul nesmí nikdy tranzitivně
+přilinkovat síťové `ithaca::net`, `ithaca::ap_transport` nebo `ithaca::ap_device`):
+
+```cmake
+ithaca_assert_no_forbidden_links(my_offline_enclave
+    ithaca::net ithaca::ap_transport ithaca::ap_device ithaca::ap_c)
+```
+
 ## Vložený pohled (`ithaca::gui_embedded`) a křížový překlad pro Windows
 
 Pro DAW pluginy (AUv3 / AU / VST3) a další nativní hostitele, kteří vkládají `view::IApp` do cizího
@@ -151,4 +208,5 @@ cmake -S . -B build-win-cross -G Ninja \
 | `test_cmake_helpers` | program postavený těmito funkcemi: pořadí volání, tabulka, jméno s pomlčkou, prázdný registr, verze z `ithaca_lib_require` |
 | `test_cmake_consumer` | cizí projekt s `add_subdirectory` (všechny volby vypnuté) se nakonfiguruje: dva registry jako v legacy, `NO_DEFAULTS`, `OUTPUT_DIR`, alias |
 | `test_cmake_consumer_bad_item` | neexistující položka registru zastaví konfiguraci |
+| `test_cmake_consumer_forbidden_link` | `ithaca_assert_no_forbidden_links` zachytí zakázanou tranzitivní vazbu (včetně aliasu a `$<LINK_ONLY:...>`) a zastaví konfiguraci |
 | `test_cmake_require_ok`, `_newer`, `_major`, `_malformed` | kontrola verze projde / odmítne novější, jinou hlavní a špatně zapsanou verzi |

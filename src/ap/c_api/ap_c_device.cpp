@@ -1,6 +1,6 @@
 // @component ap_c
 // @purpose   C API fasady L6: zarizeni nad profilem na disku (ap_device_*) a jeho relace (ap_device_session_*) jako nepruhledne objekty; stav, seznamy a udalosti jako JSON.
-// @depends   ap_device, ap_identity, ap_secure, ap_connection
+// @depends   ap_device, ap_identity, ap_secure, ap_connection, crypto
 // @thread    any
 //
 // Funkce smi volat libovolne vlakno; cekaci funkce (wait_connected, wait_events, connect_to,
@@ -16,6 +16,7 @@
 #include <ithaca/ap/device/device.h>
 #include <ithaca/ap/identity/device_list.h>
 #include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/crypto/c_device_keys.h>
 
 #include <array>
 #include <cstring>
@@ -642,7 +643,10 @@ int32_t ap_device_devices(const ap_device* device, ap_buffer* out_json) {
                           {"added_at", record.added_at},
                           {"this_device", record.this_device},
                           {"status_known", record.status_known},
-                          {"online", record.online}};
+                          {"online", record.online},
+                          {"signing_key", hexOf(record.signing_key)},
+                          {"key_agreement_key", hexOf(record.key_agreement_key)},
+                          {"key_agreement_signature", hexOf(record.key_agreement_signature)}};
             if (record.status_known) {
                 value["device_info"] = c_api::deviceInfoJson(record.info);
                 Json addresses = Json::array();
@@ -1076,7 +1080,7 @@ void    resetBuffer(ap_buffer* out) noexcept { c_api::resetBuffer(out); }
 Result<std::shared_ptr<crypto::DeviceKeys>> makeCallbackDeviceKeys(const ap_device_keys_callbacks* callbacks,
                                                                    std::string& out_key_store_name,
                                                                    std::function<void()>& out_arm) {
-    return c_api::makeCallbackDeviceKeys(callbacks, out_key_store_name, out_arm);
+    return crypto::makeCallbackDeviceKeys(callbacks, out_key_store_name, out_arm);
 }
 
 }  // namespace ithaca::ap::c_extension

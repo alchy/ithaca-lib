@@ -6,43 +6,43 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_util_tests["util-tests"]
-        n_tests_util_example_util_cpp["<b>example_util.cpp</b><br/>startApplication()<br/>file()<br/>ithaca::okStatus()<br/>temp()"]:::c95
-        n_tests_util_test_config_dir_cpp["<b>test_config_dir.cpp</b><br/>blockedPath()<br/>readFile()<br/>file()<br/>writeFile()<br/>endsWith()<br/>entryCount()<br/>temp()<br/>by_parameter()<br/>… +1"]:::c95
-        n_tests_util_test_console_input_cpp["<b>test_console_input.cpp</b><br/>OwnConsole<br/>type()<br/>readGuarded()<br/>lineGuarded()<br/>inputGuarded()"]:::c95
-        n_tests_util_test_crash_handler_cpp["<b>test_crash_handler.cpp</b><br/>fakeBlackBox()<br/>readFile()<br/>file()<br/>countFiles()<br/>options()<br/>dir()"]:::c95
-        n_tests_util_test_crc32_cpp["<b>test_crc32.cpp</b><br/>referenceCrc32()<br/>data()"]:::c95
-        n_tests_util_test_endian_cpp["<b>test_endian.cpp</b><br/>roundTripBe32()<br/>util::getBe32()<br/>roundTripLe64()<br/>util::getLe64()"]:::c95
-        n_tests_util_test_i18n_cpp["<b>test_i18n.cpp</b><br/>sampler()"]:::c95
-        n_tests_util_test_i18n_threads_cpp["<b>test_i18n_threads.cpp</b>"]:::c95
-        n_tests_util_test_rt_retire_queue_cpp["<b>test_rt_retire_queue.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>TrackedItem<br/>TrackedItem()<br/>resetTrackedCounters()<br/>new()"]:::c95
-        n_tests_util_test_rt_retire_queue_cpp["<b>test_rt_retire_queue.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>TrackedItem<br/>TrackedItem()<br/>resetTrackedCounters()<br/>new()"]:::c95
-        n_tests_util_test_rt_retire_queue_cpp["<b>test_rt_retire_queue.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>TrackedItem<br/>TrackedItem()<br/>resetTrackedCounters()<br/>new()"]:::c95
-        n_tests_util_test_system_cpp["<b>test_system.cpp</b><br/>hits()"]:::c95
-        n_tests_util_test_triple_buffer_cpp["<b>test_triple_buffer.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>NonDefault<br/>ThrowOnAssign<br/>ThrowOnAssign()<br/>StressFrame<br/>… +5"]:::c95
-        n_tests_util_test_triple_buffer_cpp["<b>test_triple_buffer.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>NonDefault<br/>ThrowOnAssign<br/>ThrowOnAssign()<br/>StressFrame<br/>… +5"]:::c95
-        n_tests_util_test_triple_buffer_cpp["<b>test_triple_buffer.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>NonDefault<br/>ThrowOnAssign<br/>ThrowOnAssign()<br/>StressFrame<br/>… +5"]:::c95
-        n_tests_util_test_utf8_path_cpp["<b>test_utf8_path.cpp</b><br/>temp()<br/>in()"]:::c95
-        n_tests_util_util_test_dir_h["<b>util_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>setEnv()"]:::c95
+        n_tests_util_example_util_cpp["<b>example_util.cpp</b><br/>startApplication()<br/>file()<br/>ithaca::okStatus()<br/>temp()"]:::c97
+        n_tests_util_test_config_dir_cpp["<b>test_config_dir.cpp</b><br/>blockedPath()<br/>readFile()<br/>file()<br/>writeFile()<br/>endsWith()<br/>entryCount()<br/>temp()<br/>by_parameter()<br/>… +1"]:::c97
+        n_tests_util_test_console_input_cpp["<b>test_console_input.cpp</b><br/>OwnConsole<br/>type()<br/>readGuarded()<br/>lineGuarded()<br/>inputGuarded()"]:::c97
+        n_tests_util_test_crash_handler_cpp["<b>test_crash_handler.cpp</b><br/>fakeBlackBox()<br/>readFile()<br/>file()<br/>countFiles()<br/>options()<br/>dir()"]:::c97
+        n_tests_util_test_crc32_cpp["<b>test_crc32.cpp</b><br/>referenceCrc32()<br/>data()"]:::c97
+        n_tests_util_test_endian_cpp["<b>test_endian.cpp</b><br/>roundTripBe32()<br/>util::getBe32()<br/>roundTripLe64()<br/>util::getLe64()"]:::c97
+        n_tests_util_test_i18n_cpp["<b>test_i18n.cpp</b><br/>sampler()"]:::c97
+        n_tests_util_test_i18n_threads_cpp["<b>test_i18n_threads.cpp</b>"]:::c97
+        n_tests_util_test_rt_retire_queue_cpp["<b>test_rt_retire_queue.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>TrackedItem<br/>TrackedItem()<br/>resetTrackedCounters()<br/>new()"]:::c97
+        n_tests_util_test_safe_filename_cpp["<b>test_safe_filename.cpp</b>"]:::c97
+        n_tests_util_test_system_cpp["<b>test_system.cpp</b><br/>hits()"]:::c97
+        n_tests_util_test_triple_buffer_cpp["<b>test_triple_buffer.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>NonDefault<br/>ThrowOnAssign<br/>ThrowOnAssign()<br/>StressFrame<br/>… +5"]:::c97
+        n_tests_util_test_utf8_cpp["<b>test_utf8.cpp</b><br/>out()<br/>small()<br/>bad_out()"]:::c97
+        n_tests_util_test_utf8_path_cpp["<b>test_utf8_path.cpp</b><br/>temp()<br/>in()"]:::c97
+        n_tests_util_util_test_dir_h["<b>util_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>setEnv()"]:::c97
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c94
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c94
-        n_include_ithaca_util_console_input_h["console_input.h"]:::c94
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c94
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c94
-        n_include_ithaca_util_denormals_h["denormals.h"]:::c94
-        n_include_ithaca_util_endian_h["endian.h"]:::c94
-        n_include_ithaca_util_i18n_h["i18n.h"]:::c94
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c94
-        n_include_ithaca_util_parallel_h["parallel.h"]:::c94
-        n_include_ithaca_util_rt_priority_h["rt_priority.h"]:::c94
-        n_include_ithaca_util_rt_retire_queue_h["rt_retire_queue.h"]:::c94
-        n_include_ithaca_util_sysinfo_h["sysinfo.h"]:::c94
-        n_include_ithaca_util_triple_buffer_h["triple_buffer.h"]:::c94
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c94
+        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c96
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c96
+        n_include_ithaca_util_console_input_h["console_input.h"]:::c96
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c96
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c96
+        n_include_ithaca_util_denormals_h["denormals.h"]:::c96
+        n_include_ithaca_util_endian_h["endian.h"]:::c96
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c96
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c96
+        n_include_ithaca_util_parallel_h["parallel.h"]:::c96
+        n_include_ithaca_util_rt_priority_h["rt_priority.h"]:::c96
+        n_include_ithaca_util_rt_retire_queue_h["rt_retire_queue.h"]:::c96
+        n_include_ithaca_util_safe_filename_h["safe_filename.h"]:::c96
+        n_include_ithaca_util_sysinfo_h["sysinfo.h"]:::c96
+        n_include_ithaca_util_triple_buffer_h["triple_buffer.h"]:::c96
+        n_include_ithaca_util_utf8_h["utf8.h"]:::c96
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c96
     end
     n_tests_util_example_util_cpp --> n_include_ithaca_core_result_h
     n_tests_util_example_util_cpp --> n_include_ithaca_util_config_dir_h
@@ -60,6 +60,8 @@ flowchart LR
     n_tests_util_test_i18n_cpp --> n_include_ithaca_util_i18n_h
     n_tests_util_test_i18n_threads_cpp --> n_include_ithaca_util_i18n_h
     n_tests_util_test_rt_retire_queue_cpp --> n_include_ithaca_util_rt_retire_queue_h
+    n_tests_util_test_safe_filename_cpp --> n_include_ithaca_util_safe_filename_h
+    n_tests_util_test_safe_filename_cpp --> n_include_ithaca_util_utf8_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_audio_thread_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_denormals_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_iso_time_h
@@ -67,6 +69,7 @@ flowchart LR
     n_tests_util_test_system_cpp --> n_include_ithaca_util_rt_priority_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_sysinfo_h
     n_tests_util_test_triple_buffer_cpp --> n_include_ithaca_util_triple_buffer_h
+    n_tests_util_test_utf8_cpp --> n_include_ithaca_util_utf8_h
     n_tests_util_test_utf8_path_cpp --> n_include_ithaca_util_utf8_path_h
     n_tests_util_test_utf8_path_cpp --> n_tests_util_util_test_dir_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -174,6 +177,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -188,11 +193,9 @@ flowchart LR
 | `tests/util/test_i18n.cpp` | Test mechanismu prekladu: jazyk, spolecne preklady, oblasti, chybejici preklad. | util | – | `sampler()` |
 | `tests/util/test_i18n_threads.cpp` | Vicevlaknovy stress test util::i18n: soubezna registrace spolecnych i oblastnich prekladu a cteni tr() ze 4 vlaken. | util | – | – |
 | `tests/util/test_rt_retire_queue.cpp` | Testy RtRetireQueue: plna fronta, nullptr, collect, destruktor, MPMC stress, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `TrackedItem`, `TrackedItem()`, `resetTrackedCounters()`, `new()` |
-| `tests/util/test_rt_retire_queue.cpp` | Testy RtRetireQueue: plna fronta, nullptr, collect, destruktor, MPMC stress, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `TrackedItem`, `TrackedItem()`, `resetTrackedCounters()`, `new()` |
-| `tests/util/test_rt_retire_queue.cpp` | Testy RtRetireQueue: plna fronta, nullptr, collect, destruktor, MPMC stress, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `TrackedItem`, `TrackedItem()`, `resetTrackedCounters()`, `new()` |
+| `tests/util/test_safe_filename.cpp` | Test util/safe_filename.h: ochrana proti path traversal, Windows rezervam, zakazanym znakum, Unicode BiDi RLO a kraceni na UTF-8 hranici. | util | – | – |
 | `tests/util/test_system.cpp` | Test drobnych nastroju: pamet pocitace, cas ISO, parallelFor, denormaly, nastaveni audio vlakna. | util | – | `hits()` |
 | `tests/util/test_triple_buffer.cpp` | Testy TripleBuffer: zakladni operace, latest-wins, SPSC stress 1M, vyjimky, zarovnani, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `NonDefault`, `ThrowOnAssign`, `ThrowOnAssign()`, `StressFrame`, `frameChecksum()`, `new()`, `buf()`, `Pair`, `PodState` |
-| `tests/util/test_triple_buffer.cpp` | Testy TripleBuffer: zakladni operace, latest-wins, SPSC stress 1M, vyjimky, zarovnani, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `NonDefault`, `ThrowOnAssign`, `ThrowOnAssign()`, `StressFrame`, `frameChecksum()`, `new()`, `buf()`, `Pair`, `PodState` |
-| `tests/util/test_triple_buffer.cpp` | Testy TripleBuffer: zakladni operace, latest-wins, SPSC stress 1M, vyjimky, zarovnani, 0 alokaci. | util | – | `countedAlloc()`, `countedAlignedAlloc()`, `alignedFree()`, `AllocationCounter`, `NonDefault`, `ThrowOnAssign`, `ThrowOnAssign()`, `StressFrame`, `frameChecksum()`, `new()`, `buf()`, `Pair`, `PodState` |
+| `tests/util/test_utf8.cpp` | Test util/utf8.h: RFC 3629 validace, kraceni, pocitani codepointu a deterministicka NFC normalizace (Latin, Greek, Cyrillic, Hangul, Kana, singletons, CCC, Into varianta). | util | – | `out()`, `small()`, `bad_out()` |
 | `tests/util/test_utf8_path.cpp` | Test prevodu cest UTF-8: znaky mimo ASCII, zapis a cteni souboru v takove slozce. | util | – | `temp()`, `in()` |
 | `tests/util/util_test_dir.h` | Docasna slozka pro testy: jedinecna pro proces i volani, po testu se smaze. | – | – | `processId()`, `_getpid()`, `TempDir`, `TempDir()`, `setEnv()` |

@@ -153,9 +153,9 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::view3d_core` | INTERFACE | kamera, stereo, paprsek, picking (čistá matematika) | vždy |
 | `ithaca::view3d` | STATIC | viewport do textury, vrstvy scény, tah bodů | `ITHACA_LIB_WITH_VIEW3D` (vyžaduje GUI) |
 | `ithaca::render_api` | INTERFACE | rozhraní `render/renderer.h` (včetně `IRenderer::nativeHandle` a `nativeTextureHandle`) a `MemoryRenderer` bez grafiky | vždy |
-| `ithaca::crypto` | STATIC | obálka nad mbedTLS (hash, HMAC-SHA1/256/512, SHA-256 po částech, HKDF, AEAD, X25519, P-256) a nad referenčním Argon2 (Argon2id, BLAKE2b; cíl `ithaca::3p_argon2`), port identity zařízení `DeviceKeys`, klient TLS (`TlsClient`) s ověřením certifikátu úložištěm systému – L0 protokolu ap | `ITHACA_LIB_WITH_AP` (výchozí `OFF`) |
+| `ithaca::crypto` | STATIC | obálka nad mbedTLS (hash, HMAC-SHA1/256/512, SHA-256 po částech, HKDF, PBKDF2-HMAC-SHA256/512 bez PSA zámku, AEAD a sans-I/O stránkový/chunkovaný kodek `aead_pages.h`, X25519, P-256) a nad referenčním Argon2 (Argon2id, BLAKE2b; cíl `ithaca::3p_argon2`), port identity zařízení `DeviceKeys` a C11 callback továrna `c_device_keys.h`, klient TLS (`TlsClient`) s ověřením certifikátu úložištěm systému – L0 protokolu ap | `ITHACA_LIB_WITH_AP` (výchozí `OFF`) |
 | `ithaca::net` | STATIC | sokety TCP (Winsock, BSD sokety): spojení podle jména, neblokující čtení a zápis, čekání s budíkem – L0, první síťový kód knihovny | `ITHACA_LIB_WITH_AP` |
-| `ithaca::ap_codec` | STATIC | přísné deterministické CBOR, hex, UTF-8 – základ formátů ap | `ITHACA_LIB_WITH_AP` |
+| `ithaca::ap_codec` | STATIC | přísné deterministické CBOR, hex, UTF-8 (validace a krácení deleguje na `util/utf8.h`) – základ formátů ap | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_events` | STATIC | katalog událostí logu ap (generovaný z `log-events.json`), kodér zprávy, zápis do loggeru | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_secure` | STATIC | L2 bez I/O: obal relay (Noise NK), ap obal (Noise NN), rámce, ověřovací rámec, otisky, obalení tajemství, párování se závazkem (`pairing.h`: závazek, krátký kód SAS, QR) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_identity` | STATIC | L4 bez I/O: seznam zařízení, pravidla přijetí, nová verze seznamu, `DeviceListKeeper` | `ITHACA_LIB_WITH_AP` |
@@ -168,25 +168,40 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::ap_shared` | **SHARED** (`ap.dll` / `libap.so` / `libap.dylib`) | ploché C API `ithaca/ap/ap_c.h` nad L1, L2, L4, L5 a fasádou L6; exportuje jen funkce z hlavičky; nad ním balíček Pythonu `python/ithaca/ap` (cffi) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::testkit` | INTERFACE | `MemVfs`, `ProbeCanvas`, `RecordingUi`, `FakeRenderer`, doctest | `ITHACA_LIB_BUILD_TESTS` nebo na žádost; funguje i s vypnutým GUI |
 
-`ithaca::core` nese i čistou C hlavičku `core/c_buffer.h` (typ `ap_buffer` a kódy `AP_*`) pro knihovny
-s vlastním C ABI, které nechtějí záviset na `ap_c.h`; `ap_c.h` definuje tentýž typ za stráží
-`ITHACA_AP_BUFFER_DEFINED`. `ithaca::Error` má volné upřesnění `subcode` (výchozí 0) pro vrstvy nad knihovnou.
+`ithaca::core` nese i čistou C hlavičku `core/c_buffer.h` (typ `ap_buffer` a kódy `AP_*`),
+hlavičkový soubor `core/c_abi_guard.h` (nulování paměti, hex, kontrola hloubky JSON a bezvýjimkový
+trampolín bez `nlohmann/json`), podmíněné `core/jni_raii.h` pro JNI, `util/utf8.h` (RFC 3629 +
+deterministické NFC bez ICU) a `util/safe_filename.h` – vše vždy dostupné i při
+`ITHACA_LIB_WITH_AP=OFF`. Komponenta `ap_codec` na `util` deleguje validaci a krácení UTF-8
+(`"ap_codec": ["core", "util"]` v `docs/layers.json`).
+
+**Proč sans-I/O `aead_pages.h` patří do `crypto`, a nikoli do `io`:** vrstva `io`
+(`["core", "log", "util"]`) se překládá **vždy** (i s `ITHACA_LIB_WITH_AP=OFF`) a nesmí záviset na
+`crypto` ani na třetích stranách typu SQLite. Stránkové a chunkované AEAD (`crypto/aead_pages.h`)
+je proto záměrně navrženo jako čistý sans-I/O kryptografický kodek ve vrstvě `crypto` (L0, 0
+souborového I/O, 0 SQLite); nad ním pak aplikace postaví tenký VFS nebo souborový adaptér.
 
 Volby (výchozí `ON`, kromě testů): `ITHACA_LIB_WITH_GUI`, `ITHACA_LIB_WITH_AUDIO`, `ITHACA_LIB_WITH_MIDI`,
 `ITHACA_LIB_WITH_VIEW3D`, `ITHACA_LIB_BUILD_TESTS` (výchozí `ON` jen když je knihovna kořenový projekt),
 `ITHACA_LIB_BUILD_EXAMPLES`. Mimo ně: `ITHACA_LIB_WITH_AP` (výchozí `OFF`, komponenty protokolu ap
-a mbedTLS) a `ITHACA_LIB_POSITION_INDEPENDENT_CODE` (výchozí `ON`: cíle knihovny se překládají s `-fPIC`,
-aby šly přilinkovat do sdílené knihovny; platí jen pro adresář knihovny) a `ITHACA_LIB_MBEDTLS_USER_CONFIG`
-(výchozí prázdné: doplněk konfigurace mbedTLS od aplikace, [api/third_party.md](api/third_party.md)). Jediná sdílená knihovna, kterou
-`ithaca-lib` staví, je `ap` (C API protokolu, [api/ap_c.md](api/ap_c.md)); vzniká v `<build>/ap/`. S `GUI=OFF AUDIO=OFF MIDI=OFF` se nepřekládá SDL, ImGui, miniaudio ani
-RtMidi – to je sestavení pro CLI a testy (cíl: desítky sekund místo minut).
+a mbedTLS), `ITHACA_LIB_SANITIZERS` (výchozí `OFF`: per-target ASan + UBSan pro cíle s
+`ithaca_enable_release_hardening`), `ITHACA_LIB_POSITION_INDEPENDENT_CODE` (výchozí `ON`: cíle
+knihovny se překládají s `-fPIC`, aby šly přilinkovat do sdílené knihovny; platí jen pro adresář
+knihovny) a `ITHACA_LIB_MBEDTLS_USER_CONFIG` (výchozí prázdné: doplněk konfigurace mbedTLS od
+aplikace, [api/third_party.md](api/third_party.md)). Sdílené knihovny `ithaca_ap_shared` (`<build>/ap/`)
+a `ithaca_gui_shared` (`<build>/gui/`) používají per-target makro `ithaca_apply_shared_c_abi_exports`.
+S `GUI=OFF AUDIO=OFF MIDI=OFF` se nepřekládá SDL, ImGui, miniaudio ani RtMidi – to je sestavení pro
+CLI a testy (cíl: desítky sekund místo minut).
 
-Pomocné funkce pro aplikace (`cmake/IthacaLib.cmake`):
+Pomocné funkce pro aplikace (`cmake/IthacaLib.cmake`, vše přísně per-target, viz
+[`guides/cmake-helpers.md`](guides/cmake-helpers.md)):
 
 ```cmake
-ithaca_add_executable(<name> [GUI] SOURCES ... DEPS ...)   # manifest UTF-8 (Windows), frameworky (macOS), vystup do build/
-ithaca_add_tests(<prefix> <dir> <libs...>)                 # kazdy <dir>/test_<x>.cpp -> ctest test_<prefix>_<x>
-ithaca_check_app_includes(<target>)                        # ctest: zdroje cile nevkladaji imgui/SDL/OpenGL/miniaudio/RtMidi
+ithaca_add_executable(<name> [GUI] SOURCES ... DEPS ...)              # manifest UTF-8 (Windows), vystup do build/
+ithaca_add_tests(<prefix> <dir> <libs...>)                            # kazdy <dir>/test_<x>.cpp -> ctest test_<prefix>_<x>
+ithaca_enable_release_hardening(<target>)                             # per-target bezpecnostni volby (+ ITHACA_LIB_SANITIZERS)
+ithaca_apply_shared_c_abi_exports(<target> MAP_FILE <p> PATTERNS ...) # skryta viditelnost + whitelist exportu C ABI
+ithaca_assert_no_forbidden_links(<target> <forbidden...>)             # rekurzivni kontrola zakazanych vazeb (izolace enklav)
 ```
 
 ### 1.3 Povolené závislosti
@@ -260,6 +275,7 @@ nemá. Každý zdrojový soubor knihovny proto začíná hlavičkou:
 | `render` | `ithaca::render` | `src/render/` |
 | `gui` | `ithaca::gui_core`, `ithaca::gui`, `ithaca::gui_embedded` | `gui/`, `src/gui/` |
 | `gui_c` | `ithaca::gui_shared` | `gui/gui_c.h`, `src/gui/c_api/` |
+| `python-core` | Python `ithaca._cffi_loader` | `python/ithaca/_cffi_loader.py` (sdílený CFFI loader pro `ap-python` a `gui-python`) |
 | `gui-python` | Python `ithaca.gui` | `python/ithaca/gui/` |
 | `view3d_core` | `ithaca::view3d_core` | `view3d/camera.h`, `stereo.h`, `picking.h` |
 | `view3d` | `ithaca::view3d` | `view3d/viewport.h`, `src/view3d/` |

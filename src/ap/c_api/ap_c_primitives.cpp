@@ -12,6 +12,7 @@
 #include <ithaca/crypto/argon2.h>
 #include <ithaca/crypto/blake2b.h>
 #include <ithaca/crypto/hash.h>
+#include <ithaca/crypto/pbkdf2.h>
 #include <ithaca/io/private_file.h>
 
 #include <string>
@@ -210,6 +211,42 @@ int32_t ap_argon2id(const uint8_t* password, size_t password_size, const uint8_t
                                                                            data_view.value(), params, output_size);
         if (!key.ok()) return key.error();
         return giveBytes(out_key, key.value().view());
+    });
+}
+
+int32_t ap_pbkdf2_hmac_sha256(const uint8_t* password, size_t password_size,
+                              const uint8_t* salt, size_t salt_size,
+                              uint32_t iterations, size_t output_size,
+                              ap_buffer* out) {
+    resetBuffer(out);
+    return guardedCall([&]() -> Status {
+        if (out == nullptr) return invalidArgument("out is NULL");
+        const Result<ByteView> pwd_view = viewOf(password, password_size);
+        if (!pwd_view.ok()) return pwd_view.error();
+        const Result<ByteView> salt_view = viewOf(salt, salt_size);
+        if (!salt_view.ok()) return salt_view.error();
+        const Result<crypto::SecretBytes> key =
+            crypto::pbkdf2HmacSha256(pwd_view.value(), salt_view.value(), iterations, output_size);
+        if (!key.ok()) return key.error();
+        return giveBytes(out, key.value().view());
+    });
+}
+
+int32_t ap_pbkdf2_hmac_sha512(const uint8_t* password, size_t password_size,
+                              const uint8_t* salt, size_t salt_size,
+                              uint32_t iterations, size_t output_size,
+                              ap_buffer* out) {
+    resetBuffer(out);
+    return guardedCall([&]() -> Status {
+        if (out == nullptr) return invalidArgument("out is NULL");
+        const Result<ByteView> pwd_view = viewOf(password, password_size);
+        if (!pwd_view.ok()) return pwd_view.error();
+        const Result<ByteView> salt_view = viewOf(salt, salt_size);
+        if (!salt_view.ok()) return salt_view.error();
+        const Result<crypto::SecretBytes> key =
+            crypto::pbkdf2HmacSha512(pwd_view.value(), salt_view.value(), iterations, output_size);
+        if (!key.ok()) return key.error();
+        return giveBytes(out, key.value().view());
     });
 }
 

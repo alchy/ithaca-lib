@@ -27,6 +27,8 @@ Vychází z `sdk/util` a `lib/util` v `ithaca-legacy`; kód pro Raspberry Pi a �
 | `triple_buffer.h` | SPSC (jeden zapisovatel, jeden čtenář); `consume()`, `read()`, `current()`, `hasPending()`, `prepareWrite()`, `commitWrite()` jsou wait-free a `RT-SAFE`; `publish()` je `RT-SAFE` pro nealokující `T` |
 | `crc32.h` | libovolné, `RT-SAFE`; tabulky se spočítají při prvním volání v procesu (udělej ho mimo audio vlákno) |
 | `endian.h` | libovolné, `RT-SAFE` (bez alokace, zámku a stavu) |
+| `utf8.h` | `isValidUtf8`, `utf8PrefixSize`, `utf8TruncateBytes`, `utf8CodepointCount`: libovolné, `RT-SAFE`; `normalizeUtf8Nfc*`, `utf8NfcEncodedSize`: libovolné mimo RT (alokují vnitřní vektory, které před návratem bezpečně vynulují) |
+| `safe_filename.h` | libovolné mimo RT (čistá práce s textem, 0 I/O, alokuje výsledný řetězec) |
 | `iso_time.h` – `nowMicros()` | libovolné, `RT-SAFE` |
 | `config_dir.h`, `crash_handler.h` (`install`), `sysinfo.h`, `utf8_path.h`, `console_input.h`, `iso_time.h` (texty) | libovolné mimo RT (I/O, alokace) |
 | `parallel.h` | `parallelFor`: libovolné kromě GUI a audio (blokuje); `workerBudget` / `loaderWorkers`: libovolné mimo RT (čte `ITHACA_JOBS`); `workerBudgetFrom`: libovolné (čistá funkce) |
@@ -47,6 +49,8 @@ Vychází z `sdk/util` a `lib/util` v `ithaca-legacy`; kód pro Raspberry Pi a �
 | `ithaca/util/sysinfo.h` | `systemTotalRamBytes`, `systemAvailableRamBytes` |
 | `ithaca/util/crc32.h` | `crc32`, `crc32Update` (IEEE, jako zlib) |
 | `ithaca/util/endian.h` | `putBe16/32/64`, `getBe16/32/64`, `putLe16/32/64`, `getLe16/32/64` – čísla do bajtů a zpět v daném pořadí ([Pořadí bajtů](#pořadí-bajtů-endianh)) |
+| `ithaca/util/utf8.h` | `isValidUtf8`, `utf8PrefixSize`, `utf8TruncateBytes`, `utf8CodepointCount`, `normalizeUtf8Nfc`, `utf8NfcEncodedSize`, `normalizeUtf8NfcInto` ([UTF-8 a deterministické NFC](#utf-8-validace-a-deterministické-nfc-utf8h)) |
+| `ithaca/util/safe_filename.h` | `SafeFilenameOptions`, `sanitizeFilename` – bezpečná sanitizace názvu souboru bez I/O ([Bezpečné názvy souborů](#bezpečné-názvy-souborů-safe_filenameh)) |
 | `ithaca/util/utf8_path.h` | `u8path`, `u8str`, `processIsUtf8`, `requireProcessUtf8` (první krok `main`: při chybě hláška na stderr, u GUI i okno; pak exit 2), `ConsoleUtf8` (výstup do konzole v UTF-8 po dobu života objektu, jen Windows; stránku vstupu nemění) |
 | `ithaca/util/console_input.h` | `readInput` (kus stdin, např. pro vzdálený shell), `readInputLine` (řádek, i heslo bez realokace), `inputBuffered` (data připravená bez dalšího čtení – Windows konzole; kdo čeká na handle konzole, má čekání při true přeskočit) – vždy UTF-8; na Windows z konzole přes `ReadConsoleW`, z roury/souboru beze změny |
 | `ithaca/util/parallel.h` | `parallelFor`, `loaderWorkers`, `workerBudget`, `workerBudgetFrom`, `kWorkerBudgetEnv`, `kMaxWorkerBudget` |
@@ -243,6 +247,84 @@ ithaca::Status readFrame(const std::vector<uint8_t>& frame, uint16_t& type, uint
     type = ithaca::util::getBe16(frame.data());
     time_ms = ithaca::util::getLe64(frame.data() + 6);
     return ithaca::okStatus();
+}
+```
+
+## UTF-8 validace a deterministické NFC (`utf8.h`)
+
+Hlavička `<ithaca/util/utf8.h>` (jmenný prostor `ithaca::util`, součást `ithaca::core` – vždy k
+dispozici i při `ITHACA_LIB_WITH_AP=OFF`, bez ICU a bez I/O) poskytuje přísnou validaci a krácení
+UTF-8 podle RFC 3629 a deterministickou normalizaci do tvaru **Unicode NFC (UAX #15)**.
+
+| Funkce | Co dělá | Chyby |
+|---|---|---|
+| `bool isValidUtf8(std::string_view text) noexcept` | přísná validace RFC 3629 (odmítá overlong sekvence, surrogáty `U+D800..U+DFFF` i hodnoty `> U+10FFFF`) | – |
+| `size_t utf8PrefixSize(std::string_view text, size_t max_code_points) noexcept` | počet bajtů nejvýše `max_code_points` platných znaků na začátku `text` | – |
+| `size_t utf8TruncateBytes(std::string_view text, size_t max_bytes) noexcept` | největší délka `≤ max_bytes` končící na hranici platného znaku UTF-8 | – |
+| `Result<size_t> utf8CodepointCount(std::string_view text) noexcept` | počet Unicode codepointů v platném UTF-8 | `Format` |
+| `Result<std::string> normalizeUtf8Nfc(std::string_view input)` | deterministická normalizace UTF-8 do tvaru NFC | `Format` |
+| `Result<size_t> utf8NfcEncodedSize(std::string_view input)` | přesný počet bajtů výsledku NFC (pro alokaci cíle `normalizeUtf8NfcInto`) | `Format` |
+| `Result<size_t> normalizeUtf8NfcInto(std::string_view input, std::span<uint8_t> output)` | normalizace NFC přímo do paměti volajícího bez heap `std::string`; při chybě celý `output` bezpečně vynuluje | `Format`, `InvalidArgument` |
+
+**Pokrytí vestavěných Unicode NFC tabulek (bez ICU):**
+
+| Oblast Unicode | Mechanismus |
+|---|---|
+| Latin-1, Latin Extended-A, Latin Extended-B, Latin Extended Additional | vestavěné kanonické rozklady a složení (čeština, němčina, vietnamština aj.) |
+| Řečtina (Greek) a azbuka (Cyrillic) | vestavěné kanonické rozklady a složení |
+| Hangul (`U+AC00..U+D7A3`, `U+1100..U+11C2`) | algoritmický rozklad a složení podle Unicode Standardu |
+| Hiragana a Katakana (dakuten / handakuten `U+3099`, `U+309A`) | vestavěné tabulky + `CCC = 8` |
+| Kanonické singletony (např. `U+212B` Å → `U+00C5`, `U+212A` K, `U+2126` Ω) | kanonický rozklad bez zpětného složení |
+| Canonical Combining Class (CCC) | tabulka pro `U+0300..U+036F` + `U+3099`/`U+309A` se stabilním řazením a blokováním |
+
+**Bezpečnost pro hesla:** všechny vnitřní dočasné vektory codepointů během NFD/NFC výpočtu hlídá
+RAII stráž s `volatile` nulováním. Pro citlivá hesla před předáním do KDF (`argon2id`,
+`pbkdf2HmacSha256`) použijte `utf8NfcEncodedSize` + `normalizeUtf8NfcInto` přímo do
+`crypto::SecretBytes::mutableView()`, aby normalizované heslo vůbec nevzniklo v běžném `std::string`.
+
+```cpp
+#include <ithaca/util/utf8.h>
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+ithaca::Result<std::vector<uint8_t>> normalizePasswordIntoBuffer(std::string_view raw_password) {
+    const ithaca::Result<size_t> needed = ithaca::util::utf8NfcEncodedSize(raw_password);
+    if (!needed.ok()) return needed.error();
+    std::vector<uint8_t> out(needed.value());
+    const ithaca::Result<size_t> written = ithaca::util::normalizeUtf8NfcInto(raw_password, out);
+    if (!written.ok()) return written.error();
+    out.resize(written.value());
+    return out;
+}
+```
+
+## Bezpečné názvy souborů (`safe_filename.h`)
+
+Hlavička `<ithaca/util/safe_filename.h>` (jmenný prostor `ithaca::util`, čistá práce s textem bez
+jakéhokoli diskového I/O) převádí nedůvěryhodný název souboru (např. jméno přílohy ze sítě) na
+bezpečný lokální název pro macOS, Linux i Windows:
+
+- vybere jen poslední segment cesty (za posledním `/` nebo `\`) a zlikviduje sekvence `..`,
+- **odstraní řídicí znaky obousměrného textu Unicode BiDi** (`U+061C`, `U+200E`, `U+200F`,
+  `U+202A..U+202E` včetně RLO a `U+2066..U+2069`), takže útočník nemůže podvrhnout vizuální příponu,
+- nahradí ASCII/C1 řídicí znaky, neplatné UTF-8 bajty a zakázané znaky Windows (`< > : " / \ | ? *`)
+  podtržítkem `_`,
+- ořízne úvodní a koncové tečky a mezery,
+- předřadí `_` rezervovaným jménům Windows (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`,
+  včetně variant s příponou či mezerou typu `CON .txt`),
+- zkrátí výsledek na hranici platného UTF-8 znaku nejvýše na `options.max_bytes` bajtů (výchozí 128)
+  se snahou zachovat krátkou příponu,
+- při prázdném výsledku vrátí sanitizovaný `options.fallback` (výchozí `"file"`).
+
+```cpp
+#include <ithaca/util/safe_filename.h>
+
+#include <string>
+
+static std::string exportSafeName(std::string_view untrusted) {
+    return ithaca::util::sanitizeFilename(untrusted, {.max_bytes = 128, .fallback = "attachment"});
 }
 ```
 

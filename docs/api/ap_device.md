@@ -183,9 +183,12 @@ Klíče zařízení v úložišti OS místo souboru `ap.device_keys`: `Options::
 
 Při neshodě připnutého `service_key` (v odpovědi `compat` nebo při Noise NK handshaku) přejde zařízení do trvalého bezpečnostního stavu `GatewayState::PinMismatchMitm`, zastaví automatické pokusy o opětovné připojení k podezřelému koncovému bodu a drží tento stav až do explicitního zásahu volajícího (`setPrimaryServiceKeyPin`, `setSecondaryRelay`, `forgetServiceKey` nebo `disconnect`). Při lokálním `revoke()`, příchozím `DevicesChanged` i `AccountLost` fasáda okamžitě uzavře všechny aktivní `Session` (včetně přímých P2P UDP/KCP spojení) patřící odebraným zařízením a vyvolá `revocation_callback`.
 
-`DeviceRecord` (`devices()`): `device_id`, `name`, `device_class`, `added_at`, `this_device` – z
-podepsaného seznamu, **ověřeno**; `status_known`, `online`, `info`, `recent_addresses` – od relay,
-**neověřeno**.
+`DeviceRecord` (`devices()`): `device_id`, `name`, `device_class`, `added_at`, `this_device`,
+`signing_key` (65 B P-256), `key_agreement_key` (65 B P-256) a `key_agreement_signature` (64 B
+podpis `ap-ka/2`) – z podepsaného seznamu, **ověřeno**; `status_known`, `online`, `info`,
+`recent_addresses` – od relay, **neověřeno**. V C API (`ap_device_devices`, od `AP_API_VERSION`
+11400) jsou tato tři klíčová pole vrácena jako hex malými písmeny a balíček Pythonu `ithaca.ap` je
+automaticky dekóduje na `bytes`.
 
 `application` je jméno aplikace nad relací podle schématu zpráv: `[a-z][a-z0-9]{0,31}`.
 
@@ -339,9 +342,9 @@ záznam s klíči `version`, `list_hash`, `previous_list_hash`, `user_id`, `real
 `key_agreement_key`; bajtová pole jako `bytes`). `decodeSignedDeviceList`, `parseDeviceList` ani
 `describe_device_list` podpis seznamu neověřují; u `signedDeviceList()` to není potřeba, profil
 přijímá jen seznam ověřený klíčem účtu. Toto zařízení v seznamu najdete porovnáním
-`entry.device_id == status().device_id`. **Jen najít toto zařízení nebo ukázat seznam**
-umí už `devices()` (`DeviceRecord`, pole `this_device`); `signedDeviceList()` je pro klíče a pro
-předání seznamu dál.
+`entry.device_id == status().device_id`. **Pro seznam zařízení včetně jejich ověřených klíčů**
+(`signing_key`, `key_agreement_key`, `key_agreement_signature`) stačí přímo `devices()` (`DeviceRecord`);
+`signedDeviceList()` slouží pro předání surového podepsaného seznamu dál (např. kontaktu v pozvánce).
 Podpis seznamu klíčem účtu (`selfUserKey()`) knihovna ověřila už při přijetí. Po každé nové verzi
 (událost `devices_changed`) vrací metoda nový obsah. Typické použití: aplikace pošle seznam kontaktu
 (v pozvánce) a z něj bere klíče vlastních zařízení.

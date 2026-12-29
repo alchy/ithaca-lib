@@ -6,8 +6,8 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_memory_renderer_h["<b>memory_renderer.h</b><br/>MemoryRenderer<br/>updateTexture()<br/>updateTextureRegion()<br/>destroyTexture()<br/>textureSize()<br/>createMesh()<br/>updateMeshPositions()<br/>drawMesh()<br/>… +17"]:::c86
-        n_include_ithaca_render_renderer_h["<b>renderer.h</b><br/>TextureId<br/>TargetId<br/>MeshId<br/>UvOrigin<br/>MeshDesc<br/>Material<br/>DrawMesh<br/>DrawPoints<br/>… +28"]:::c86
+        n_include_ithaca_render_memory_renderer_h["<b>memory_renderer.h</b><br/>MemoryRenderer<br/>updateTexture()<br/>updateTextureRegion()<br/>destroyTexture()<br/>textureSize()<br/>createMesh()<br/>updateMeshPositions()<br/>drawMesh()<br/>… +17"]:::c88
+        n_include_ithaca_render_renderer_h["<b>renderer.h</b><br/>TextureId<br/>TargetId<br/>MeshId<br/>UvOrigin<br/>MeshDesc<br/>Material<br/>DrawMesh<br/>DrawPoints<br/>… +28"]:::c88
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c50
@@ -34,23 +34,23 @@ flowchart LR
         n_include_ithaca_io_image_h["image.h"]:::c68
     end
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["opengl.h"]:::c84
-        n_src_render_gl_scene_h["gl_scene.h"]:::c84
-        n_src_render_mesh_expand_h["mesh_expand.h"]:::c84
+        n_include_ithaca_render_opengl_h["opengl.h"]:::c86
+        n_src_render_gl_scene_h["gl_scene.h"]:::c86
+        n_src_render_mesh_expand_h["mesh_expand.h"]:::c86
     end
     subgraph n_sg_render_tests["render-tests"]
-        n_tests_render_example_render_cpp["example_render.cpp"]:::c85
-        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c85
+        n_tests_render_example_render_cpp["example_render.cpp"]:::c87
+        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c87
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c89
+        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c91
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c90
+        n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c92
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c98
-        n_src_view3d_viewport_cpp["viewport.cpp"]:::c98
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c100
+        n_src_view3d_viewport_cpp["viewport.cpp"]:::c100
     end
     n_include_ithaca_gui_app_h --> n_include_ithaca_render_renderer_h
     n_include_ithaca_gui_embedded_view_h --> n_include_ithaca_render_renderer_h
@@ -185,6 +185,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

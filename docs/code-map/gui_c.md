@@ -28,9 +28,9 @@ flowchart LR
         n_include_ithaca_log_log_h["log.h"]:::c70
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_qr_code_h["qr_code.h"]:::c96
-        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c96
-        n_include_ithaca_view_widgets_ext_h["widgets_ext.h"]:::c96
+        n_include_ithaca_view_qr_code_h["qr_code.h"]:::c98
+        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c98
+        n_include_ithaca_view_widgets_ext_h["widgets_ext.h"]:::c98
     end
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_core_result_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_gui_app_h
@@ -149,6 +149,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

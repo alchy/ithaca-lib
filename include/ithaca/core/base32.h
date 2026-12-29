@@ -61,21 +61,51 @@ Result<size_t> base32DecodeInto(std::string_view text, Base32Padding padding, st
 
 // Jak se ma cist text v Crockford Base32.
 enum class CrockfordInput {
-    Canonical,   // jen velka pismena kanonicke abecedy 0-9 A-Z bez I, L, O, U (presne vystup kodovani)
-    Human,       // text psany clovekem podle specifikace: mala pismena = velka, I a L = 1, O = 0,
-                 // pomlcky '-' se preskoci. U a jine znaky (i mezery) jsou chyba.
+    Canonical,              // jen velka pismena kanonicke abecedy 0-9 A-Z bez I, L, O, U (presne vystup kodovani)
+    Human,                  // text psany clovekem podle specifikace: mala pismena = velka, I a L = 1, O = 0,
+                            // pomlcky '-' se preskoci. U a jine znaky (i mezery) jsou chyba.
+    StrictCaseInsensitive,  // mala pismena = velka, pomlcky '-' se preskoci, ale PRISNE odmita I, L, O, U
+                            // (zadne premapovani I/L -> 1 ani O -> 0).
 };
 
 // Crockford Base32 bez vyplne, velkymi pismeny. Vlakno: libovolne mimo RT (alokuje). Chybu nehlasi.
 std::string crockfordEncode(std::span<const uint8_t> data);
 
 // Striktni dekodovani Crockford Base32 (delka a doplnkove bity jako u Base32 bez vyplne; pomlcky
-// v rezimu Human se do delky nepocitaji). Chyba: Format (neplatny znak, delka, nenulove doplnkove bity).
+// v rezimech Human a StrictCaseInsensitive se do delky nepocitaji).
+// Chyba: Format (neplatny znak, delka, nenulove doplnkove bity).
 Result<std::vector<uint8_t>> crockfordDecode(std::string_view text, CrockfordInput input = CrockfordInput::Canonical);
 
 // Totez do pameti volajiciho; vraci pocet zapsanych bajtu. Vystup musi mit aspon
 // base32DecodedMaxSize(text.size()) bajtu. Nealokuje. Chyba: Format, InvalidArgument (maly vystup).
 Result<size_t> crockfordDecodeInto(std::string_view text, CrockfordInput input, std::span<uint8_t> output);
+
+// Nejmensi pocet bajtu potrebny pro `symbol_count` 5bitovych znaku: ceil(symbol_count * 5 / 8).
+// Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
+constexpr size_t crockfordBitBufferSize(size_t symbol_count) noexcept {
+    return (symbol_count * 5 + 7) / 8;
+}
+
+// Zakoduje presne `symbol_count` 5bitovych znaku (MSB-first) z `msb_bits` (delka >= crockfordBitBufferSize).
+// Kdyz `group_size > 0`, vlozi '-' po kazdych `group_size` znacich (napr. 4 -> "XXXX-XXXX-...").
+// Vhodne pro kody nezarovnane na bajty (napr. 202bitove kody = 41 znaku, 120bitove fraze = 24 znaku).
+// Vlakno: libovolne mimo RT (alokuje). Chyba: InvalidArgument (maly vstupni buffer nebo preteceni).
+Result<std::string> crockfordEncodeBits(std::span<const uint8_t> msb_bits,
+                                        size_t symbol_count,
+                                        size_t group_size = 0);
+
+// Dekoduje presne `expected_symbols` 5bitovych znaku do MSB-first bitoveho bufferu `out_msb_bits`
+// (vystup se nejdriv vynuluje; prebytecne dolni bity posledniho bajtu zustanou 0).
+// Pokud `skip_whitespace == true`, preskakuje i ASCII bile znaky (' ', '\t', '\r', '\n').
+// Pomlcky '-' se preskakuji v rezimech Human a StrictCaseInsensitive (ne v Canonical).
+// Pri jakekoli chybe bezpecne vynuluje docasne promene i `out_msb_bits`.
+// Vlakno: libovolne, RT-SAFE (nealokuje pri uspechu).
+// Chyba: InvalidArgument (maly vystup), Format (neplatny znak nebo jiny pocet znaku nez expected_symbols).
+Status crockfordDecodeBitsInto(std::string_view text,
+                               size_t expected_symbols,
+                               CrockfordInput input,
+                               std::span<uint8_t> out_msb_bits,
+                               bool skip_whitespace = false);
 
 // Znak kanonicke abecedy pro hodnotu 0-31; jina hodnota = '\0'. Vlakno: libovolne, RT-SAFE.
 char crockfordSymbol(uint8_t value) noexcept;

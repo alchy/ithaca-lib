@@ -52,9 +52,9 @@ flowchart LR
         n_include_ithaca_io_private_file_h["private_file.h"]:::c68
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c94
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c94
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c94
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c96
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c96
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c96
     end
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_profile_profile_h
     n_include_ithaca_ap_profile_profile_h --> n_include_ithaca_ap_control_control_client_h
@@ -185,6 +185,8 @@ flowchart LR
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

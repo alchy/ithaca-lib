@@ -48,6 +48,17 @@ const TextPair kTexts[] = {
     {"ENABLED", "ZAPNUTO"},
     {"Empty folder", "Prázdná složka"},
     {"Choose", "Vybrat"},
+    // klidne produkcni motivy (gui/theme.h)
+    {"Nocturno Dark", "Nocturno tmavý"},
+    {"Nocturno Light", "Nocturno světlý"},
+    {"Terracotta Dark", "Terakota tmavý"},
+    {"Terracotta Light", "Terakota světlý"},
+    {"Nice Day Dark", "Krásný den tmavý"},
+    {"Nice Day Light", "Krásný den světlý"},
+    {"Slate Dark", "Břidlice tmavý"},
+    {"Slate Light", "Břidlice světlý"},
+    {"Autumn Dark", "Podzim tmavý"},
+    {"Autumn Light", "Podzim světlý"},
 };
 
 }  // namespace

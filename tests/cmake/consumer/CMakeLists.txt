@@ -71,3 +71,13 @@ get_target_property(_options consumer-app COMPILE_OPTIONS)
 if(_options)
     message(FATAL_ERROR "ithaca_add_executable(NO_DEFAULTS) nastavil volby prekladu: ${_options}")
 endif()
+
+# Per-target hardening a kontrola zakazanych vazeb.
+ithaca_enable_release_hardening(consumer_effects)
+ithaca_assert_no_forbidden_links(consumer-app ithaca::io consumer_nonexistent)
+if(CONSUMER_FORBIDDEN_LINK)
+    # Tranzitivni vazba pres consumer::builtin_plugins -> consumer_plugin_piano (testuje i aliasy a $<LINK_ONLY:...>).
+    add_library(consumer_secret_enclave INTERFACE)
+    target_link_libraries(consumer_secret_enclave INTERFACE $<LINK_ONLY:consumer::builtin_plugins>)
+    ithaca_assert_no_forbidden_links(consumer_secret_enclave consumer_plugin_piano)
+endif()
