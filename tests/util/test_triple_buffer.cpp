@@ -412,8 +412,8 @@ TEST_CASE("TripleBuffer: wait-free operace nealokuji pamet (0 alokaci)") {
     long probe_allocs = 0;
     {
         AllocationCounter counter;
-        int* x = new int(1);
-        delete x;
+        void* volatile x = ::operator new(sizeof(int));
+        ::operator delete(x);
         probe_allocs = counter.count();
     }
     CHECK(probe_allocs >= 1);
