@@ -131,7 +131,7 @@ Json eventJson(const device::Event& event) {
                 return out;
             },
             [](const device::DeviceAddEnded& ended) {
-                return Json{{"reason", ended.reason}, {"pairing_id", hexOf(ended.pairing_id)}};
+                return Json{{"reason", ended.reason}, {"pairing_id", hexOf(ended.pairing_id)}, {"detail", ended.detail}};
             },
             [](const device::DeviceAddRequested& requested) { return requestJson(requested); },
             [](const device::DeviceAddResolved& resolved) {

@@ -288,6 +288,17 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
         const Error error = openError(dir.str());
         CHECK(error.code == ErrorCode::Format);
         CHECK(error.message.find("ap.device.json") != std::string::npos);
+        // Aplikace podle predpony rozlisuje poskozeni od chyby nastaveni (#557).
+        CHECK(error.message.rfind("profile is damaged: ", 0) == 0);
+    }
+    SUBCASE("prilis velke nastaveni = chyba nastaveni, ne poskozeni (#557)") {
+        // Obsah se cte tolerantne a chybejici / necitelny soubor = prazdna vrstva; selze jen cteni nad limit.
+        std::filesystem::resize_file(settings_path, io::kDefaultReadLimit + 1);   // limit se overi pred ctenim
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::Format);
+        CHECK(error.message.rfind("settings file is invalid: ", 0) == 0);
+        CHECK(error.message.find("ap.json") != std::string::npos);
+        CHECK(error.message.find("profile is damaged") == std::string::npos);
     }
     SUBCASE("stav ma novejsi verzi formatu") {
         io::Json state = io::parseJson(state_text).take();
@@ -440,7 +451,11 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
     }
     SUBCASE("poskozeny seznam na disku je chyba") {
         writeText(dir.file("ap.device_list.cbor"), "garbage");
-        CHECK(openError(dir.str()).code == ErrorCode::VerificationFailed);
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::VerificationFailed);
+        // #557: chyba radi profil z doby pred verzi 4 (seznam ap-ka/1) zalozit znovu.
+        CHECK(error.message.find("must be created again") != std::string::npos);
+        CHECK(error.message.rfind("profile is damaged: ", 0) == 0);
     }
     SUBCASE("chybejici seznam na disku je chyba") {
         std::filesystem::remove(dir.path / "ap.device_list.cbor");

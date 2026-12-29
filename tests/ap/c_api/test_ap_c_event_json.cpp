@@ -29,6 +29,13 @@ TEST_CASE("ap_c event json: device_add_started pred prijetim relay ma pairing_id
     CHECK(json.at("pairing_id") == "00000000000000000000000000000000");
 }
 
+TEST_CASE("ap_c event json: device_add_ended nese detail (od 11200)") {
+    const c_api::Json failed = c_api::deviceEventJson(device::Event{device::DeviceAddEnded{"discarded", sampleId(), "account_invalid"}});
+    CHECK(failed.at("detail") == "account_invalid");
+    const c_api::Json plain = c_api::deviceEventJson(device::Event{device::DeviceAddEnded{"rejected", sampleId()}});
+    CHECK(plain.at("detail") == "");
+}
+
 TEST_CASE("ap_c event json: device_add_ended nese reason a pairing_id") {
     const c_api::Json json = c_api::deviceEventJson(device::Event{device::DeviceAddEnded{"commitment_lost", sampleId()}});
     CHECK(json.at("event") == "device_add_ended");

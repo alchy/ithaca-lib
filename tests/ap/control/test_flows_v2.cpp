@@ -416,6 +416,23 @@ TEST_CASE("ap_control v1: zadost obnovena z hello.pending pri konci spojeni neko
     (void)pc;
 }
 
+TEST_CASE("ap_control v2: schvaleny vysledek pred potvrzenim kodu = result_unexpected, ne zruseni uzivatelem") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& mac = s.relay.open("mac", "mac");
+    mac.random.push(ByteView(nonceOf(0xB0)));
+    REQUIRE(mac.client->startDeviceAdd(s.relay.text("email"), s.relay.now_ms).ok());
+    s.relay.pump();
+    const DeviceAddCreated* created = mac.last<DeviceAddCreated>();
+    REQUIRE(created != nullptr);
+    REQUIRE(mac.server->notify(DeviceAddResult{created->pairing_id, DeviceAddOutcome::Approved, s.relay.bytes("signed_list_1"), s.relay.bytes("wrapped_for_pc")}).ok());
+    s.relay.pump();
+    const DeviceAddEnded* ended = mac.last<DeviceAddEnded>();
+    REQUIRE(ended != nullptr);
+    CHECK(ended->end == DeviceAddEnd::Discarded);
+    CHECK(ended->discard_reason == "result_unexpected");
+}
+
 TEST_CASE("ap_control v2: konec spojeni pred odpovedi relay na device_add_request ukonci zadost (pairing_id nuly)") {
     Scenario s;
     s.relay.addAccount(s.relay.bytes("signed_list_1"));

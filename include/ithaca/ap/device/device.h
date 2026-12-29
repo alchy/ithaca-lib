@@ -118,6 +118,11 @@ struct DeviceAddCompleted {
 struct DeviceAddEnded {
     std::string   reason;
     control::Id16 pairing_id{};   // zadost, ktera skoncila; i u "commitment_lost" hned po restartu
+    // Od 11200: duvod zahozeni z automatu (control::DeviceAddEnded::discard_reason), jinak "".
+    // U "discarded": "not_confirmed" = zrusil uzivatel (discardDeviceAdd); ostatni = selhani overeni
+    // (account_invalid, account_mismatch, list_rejected, unwrap_failed, user_key_mismatch, sas_failed,
+    // reveal_failed, signed_failed, result_unexpected) - aplikace ho ukaze jako chybu, ne jako zruseni.
+    std::string   detail;
 };
 // Schvalujici pocitac: jine zarizeni zada o pridani do uctu. Parovaci kod ukazat uzivateli; po
 // jeho potvrzeni approveDeviceAdd(pairing_id), jinak rejectDeviceAdd(pairing_id).

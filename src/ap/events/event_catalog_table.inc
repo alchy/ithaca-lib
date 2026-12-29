@@ -18,7 +18,7 @@ constexpr const char* kEnumValues_list_action[] = {"none", "send", "receive"};
 constexpr const char* kEnumValues_registration_step[] = {"register", "confirm", "account_init"};
 constexpr const char* kEnumValues_device_add_step[] = {"request", "confirm", "result", "challenge", "reveal", "account", "signed"};
 constexpr const char* kEnumValues_device_add_outcome[] = {"approved", "rejected", "expired"};
-constexpr const char* kEnumValues_device_add_discard[] = {"not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost", "reveal_failed", "sas_failed", "account_invalid", "account_mismatch", "signed_failed", "link_closed"};
+constexpr const char* kEnumValues_device_add_discard[] = {"not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost", "reveal_failed", "sas_failed", "account_invalid", "account_mismatch", "signed_failed", "link_closed", "result_unexpected"};
 constexpr const char* kEnumValues_device_add_rejection[] = {"user_rejected", "device_id_mismatch", "key_agreement_signature_invalid", "pending_conflict", "commitment_missing", "sas_failed"};
 constexpr const char* kEnumValues_session_refusal[] = {"role_client", "unknown_device", "self"};
 constexpr const char* kEnumValues_message_rejection[] = {"invalid", "unknown_type", "too_large", "unexpected_reply"};
@@ -54,7 +54,7 @@ constexpr EnumRow kEnumRows[] = {
     {"registration_step", kEnumValues_registration_step, 3},
     {"device_add_step", kEnumValues_device_add_step, 7},
     {"device_add_outcome", kEnumValues_device_add_outcome, 3},
-    {"device_add_discard", kEnumValues_device_add_discard, 11},
+    {"device_add_discard", kEnumValues_device_add_discard, 12},
     {"device_add_rejection", kEnumValues_device_add_rejection, 6},
     {"session_refusal", kEnumValues_session_refusal, 3},
     {"message_rejection", kEnumValues_message_rejection, 4},

@@ -422,6 +422,20 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(mac.status().registration, "unregistered")
         self.assertEqual(pc.status().device_count, 1)
 
+    def test_device_add_ended_detail_tells_user_discard(self):
+        # Od 11200: device_add_ended nese detail (discard_reason automatu); zruseni uzivatelem = not_confirmed.
+        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        register(pc, Watch(pc))
+        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac_seen = Watch(mac)
+        mac.connect()
+        mac.wait_connected(20000)
+        mac.request_device_add(EMAIL)
+        mac_seen.wait("device_add_started")
+        mac.discard_device_add()
+        ended = mac_seen.wait("device_add_ended")
+        self.assertEqual((ended.reason, ended.detail), ("discarded", "not_confirmed"))
+
     def test_link_loss_ends_device_add_once(self):
         # Od 11100: nonce_b zavazku zna jen spojeni, ktere zadost poslalo. Konec spojeni ukonci rozpracovane
         # pridani hned (commitment_lost) a po novem pripojeni se tyz konec nehlasi znovu; nova zadost jde hned.

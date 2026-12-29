@@ -15,6 +15,28 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ### ap
 
+- **Settings read failure is not reported as damage.** A `.json` settings file that cannot be read
+  (over the read limit, or an I/O error on the open file; its content is read tolerantly) now fails with "settings file is invalid: …"
+  instead of "profile is damaged: …". Message
+  text only; the code stays `Format`. Every other "profile is damaged" message is unchanged, so an
+  application can keep telling real damage from a settings mistake by that prefix.
+- **Clearer error for a profile from before control protocol version 4.** When the profile's own device
+  list does not verify for the account, `Profile` / `Device` open fails as before (`VerificationFailed`,
+  "profile is damaged"); the message now adds that a profile created before version 4 (ap-ka/1 device
+  list) cannot be migrated and must be created again. Code unchanged.
+- **`device_add_ended` carries `detail` (add-only, `AP_API_VERSION` 11200).** `device::DeviceAddEnded::detail`
+  and the `"detail"` field of the C event hold the state machine's discard reason. With `reason`
+  `discarded`, `not_confirmed` means the user discarded the add; any other value (`account_invalid`,
+  `account_mismatch`, `list_rejected`, `unwrap_failed`, `user_key_mismatch`, `sas_failed`,
+  `reveal_failed`, `signed_failed`, `result_unexpected`) is a failed verification or send, which an
+  application should show as an error rather than as a cancellation. With `commitment_lost` it is
+  `link_closed` or `commitment_lost`; empty for `rejected` and `expired`.
+- **Behaviour fix: two device add reasons.** An approved result that arrives before the new device
+  confirmed the code now ends with `discard_reason` `result_unexpected` (it used `not_confirmed`, the
+  user-discard reason). On the approving device, a local failure to sign or send the approval now
+  reports `operation_failed` `device_add_approve` with `unavailable` (it reported `invalid`): the
+  approval stays and `approveDeviceAdd` can be called again, while `invalid` from the relay ends it.
+
 - **Device add ends when the control connection ends (`AP_API_VERSION` 11100).** This covers a
   network drop, `Device::disconnect()`, and a protocol or handshake failure. The new device keeps
   the commitment nonce only in the connection that sent the request, so a pending device add can no

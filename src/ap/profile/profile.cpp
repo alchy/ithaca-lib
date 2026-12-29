@@ -321,7 +321,10 @@ Status Profile::loadSettings() {
     config_->setDefault("direct", "auto");
     config_->setDefault("connection.user_disconnected", "false");
     const Status loaded = config_->loadUser(io::nativeVfs(), file(kSettingsSuffix));
-    if (!loaded.ok()) return fail(ErrorCode::Format, "profile is damaged: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
+    // Nastaveni se cte tolerantne (FlatJson, chybejici / necitelny soubor = prazdna vrstva); selze jen
+    // cteni nad limit nebo chyba cteni otevreneho souboru. To neni poskozeni
+    // profilu - aplikace by podle predpony "profile is damaged" radila zarizeni nastavit znovu.
+    if (!loaded.ok()) return fail(ErrorCode::Format, "settings file is invalid: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
     config_->applyEnvironment(kEnvPrefix);
     // `proxy` z AP_PROXY by se tvarilo jako volba uzivatele (dostalo by ucet Windows a heslo):
     // z prostredi se cte jen HTTPS_PROXY, a to jako zdroj prostredi.
@@ -437,8 +440,13 @@ Status Profile::loadAccount() {
     const Result<identity::ListDecision> decision = checkList(list.value(), *account_, account_realm_, {});
     if (!decision.ok()) return decision.error();
     if (decision.value().verdict != identity::ListVerdict::Accepted) {
+        // Profil z doby pred ridicimi zpravami verze 4 ma seznam se zaznamy ap-ka/1 (bez vazby na ucet):
+        // ten uz neplati nikde a nemigruje se (relay ucty s nim maze) - profil je treba zalozit znovu.
+        // Stary tvar knihovna od neplatneho zamerne nerozlisuje (secure/signatures.cpp), proto napoveda.
         return fail(ErrorCode::VerificationFailed, "profile is damaged: " + list_path + " is not a valid device list of this account (" +
-                                                       identity::listVerdictName(decision.value().verdict) + ")");
+                                                       identity::listVerdictName(decision.value().verdict) +
+                                                       "); a profile created before control protocol version 4 (ap-ka/1 "
+                                                       "device list) cannot be migrated and must be created again");
     }
     if (decision.value().list.version < highest_version_) {
         return fail(ErrorCode::VerificationFailed,
