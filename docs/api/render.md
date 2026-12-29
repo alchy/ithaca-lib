@@ -2,8 +2,10 @@
 
 Dva cíle CMake:
 
-- **`ithaca::render_api`** (INTERFACE, staví se vždy) – rozhraní `IRenderer` bez typů grafického API
-  a renderer v paměti `MemoryRenderer`. Používá ho `gui`, `testkit` a později `view3d`.
+- **`ithaca::render_api`** (INTERFACE, staví se vždy) – rozhraní `IRenderer` (včetně virtuální
+  metody `nativeHandle(TextureId)` a inline pomocníka `nativeTextureHandle`) bez typů grafického API
+  a renderer v paměti `MemoryRenderer`. Používá ho `gui` (`ithaca::gui_core`, `ithaca::gui`,
+  `ithaca::gui_embedded`), `testkit` a `view3d`.
 - **`ithaca::render`** (STATIC, jen s `ITHACA_LIB_WITH_GUI`) – implementace nad OpenGL 3.3 core.
 
 Stav: **milník M6**, sítě a 3D kreslení (`createMesh`, `drawMesh`, `drawPoints`, `drawLines`) od **M8**
@@ -35,8 +37,11 @@ aplikací renderer nepotřebují vůbec – obrázky dostávají přes [`gui::Im
 - `render`: navíc `log` a OpenGL – na macOS systémové hlavičky a framework `OpenGL`, jinde zavaděč
   `glad` z `3rd-party` (soukromě; hlavičky OpenGL vkládá jediný soubor `src/render/gl_headers.h`).
 - Kontext OpenGL renderer **nevytváří** – dostane ho od okna (vrstva `gui` přes SDL).
-- Připojení: `ithaca::gui` linkuje `ithaca::render` sám; kód psaný jen proti rozhraní linkuje
-  `ithaca::render_api`.
+- Připojení: `ithaca::gui` linkuje `ithaca::render` sám; `ithaca::gui_core`, `ithaca::gui_embedded`
+  (Metal na macOS, Direct3D 11 na Windows) i ostatní kód psaný jen proti rozhraní linkují pouze
+  `ithaca::render_api` – nativní handle textury pro OpenGL, Metal i Direct3D 11 získají přes
+  `IRenderer::nativeHandle` / `render::nativeTextureHandle` bez linkování OpenGL cíle
+  `ithaca::render`.
 
 ## Vlákna a real-time
 
@@ -50,9 +55,9 @@ testy, ne pro každý snímek.
 
 | Hlavička | Komponenta | K čemu je |
 |---|---|---|
-| `ithaca/render/renderer.h` | `render_api` | `IRenderer`, `TextureId`, `TargetId`, `MeshId`, `MeshDesc`, `Material`, `DrawMesh`, `DrawPoints`, `DrawLines`, `TextureOptions`, `BlendMode`, `PixelSize`, `RendererStats` |
+| `ithaca/render/renderer.h` | `render_api` | `IRenderer` (včetně `nativeHandle(TextureId)`), inline `nativeTextureHandle`, `TextureId`, `TargetId`, `MeshId`, `MeshDesc`, `Material`, `DrawMesh`, `DrawPoints`, `DrawLines`, `TextureOptions`, `BlendMode`, `PixelSize`, `RendererStats` |
 | `ithaca/render/memory_renderer.h` | `render_api` | `MemoryRenderer` – renderer bez grafiky: drží pixely textur v paměti, hlídá argumenty, počítá zdroje (běh bez okna, základ `testkit::FakeRenderer`) |
-| `ithaca/render/opengl.h` | `render` | `createOpenGlRenderer(loader)`, `nativeTextureHandle` (číslo textury pro kreslicí backend rozhraní – používá jen `gui`) |
+| `ithaca/render/opengl.h` | `render` | `createOpenGlRenderer(loader)`; vkládá `ithaca/render/renderer.h`, takže zachovává plnou zpětnou kompatibilitu pro volající `nativeTextureHandle` |
 
 Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
 
@@ -67,6 +72,15 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 - `updateTextureRegion(id, x, y, part)` – nahraje výřez; formát musí souhlasit a výřez nesmí
   přesahovat. Řádky obrázku smějí mít mezery (`stride`).
 - Obrázky mají řádky **shora dolů**; renderer si orientaci hlídá sám (i u `readTarget`).
+- `IRenderer::nativeHandle(TextureId)` a inline pomocník `render::nativeTextureHandle(const IRenderer&, TextureId)`
+  jsou přímo v `ithaca/render/renderer.h` (`ithaca::render_api`). Vracejí neprůhledné 64bitové číslo
+  textury pro kreslicí backend rozhraní napříč grafickými API (OpenGL `GLuint`, Metal
+  `id<MTLTexture>`, Direct3D 11 `ID3D11ShaderResourceView*`; u rendererů bez grafiky jako
+  `MemoryRenderer` a `FakeRenderer` hodnotu `TextureId`, neznámé číslo = `0`). Díky přesunu do
+  `renderer.h` získá vrstva `gui` (`ithaca::gui_core` a `ithaca::gui_embedded`) nativní handle
+  textury pro OpenGL, Metal i Direct3D 11 bez linkování OpenGL cíle `ithaca::render`; existující
+  volající vkládající `ithaca/render/opengl.h` zůstávají plně zpětně kompatibilní, protože
+  `opengl.h` vkládá `renderer.h`.
 
 ### Cíle kreslení
 
@@ -192,7 +206,7 @@ chování:
 |---|---|---|
 | `IRenderer` | `render` (OpenGL), `MemoryRenderer`, `testkit::FakeRenderer`, později další backend | výměna grafického API beze změny `gui` a `view3d` |
 | `GlLoader` v `createOpenGlRenderer` | okno (`gui` předá `SDL_GL_GetProcAddress`) | načtení funkcí OpenGL mimo macOS |
-| `nativeTextureHandle` | čte jen `gui` | předání textury kreslicímu backendu ImGui |
+| `IRenderer::nativeHandle` / `nativeTextureHandle` (`ithaca/render/renderer.h`) | implementují jednotlivé renderery (OpenGL, Metal, Direct3D 11, výchozí `id.value`), čte jen `gui` | předání textury kreslicímu backendu ImGui bez linkování OpenGL cíle `ithaca::render` |
 
 Testy: `test_render_example` (bez okna), `test_testkit_fake_renderer` (bez okna),
 `test_render_gl_renderer` (skryté okno; bez displeje se přeskočí kódem 77; od M8 i sítě s UV po rozích,

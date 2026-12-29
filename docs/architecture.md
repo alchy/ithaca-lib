@@ -95,7 +95,9 @@ ithaca-lib/
   cmake/
     IthacaLib.cmake              ithaca_add_executable, ithaca_add_tests, ithaca_embed_fonts
     IthacaLibOptions.cmake       volby ITHACA_LIB_WITH_*
+    RunFontEmbed.cmake           prenosne generovani zabudovanych pisem (i pri CMAKE_CROSSCOMPILING)
     ThirdParty.cmake             cile cizich knihoven (imgui, SDL3, rtmidi, ...), vse s -w
+    toolchains/mingw-w64-x86_64.cmake  toolchain pro krizovy preklad Windows x86_64 z macOS
     check-public-headers.cmake   doplnkova kontrola: cizi hlavicky jen v adapterech (ctest test_public_headers)
     check-app-includes.cmake     kontrola pro aplikace: zadne imgui/SDL/GL v jejich kodu
     win/utf8.manifest            manifest UTF-8 pro kazdou spustitelnou na Windows
@@ -111,7 +113,7 @@ ithaca-lib/
     workflow/                    -> ithaca::workflow   (modul kroku, registr kroku, CLI)
     process/                     -> ithaca::process    (podproces, JSON Lines)
     render/                      -> ithaca::render
-    gui/                         -> ithaca::gui
+    gui/                         -> ithaca::gui_core, ithaca::gui, ithaca::gui_embedded
     view3d/                      -> ithaca::view3d_core (matematika), ithaca::view3d (viewport)
     testkit/                     -> ithaca::testkit
   src/<vrstva>/                  implementace + vlastni CMakeLists.txt kazde vrstvy
@@ -144,11 +146,13 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::audio` | STATIC | C vrstva + adaptér miniaudio (výstup, nahrávání) | `ITHACA_LIB_WITH_AUDIO` |
 | `ithaca::midi` | STATIC | C vrstva + adaptér RtMidi | `ITHACA_LIB_WITH_MIDI` |
 | `ithaca::render` | STATIC | `IRenderer` + implementace OpenGL 3.3 | `ITHACA_LIB_WITH_GUI` |
-| `ithaca::gui` | STATIC | aplikace, okno, téma, písma, widgety, plátno, dialogy, bezpečnost okna, headless | `ITHACA_LIB_WITH_GUI` |
+| `ithaca::gui_core` | STATIC | sdílené multiplatformní jádro widgetů, písem, motivů a obrázků s izolovaným stavem na každou instanci (bez SDL3 a OpenGL) | `ITHACA_LIB_WITH_GUI` |
+| `ithaca::gui` | STATIC | samostatné okno aplikace, smyčka, dialogy, bezpečnost okna, headless (SDL3 + OpenGL 3.3 nad `ithaca::gui_core`) | `ITHACA_LIB_WITH_GUI` |
+| `ithaca::gui_embedded` | STATIC | vložený pohled `EmbeddedView` (`ithaca/gui/embedded_view.h`) do cizího nativního okna pro DAW pluginy (AUv3 / AU / VST3) bez SDL3 a OpenGL: Metal na macOS (`-fapplication-extension`), Win32 + Direct3D 11 na Windows | `ITHACA_LIB_WITH_GUI` |
 | `ithaca::gui_shared` | **SHARED** (`ithaca_gui.dll` / `libithaca_gui.so` / `libithaca_gui.dylib`) | ploché C11 ABI `ithaca/gui/gui_c.h` nad `ithaca::gui` a `ithaca::view`; nad ním balíček Pythonu `python/ithaca/gui` (cffi) | `ITHACA_LIB_WITH_GUI` |
 | `ithaca::view3d_core` | INTERFACE | kamera, stereo, paprsek, picking (čistá matematika) | vždy |
 | `ithaca::view3d` | STATIC | viewport do textury, vrstvy scény, tah bodů | `ITHACA_LIB_WITH_VIEW3D` (vyžaduje GUI) |
-| `ithaca::render_api` | INTERFACE | jen hlavička rozhraní `render/renderer.h` (bez grafiky) | vždy |
+| `ithaca::render_api` | INTERFACE | rozhraní `render/renderer.h` (včetně `IRenderer::nativeHandle` a `nativeTextureHandle`) a `MemoryRenderer` bez grafiky | vždy |
 | `ithaca::crypto` | STATIC | obálka nad mbedTLS (hash, HMAC-SHA1/256/512, SHA-256 po částech, HKDF, AEAD, X25519, P-256) a nad referenčním Argon2 (Argon2id, BLAKE2b; cíl `ithaca::3p_argon2`), port identity zařízení `DeviceKeys`, klient TLS (`TlsClient`) s ověřením certifikátu úložištěm systému – L0 protokolu ap | `ITHACA_LIB_WITH_AP` (výchozí `OFF`) |
 | `ithaca::net` | STATIC | sokety TCP (Winsock, BSD sokety): spojení podle jména, neblokující čtení a zápis, čekání s budíkem – L0, první síťový kód knihovny | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_codec` | STATIC | přísné deterministické CBOR, hex, UTF-8 – základ formátů ap | `ITHACA_LIB_WITH_AP` |
@@ -254,7 +258,7 @@ nemá. Každý zdrojový soubor knihovny proto začíná hlavičkou:
 | `video` | `ithaca::video_port` | `video/` |
 | `render_api` | `ithaca::render_api` | `render/renderer.h` |
 | `render` | `ithaca::render` | `src/render/` |
-| `gui` | `ithaca::gui` | `gui/`, `src/gui/` |
+| `gui` | `ithaca::gui_core`, `ithaca::gui`, `ithaca::gui_embedded` | `gui/`, `src/gui/` |
 | `gui_c` | `ithaca::gui_shared` | `gui/gui_c.h`, `src/gui/c_api/` |
 | `gui-python` | Python `ithaca.gui` | `python/ithaca/gui/` |
 | `view3d_core` | `ithaca::view3d_core` | `view3d/camera.h`, `stereo.h`, `picking.h` |
@@ -963,6 +967,13 @@ public:
   na něm staví ověřování; výstup nově PNG. Přibývá `ITHACA_QUIT_FRAME` (náhrada roztroušených `FITLAB_QUIT_FRAME`).
 - Umístění okna včetně ořezu mimo odpojené monitory se přebírá z `window.cpp`.
 - Jedno okno na proces. Více oken nenavrhuji (nikdo je nepotřebuje).
+  *Doplnění po M7:* pro vložení rozhraní do cizího nativního okna (DAW pluginy AUv3 / AU / VST3)
+  přibyl cíl `ithaca::gui_embedded` (`ithaca/gui/embedded_view.h`, bez SDL3 a OpenGL: Metal na
+  macOS s `-fapplication-extension`, Win32 + Direct3D 11 na Windows) nad sdíleným jádrem
+  `ithaca::gui_core` s izolovaným stavem na každou instanci (více otevřených editorů v jednom
+  procesu se navzájem neovlivňuje). Křížový překlad Windows cílů z macOS zajišťuje
+  `./ithaca-lib-run.sh cross-windows` s toolchainem `cmake/toolchains/mingw-w64-x86_64.cmake` a
+  přenosným generováním písem přes `cmake/RunFontEmbed.cmake`. Podrobnosti: [`api/gui.md`](api/gui.md).
 
 ### 5.3 Témata, písma, texty
 

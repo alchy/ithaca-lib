@@ -32,7 +32,7 @@ knihovny tam zůstává – to je věc aplikace a jejího wrapperu).
 |---|---|
 | `SOURCES` | zdrojové soubory (povinné) |
 | `DEPS` | knihovny k přilinkování (`PRIVATE`) |
-| `GUI` | přilinkuje `ithaca::gui`; bez `ITHACA_LIB_WITH_GUI` je to chyba konfigurace |
+| `GUI` | přilinkuje `ithaca::gui` (samostatné okno nad SDL3 + OpenGL 3.3); bez `ITHACA_LIB_WITH_GUI` je to chyba konfigurace. Pro vložený pohled bez SDL3 a OpenGL (DAW pluginy) se používá `ithaca::gui_embedded` přímo v `DEPS` / `target_link_libraries` bez příznaku `GUI` |
 | `NO_DEFAULTS` | nenastaví standard jazyka a varování knihovny (`ithaca_target_defaults`) – pro aplikaci s vlastními volbami překladu (legacy: bitová shoda zvuku závisí na jejích volbách) |
 | `OUTPUT_DIR` | kam program uložit, například `${PROJECT_BINARY_DIR}`, kde ho hledá wrapper |
 
@@ -119,6 +119,30 @@ target_include_directories(ithaca_legacy_builtin_effects PUBLIC "${PROJECT_SOURC
 
 Registr kroků workflow je totéž se `SIGNATURE "ithaca::workflow::Registrar&"` a funkcí, kterou
 aplikace předá `StepRegistry::install`.
+
+## Vložený pohled (`ithaca::gui_embedded`) a křížový překlad pro Windows
+
+Pro DAW pluginy (AUv3 / AU / VST3) a další nativní hostitele, kteří vkládají `view::IApp` do cizího
+okna (`NSView*` na macOS, `HWND` na Windows) **bez SDL3 a bez OpenGL**, slouží cíl
+`ithaca::gui_embedded` nad sdíleným jádrem `ithaca::gui_core` (podrobnosti v
+[`api/gui.md`](../api/gui.md)):
+
+```cmake
+# Plugin (SHARED / MODULE / .appex): bez SDL3 a OpenGL; na macOS Metal (-fapplication-extension),
+# na Windows Win32 + Direct3D 11.
+target_link_libraries(my_plugin_editor PRIVATE ithaca::gui_embedded)
+```
+
+Křížový překlad pro Windows (`x86_64`) z macOS využívá toolchain
+`cmake/toolchains/mingw-w64-x86_64.cmake` a přenosný skript generování písem
+`cmake/RunFontEmbed.cmake` (funguje i při `CMAKE_CROSSCOMPILING`):
+
+```bash
+./ithaca-lib-run.sh cross-windows
+# případně ručně:
+cmake -S . -B build-win-cross -G Ninja \
+      -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mingw-w64-x86_64.cmake
+```
 
 ## Testy
 
