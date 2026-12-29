@@ -1,7 +1,7 @@
 """Tests of the two-temporaries range lint (tools/lint_temporaries.py).
 
 @component tools/tests
-@purpose Ranges over two calls of a by-value accessor are reported in every covered form; reference accessors, single copies and mismatched pairs are not.
+@purpose Ranges over two equal call chains are reported in every covered form unless every call is an allowed accessor; single copies and mismatched pairs are not.
 @depends tools
 """
 
@@ -58,9 +58,26 @@ class LintTemporaries(unittest.TestCase):
     def test_different_arguments_are_not_a_range_of_one_object(self):
         self.assertEqual(lint_temporaries.findings("f(s.part(1).begin(), s.part(2).end());"), [])
 
-    def test_allowed_accessor_at_end_of_chain_is_clean(self):
+    def test_chain_of_allowed_accessors_is_clean(self):
         self.assertEqual(lint_temporaries.findings("f(r.value().view().begin(), r.value().view().end());"), [])
         self.assertEqual(lint_temporaries.findings("f(std::begin(j.at(\"k\")), std::end(j.at(\"k\")));"), [])
+        self.assertEqual(lint_temporaries.findings("f(j.at(g(1)).at(0).begin(), j.at(g(1)).at(0).end());"), [])
+
+    def test_allowed_accessor_after_a_by_value_call_is_reported(self):
+        # every top-level call must be allowed: value(), view() and at() of a returned copy dangle
+        for text in ("f(r.load().value().begin(), r.load().value().end());",
+                     "f(x.load().value().begin(), x.load().value().end());",
+                     "f(s.secret().view().begin(), s.secret().view().end());",
+                     "f(std::begin(parse(t).at(0)), std::end(parse(t).at(0)));"):
+            with self.subTest(text=text):
+                self.assertEqual(len(lint_temporaries.findings(text)), 1)
+
+    def test_long_token_runs_are_fast(self):
+        import time
+        start = time.monotonic()
+        for text in ("a" * 20000, "a." * 10000 + "b", "f()." * 5000 + "x", "a::" * 10000 + "b"):
+            self.assertEqual(lint_temporaries.findings(text), [])
+        self.assertLess(time.monotonic() - start, 5.0)
 
 
 if __name__ == "__main__":
