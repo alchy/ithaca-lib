@@ -7,7 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_wrappers["wrappers"]
         n_ithaca_lib_run_ps1["<b>ithaca-lib-run.ps1</b>"]:::c104
-        n_ithaca_lib_run_sh["<b>ithaca-lib-run.sh</b><br/>install_hint()<br/>fail()<br/>stamp()<br/>check_tools()<br/>configure_if_needed()<br/>cmd_build()<br/>cmd_test()<br/>cmd_clean()"]:::c104
+        n_ithaca_lib_run_sh["<b>ithaca-lib-run.sh</b><br/>install_hint()<br/>fail()<br/>stamp()<br/>check_tools()<br/>configure_if_needed()<br/>cmd_build()<br/>cmd_test()<br/>cmd_clean()<br/>… +1"]:::c104
     end
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -120,4 +120,4 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `ithaca-lib-run.ps1` | Spoustec knihovny ithaca-lib na Windows: prostredi MSVC, konfigurace, preklad, testy, logy. | – | – | – |
-| `ithaca-lib-run.sh` | Spoustec knihovny ithaca-lib: kontrola nastroju, konfigurace, preklad, testy, logy. | – | – | `install_hint()`, `fail()`, `stamp()`, `check_tools()`, `configure_if_needed()`, `cmd_build()`, `cmd_test()`, `cmd_clean()` |
+| `ithaca-lib-run.sh` | Spoustec knihovny ithaca-lib: kontrola nastroju, konfigurace, preklad, testy, logy. | – | – | `install_hint()`, `fail()`, `stamp()`, `check_tools()`, `configure_if_needed()`, `cmd_build()`, `cmd_test()`, `cmd_clean()`, `cmd_cross_windows()` |

@@ -7,16 +7,28 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_render_api["render_api"]
         n_include_ithaca_render_memory_renderer_h["<b>memory_renderer.h</b><br/>MemoryRenderer<br/>updateTexture()<br/>updateTextureRegion()<br/>destroyTexture()<br/>textureSize()<br/>createMesh()<br/>updateMeshPositions()<br/>drawMesh()<br/>… +17"]:::c86
-        n_include_ithaca_render_renderer_h["<b>renderer.h</b><br/>TextureId<br/>TargetId<br/>MeshId<br/>UvOrigin<br/>MeshDesc<br/>Material<br/>DrawMesh<br/>DrawPoints<br/>… +27"]:::c86
+        n_include_ithaca_render_renderer_h["<b>renderer.h</b><br/>TextureId<br/>TargetId<br/>MeshId<br/>UvOrigin<br/>MeshDesc<br/>Material<br/>DrawMesh<br/>DrawPoints<br/>… +28"]:::c86
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c57
+        n_include_ithaca_gui_embedded_view_h["embedded_view.h"]:::c57
         n_include_ithaca_gui_images_h["images.h"]:::c57
         n_src_gui_app_host_cpp["app_host.cpp"]:::c57
+        n_src_gui_d3d11_renderer_cpp["d3d11_renderer.cpp"]:::c57
+        n_src_gui_d3d11_renderer_h["d3d11_renderer.h"]:::c57
+        n_src_gui_embedded_view_macos_mm["embedded_view_macos.mm"]:::c57
+        n_src_gui_embedded_view_stub_cpp["embedded_view_stub.cpp"]:::c57
+        n_src_gui_embedded_view_windows_cpp["embedded_view_windows.cpp"]:::c57
+        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c57
         n_src_gui_imgui_canvas_h["imgui_canvas.h"]:::c57
+        n_src_gui_metal_renderer_h["metal_renderer.h"]:::c57
+        n_src_gui_metal_renderer_mm["metal_renderer.mm"]:::c57
+    end
+    subgraph n_sg_gui_tests["gui-tests"]
+        n_tests_gui_test_embedded_view_cpp["test_embedded_view.cpp"]:::c60
     end
     subgraph n_sg_io["io"]
         n_include_ithaca_io_image_h["image.h"]:::c68
@@ -25,7 +37,6 @@ flowchart LR
         n_include_ithaca_render_opengl_h["opengl.h"]:::c84
         n_src_render_gl_scene_h["gl_scene.h"]:::c84
         n_src_render_mesh_expand_h["mesh_expand.h"]:::c84
-        n_src_render_native_handle_h["native_handle.h"]:::c84
     end
     subgraph n_sg_render_tests["render-tests"]
         n_tests_render_example_render_cpp["example_render.cpp"]:::c85
@@ -42,6 +53,7 @@ flowchart LR
         n_src_view3d_viewport_cpp["viewport.cpp"]:::c98
     end
     n_include_ithaca_gui_app_h --> n_include_ithaca_render_renderer_h
+    n_include_ithaca_gui_embedded_view_h --> n_include_ithaca_render_renderer_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_render_renderer_h
     n_include_ithaca_render_memory_renderer_h --> n_include_ithaca_render_renderer_h
     n_include_ithaca_render_opengl_h --> n_include_ithaca_render_renderer_h
@@ -50,11 +62,20 @@ flowchart LR
     n_include_ithaca_testkit_fake_renderer_h --> n_include_ithaca_render_memory_renderer_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_render_renderer_h
     n_src_gui_app_host_cpp --> n_include_ithaca_render_memory_renderer_h
+    n_src_gui_d3d11_renderer_cpp --> n_include_ithaca_render_renderer_h
+    n_src_gui_d3d11_renderer_h --> n_include_ithaca_render_renderer_h
+    n_src_gui_embedded_view_macos_mm --> n_include_ithaca_render_renderer_h
+    n_src_gui_embedded_view_stub_cpp --> n_include_ithaca_render_memory_renderer_h
+    n_src_gui_embedded_view_stub_cpp --> n_include_ithaca_render_renderer_h
+    n_src_gui_embedded_view_windows_cpp --> n_include_ithaca_render_renderer_h
+    n_src_gui_imgui_canvas_cpp --> n_include_ithaca_render_renderer_h
     n_src_gui_imgui_canvas_h --> n_include_ithaca_render_renderer_h
+    n_src_gui_metal_renderer_h --> n_include_ithaca_render_renderer_h
+    n_src_gui_metal_renderer_mm --> n_include_ithaca_render_renderer_h
     n_src_render_gl_scene_h --> n_include_ithaca_render_renderer_h
     n_src_render_mesh_expand_h --> n_include_ithaca_render_renderer_h
-    n_src_render_native_handle_h --> n_include_ithaca_render_renderer_h
     n_src_view3d_viewport_cpp --> n_include_ithaca_render_renderer_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_render_renderer_h
     n_tests_render_example_render_cpp --> n_include_ithaca_render_memory_renderer_h
     n_tests_render_example_render_cpp --> n_include_ithaca_render_renderer_h
     n_tests_render_test_gl_renderer_cpp --> n_include_ithaca_render_renderer_h
@@ -170,4 +191,4 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/render/memory_renderer.h` | Renderer bez grafiky (MemoryRenderer): textury, site a cile drzi v pameti, hlida argumenty a pocita zdroje. | – | gui | `MemoryRenderer`, `updateTexture()`, `updateTextureRegion()`, `destroyTexture()`, `textureSize()`, `createMesh()`, `updateMeshPositions()`, `drawMesh()`, `drawPoints()`, `drawLines()`, `createTarget()`, `resizeTarget()`, `destroyTarget()`, `beginTarget()`, `targetTexture()`, `readTarget()`, `beginFrame()`, `setViewport()`, `stats()`, `pixelsOf()`, `meshPositions()`, `tight()`, `isTargetTexture()`, `countUpload()`, `StoredMesh` |
-| `include/ithaca/render/renderer.h` | Rozhrani rendereru (IRenderer) bez typu grafickeho API: textury, site, body a usecky ve 3D, cile kresleni mimo obrazovku, zakladni stavy. | core, io | gui | `TextureId`, `TargetId`, `MeshId`, `UvOrigin`, `MeshDesc`, `Material`, `DrawMesh`, `DrawPoints`, `DrawLines`, `TextureOptions`, `PixelSize`, `RendererStats`, `IRenderer`, `updateTexture()`, `updateTextureRegion()`, `destroyTexture()`, `textureSize()`, `createMesh()`, `updateMeshPositions()`, `destroyMesh()`, `drawMesh()`, `drawPoints()`, `drawLines()`, `createTarget()`, `resizeTarget()`, `destroyTarget()`, `beginTarget()`, `endTarget()`, `targetTexture()`, `readTarget()`, `beginFrame()`, `setViewport()`, `setBlend()`, `setDepthTest()`, `stats()` |
+| `include/ithaca/render/renderer.h` | Rozhrani rendereru (IRenderer) bez typu grafickeho API: textury, site, body a usecky ve 3D, cile kresleni mimo obrazovku, zakladni stavy. | core, io | gui | `TextureId`, `TargetId`, `MeshId`, `UvOrigin`, `MeshDesc`, `Material`, `DrawMesh`, `DrawPoints`, `DrawLines`, `TextureOptions`, `PixelSize`, `RendererStats`, `IRenderer`, `updateTexture()`, `updateTextureRegion()`, `destroyTexture()`, `textureSize()`, `createMesh()`, `updateMeshPositions()`, `destroyMesh()`, `drawMesh()`, `drawPoints()`, `drawLines()`, `createTarget()`, `resizeTarget()`, `destroyTarget()`, `beginTarget()`, `endTarget()`, `targetTexture()`, `readTarget()`, `beginFrame()`, `setViewport()`, `setBlend()`, `setDepthTest()`, `stats()`, `nativeTextureHandle()` |

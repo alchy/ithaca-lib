@@ -189,9 +189,20 @@ flowchart LR
     end
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c57
+        n_include_ithaca_gui_embedded_view_h["embedded_view.h"]:::c57
         n_include_ithaca_gui_images_h["images.h"]:::c57
         n_include_ithaca_gui_system_h["system.h"]:::c57
+        n_src_gui_d3d11_renderer_cpp["d3d11_renderer.cpp"]:::c57
+        n_src_gui_d3d11_renderer_h["d3d11_renderer.h"]:::c57
+        n_src_gui_embedded_view_macos_mm["embedded_view_macos.mm"]:::c57
+        n_src_gui_embedded_view_stub_cpp["embedded_view_stub.cpp"]:::c57
+        n_src_gui_embedded_view_windows_cpp["embedded_view_windows.cpp"]:::c57
+        n_src_gui_metal_renderer_h["metal_renderer.h"]:::c57
+        n_src_gui_metal_renderer_mm["metal_renderer.mm"]:::c57
         n_src_gui_system_ports_h["system_ports.h"]:::c57
+    end
+    subgraph n_sg_gui_tests["gui-tests"]
+        n_tests_gui_test_embedded_view_cpp["test_embedded_view.cpp"]:::c60
     end
     subgraph n_sg_gui_c["gui_c"]
         n_src_gui_c_api_gui_c_cpp["gui_c.cpp"]:::c61
@@ -365,6 +376,7 @@ flowchart LR
     n_include_ithaca_crypto_tls_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_x25519_h --> n_include_ithaca_core_result_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_gui_embedded_view_h --> n_include_ithaca_core_result_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_core_result_h
     n_include_ithaca_gui_system_h --> n_include_ithaca_core_result_h
     n_include_ithaca_hooks_service_h --> n_include_ithaca_core_result_h
@@ -433,6 +445,13 @@ flowchart LR
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
     n_src_crypto_tls_internal_h --> n_include_ithaca_core_result_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_core_result_h
+    n_src_gui_d3d11_renderer_cpp --> n_include_ithaca_core_result_h
+    n_src_gui_d3d11_renderer_h --> n_include_ithaca_core_result_h
+    n_src_gui_embedded_view_macos_mm --> n_include_ithaca_core_result_h
+    n_src_gui_embedded_view_stub_cpp --> n_include_ithaca_core_result_h
+    n_src_gui_embedded_view_windows_cpp --> n_include_ithaca_core_result_h
+    n_src_gui_metal_renderer_h --> n_include_ithaca_core_result_h
+    n_src_gui_metal_renderer_mm --> n_include_ithaca_core_result_h
     n_src_gui_system_ports_h --> n_include_ithaca_core_result_h
     n_src_net_punch_cpp --> n_include_ithaca_core_result_h
     n_src_net_route_cpp --> n_include_ithaca_core_result_h
@@ -475,6 +494,7 @@ flowchart LR
     n_tests_crypto_test_sha256_stream_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_system_trust_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_x25519_cpp --> n_include_ithaca_core_result_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_core_result_h
     n_tests_hooks_test_service_state_cpp --> n_include_ithaca_core_result_h
     n_tests_io_example_io_cpp --> n_include_ithaca_core_result_h
     n_tests_io_example_settings_cpp --> n_include_ithaca_core_result_h

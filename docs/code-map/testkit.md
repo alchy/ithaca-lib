@@ -24,6 +24,7 @@ flowchart LR
     end
     subgraph n_sg_gui_tests["gui-tests"]
         n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c60
+        n_tests_gui_test_embedded_view_cpp["test_embedded_view.cpp"]:::c60
         n_tests_gui_test_images_cpp["test_images.cpp"]:::c60
         n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c60
         n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c60
@@ -109,6 +110,7 @@ flowchart LR
     n_include_ithaca_testkit_transcript_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_testkit_transcript_h --> n_include_ithaca_view_style_h
     n_tests_gui_gui_test_app_h --> n_include_ithaca_testkit_fake_hooks_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_testkit_fake_renderer_h
     n_tests_gui_test_images_cpp --> n_include_ithaca_testkit_fake_renderer_h
     n_tests_gui_test_last_box_cpp --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_gui_test_status_texts_cpp --> n_include_ithaca_testkit_recording_ui_h

@@ -9,6 +9,7 @@ flowchart LR
         n_tests_gui_example_gui_cpp["<b>example_gui.cpp</b><br/>CounterApp<br/>CounterApp()<br/>draw()<br/>runCounterHeadless()"]:::c60
         n_tests_gui_gui_test_app_h["<b>gui_test_app.h</b><br/>TempDir<br/>testSpec()<br/>solidImage()<br/>FakeSampleHooks<br/>ProbeLog<br/>ProbeApp<br/>draw()<br/>onDrop()<br/>… +2"]:::c60
         n_tests_gui_test_dialogs_theme_cpp["<b>test_dialogs_theme.cpp</b>"]:::c60
+        n_tests_gui_test_embedded_view_cpp["<b>test_embedded_view.cpp</b><br/>solidImage()<br/>NoopApp<br/>TestNativeHost<br/>InstanceState<br/>EmbeddedProbeApp<br/>draw()<br/>injectClick()<br/>distinctColors()<br/>… +3"]:::c60
         n_tests_gui_test_headless_cpp["<b>test_headless.cpp</b><br/>openProbe()<br/>frames()<br/>click()<br/>EverythingApp<br/>draw()"]:::c60
         n_tests_gui_test_images_cpp["<b>test_images.cpp</b><br/>solid()<br/>firstByte()<br/>images()"]:::c60
         n_tests_gui_test_input_map_cpp["<b>test_input_map.cpp</b><br/>ShortcutLog<br/>ShortcutApp<br/>draw()<br/>openShortcutApp()<br/>pressS()"]:::c60
@@ -19,8 +20,12 @@ flowchart LR
         n_tests_gui_test_widgets_cpp["<b>test_widgets.cpp</b><br/>GalleryApp<br/>GalleryApp()<br/>draw()<br/>Gallery<br/>frames()<br/>move()<br/>press()<br/>release()<br/>… +3"]:::c60
         n_tests_gui_test_window_cpp["<b>test_window.cpp</b><br/>openProbe()<br/>pixelAt()<br/>distinctColors()<br/>PixelApp<br/>PixelApp()<br/>draw()<br/>redLevels()<br/>main()<br/>… +1"]:::c60
     end
+    subgraph n_sg_core["core"]
+        n_include_ithaca_core_result_h["result.h"]:::c50
+    end
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c57
+        n_include_ithaca_gui_embedded_view_h["embedded_view.h"]:::c57
         n_include_ithaca_gui_fake_system_port_h["fake_system_port.h"]:::c57
         n_include_ithaca_gui_images_h["images.h"]:::c57
         n_include_ithaca_gui_texts_h["texts.h"]:::c57
@@ -38,6 +43,9 @@ flowchart LR
     end
     subgraph n_sg_log["log"]
         n_include_ithaca_log_log_h["log.h"]:::c70
+    end
+    subgraph n_sg_render_api["render_api"]
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c86
     end
     subgraph n_sg_testkit["testkit"]
         n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c89
@@ -75,6 +83,16 @@ flowchart LR
     n_tests_gui_test_dialogs_theme_cpp --> n_include_ithaca_view_style_h
     n_tests_gui_test_dialogs_theme_cpp --> n_src_gui_dialog_results_h
     n_tests_gui_test_dialogs_theme_cpp --> n_src_gui_theme_internal_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_core_result_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_gui_embedded_view_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_gui_images_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_gui_theme_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_io_image_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_render_renderer_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_testkit_fake_renderer_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_view_app_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_view_canvas_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_view_ui_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_gui_theme_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_view_canvas_h
@@ -235,6 +253,7 @@ flowchart LR
 | `tests/gui/example_gui.cpp` | Prekladany priklad ze stranky docs/api/gui.md: aplikace s tlacitkem, obrazkem a odlozenou zmenou, spustena bez okna. | gui, view, io | gui | `CounterApp`, `CounterApp()`, `draw()`, `runCounterHeadless()` |
 | `tests/gui/gui_test_app.h` | Spolecne pomucky testu gui: falesna fasada ukazkove stranky, zkusebni aplikace s tlacitkem a obrazkem, docasna slozka. | gui, view, hooks, io, testkit, view-tests | gui | `TempDir`, `testSpec()`, `solidImage()`, `FakeSampleHooks`, `ProbeLog`, `ProbeApp`, `draw()`, `onDrop()`, `allowClose()`, `SamplePageApp` |
 | `tests/gui/test_dialogs_theme.cpp` | Test uloziste vysledku dialogu (vyzvednuti prave jednou, dokonceni z jineho vlakna), klicu motivu a stropu jasu 0xEE u novych svetlych motivu. | gui, view | gui | – |
+| `tests/gui/test_embedded_view.cpp` | Test vlozeneho pohledu EmbeddedView (bez SDL3 a bez OpenGL): validace vstupu, 2 soubezne instance s ruznymi motivy/meritky/DPI, klik, captureFrame, resize/setPixelScale a detach bez uniku a UAF. | gui, core, io, view, render_api, testkit | gui | `solidImage()`, `NoopApp`, `TestNativeHost`, `InstanceState`, `EmbeddedProbeApp`, `draw()`, `injectClick()`, `distinctColors()`, `host()`, `main()`, `context()` |
 | `tests/gui/test_headless.cpp` | Test behu aplikace bez okna: poradi hooku, vstriknuty vstup (klik, text, klavesa, tah), zavirani, pretazeni, ukazkova stranka ve vsech motivech, neimplementovane funkce. | gui, view | gui | `openProbe()`, `frames()`, `click()`, `EverythingApp`, `draw()` |
 | `tests/gui/test_images.cpp` | Test fronty aktualizaci obrazku bez okna: slucovani, rozpocet nahravani po pruzich, oblasti, zmena rozmeru, jine vlakno. | gui, io, testkit | gui | `solid()`, `firstByte()`, `images()` |
 | `tests/gui/test_input_map.cpp` | Test prevodu modifikatoru ImGui na view::Mod: Cmd na macOS = ModPrimary i pres prohozeni Super/Ctrl v ImGui, fyzicke ModCtrl a ModSuper, zkratky pres vstriknuty vstup. | gui, view | gui | `ShortcutLog`, `ShortcutApp`, `draw()`, `openShortcutApp()`, `pressS()` |

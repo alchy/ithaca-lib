@@ -59,8 +59,12 @@ flowchart LR
     end
     subgraph n_sg_gui["gui"]
         n_src_gui_app_host_cpp["app_host.cpp"]:::c57
+        n_src_gui_d3d11_renderer_cpp["d3d11_renderer.cpp"]:::c57
+        n_src_gui_embedded_view_macos_mm["embedded_view_macos.mm"]:::c57
+        n_src_gui_embedded_view_windows_cpp["embedded_view_windows.cpp"]:::c57
         n_src_gui_images_cpp["images.cpp"]:::c57
         n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c57
+        n_src_gui_metal_renderer_mm["metal_renderer.mm"]:::c57
         n_src_gui_system_macos_mm["system_macos.mm"]:::c57
         n_src_gui_system_windows_cpp["system_windows.cpp"]:::c57
     end
@@ -130,8 +134,12 @@ flowchart LR
     n_src_gui_app_host_cpp --> n_include_ithaca_log_app_log_h
     n_src_gui_app_host_cpp --> n_include_ithaca_log_log_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_log_log_h
+    n_src_gui_d3d11_renderer_cpp --> n_include_ithaca_log_log_h
+    n_src_gui_embedded_view_macos_mm --> n_include_ithaca_log_log_h
+    n_src_gui_embedded_view_windows_cpp --> n_include_ithaca_log_log_h
     n_src_gui_images_cpp --> n_include_ithaca_log_log_h
     n_src_gui_imgui_canvas_cpp --> n_include_ithaca_log_log_h
+    n_src_gui_metal_renderer_mm --> n_include_ithaca_log_log_h
     n_src_gui_system_macos_mm --> n_include_ithaca_log_log_h
     n_src_gui_system_windows_cpp --> n_include_ithaca_log_log_h
     n_src_io_private_file_cpp --> n_include_ithaca_log_log_h

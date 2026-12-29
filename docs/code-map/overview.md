@@ -61,10 +61,10 @@ flowchart LR
     n_crypto_platform["<b>crypto_platform</b><br/>18 souboru"]:::c54
     n_crypto_platform_tests["<b>crypto_platform-tests</b><br/>8 souboru"]:::c55
     n_examples["<b>examples</b><br/>8 souboru"]:::c56
-    n_gui["<b>gui</b><br/>25 souboru"]:::c57
+    n_gui["<b>gui</b><br/>35 souboru"]:::c57
     n_gui_python["<b>gui-python</b><br/>2 souboru"]:::c58
     n_gui_python_tests["<b>gui-python-tests</b><br/>1 souboru"]:::c59
-    n_gui_tests["<b>gui-tests</b><br/>12 souboru"]:::c60
+    n_gui_tests["<b>gui-tests</b><br/>13 souboru"]:::c60
     n_gui_c["<b>gui_c</b><br/>2 souboru"]:::c61
     n_gui_c_tests["<b>gui_c-tests</b><br/>2 souboru"]:::c62
     n_hooks["<b>hooks</b><br/>6 souboru"]:::c63
@@ -88,7 +88,7 @@ flowchart LR
     n_orchestrator_tests["<b>orchestrator/tests</b><br/>11 souboru"]:::c81
     n_process["<b>process</b><br/>16 souboru"]:::c82
     n_process_tests["<b>process-tests</b><br/>10 souboru"]:::c83
-    n_render["<b>render</b><br/>8 souboru"]:::c84
+    n_render["<b>render</b><br/>7 souboru"]:::c84
     n_render_tests["<b>render-tests</b><br/>2 souboru"]:::c85
     n_render_api["<b>render_api</b><br/>2 souboru"]:::c86
     n_tasks["<b>tasks</b><br/>8 souboru"]:::c87
@@ -98,8 +98,8 @@ flowchart LR
     n_third_party_tests["<b>third_party-tests</b><br/>8 souboru"]:::c91
     n_tools["<b>tools</b><br/>11 souboru"]:::c92
     n_tools_tests["<b>tools/tests</b><br/>2 souboru"]:::c93
-    n_util["<b>util</b><br/>23 souboru"]:::c94
-    n_util_tests["<b>util-tests</b><br/>10 souboru"]:::c95
+    n_util["<b>util</b><br/>26 souboru"]:::c94
+    n_util_tests["<b>util-tests</b><br/>13 souboru"]:::c95
     n_view["<b>view</b><br/>15 souboru"]:::c96
     n_view_tests["<b>view-tests</b><br/>12 souboru"]:::c97
     n_view3d["<b>view3d</b><br/>2 souboru"]:::c98
@@ -306,21 +306,23 @@ flowchart LR
     n_examples -->|1| n_view3d
     n_examples -->|3| n_view3d_core
     n_examples -->|8| n_workflow
-    n_gui -->|4| n_core
-    n_gui -->|7| n_io
-    n_gui -->|6| n_log
-    n_gui -->|2| n_render
-    n_gui -->|4| n_render_api
-    n_gui -->|7| n_util
-    n_gui -->|19| n_view
+    n_gui -->|12| n_core
+    n_gui -->|17| n_io
+    n_gui -->|10| n_log
+    n_gui -->|1| n_render
+    n_gui -->|14| n_render_api
+    n_gui -->|11| n_util
+    n_gui -->|32| n_view
     n_gui_python_tests -->|2| n_gui_python
-    n_gui_tests -->|20| n_gui
+    n_gui_tests -->|1| n_core
+    n_gui_tests -->|23| n_gui
     n_gui_tests -->|2| n_hooks
-    n_gui_tests -->|4| n_io
+    n_gui_tests -->|5| n_io
     n_gui_tests -->|1| n_log
-    n_gui_tests -->|4| n_testkit
+    n_gui_tests -->|1| n_render_api
+    n_gui_tests -->|5| n_testkit
     n_gui_tests -->|1| n_util
-    n_gui_tests -->|21| n_view
+    n_gui_tests -->|24| n_view
     n_gui_tests -->|1| n_view_tests
     n_gui_c -->|1| n_core
     n_gui_c -->|2| n_gui
@@ -361,7 +363,7 @@ flowchart LR
     n_process_tests -->|3| n_tasks
     n_render -->|2| n_core
     n_render -->|2| n_log
-    n_render -->|4| n_render_api
+    n_render -->|3| n_render_api
     n_render_tests -->|2| n_io
     n_render_tests -->|1| n_render
     n_render_tests -->|3| n_render_api
@@ -370,6 +372,7 @@ flowchart LR
     n_tasks -->|2| n_core
     n_tasks -->|6| n_hooks
     n_tasks -->|1| n_log
+    n_tasks -->|1| n_util
     n_tasks_tests -->|3| n_core
     n_tasks_tests -->|4| n_hooks
     n_tasks_tests -->|10| n_tasks
@@ -390,7 +393,7 @@ flowchart LR
     n_tools_tests -->|1| n_tools
     n_util -->|2| n_core
     n_util_tests -->|1| n_core
-    n_util_tests -->|17| n_util
+    n_util_tests -->|20| n_util
     n_view -->|2| n_core
     n_view -->|3| n_hooks
     n_view_tests -->|1| n_core
@@ -589,10 +592,10 @@ flowchart LR
 | `crypto_platform` | 18 | [crypto_platform.md](crypto_platform.md) |
 | `crypto_platform-tests` | 8 | [crypto_platform-tests.md](crypto_platform-tests.md) |
 | `examples` | 8 | [examples.md](examples.md) |
-| `gui` | 25 | [gui.md](gui.md) |
+| `gui` | 35 | [gui.md](gui.md) |
 | `gui-python` | 2 | [gui-python.md](gui-python.md) |
 | `gui-python-tests` | 1 | [gui-python-tests.md](gui-python-tests.md) |
-| `gui-tests` | 12 | [gui-tests.md](gui-tests.md) |
+| `gui-tests` | 13 | [gui-tests.md](gui-tests.md) |
 | `gui_c` | 2 | [gui_c.md](gui_c.md) |
 | `gui_c-tests` | 2 | [gui_c-tests.md](gui_c-tests.md) |
 | `hooks` | 6 | [hooks.md](hooks.md) |
@@ -616,7 +619,7 @@ flowchart LR
 | `orchestrator/tests` | 11 | [orchestrator-tests.md](orchestrator-tests.md) |
 | `process` | 16 | [process.md](process.md) |
 | `process-tests` | 10 | [process-tests.md](process-tests.md) |
-| `render` | 8 | [render.md](render.md) |
+| `render` | 7 | [render.md](render.md) |
 | `render-tests` | 2 | [render-tests.md](render-tests.md) |
 | `render_api` | 2 | [render_api.md](render_api.md) |
 | `tasks` | 8 | [tasks.md](tasks.md) |
@@ -626,8 +629,8 @@ flowchart LR
 | `third_party-tests` | 8 | [third_party-tests.md](third_party-tests.md) |
 | `tools` | 11 | [tools.md](tools.md) |
 | `tools/tests` | 2 | [tools-tests.md](tools-tests.md) |
-| `util` | 23 | [util.md](util.md) |
-| `util-tests` | 10 | [util-tests.md](util-tests.md) |
+| `util` | 26 | [util.md](util.md) |
+| `util-tests` | 13 | [util-tests.md](util-tests.md) |
 | `view` | 15 | [view.md](view.md) |
 | `view-tests` | 12 | [view-tests.md](view-tests.md) |
 | `view3d` | 2 | [view3d.md](view3d.md) |

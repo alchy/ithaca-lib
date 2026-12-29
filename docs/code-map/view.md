@@ -31,9 +31,14 @@ flowchart LR
     end
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c57
+        n_include_ithaca_gui_embedded_view_h["embedded_view.h"]:::c57
         n_include_ithaca_gui_images_h["images.h"]:::c57
         n_src_gui_dialog_results_h["dialog_results.h"]:::c57
+        n_src_gui_embedded_view_macos_mm["embedded_view_macos.mm"]:::c57
+        n_src_gui_embedded_view_stub_cpp["embedded_view_stub.cpp"]:::c57
+        n_src_gui_embedded_view_windows_cpp["embedded_view_windows.cpp"]:::c57
         n_src_gui_fonts_h["fonts.h"]:::c57
+        n_src_gui_gui_context_h["gui_context.h"]:::c57
         n_src_gui_imgui_canvas_h["imgui_canvas.h"]:::c57
         n_src_gui_imgui_ui_cpp["imgui_ui.cpp"]:::c57
         n_src_gui_imgui_ui_h["imgui_ui.h"]:::c57
@@ -47,6 +52,7 @@ flowchart LR
         n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c60
         n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c60
         n_tests_gui_test_dialogs_theme_cpp["test_dialogs_theme.cpp"]:::c60
+        n_tests_gui_test_embedded_view_cpp["test_embedded_view.cpp"]:::c60
         n_tests_gui_test_headless_cpp["test_headless.cpp"]:::c60
         n_tests_gui_test_input_map_cpp["test_input_map.cpp"]:::c60
         n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c60
@@ -108,6 +114,9 @@ flowchart LR
     n_include_ithaca_gui_app_h --> n_include_ithaca_view_dialogs_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_view_input_h
+    n_include_ithaca_gui_embedded_view_h --> n_include_ithaca_view_app_h
+    n_include_ithaca_gui_embedded_view_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_gui_embedded_view_h --> n_include_ithaca_view_input_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_view_dialogs_h
     n_include_ithaca_testkit_probe_canvas_h --> n_include_ithaca_view_canvas_h
@@ -165,7 +174,17 @@ flowchart LR
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_view_qr_decode_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_view_widgets_ext_h
     n_src_gui_dialog_results_h --> n_include_ithaca_view_dialogs_h
+    n_src_gui_embedded_view_macos_mm --> n_include_ithaca_view_app_h
+    n_src_gui_embedded_view_macos_mm --> n_include_ithaca_view_dialogs_h
+    n_src_gui_embedded_view_macos_mm --> n_include_ithaca_view_geometry_h
+    n_src_gui_embedded_view_macos_mm --> n_include_ithaca_view_input_h
+    n_src_gui_embedded_view_stub_cpp --> n_include_ithaca_view_app_h
+    n_src_gui_embedded_view_stub_cpp --> n_include_ithaca_view_dialogs_h
+    n_src_gui_embedded_view_windows_cpp --> n_include_ithaca_view_app_h
+    n_src_gui_embedded_view_windows_cpp --> n_include_ithaca_view_dialogs_h
+    n_src_gui_embedded_view_windows_cpp --> n_include_ithaca_view_input_h
     n_src_gui_fonts_h --> n_include_ithaca_view_style_h
+    n_src_gui_gui_context_h --> n_include_ithaca_view_style_h
     n_src_gui_imgui_canvas_h --> n_include_ithaca_view_canvas_h
     n_src_gui_imgui_canvas_h --> n_include_ithaca_view_input_h
     n_src_gui_imgui_canvas_h --> n_include_ithaca_view_ui_h
@@ -183,6 +202,9 @@ flowchart LR
     n_tests_gui_gui_test_app_h --> n_include_ithaca_view_app_h
     n_tests_gui_gui_test_app_h --> n_include_ithaca_view_ui_h
     n_tests_gui_test_dialogs_theme_cpp --> n_include_ithaca_view_style_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_view_app_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_view_canvas_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_view_ui_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_view_canvas_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_view_grid_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_view_ui_h

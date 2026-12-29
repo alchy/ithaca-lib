@@ -7,7 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_render_tests["render-tests"]
         n_tests_render_example_render_cpp["<b>example_render.cpp</b><br/>drawPreview()"]:::c85
-        n_tests_render_test_gl_renderer_cpp["<b>test_gl_renderer.cpp</b><br/>GlWindow<br/>renderer()<br/>solid()<br/>px()<br/>isColor()<br/>near()<br/>main()<br/>context()"]:::c85
+        n_tests_render_test_gl_renderer_cpp["<b>test_gl_renderer.cpp</b><br/>GlWindow<br/>renderer()<br/>solid()<br/>px()<br/>isColor()<br/>is_near()<br/>main()<br/>context()"]:::c85
     end
     subgraph n_sg_io["io"]
         n_include_ithaca_io_image_h["image.h"]:::c68
@@ -136,4 +136,4 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/render/example_render.cpp` | Prekladany priklad ze stranky docs/api/render.md: textura, nahrani oblasti a cil mimo obrazovku pres IRenderer. | render_api, io | gui | `drawPreview()` |
-| `tests/render/test_gl_renderer.cpp` | Test rendereru OpenGL 3.3 na skrytem okne: textury vsech formatu, nahrani oblasti, cil mimo obrazovku a jeho cteni, site (UV po rozich, deformace, dratovy prekryv), body, usecky, unik zdroju. | render, render_api, io | gui | `GlWindow`, `renderer()`, `solid()`, `px()`, `isColor()`, `near()`, `main()`, `context()` |
+| `tests/render/test_gl_renderer.cpp` | Test rendereru OpenGL 3.3 na skrytem okne: textury vsech formatu, nahrani oblasti, cil mimo obrazovku a jeho cteni, site (UV po rozich, deformace, dratovy prekryv), body, usecky, unik zdroju. | render, render_api, io | gui | `GlWindow`, `renderer()`, `solid()`, `px()`, `isColor()`, `is_near()`, `main()`, `context()` |

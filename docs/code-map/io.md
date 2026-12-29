@@ -98,15 +98,24 @@ flowchart LR
     end
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c57
+        n_include_ithaca_gui_embedded_view_h["embedded_view.h"]:::c57
         n_include_ithaca_gui_images_h["images.h"]:::c57
         n_include_ithaca_gui_system_h["system.h"]:::c57
         n_src_gui_app_host_cpp["app_host.cpp"]:::c57
+        n_src_gui_d3d11_renderer_cpp["d3d11_renderer.cpp"]:::c57
+        n_src_gui_d3d11_renderer_h["d3d11_renderer.h"]:::c57
+        n_src_gui_embedded_view_macos_mm["embedded_view_macos.mm"]:::c57
+        n_src_gui_embedded_view_stub_cpp["embedded_view_stub.cpp"]:::c57
+        n_src_gui_embedded_view_windows_cpp["embedded_view_windows.cpp"]:::c57
         n_src_gui_images_cpp["images.cpp"]:::c57
         n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c57
+        n_src_gui_metal_renderer_h["metal_renderer.h"]:::c57
+        n_src_gui_metal_renderer_mm["metal_renderer.mm"]:::c57
     end
     subgraph n_sg_gui_tests["gui-tests"]
         n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c60
         n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c60
+        n_tests_gui_test_embedded_view_cpp["test_embedded_view.cpp"]:::c60
         n_tests_gui_test_images_cpp["test_images.cpp"]:::c60
         n_tests_gui_test_window_cpp["test_window.cpp"]:::c60
     end
@@ -183,6 +192,7 @@ flowchart LR
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_io_json_file_h
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_io_vfs_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_io_image_h
+    n_include_ithaca_gui_embedded_view_h --> n_include_ithaca_io_image_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_io_image_h
     n_include_ithaca_gui_system_h --> n_include_ithaca_io_image_h
     n_include_ithaca_io_file_writer_h --> n_include_ithaca_io_file_handle_h
@@ -238,8 +248,17 @@ flowchart LR
     n_src_gui_app_host_cpp --> n_include_ithaca_io_native_vfs_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_io_image_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_io_native_vfs_h
+    n_src_gui_d3d11_renderer_cpp --> n_include_ithaca_io_image_h
+    n_src_gui_d3d11_renderer_h --> n_include_ithaca_io_image_h
+    n_src_gui_embedded_view_macos_mm --> n_include_ithaca_io_image_h
+    n_src_gui_embedded_view_macos_mm --> n_include_ithaca_io_native_vfs_h
+    n_src_gui_embedded_view_stub_cpp --> n_include_ithaca_io_image_h
+    n_src_gui_embedded_view_windows_cpp --> n_include_ithaca_io_image_h
+    n_src_gui_embedded_view_windows_cpp --> n_include_ithaca_io_native_vfs_h
     n_src_gui_images_cpp --> n_include_ithaca_io_native_vfs_h
     n_src_gui_imgui_canvas_cpp --> n_include_ithaca_io_image_h
+    n_src_gui_metal_renderer_h --> n_include_ithaca_io_image_h
+    n_src_gui_metal_renderer_mm --> n_include_ithaca_io_image_h
     n_src_io_file_handle_cpp --> n_include_ithaca_io_file_handle_h
     n_src_io_file_handle_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_io_file_writer_cpp --> n_include_ithaca_io_file_writer_h
@@ -304,6 +323,7 @@ flowchart LR
     n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_io_private_file_h
     n_tests_gui_example_gui_cpp --> n_include_ithaca_io_image_h
     n_tests_gui_gui_test_app_h --> n_include_ithaca_io_image_h
+    n_tests_gui_test_embedded_view_cpp --> n_include_ithaca_io_image_h
     n_tests_gui_test_images_cpp --> n_include_ithaca_io_image_h
     n_tests_gui_test_window_cpp --> n_include_ithaca_io_image_h
     n_tests_io_example_io_cpp --> n_include_ithaca_io_image_h
