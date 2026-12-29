@@ -4,7 +4,6 @@
 // @thread    gui
 #include "gl_headers.h"
 #include "gl_scene.h"
-#include "native_handle.h"
 
 #include <ithaca/log/log.h>
 #include <ithaca/render/opengl.h>
@@ -55,7 +54,7 @@ uint64_t imageBytes(int width, int height, io::PixelFormat format) {
     return static_cast<uint64_t>(width) * static_cast<uint64_t>(height) * static_cast<uint64_t>(io::bytesPerPixel(format));
 }
 
-class GlRenderer final : public IRenderer, public INativeTextures {
+class GlRenderer final : public IRenderer {
 public:
     ~GlRenderer() override {
         // Zdroje, ktere volajici nezrusil, se uvolni tady (a ohlasi do logu - je to unik).
@@ -429,11 +428,6 @@ Result<std::unique_ptr<IRenderer>> createOpenGlRenderer(GlLoader loader) {
     const char* name = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
     LOG_INFO("render", "OpenGL %d.%d, %s", major, minor, name ? name : "?");
     return std::unique_ptr<IRenderer>(new GlRenderer());
-}
-
-uint64_t nativeTextureHandle(const IRenderer& renderer, TextureId id) {
-    if (const auto* native = dynamic_cast<const INativeTextures*>(&renderer)) return native->nativeHandle(id);
-    return id.value;
 }
 
 }  // namespace ithaca::render

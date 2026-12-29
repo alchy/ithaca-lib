@@ -1,6 +1,6 @@
 // @component gui
 // @purpose   Implementace view::Canvas nad kreslicim seznamem ImGui, spolecna oblast ukazatele a textury stetce.
-// @depends   log, util, io, render
+// @depends   log, util, io, render_api
 // @thread    gui
 //
 // Orez: platno sdili kreslici seznam okna s widgety, ktere se kresli pozdeji. Orez na plochu platna
@@ -15,7 +15,7 @@
 #include <ithaca/gui/theme.h>
 #include <ithaca/io/image.h>
 #include <ithaca/log/log.h>
-#include <ithaca/render/opengl.h>
+#include <ithaca/render/renderer.h>
 #include <ithaca/util/i18n.h>
 
 #include <imgui_internal.h>

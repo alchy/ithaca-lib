@@ -234,6 +234,18 @@ public:
     // ====== mereni ========================================================================================
     // Pocitadla zdroju a nahravani. Vlakno: GUI. Chybu nehlasi.
     virtual RendererStats stats() const = 0;
+
+    // Nepruhledne cislo textury v grafickem API pro kreslici backend rozhrani (OpenGL GLuint,
+    // Metal id<MTLTexture>, Direct3D 11 ID3D11ShaderResourceView*). U rendereru bez grafiky
+    // (MemoryRenderer, FakeRenderer) vraci hodnotu TextureId. Vlakno: GUI. Nezname cislo = 0.
+    virtual uint64_t nativeHandle(TextureId id) const { return id.value; }
 };
+
+// Nepruhledne cislo textury v grafickem API pro kreslici backend uzivatelskeho rozhrani (vrstva
+// gui ho preda ImGui). U rendereru bez grafiky (render::MemoryRenderer) vraci hodnotu TextureId.
+// Aplikace ho nepotrebuji. Vlakno: GUI. Chybu nehlasi (nezname cislo = 0).
+inline uint64_t nativeTextureHandle(const IRenderer& renderer, TextureId id) {
+    return renderer.nativeHandle(id);
+}
 
 }  // namespace ithaca::render

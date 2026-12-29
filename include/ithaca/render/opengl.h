@@ -28,9 +28,4 @@ using GlLoader = GlFunction (*)(const char* name);
 // Chyba: Device (funkce OpenGL nejdou nacist nebo je kontext starsi nez 3.3).
 Result<std::unique_ptr<IRenderer>> createOpenGlRenderer(GlLoader loader);
 
-// Nepruhledne cislo textury v grafickem API pro kreslici backend uzivatelskeho rozhrani (vrstva
-// gui ho preda ImGui). U rendereru bez grafiky (render::MemoryRenderer) vraci hodnotu TextureId. Aplikace ho nepotrebuji.
-// Vlakno: GUI. Chybu nehlasi (nezname cislo = 0).
-uint64_t nativeTextureHandle(const IRenderer& renderer, TextureId id);
-
 }  // namespace ithaca::render
