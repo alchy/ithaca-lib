@@ -6,7 +6,7 @@ vně (CMake, obaly v knihovně).
 
 | Knihovna | Verze | Původ | Licence | Co je zkopírováno |
 |---|---|---|---|---|
-| Dear ImGui | v1.91.9b | github.com/ocornut/imgui (tag) | MIT (`imgui/LICENSE.txt`) | jádro, backendy `imgui_impl_sdl3` a `imgui_impl_opengl3`, `misc/` |
+| Dear ImGui | v1.91.9b | github.com/ocornut/imgui (tag) | MIT (`imgui/LICENSE.txt`) | jádro, backendy `imgui_impl_sdl3`, `imgui_impl_opengl3`, `imgui_impl_metal` (macOS), `imgui_impl_win32` a `imgui_impl_dx11` (Windows), `misc/` |
 | SDL3 | release-3.4.14 | github.com/libsdl-org/SDL (tag) | zlib (`sdl3/LICENSE.txt`) | `CMakeLists.txt`, `cmake/`, `include/`, `src/` (bez testů, příkladů a dokumentace) |
 | miniaudio | 0.11.21 | github.com/mackron/miniaudio (tag) | MIT-0 / public domain (`miniaudio/LICENSE`) | `miniaudio.h` |
 | RtMidi | 6.0.0 | github.com/thestk/rtmidi (tag) | MIT-like (`rtmidi/LICENSE`) | `RtMidi.cpp`, `RtMidi.h` |
@@ -29,6 +29,15 @@ vně (CMake, obaly v knihovně).
 - ImGui, SDL3, nlohmann/json, doctest a písma: z vendorované kopie
   `ithaca-avatar3/native/third-party` (ta vznikla z ithaca-legacy `main` cc676b7, verze připnuté
   v jeho `tools/fetch-third-party.sh`).
+- Dear ImGui – doplněné backendy pro vložený pohled (`ithaca::gui_embedded`): neupravené oficiální
+  soubory z téhož tagu `v1.91.9b` (`github.com/ocornut/imgui/tree/v1.91.9b/backends`). Ověřené
+  SHA-256 otisky souborů v `3rd-party/imgui/backends/`:
+  `imgui_impl_metal.h` `844082bd61e9a0af39431efebc83124a99b1ea903847a64c23b19c983d73cded`,
+  `imgui_impl_metal.mm` `0acbdfa0eec6f73e4e9847c6f1c8263363bda7cf7eece146678100e66f96ddb7`,
+  `imgui_impl_win32.h` `606df46db972371ac6b5f5ad94bba75a09657da47b259105c4845c1f8638fa0c`,
+  `imgui_impl_win32.cpp` `e572de10045298bbf833aa7a15e28d2777df57603b4e50b9c8aa4c878f1e4cfa`,
+  `imgui_impl_dx11.h` `cf55f23132dcd240c31995494e0828abb84e552adee71be20f384d68eca21697`,
+  `imgui_impl_dx11.cpp` `7a8f7294b86065d514a9e19f1bed3bc84d4587f0142b2c551a584b4067cb2902`.
 - pocketfft: z `ithaca-legacy/third-party/pocketfft`.
 - miniaudio, RtMidi: jednorázově staženy 2026-12-06 z oficiálních tagů ve verzích, které
   připíná `tools/fetch-third-party.sh` v ithaca-legacy.

@@ -4,8 +4,40 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ## Unreleased
 
+### gui
+
+- New `EmbeddedView`, `EmbeddedViewSpec`, and `NativeViewHandle` in
+  `ithaca/gui/embedded_view.h` for hosting `view::IApp` inside a foreign native
+  parent view (AUv3 / AU / VST3 DAW plugins) without SDL3 or OpenGL.
+- Split GUI CMake targets into `ithaca::gui_core` (shared multiplatform
+  widgets, embedded fonts, themes, and images), `ithaca::gui` (standalone
+  application window over SDL3 + OpenGL 3.3), and `ithaca::gui_embedded`
+  (macOS Metal over `NSView*` / `CAMetalLayer` compiled with
+  `-fapplication-extension` for App Sandbox / `.appex`; Windows Win32 +
+  Direct3D 11 over `HWND` with WARP software fallback).
+- Per-instance isolation of ImGui context, font table, theme, and UI scale so
+  multiple open windows or plugin editors can coexist in one process without
+  interfering with each other.
+- Cross-compilation support for embedded font generation via
+  `cmake/RunFontEmbed.cmake` (works under `CMAKE_CROSSCOMPILING`), paired with
+  `cmake/toolchains/mingw-w64-x86_64.cmake` and
+  `./ithaca-lib-run.sh cross-windows`.
+
+### render_api
+
+- Moved `IRenderer::nativeHandle(TextureId)` and inline
+  `render::nativeTextureHandle(const IRenderer&, TextureId)` into
+  `ithaca/render/renderer.h` (`ithaca::render_api`) so GUI backends (OpenGL,
+  Metal, Direct3D 11) obtain native texture handles without linking the OpenGL
+  target `ithaca::render`. Existing callers including `ithaca/render/opengl.h`
+  remain fully source-compatible.
+
 ### util
 
+- `ithaca::util::i18n`: translation registration (`add`, `addDefault`,
+  `addScoped`) and lookup (`tr()`) are now thread-safe (`std::shared_mutex`
+  with pointer-stable storage in `std::deque`), allowing multiple plugin
+  instances in a single process to register and read translations concurrently.
 - New `ScopedFlushDenormals` RAII guard in `ithaca/util/denormals.h`:
   non-copyable, non-movable, `noexcept`, RT-safe; saves and restores only the
   FTZ/DAZ (x86) or FPCR FZ bit 24 (ARM64 GCC/Clang and MSVC `_M_ARM64`) without

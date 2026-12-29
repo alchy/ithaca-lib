@@ -30,7 +30,7 @@ Vychází z `sdk/util` a `lib/util` v `ithaca-legacy`; kód pro Raspberry Pi a �
 | `iso_time.h` – `nowMicros()` | libovolné, `RT-SAFE` |
 | `config_dir.h`, `crash_handler.h` (`install`), `sysinfo.h`, `utf8_path.h`, `console_input.h`, `iso_time.h` (texty) | libovolné mimo RT (I/O, alokace) |
 | `parallel.h` | `parallelFor`: libovolné kromě GUI a audio (blokuje); `workerBudget` / `loaderWorkers`: libovolné mimo RT (čte `ITHACA_JOBS`); `workerBudgetFrom`: libovolné (čistá funkce) |
-| `i18n.h` | registrace při startu z jednoho vlákna; `tr()` potom z libovolného |
+| `i18n.h` | `add`, `addDefault`, `addScoped`, `tr()`, `setLang`, `lang`: libovolné ne-RT vlákno (vláknově bezpečné přes `std::shared_mutex` a stabilní ukazatele v `std::deque`); `Scope` platí pro volající vlákno; `clearForTests()` jen v testech z jednoho vlákna |
 | zápis zprávy o pádu | obsluha signálu / SEH; bez alokace a zámků |
 
 ## Hlavičky
@@ -51,7 +51,7 @@ Vychází z `sdk/util` a `lib/util` v `ithaca-legacy`; kód pro Raspberry Pi a �
 | `ithaca/util/console_input.h` | `readInput` (kus stdin, např. pro vzdálený shell), `readInputLine` (řádek, i heslo bez realokace) – vždy UTF-8; na Windows z konzole přes `ReadConsoleW`, z roury/souboru beze změny |
 | `ithaca/util/parallel.h` | `parallelFor`, `loaderWorkers`, `workerBudget`, `workerBudgetFrom`, `kWorkerBudgetEnv`, `kMaxWorkerBudget` |
 | `ithaca/util/iso_time.h` | `nowMicros`, `microsToIso`, `nowIso` |
-| `ithaca/util/i18n.h` | `i18n::tr`, `add`, `addScoped`, `Scope`, `setLang` – mechanismus překladu bez tabulky |
+| `ithaca/util/i18n.h` | `i18n::tr`, `add`, `addDefault`, `addScoped`, `Scope`, `setLang` – vláknově bezpečný mechanismus překladu bez tabulky |
 
 ## Klíčové typy
 
@@ -81,7 +81,11 @@ záložní `~/.ithaca-config`). Jméno **každého** souboru začíná povinným
 - **`util::RtAudioStatus`** (`Full`, `Partial`, `Failed`), **`util::AudioThreadSetup`** – co se při
   nastavení audio vlákna stalo; logování přidává `log::setupAudioThreadOnceLogged`.
 - **`util::i18n::Lang`**, **`i18n::Scope`** – jazyk a oblast překladu platná pro vlákno. Tabulku překladů
-  registruje aplikace (`add`, `addScoped`); knihovna žádné texty nenese.
+  registruje aplikace (`add`, `addDefault`, `addScoped`); knihovna žádné texty nenese. Registrace
+  (`add`, `addDefault`, `addScoped`) i překlad `tr()` jsou vláknově bezpečné (synchronizované přes
+  `std::shared_mutex` nad stabilním úložištěm řetězců v `std::deque`), takže více instancí pluginů
+  v jednom procesu může bezpečně registrovat a číst texty souběžně a vrácené ukazatele `const char*`
+  zůstávají platné po celou dobu běhu procesu.
 
 Funkce z `ithaca-legacy` jsou nově ve jmenném prostoru `ithaca::util` (`u8path`, `crc32`, `parallelFor`,
 `enableFlushDenormals`, `enableRealtimeAudio`, `setupAudioThreadOnce`, `systemTotalRamBytes`), překlad v
@@ -312,5 +316,6 @@ ithaca::Status startApplication(const std::string& config_override) {
 - **Černá skříňka** (`crash::Options::black_box`): funkce `void(BlackBoxSink sink, void* user)`, kterou
   obsluha pádu zavolá uprostřed pádu; nesmí alokovat ani zamykat. Pro logger procesu je připravena
   `ithaca::log::dumpProcessBlackBox`.
-- **Překlady** (`i18n::add`, `i18n::addScoped`): aplikace a moduly registrují své texty při startu;
-  stránky modulu si zapnou oblast objektem `i18n::Scope`.
+- **Překlady** (`i18n::add`, `i18n::addDefault`, `i18n::addScoped`): aplikace, knihovna i více
+  instancí pluginů v jednom procesu mohou své texty registrovat i číst souběžně; stránky modulu si
+  zapnou oblast objektem `i18n::Scope`.

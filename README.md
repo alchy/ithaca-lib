@@ -28,7 +28,8 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 | `ithaca::hooks`, `ithaca::view` | kontrakty mezi logikou a GUI; kreslení a ovládání bez ImGui | [hooks](docs/api/hooks.md), [view](docs/api/view.md) |
 | `ithaca::tasks`, `ithaca::process`, `ithaca::workflow` | úlohy na pozadí a služby, podprocesy, kroky workflow | [tasks](docs/api/tasks.md), [process](docs/api/process.md), [workflow](docs/api/workflow.md) |
 | `ithaca::audio_port`, `ithaca::audio`, `ithaca::midi_port`, `ithaca::midi` | zvuk (miniaudio) a MIDI (RtMidi) za porty | [audio](docs/api/audio.md), [midi](docs/api/midi.md) |
-| `ithaca::render_api`, `ithaca::render`, `ithaca::gui` | renderer (OpenGL 3.3), okno, widgety nad ImGui a SDL3 | [render](docs/api/render.md), [gui](docs/api/gui.md) |
+| `ithaca::render_api`, `ithaca::render` | rozhraní rendereru bez typů grafického API (včetně `nativeTextureHandle`) a implementace OpenGL 3.3 | [render](docs/api/render.md) |
+| `ithaca::gui_core`, `ithaca::gui`, `ithaca::gui_embedded` | sdílené jádro widgetů/písem/motivů s izolací instancí, samostatné okno (SDL3 + OpenGL 3.3) a vložený pohled `EmbeddedView` pro DAW pluginy (Metal na macOS, Win32 + Direct3D 11 na Windows, bez SDL3 a OpenGL) | [gui](docs/api/gui.md) |
 | `ithaca::view3d_core`, `ithaca::view3d` | matematika 3D pohledu a viewport | [view3d](docs/api/view3d.md) |
 | `ithaca::testkit` | testy stránek bez okna, soubory v paměti, falešný renderer | [testkit](docs/api/testkit.md) |
 | `ithaca::ap_testkit` | testy kódu nad relací ap: `sessionPair()` – dvě propojené relace v paměti (jen s ap) | [testkit](docs/api/testkit.md#relace-v-paměti-ap_testkit) |
@@ -72,6 +73,7 @@ Potřebujete CMake 3.22 nebo novější, překladač C++20, Ninja nebo make a pr
 ./ithaca-lib-run.sh build      # jen překlad
 ./ithaca-lib-run.sh test       # překlad a testy
 ./ithaca-lib-run.sh clean -DITHACA_LIB_WITH_AP=ON   # od nuly, s volbami CMake
+./ithaca-lib-run.sh cross-windows                   # křížový překlad pro Windows x86_64 z macOS (MinGW-w64)
 ```
 
 Na macOS skript staví vše. **Na Linuxu staví bez okna, zvuku, MIDI a 3D** (server bez grafiky);
@@ -95,6 +97,10 @@ Visual Studio 2022 nebo Build Tools s C++, CMake a Ninja. Prostředí MSVC si sk
 .\ithaca-lib-run.ps1 clean -DITHACA_LIB_WITH_AP=ON
 ```
 
+Z macOS lze přeložitelnost Windows cílů (včetně `ithaca::gui_embedded` nad Win32 + Direct3D 11)
+ověřit křížovým překladem přes `./ithaca-lib-run.sh cross-windows`, který používá toolchain
+`cmake/toolchains/mingw-w64-x86_64.cmake`.
+
 ### Ručně
 
 ```
@@ -108,7 +114,7 @@ ctest --test-dir build --output-on-failure
 
 | Volba CMake | Výchozí | Co zapíná |
 |---|---|---|
-| `ITHACA_LIB_WITH_GUI` | `ON` | okno, widgety a render (SDL3, ImGui, OpenGL 3.3) |
+| `ITHACA_LIB_WITH_GUI` | `ON` | okno (`ithaca::gui`), vložený pohled (`ithaca::gui_embedded`), jádro widgetů (`ithaca::gui_core`) a render (SDL3 + OpenGL 3.3, Metal, Win32 + D3D11) |
 | `ITHACA_LIB_WITH_AUDIO` | `ON` | zvukový adaptér (miniaudio) |
 | `ITHACA_LIB_WITH_MIDI` | `ON` | MIDI adaptér (RtMidi) |
 | `ITHACA_LIB_WITH_VIEW3D` | `ON` | 3D pohled (vyžaduje GUI) |

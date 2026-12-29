@@ -1,19 +1,24 @@
-# `ithaca::gui` – okno, smyčka aplikace a widgety nad Dear ImGui
+# `ithaca::gui`, `ithaca::gui_embedded` a `ithaca::gui_core` – okno, vložený pohled a widgety nad Dear ImGui
 
-Cíl CMake `ithaca::gui` (STATIC, jen s `ITHACA_LIB_WITH_GUI`). Stav: **milník M7** – okno, smyčka,
-motivy, písma, měřítko rozhraní, obrázky, dialogy, vstup, běh bez okna a **úplná implementace
-`view::Ui` (115 funkcí) a `view::Canvas` (40 funkcí)**.
+Cíle CMake `ithaca::gui_core`, `ithaca::gui` a `ithaca::gui_embedded` (STATIC, jen s
+`ITHACA_LIB_WITH_GUI`). Stav: **milník M7 + vložený pohled `EmbeddedView`** – samostatné okno,
+vložený pohled do cizího nativního okna pro DAW pluginy (AUv3 / AU / VST3), smyčka, motivy, písma,
+měřítko rozhraní, izolace více instancí v jednom procesu, obrázky, dialogy, vstup, běh bez okna a
+**úplná implementace `view::Ui` (115 funkcí) a `view::Canvas` (40 funkcí)**.
 Návrh: [`architecture.md`](../architecture.md), kap. 5.
 
 ## Účel
 
-Aplikace **nevolají ImGui, SDL ani OpenGL**. Napíšou třídu podle `view::IApp` ([view.md](view.md)),
-stránky proti `view::Ui`, a knihovně předají továrnu:
+Aplikace ani pluginy **nevolají ImGui, SDL, OpenGL, Metal ani Direct3D**. Napíšou třídu podle
+`view::IApp` ([view.md](view.md)), stránky proti `view::Ui`, a knihovně předají továrnu:
 
-- **`runApp`** – okno, kontext grafiky, motiv a písma, smyčka snímků, vstup, uložení polohy okna,
-  čistý konec;
-- **`AppServices`** – co aplikace smí chtít po okně místo volání SDL (titulek, schránka, dialogy,
-  obrázky, odložená funkce, snímek okna);
+- **`runApp`** (`ithaca::gui`) – samostatné okno, kontext grafiky, motiv a písma, smyčka snímků,
+  vstup, uložení polohy okna, čistý konec;
+- **`EmbeddedView`** (`ithaca::gui_embedded`) – tatáž aplikace `view::IApp` vložená dovnitř cizího
+  nativního okna hostitele (`NSView*` na macOS nad Metalem, `HWND` na Windows nad Win32 +
+  Direct3D 11), bez SDL3 a bez OpenGL;
+- **`AppServices`** – co aplikace smí chtít po okně nebo hostiteli místo přímého volání OS/SDL
+  (titulek, schránka, dialogy, obrázky, odložená funkce, snímek okna);
 - **`Images`** – obrázky pro `Ui::image` a `Canvas::image`, měnitelné za běhu i z jiného vlákna;
 - **`runHeadless`** a **`AppHost`** – tatáž aplikace bez okna nebo se skrytým oknem, krokovaná po
   snímcích, se vstřikováním vstupu (testy).
@@ -24,13 +29,22 @@ doručí `JobManager::pump()` v `IApp::onFrameBegin` a zamykají se jen ovladač
 
 ## Závislosti
 
-- Veřejně `view`, `hooks`, `core`, `io`, `render_api`, `render`. Soukromě Dear ImGui (backendy SDL3 a
-  OpenGL3) a SDL3 – aplikace je na vkládací cestě nemají. Veřejné hlavičky `gui` nevkládají
-  `imgui.h`, `<SDL3/…>` ani OpenGL (hlídá `test_view_public_headers`).
+Grafická vrstva se dělí na tři statické cíle CMake (všechny pod `ITHACA_LIB_WITH_GUI`):
+
+| Cíl CMake | Účel | Grafický / okenní backend (soukromě) | Veřejné závislosti |
+|---|---|---|---|
+| `ithaca::gui_core` | sdílené multiplatformní jádro widgetů (`view::Ui`, `view::Canvas`), zabudovaných písem, motivů a obrázků s izolovaným stavem na každou instanci | jádro Dear ImGui (bez SDL3, bez OpenGL) | `view`, `hooks`, `core`, `io`, `render_api` |
+| `ithaca::gui` | samostatné okno aplikace (`runApp`, `runHeadless`, `AppHost`, systémové dialogy a integrace OS) | nad `ithaca::gui_core` přidává SDL3 (`SDL3::SDL3-static`), Dear ImGui backendy `sdl3` + `opengl3` a `ithaca::render` (OpenGL 3.3) | `gui_core`, `render` (tranzitivně `view`, `hooks`, `core`, `io`, `render_api`) |
+| `ithaca::gui_embedded` | vložený pohled `EmbeddedView` do cizího nativního okna pro DAW pluginy (AUv3 / AU / VST3) **bez SDL3 a bez OpenGL** | nad `ithaca::gui_core` používá na macOS **Metal** (`NSView*`, `CAMetalLayer`, `imgui_impl_metal`, překlad s `-fapplication-extension` bezpečný pro App Sandbox / `.appex`) a na Windows **Win32 + Direct3D 11** (`HWND`, `imgui_impl_win32`, `imgui_impl_dx11`, `d3d11` + `dxgi` s WARP fallbackem) | `gui_core` (tranzitivně `view`, `hooks`, `core`, `io`, `render_api` – **ne** `render`) |
+
+- Aplikace ani pluginy nemají Dear ImGui, SDL3, OpenGL, Metal ani Direct3D na vkládací cestě.
+  Veřejné hlavičky `gui` nevkládají `imgui.h`, `<SDL3/…>`, OpenGL, Metal ani `<windows.h>` /
+  `<d3d11.h>` (hlídá `test_view_public_headers`).
 - `gui` **nezná** `tasks`, `process`, `audio` ani `midi`: seznam úloh kreslí z dat `hooks::JobInfo`,
   `pump()` volá aplikace.
-- Připojení: `target_link_libraries(moje-aplikace PRIVATE ithaca::gui)`; stránky samy stačí linkovat
-  proti `ithaca::view`.
+- Připojení: samostatná aplikace linkuje `target_link_libraries(moje-aplikace PRIVATE ithaca::gui)`,
+  DAW plugin (AUv3 / AU / VST3) linkuje `target_link_libraries(muj-plugin PRIVATE ithaca::gui_embedded)`;
+  stránky samy stačí linkovat proti `ithaca::view`.
 
 ## Vlákna a real-time
 
@@ -55,6 +69,7 @@ obrazovky, `examples/hello-gui`): čas snímku v klidu průměr 0,12 ms (nejdel�
 | Hlavička | K čemu je |
 |---|---|
 | `ithaca/gui/app.h` | `AppSpec`, `AppServices` (včetně čtení a citlivé schránky, ochrany okna proti snímání obrazovky a systémové integrace), `FramePacing`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu a systémových událostí, `lastBox`, `captureFrame`, `close`) |
+| `ithaca/gui/embedded_view.h` | `NativeViewHandle`, `EmbeddedViewSpec`, `EmbeddedView` – vložený pohled do cizího nativního okna pro DAW pluginy (`ithaca::gui_embedded`: Metal na macOS, Win32 + Direct3D 11 na Windows, bez SDL3 a OpenGL) |
 | `ithaca/gui/system.h` | typy systémové integrace (`TrayIcon`, `TrayMenuItem`, `Notification`, `NotificationPrivacy`, `SystemEvent`, `SystemEventKind`, `SystemState`) a port `SystemPort` pro adaptéry OS |
 | `ithaca/gui/fake_system_port.h` | `FakeSystemPort` pro testy: zaznamená, co by viděl OS, a vydá podstrčené události, nečinnost a zamčení |
 | `ithaca/gui/images.h` | `Images` (rozhraní), `ImageStore` (implementace nad rendererem), `PixelRect`, `UploadReport` |
@@ -145,6 +160,102 @@ Test `test_gui_last_box`.
 Tři úrovně testů stránky, od nejlevnější: `testkit::RecordingUi` (přepis volání, [testkit.md](testkit.md)),
 **běh bez okna** nad skutečnými widgety (`AppSpec::headless`, bez SDL a OpenGL, i na stroji bez
 displeje) a **skryté okno** se snímkem (`test_gui_window`).
+
+### Vložený pohled (`EmbeddedView`) a izolace více instancí
+
+Rozdělení na `ithaca::gui_core`, `ithaca::gui` a `ithaca::gui_embedded` odděluje sdílené jádro
+widgetů od hostitele okna:
+
+- **`ithaca::gui_core`** drží multiplatformní implementaci `view::Ui`, `view::Canvas`, zabudovaných
+  písem, motivů a obrázků (`ImageStore`). Každá grafická instance (`AppHost` i `EmbeddedView`)
+  vlastní vlastní izolovaný stav kontextu (vlastní `ImGuiContext*`, tabulku písem, motiv, měřítko
+  rozhraní a renderer), takže v jednom procesu může souběžně běžet více otevřených oken nebo
+  editorů pluginů, aniž by si navzájem přepisovaly motiv, písma či vstup.
+- **`ithaca::gui`** nad tím staví samostatné okno aplikace (SDL3 + OpenGL 3.3).
+- **`ithaca::gui_embedded`** (`ithaca/gui/embedded_view.h`) hostí tutéž třídu `view::IApp` uvnitř
+  nativního okna vlastněného cizí aplikací (typicky DAW hostitel pro AUv3 / AU / VST3) **bez SDL3
+  a bez OpenGL**:
+  - **macOS:** připojuje nativní podřízený pohled s `CAMetalLayer` do rodičovského `NSView*` a
+    kreslí přes **Metal** (`imgui_impl_metal`); překládá se s `-fapplication-extension`, takže je
+    bezpečný pro App Sandbox a rozšíření `.appex` (AUv3).
+  - **Windows:** vytváří dceřiné okno **`HWND`** uvnitř rodičovského `HWND` a kreslí přes
+    **Win32 + Direct3D 11** (`imgui_impl_win32`, `imgui_impl_dx11`, `d3d11` + `dxgi` s automatickým
+    WARP fallbackem, když není k dispozici hardwarový adaptér).
+
+Klíčové typy v `ithaca/gui/embedded_view.h`:
+
+- **`NativeViewHandle`** – neprůhledný obal na ukazatel rodičovského nativního pohledu (`void* ptr`,
+  metoda `valid()`): na macOS `NSView*` (např. `AUViewController.view` nebo rodičovský pohled VST3),
+  na Windows `HWND` (např. `IPlugView::attached`).
+- **`EmbeddedViewSpec`** – konfigurace instance: `app_id`, počáteční a minimální logické rozměry
+  (`width`, `height`, `min_width`, `min_height`), výchozí `theme` a `ui_scale`, `target_fps` (`> 0`
+  automatický časovač / display-link, `<= 0` jen ruční `renderFrame()`), `capture_keyboard_when_idle`
+  (`false` propouští klávesy mimo aktivní textové pole zpět do DAW) a volitelný callback
+  `on_resize_request(width, height)` pro požadavky z `AppServices::setWindowSize`.
+- **`EmbeddedView`** – životní cyklus vložené instance:
+  `EmbeddedView::attach(NativeViewHandle, EmbeddedViewSpec, AppFactory)` → `setSize` / `setPixelScale`
+  / `setPaused` / `renderFrame` → `detach()` (vrací konečná počítadla `render::RendererStats` pro
+  test úniku zdrojů: `textures == 0 && targets == 0`; opakované volání je bezpečné a destruktor
+  provede `detach()` automaticky). Pro diagnostiku a testy nabízí také `services()`, `renderer()`,
+  `lastFrame()`, `framePixelSize()`, `captureFrame()`, `lastBox(id)` a vstřikování vstupu
+  (`injectMouseMove`, `injectMouseButton`, `injectMouseWheel`, `injectKey`, `injectModifiers`,
+  `injectText`, `injectDrop`, `injectSystemEvent`).
+
+Ukázka připojení editoru pluginu k rodičovskému nativnímu pohledu (stejná hlavička pro macOS i
+Windows, bez závislosti na Metal, Direct3D, SDL3 nebo ImGui):
+
+```cpp
+#include <ithaca/gui/embedded_view.h>
+#include <ithaca/view/app.h>
+#include <ithaca/view/ui.h>
+
+#include <memory>
+
+// Stejna trida view::IApp bezi v samostatnem okne (ithaca::gui) i jako vlozeny editor v DAW
+// (ithaca::gui_embedded) bez zavislosti na Metal, Direct3D, SDL3 nebo ImGui.
+class PluginEditorApp final : public ithaca::view::IApp {
+public:
+    explicit PluginEditorApp(ithaca::gui::AppServices& services) : services_(services) {}
+
+    void draw(ithaca::view::Ui& ui) override {
+        const ithaca::view::Box card = ui.card("plugin", ui.area().inset(12.f), "PLUGIN");
+        ui.place({card.x, card.y, 180.f, 28.f});
+        ui.sliderFloat("gain", "Gain", gain_, {0.f, 1.f, 0.5f, "%.2f", false});
+        (void)services_;
+    }
+
+private:
+    ithaca::gui::AppServices& services_;
+    float                     gain_ = 0.5f;
+};
+
+// Pripojeni k rodicovskemu nativnimu pohledu z hostitele (macOS NSView*, Windows HWND).
+static ithaca::Result<std::unique_ptr<ithaca::gui::EmbeddedView>>
+attachPluginEditor(void* parent_view, int width, int height) {
+    ithaca::gui::EmbeddedViewSpec spec;
+    spec.app_id = "ithaca-plugin";
+    spec.width = width;
+    spec.height = height;
+    spec.theme = ithaca::gui::ThemeId::SlateDark;
+    spec.target_fps = 60.f;
+    spec.capture_keyboard_when_idle = false;  // klavesy mimo textove pole nechat DAW
+    return ithaca::gui::EmbeddedView::attach(
+        ithaca::gui::NativeViewHandle{parent_view}, spec,
+        [](ithaca::gui::AppServices& services) { return std::make_unique<PluginEditorApp>(services); });
+}
+
+// Zmena rozmeru, DPI a ciste odpojeni pri zavreni editoru v DAW.
+static ithaca::render::RendererStats
+resizeAndDetachPluginEditor(std::unique_ptr<ithaca::gui::EmbeddedView>& view,
+                            int width, int height, float pixel_scale) {
+    view->setPixelScale(pixel_scale);
+    view->setSize(width, height);
+    view->renderFrame();
+    const ithaca::render::RendererStats stats = view->detach();
+    view.reset();
+    return stats;
+}
+```
 
 ### Texty knihovny a překlad
 
@@ -402,32 +513,44 @@ Implementováno je všech 115 funkcí `Ui` a 40 funkcí `Canvas`; každá má te
 | `iconButton`, `ButtonStyle::icon` | 12 ikon knihovny kreslených čarami (bez textury) |
 | `Canvas` | kreslení se **ořezává na `area()`** a na `pushClip`; ořez platí jen po dobu jednoho kreslicího volání, takže nezasáhne widgety kreslené později. `imageTiled` kreslí dlaždice jednotlivě, `grain` a `paper` používají textury štětce vytvořené při prvním použití |
 
-### Windows – NEOVĚŘENO
+### Windows a křížový překlad
 
-Kód je psán přenositelně, ale na Windows **nebyl přeložen ani spuštěn**. Co je potřeba ověřit:
+Windows větev `gui` (samostatné okno `ithaca::gui`, sdílené jádro `ithaca::gui_core` i vložený
+pohled `ithaca::gui_embedded` nad Win32 + Direct3D 11) podporuje tři cesty sestavení a ověření:
 
-- kontext OpenGL 3.3 core přes SDL (WGL) a načtení funkcí zavaděčem `glad` ([render.md](render.md));
-- měřítko: na Windows jsou souřadnice okna v pixelech, takže `pixelScale()` bude 1 a rozhraní na
-  displeji se 150 % bude malé – aplikace (nebo `runApp`) bude muset zavolat `setUiScale` podle
-  měřítka displeje (`SDL_GetWindowDisplayScale`);
-- vstupní bod (`WinMain` / `SDL_main`) a manifest UTF-8 pro spustitelné programy;
-- přesměrování výstupu nástroje `ithaca_font_embed` v `add_custom_command` (znak `>`);
-- systémové dialogy a přetažení souborů s cestami mimo ASCII;
-- adaptér systémové integrace (`src/gui/system_windows.cpp`): jen přeložen MinGW `-fsyntax-only`,
-  nespuštěn. Ověřit ikonu a menu, bublinu a klik na ni, `WTS_SESSION_LOCK` a obnovu ikony po
-  restartu Průzkumníka (`TaskbarCreated`);
-- wrapper `.ps1` se zatím nepíše.
+- **Křížový překlad z macOS (MinGW-w64):** `./ithaca-lib-run.sh cross-windows` konfiguruje a
+  překládá `x86_64` cíle Windows pomocí toolchainu `cmake/toolchains/mingw-w64-x86_64.cmake`, takže
+  lze lokálně na macOS průběžně ověřovat přeložitelnost Windows backendů (`gui_core`,
+  `gui_embedded` nad Win32 + D3D11, `gui` nad SDL3 + OpenGL/glad i systémové integrace).
+- **Přenosné generování písem (`cmake/RunFontEmbed.cmake`):** převod TTF písem nástrojem
+  `binary_to_compressed_c` neprobíhá přes shellové přesměrování `>`, ale přes přenosný CMake skript
+  `cmake/RunFontEmbed.cmake`, který funguje konzistentně na macOS, Windows (MSVC/MinGW) i při
+  `CMAKE_CROSSCOMPILING` (použití hostitelského nástroje při křížovém překladu).
+- **Automatický MSVC GUI build v CI:** GitHub Actions na runneru `windows-latest` průběžně
+  překládá GUI cíle v MSVC (včetně `ithaca::gui_core`, `ithaca::gui` a `ithaca::gui_embedded` s
+  Direct3D 11 WARP fallbackem) a spouští testy, které nevyžadují fyzický monitor.
+
+Co nadále vyžaduje ověření na reálném desktopu Windows s fyzickým displejem a ovladači GPU:
+
+- kontext OpenGL 3.3 core přes SDL (WGL) na reálných ovladačích Intel/AMD/NVIDIA ([render.md](render.md));
+- měřítko HighDPI u samostatného okna: na Windows jsou souřadnice okna v pixelech, takže při
+  měřítku displeje 150 % může být potřeba sladit `setUiScale` s `SDL_GetWindowDisplayScale` (u
+  `EmbeddedView` předává poměr DPI přímo hostitel přes `setPixelScale`);
+- interaktivní systémové dialogy a přetažení souborů s cestami mimo ASCII;
+- interaktivní chování adaptéru systémové integrace (`src/gui/system_windows.cpp`): ikona a menu v
+  oznamovací oblasti, bublina a klik na ni, `WTS_SESSION_LOCK` a obnova ikony po restartu
+  Průzkumníka (`TaskbarCreated`).
 
 ## Chyby
 
 | Situace | Kód / chování |
 |---|---|
-| neplatné `app_id`, nekladná velikost okna, prázdná továrna | `InvalidArgument` z `AppHost::open` |
-| okno nejde otevřít (stroj bez displeje) | `Unsupported`; `runApp` vrátí kód 2 |
-| kontext grafiky nebo backend se nespustil | `Device`; `runApp` vrátí kód 1 |
+| neplatné `app_id`, nekladná velikost okna, prázdná továrna | `InvalidArgument` z `AppHost::open` nebo `EmbeddedView::attach` (u `attach` také neplatný `NativeViewHandle`) |
+| okno nejde otevřít (stroj bez displeje) nebo platforma nemá embedded backend | `Unsupported`; `runApp` vrátí kód 2 |
+| kontext grafiky nebo backend se nespustil (OpenGL, Metal, Direct3D 11) | `Device`; `runApp` vrátí kód 1 |
 | továrna vrátila `nullptr` | `Internal` |
-| `captureFrame` / `openUrl` bez okna | `Unsupported` |
-| `captureFrame` před prvním snímkem | `InvalidArgument` |
+| `captureFrame` / `openUrl` bez okna nebo nepodporováno | `Unsupported` |
+| `captureFrame` před prvním snímkem nebo po `detach()` | `InvalidArgument` |
 | `Images::update` s neznámým číslem | `NotFound` |
 | vadná aktualizace ve frontě (neznámý obrázek, neplatná data, oblast mimo obrázek) | zahodí se, varování v logu |
 | snímek okna nejde uložit | chyba v logu (`requestScreenshot` je žádost, výsledek nevrací) |
