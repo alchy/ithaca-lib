@@ -117,7 +117,9 @@ public:
     // Chyba: Busy (profil ma otevreny jiny proces nebo objekt), NotFound (create = false a profil
     // neni), Format (poskozeny soubor - text rika ktery), Unsupported (novejsi format_version),
     // VerificationFailed (ulozeny seznam neprojde podpisem nebo je starsi, nez profil uz videl),
-    // Io (slozku nebo soubor nejde vytvorit / zapsat), Internal.
+    // Io (slozku nebo soubor nejde vytvorit / zapsat; existujici stav nebo seznam zarizeni nejde precist -
+    // prava, I/O, zamek jineho programu: text bez predpony "profile is damaged", opakovani muze projit),
+    // Internal. Predpona "profile is damaged" = chybejici soubor nebo neplatny obsah.
     static Result<std::unique_ptr<Profile>> open(const Options& options);
     static Result<std::unique_ptr<Profile>> open() { return open(Options{}); }
     ~Profile();

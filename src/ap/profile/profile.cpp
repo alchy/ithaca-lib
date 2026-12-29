@@ -54,6 +54,17 @@ bool fileExists(const std::string& path) {
     return std::filesystem::is_regular_file(util::u8path(path), ec);
 }
 
+// Selhane cteni souboru stavu nebo seznamu zarizeni: chybejici soubor a soubor nad limit cteni jsou poskozeni
+// profilu (predpona "profile is damaged" - aplikace radi zarizeni nastavit znovu). Jina chyba cteni (prava,
+// I/O, soubor zamceny jinym programem) = Io bez predpony: opakovani muze projit, profil se nema zakladat znovu.
+// Vfs hlasi kazde selhani otevreni jako NotFound, proto existence souboru zvlast.
+Error readFailure(const std::string& path, const Error& error) {
+    const std::string detail = " (" + error.message + ")";
+    if (!fileExists(path)) return fail(ErrorCode::Format, "profile is damaged: " + path + " is missing" + detail);
+    if (error.code == ErrorCode::InvalidArgument) return fail(ErrorCode::Format, "profile is damaged: " + path + " is too large" + detail);
+    return fail(ErrorCode::Io, "cannot read profile file " + path + detail + "; check permissions or close the program that holds it, then retry");
+}
+
 void removeFile(const std::string& path) {
     std::error_code ec;
     std::filesystem::remove(util::u8path(path), ec);
@@ -358,7 +369,7 @@ Status Profile::load() {
     const auto damaged = [&](const std::string& what) { return fail(ErrorCode::Format, "profile is damaged: " + state_path + " " + what); };
 
     const Result<std::string> text = io::readText(io::nativeVfs(), state_path, 1u << 20);
-    if (!text.ok()) return damaged("cannot be read (" + text.error().message + ")");
+    if (!text.ok()) return readFailure(state_path, text.error());
     const Result<io::Json> parsed = io::parseJson(text.value());
     if (!parsed.ok() || !parsed.value().is_object()) return damaged("is not a JSON object");
     const io::Json& state = parsed.value();
@@ -436,7 +447,7 @@ Status Profile::load() {
 Status Profile::loadAccount() {
     const std::string list_path = file(kListSuffix);
     Result<std::vector<uint8_t>> list = io::readAll(io::nativeVfs(), list_path, 1u << 20);
-    if (!list.ok()) return fail(ErrorCode::Format, "profile is damaged: cannot read " + list_path + " (" + list.error().message + ")");
+    if (!list.ok()) return readFailure(list_path, list.error());
     const Result<identity::ListDecision> decision = checkList(list.value(), *account_, account_realm_, {});
     if (!decision.ok()) return decision.error();
     if (decision.value().verdict != identity::ListVerdict::Accepted) {

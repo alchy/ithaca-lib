@@ -19,6 +19,9 @@
 
 #include <filesystem>
 #include <fstream>
+#if !defined(_WIN32)
+#  include <unistd.h>   // geteuid: root cte i soubor bez prav
+#endif
 #include <memory>
 #include <string>
 #include <vector>
@@ -36,6 +39,18 @@ std::unique_ptr<profile::Profile> openProfile(const std::string& directory) {
     Result<std::unique_ptr<profile::Profile>> opened = profile::Profile::open(options);
     REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
     return opened.take();
+}
+
+// Soubor bez prav ke cteni (POSIX). false = test to tu overit nemuze (Windows, root cte vse).
+bool makeUnreadable(const std::filesystem::path& path) {
+#if defined(_WIN32)
+    (void)path;
+    return false;
+#else
+    if (::geteuid() == 0) return false;
+    std::filesystem::permissions(path, std::filesystem::perms::none);
+    return true;
+#endif
 }
 
 Error openError(const std::string& directory, bool create = true) {
@@ -300,6 +315,22 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
         CHECK(error.message.find("ap.json") != std::string::npos);
         CHECK(error.message.find("profile is damaged") == std::string::npos);
     }
+    SUBCASE("necitelny stav = Io bez predpony poskozeni, opakovani po oprave prav projde") {
+        if (makeUnreadable(state_path)) {
+            const Error error = openError(dir.str());
+            CHECK(error.code == ErrorCode::Io);
+            CHECK(error.message.find("ap.device.json") != std::string::npos);
+            CHECK(error.message.find("profile is damaged") == std::string::npos);
+            std::filesystem::permissions(state_path, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+            CHECK(openProfile(dir.str()) != nullptr);
+        }
+    }
+    SUBCASE("prilis velky stav = poskozeni") {
+        std::filesystem::resize_file(state_path, (1u << 20) + 1);
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::Format);
+        CHECK(error.message.rfind("profile is damaged: ", 0) == 0);
+    }
     SUBCASE("stav ma novejsi verzi formatu") {
         io::Json state = io::parseJson(state_text).take();
         state["format_version"] = 2;
@@ -459,7 +490,18 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
     }
     SUBCASE("chybejici seznam na disku je chyba") {
         std::filesystem::remove(dir.path / "ap.device_list.cbor");
-        CHECK(openError(dir.str()).code == ErrorCode::Format);
+        const Error error = openError(dir.str());
+        CHECK(error.code == ErrorCode::Format);
+        CHECK(error.message.rfind("profile is damaged: ", 0) == 0);
+        CHECK(error.message.find("is missing") != std::string::npos);
+    }
+    SUBCASE("necitelny seznam na disku = Io bez predpony poskozeni") {
+        if (makeUnreadable(dir.path / "ap.device_list.cbor")) {
+            const Error error = openError(dir.str());
+            CHECK(error.code == ErrorCode::Io);
+            CHECK(error.message.find("ap.device_list.cbor") != std::string::npos);
+            CHECK(error.message.find("profile is damaged") == std::string::npos);
+        }
     }
     SUBCASE("obaleny klic spatne delky je chyba") {
         writeText(dir.file("ap.user_key.wrapped"), "short");

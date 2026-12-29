@@ -76,7 +76,10 @@ Výchozí úložiště drží soukromé klíče zařízení **v souboru** `ap.de
 čtení). Čtení je fail-closed jako `io::readPrivateFile`: symbolický odkaz, soubor cizího vlastníka nebo
 s právy pro skupinu / ostatní (Windows: ACL nejen pro uživatele) = `Format` „profile key file is not
 private or not readable …“ (jiný text než „profile is damaged“ u poškozeného obsahu), stejně
-`ap.user_key.wrapped`. Obnova ze zálohy musí práva zachovat (0600); jinak profil nemazat, ale
+`ap.user_key.wrapped`. Soubor stavu `ap.device.json` nebo seznamu zařízení `ap.device_list.cbor`, který
+existuje, ale nejde přečíst (práva, chyba I/O, soubor zamčený jiným programem), hlásí `Io` „cannot read
+profile file …“ bez předpony „profile is damaged“: opakování může projít a profil se nemá zakládat znovu.
+Předponu „profile is damaged“ má jen chybějící soubor, soubor nad limit čtení a neplatný obsah. Obnova ze zálohy musí práva zachovat (0600); jinak profil nemazat, ale
 opravit vlastníka a práva (POSIX `chmod 600`, Windows ACL jen pro uživatele) a otevřít znovu. Aplikace
 může přes `Profile::Options::device_keys` (i `Device::Options::device_keys`) injektovat vlastní
 `std::shared_ptr<crypto::DeviceKeys>` (např. Secure Enclave / Keystore / TPM): profil pak soubor
