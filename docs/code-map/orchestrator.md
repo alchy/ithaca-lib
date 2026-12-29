@@ -6,51 +6,51 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_architecture_py["<b>architecture.py</b><br/>ArchitectureError<br/>_text()<br/>_require()<br/>_method()<br/>_type()<br/>_test()<br/>_directory()<br/>is_external()<br/>… +7"]:::c78
-        n_orchestrator_checkmeta_py["<b>checkmeta.py</b><br/>utc_now()<br/>iso()<br/>parse_iso()<br/>is_stale()<br/>find_git()<br/>_git_dir()<br/>_read_ref()<br/>git_info()<br/>… +6"]:::c78
-        n_orchestrator_client_py["<b>client.py</b><br/>http()<br/>project_config()<br/>base_url()<br/>parse_pairs()<br/>writer_name()<br/>warn_without_actor()<br/>verify_project()<br/>finish()<br/>… +2"]:::c78
-        n_orchestrator_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>is_blank()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>… +24"]:::c78
-        n_orchestrator_db_py["<b>db.py</b><br/>configure()<br/>ValidationError<br/>now_iso()<br/>connect()<br/>_quoted()<br/>init_db()<br/>_coerce()<br/>_add_event()<br/>… +13"]:::c78
-        n_orchestrator_designtokens_py["<b>designtokens.py</b><br/>TokensError<br/>unique()<br/>read_css()<br/>parse()<br/>safe_inline()<br/>build_page()"]:::c78
-        n_orchestrator_features_py["<b>features.py</b><br/>FeaturesError<br/>split_list()<br/>parse()<br/>close()<br/>load()<br/>latest()<br/>derive()"]:::c78
-        n_orchestrator_glossary_py["<b>glossary.py</b><br/>GlossaryError<br/>parse()<br/>close()<br/>load()"]:::c78
-        n_orchestrator_launcher_py["<b>launcher.py</b><br/>LauncherError<br/>data_dir()<br/>target()<br/>stamp()<br/>log_line()<br/>port_in_use()<br/>read_pid()<br/>process_alive()<br/>… +17"]:::c78
-        n_orchestrator_library_usage_py["<b>library_usage.py</b><br/>read_head()<br/>tags()<br/>depends_list()<br/>library_component()<br/>library_layers()<br/>closure()<br/>index_library()<br/>module_of()<br/>… +2"]:::c78
-        n_orchestrator_mockups_py["<b>mockups.py</b><br/>mockup_csp()<br/>server_origin()<br/>MockupError<br/>log()<br/>inject_shim()<br/>copy_mockups()<br/>read_index()<br/>feedback_rows()<br/>… +3"]:::c78
-        n_orchestrator_orchestrator_py["<b>orchestrator.py</b><br/>UsageError<br/>say()<br/>fail()<br/>parser_for()<br/>resolve_project()<br/>instance()<br/>project_data_dir()<br/>command_serve()<br/>… +21"]:::c78
-        n_orchestrator_project_py["<b>project.py</b><br/>ProjectError<br/>_check_name()<br/>_actors()<br/>coordinator_name()<br/>actor_role()<br/>owned_sections()<br/>known_actors()<br/>_named_paths()<br/>… +6"]:::c78
-        n_orchestrator_provision_py["<b>provision.py</b><br/>code_exclude()<br/>ProvisionError<br/>log()<br/>render()<br/>replace()<br/>project_config()<br/>init()<br/>repository_root()<br/>… +28"]:::c78
-        n_orchestrator_repository_py["<b>repository.py</b><br/>is_ignored()<br/>language_of()<br/>scan()<br/>on_error()"]:::c78
-        n_orchestrator_rules_py["<b>rules.py</b><br/>RulesError<br/>cells()<br/>lessons()<br/>load()"]:::c78
-        n_orchestrator_sails_py["<b>sails.py</b><br/>SailsError<br/>log()<br/>quote()<br/>module_section()<br/>reachable()<br/>transitive_reduction()<br/>cycles()<br/>legend()<br/>… +7"]:::c78
-        n_orchestrator_screens_py["<b>screens.py</b><br/>ScreensError<br/>parse()<br/>close()<br/>load()<br/>screenshot()<br/>derive()<br/>feature_blockers()<br/>store_screenshot()<br/>… +1"]:::c78
-        n_orchestrator_server_py["<b>server.py</b><br/>authorship_fields()<br/>_resource_refusal()<br/>authorize()<br/>apply_authorship()<br/>OrchestratorHandler<br/>log_message()<br/>send_json()<br/>send_error_json()<br/>… +48"]:::c78
-        n_orchestrator_static_color_chips_js["<b>color-chips.js</b>"]:::c78
-        n_orchestrator_static_design_showcase_js["<b>design-showcase.js</b>"]:::c78
-        n_orchestrator_static_mockup_size_js["<b>mockup-size.js</b>"]:::c78
-        n_orchestrator_static_refresh_js["<b>refresh.js</b>"]:::c78
-        n_orchestrator_tests_test_design_js["<b>test_design.js</b>"]:::c78
-        n_orchestrator_tests_test_design_js_py["<b>test_design_js.py</b><br/>DesignLogicTest<br/>test_design_logic()"]:::c78
-        n_orchestrator_tests_test_mockup_shim_js["<b>test_mockup_shim.js</b><br/>load()"]:::c78
-        n_orchestrator_tests_test_mockup_shim_js_py["<b>test_mockup_shim_js.py</b><br/>MockupShimTest<br/>test_shim()"]:::c78
-        n_orchestrator_tests_test_mockup_size_js["<b>test_mockup_size.js</b>"]:::c78
-        n_orchestrator_tests_test_mockup_size_js_py["<b>test_mockup_size_js.py</b><br/>MockupSizeTest<br/>test_mockup_size()"]:::c78
-        n_orchestrator_tests_test_refresh_js["<b>test_refresh.js</b><br/>fakeDetails()<br/>labels()"]:::c78
-        n_orchestrator_tests_test_refresh_js_py["<b>test_refresh_js.py</b><br/>RefreshLogicTest<br/>test_refresh_logic()"]:::c78
-        n_orchestrator_workplace_py["<b>workplace.py</b><br/>_common_dir()<br/>_origin_url()<br/>repository_name()<br/>git_identity()<br/>_port_of()<br/>is_listening()<br/>applications()<br/>describe()"]:::c78
+        n_orchestrator_architecture_py["<b>architecture.py</b><br/>ArchitectureError<br/>_text()<br/>_require()<br/>_method()<br/>_type()<br/>_test()<br/>_directory()<br/>is_external()<br/>… +7"]:::c79
+        n_orchestrator_checkmeta_py["<b>checkmeta.py</b><br/>utc_now()<br/>iso()<br/>parse_iso()<br/>is_stale()<br/>find_git()<br/>_git_dir()<br/>_read_ref()<br/>git_info()<br/>… +6"]:::c79
+        n_orchestrator_client_py["<b>client.py</b><br/>http()<br/>project_config()<br/>base_url()<br/>parse_pairs()<br/>writer_name()<br/>warn_without_actor()<br/>verify_project()<br/>finish()<br/>… +2"]:::c79
+        n_orchestrator_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>is_blank()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>… +24"]:::c79
+        n_orchestrator_db_py["<b>db.py</b><br/>configure()<br/>ValidationError<br/>now_iso()<br/>connect()<br/>_quoted()<br/>init_db()<br/>_coerce()<br/>_add_event()<br/>… +13"]:::c79
+        n_orchestrator_designtokens_py["<b>designtokens.py</b><br/>TokensError<br/>unique()<br/>read_css()<br/>parse()<br/>safe_inline()<br/>build_page()"]:::c79
+        n_orchestrator_features_py["<b>features.py</b><br/>FeaturesError<br/>split_list()<br/>parse()<br/>close()<br/>load()<br/>latest()<br/>derive()"]:::c79
+        n_orchestrator_glossary_py["<b>glossary.py</b><br/>GlossaryError<br/>parse()<br/>close()<br/>load()"]:::c79
+        n_orchestrator_launcher_py["<b>launcher.py</b><br/>LauncherError<br/>data_dir()<br/>target()<br/>stamp()<br/>log_line()<br/>port_in_use()<br/>read_pid()<br/>process_alive()<br/>… +17"]:::c79
+        n_orchestrator_library_usage_py["<b>library_usage.py</b><br/>read_head()<br/>tags()<br/>depends_list()<br/>library_component()<br/>library_layers()<br/>closure()<br/>index_library()<br/>module_of()<br/>… +2"]:::c79
+        n_orchestrator_mockups_py["<b>mockups.py</b><br/>mockup_csp()<br/>server_origin()<br/>MockupError<br/>log()<br/>inject_shim()<br/>copy_mockups()<br/>read_index()<br/>feedback_rows()<br/>… +3"]:::c79
+        n_orchestrator_orchestrator_py["<b>orchestrator.py</b><br/>UsageError<br/>say()<br/>fail()<br/>parser_for()<br/>resolve_project()<br/>instance()<br/>project_data_dir()<br/>command_serve()<br/>… +21"]:::c79
+        n_orchestrator_project_py["<b>project.py</b><br/>ProjectError<br/>_check_name()<br/>_actors()<br/>coordinator_name()<br/>actor_role()<br/>owned_sections()<br/>known_actors()<br/>_named_paths()<br/>… +6"]:::c79
+        n_orchestrator_provision_py["<b>provision.py</b><br/>code_exclude()<br/>ProvisionError<br/>log()<br/>render()<br/>replace()<br/>project_config()<br/>init()<br/>repository_root()<br/>… +28"]:::c79
+        n_orchestrator_repository_py["<b>repository.py</b><br/>is_ignored()<br/>language_of()<br/>scan()<br/>on_error()"]:::c79
+        n_orchestrator_rules_py["<b>rules.py</b><br/>RulesError<br/>cells()<br/>lessons()<br/>load()"]:::c79
+        n_orchestrator_sails_py["<b>sails.py</b><br/>SailsError<br/>log()<br/>quote()<br/>module_section()<br/>reachable()<br/>transitive_reduction()<br/>cycles()<br/>legend()<br/>… +7"]:::c79
+        n_orchestrator_screens_py["<b>screens.py</b><br/>ScreensError<br/>parse()<br/>close()<br/>load()<br/>screenshot()<br/>derive()<br/>feature_blockers()<br/>store_screenshot()<br/>… +1"]:::c79
+        n_orchestrator_server_py["<b>server.py</b><br/>authorship_fields()<br/>_resource_refusal()<br/>authorize()<br/>apply_authorship()<br/>OrchestratorHandler<br/>log_message()<br/>send_json()<br/>send_error_json()<br/>… +48"]:::c79
+        n_orchestrator_static_color_chips_js["<b>color-chips.js</b>"]:::c79
+        n_orchestrator_static_design_showcase_js["<b>design-showcase.js</b>"]:::c79
+        n_orchestrator_static_mockup_size_js["<b>mockup-size.js</b>"]:::c79
+        n_orchestrator_static_refresh_js["<b>refresh.js</b>"]:::c79
+        n_orchestrator_tests_test_design_js["<b>test_design.js</b>"]:::c79
+        n_orchestrator_tests_test_design_js_py["<b>test_design_js.py</b><br/>DesignLogicTest<br/>test_design_logic()"]:::c79
+        n_orchestrator_tests_test_mockup_shim_js["<b>test_mockup_shim.js</b><br/>load()"]:::c79
+        n_orchestrator_tests_test_mockup_shim_js_py["<b>test_mockup_shim_js.py</b><br/>MockupShimTest<br/>test_shim()"]:::c79
+        n_orchestrator_tests_test_mockup_size_js["<b>test_mockup_size.js</b>"]:::c79
+        n_orchestrator_tests_test_mockup_size_js_py["<b>test_mockup_size_js.py</b><br/>MockupSizeTest<br/>test_mockup_size()"]:::c79
+        n_orchestrator_tests_test_refresh_js["<b>test_refresh.js</b><br/>fakeDetails()<br/>labels()"]:::c79
+        n_orchestrator_tests_test_refresh_js_py["<b>test_refresh_js.py</b><br/>RefreshLogicTest<br/>test_refresh_logic()"]:::c79
+        n_orchestrator_workplace_py["<b>workplace.py</b><br/>_common_dir()<br/>_origin_url()<br/>repository_name()<br/>git_identity()<br/>_port_of()<br/>is_listening()<br/>applications()<br/>describe()"]:::c79
     end
     subgraph n_sg_orchestrator_tests["orchestrator/tests"]
-        n_orchestrator_tests_support_py["support.py"]:::c81
-        n_orchestrator_tests_test_api_py["test_api.py"]:::c81
-        n_orchestrator_tests_test_authorize_py["test_authorize.py"]:::c81
-        n_orchestrator_tests_test_checkmeta_py["test_checkmeta.py"]:::c81
-        n_orchestrator_tests_test_codemap_py["test_codemap.py"]:::c81
-        n_orchestrator_tests_test_launcher_py["test_launcher.py"]:::c81
-        n_orchestrator_tests_test_orchestrator_py["test_orchestrator.py"]:::c81
-        n_orchestrator_tests_test_project_py["test_project.py"]:::c81
-        n_orchestrator_tests_test_provision_py["test_provision.py"]:::c81
-        n_orchestrator_tests_test_sails_tooling_py["test_sails_tooling.py"]:::c81
-        n_orchestrator_tests_test_workplace_py["test_workplace.py"]:::c81
+        n_orchestrator_tests_support_py["support.py"]:::c82
+        n_orchestrator_tests_test_api_py["test_api.py"]:::c82
+        n_orchestrator_tests_test_authorize_py["test_authorize.py"]:::c82
+        n_orchestrator_tests_test_checkmeta_py["test_checkmeta.py"]:::c82
+        n_orchestrator_tests_test_codemap_py["test_codemap.py"]:::c82
+        n_orchestrator_tests_test_launcher_py["test_launcher.py"]:::c82
+        n_orchestrator_tests_test_orchestrator_py["test_orchestrator.py"]:::c82
+        n_orchestrator_tests_test_project_py["test_project.py"]:::c82
+        n_orchestrator_tests_test_provision_py["test_provision.py"]:::c82
+        n_orchestrator_tests_test_sails_tooling_py["test_sails_tooling.py"]:::c82
+        n_orchestrator_tests_test_workplace_py["test_workplace.py"]:::c82
     end
     n_orchestrator_launcher_py --> n_orchestrator_project_py
     n_orchestrator_launcher_py --> n_orchestrator_server_py
@@ -226,6 +226,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

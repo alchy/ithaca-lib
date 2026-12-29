@@ -41,11 +41,10 @@
 #include <map>
 #include <memory>
 #include <mutex>
-#include <unordered_set>
-#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -279,7 +278,7 @@ bool fieldTypeFromName(std::string_view text, events::FieldType& type, std::stri
 // Spolecna cast konfigurace obou automatu: nahoda, verze, casy, zaznam zprav.
 struct CommonConfig {
     std::unique_ptr<secure::QueuedRandomSource> random;
-    std::vector<uint16_t>                       protocol_versions = {control::kControlProtocolVersion};
+    std::vector<uint16_t>                       protocol_versions = {control::kControlProtocolVersionAccountBinding};
     control::ControlTiming                      timing;
     bool                                        record_messages = false;
 };
@@ -379,7 +378,7 @@ Status readClientConfig(ObjectReader& reader, const ap_device_keys* keys, contro
     config.logger = &sharedLogger();
     config.realm = reader.text("realm");
     config.allow_phone_user_key = reader.booleanOr("allow_phone_user_key", false);
-    config.require_pairing_commitment = reader.booleanOr("require_pairing_commitment", false);
+    config.require_pairing_commitment = reader.booleanOr("require_pairing_commitment", true);
     if (const Json* info = reader.object("device_info")) {
         Result<control::DeviceInfo> device_info = c_api::deviceInfoFromJson(*info);
         if (!device_info.ok()) return device_info.error();
@@ -644,8 +643,7 @@ int32_t ap_device_keys_describe(const ap_device_keys* keys, ap_buffer* out_json)
         if (keys == nullptr) return invalid("keys is NULL");
         const Result<secure::DeviceId> device_id = secure::deviceIdOf(keys->keys->signingPublicKey());
         if (!device_id.ok()) return device_id.error();
-        // Od 10800 bez "key_agreement_signature": podpis bez uctu (ap-ka/1) uz nikde neplati
-        // (ap_device_keys_describe_for_account).
+        // Podpis pro ucet (ap-ka/2) vraci ap_device_keys_describe_for_account.
         return give(out_json, Json{{"signing_key", hexOf(keys->keys->signingPublicKey())},
                                    {"key_agreement_key", hexOf(keys->keys->keyAgreementPublicKey())},
                                    {"device_id", hexOf(device_id.value())}});
@@ -714,20 +712,6 @@ int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size, const
             secure::sealToDevice(data.value(), aad.value(), device_id.value(), key.value());
         if (!sealed.ok()) return sealed.error();
         return give(out_sealed, ByteView(sealed.value()));
-    });
-}
-
-int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t signing_key_size,
-                                          const uint8_t* key_agreement_key, size_t key_agreement_key_size,
-                                          const uint8_t* signature, size_t signature_size) {
-    return guarded([&]() -> Status {
-        const auto signing = fixedArray<65>(signing_key, signing_key_size, "signing_key");
-        if (!signing.ok()) return signing.error();
-        const auto agreement = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
-        if (!agreement.ok()) return agreement.error();
-        const auto proof = fixedArray<64>(signature, signature_size, "key_agreement_signature");
-        if (!proof.ok()) return proof.error();
-        return secure::verifyKeyAgreementSignature(signing.value(), agreement.value(), proof.value());
     });
 }
 

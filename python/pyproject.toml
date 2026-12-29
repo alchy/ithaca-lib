@@ -3,12 +3,20 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ithaca-cb11"
+name = "ithaca"
 version = "0.1.0"
-description = "Python ctypes binding for libithaca_cb11 (CB11 native C++20/C11 core)"
+description = "Python library for ithaca-lib: ap networking and cryptography protocol, GUI toolkit, CB11 native core, and artifact format"
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.24"]
+dependencies = ["cffi>=1.15"]
+
+[project.optional-dependencies]
+cb11 = ["numpy>=1.24"]
+artifact = ["numpy>=1.24", "msgpack>=1.0"]
+test = ["pytest>=7.0"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["ithaca*"]
+include = ["ithaca*", "ithaca_artifact*"]
+
+[tool.setuptools.package-data]
+ithaca = ["py.typed"]

@@ -96,8 +96,10 @@ TEST_CASE("zlate vektory handshake-signatures.json: podepisovane bajty, podpis a
     }
 }
 
-TEST_CASE("zlate vektory key-agreement-signature.json: zprava, podpis cipem a overeni") {
+TEST_CASE("zlate vektory key-agreement-signature.json: stary format ap-ka/1 neprojde ap-ka/2") {
     const io::Json fixture = ap_test::loadFixture("key-agreement-signature.json");
+    constexpr std::string_view kRealm = "ap";
+    constexpr std::string_view kUserId = "u_00000000000000000000000000000000";
     REQUIRE(fixture.at("signatures").size() == 2);
     for (const io::Json& item : fixture.at("signatures")) {
         const io::Json& device = item.at("device");
@@ -111,19 +113,28 @@ TEST_CASE("zlate vektory key-agreement-signature.json: zprava, podpis cipem a ov
         CHECK(message.size() == 7 + 32 + 65);
         CHECK(toHex(message) == item.at("message").get<std::string>());
 
-        const Result<crypto::P256Signature> signature = signKeyAgreementKey(*keys);
-        REQUIRE(signature.ok());
-        CHECK(toHex(signature.value()) == item.at("key_agreement_signature").get<std::string>());
-        // ap-ka/1 uz neplati: spravne spocitany stary podpis ma tutez chybu jako neplatny podpis.
-        const Status verified = verifyKeyAgreementSignature(keys->signingPublicKey(), keys->keyAgreementPublicKey(), signature.value());
-        CHECK(verified.ok() == item.at("valid").get<bool>());
-        CHECK(verified.code == ErrorCode::VerificationFailed);
+        const Result<crypto::P256Signature> old_signature = signKeyAgreementKey(*keys);
+        REQUIRE(old_signature.ok());
+        CHECK(toHex(old_signature.value()) == item.at("key_agreement_signature").get<std::string>());
+        // ap-ka/1 uz neplati: overeni vazane na ucet (ap-ka/2) ho odmitne jako VerificationFailed.
+        const Status old_verified = verifyKeyAgreementSignatureForAccount(
+            keys->signingPublicKey(), keys->keyAgreementPublicKey(), kRealm, kUserId, old_signature.value());
+        CHECK(old_verified.ok() == item.at("valid").get<bool>());
+        CHECK(old_verified.code == ErrorCode::VerificationFailed);
+
+        // Podpis vazany na ucet (ap-ka/2) projde jen pro dany ucet.
+        const Result<crypto::P256Signature> account_sig = signKeyAgreementKeyForAccount(*keys, kRealm, kUserId);
+        REQUIRE(account_sig.ok());
+        CHECK(verifyKeyAgreementSignatureForAccount(keys->signingPublicKey(), keys->keyAgreementPublicKey(), kRealm,
+                                                    kUserId, account_sig.value())
+                  .ok());
     }
     REQUIRE(fixture.at("negative").size() == 2);
     for (const io::Json& item : fixture.at("negative")) {
         CAPTURE(item.at("description").get<std::string>());
-        const Status status = verifyKeyAgreementSignature(hexArray<65>(item.at("signing_key")), hexArray<65>(item.at("key_agreement_key")),
-                                                          hexArray<64>(item.at("key_agreement_signature")));
+        const Status status = verifyKeyAgreementSignatureForAccount(
+            hexArray<65>(item.at("signing_key")), hexArray<65>(item.at("key_agreement_key")), kRealm, kUserId,
+            hexArray<64>(item.at("key_agreement_signature")));
         CHECK(status.ok() == item.at("valid").get<bool>());
         CHECK(status.code == ErrorCode::VerificationFailed);
     }

@@ -8,6 +8,7 @@
 #include <ithaca/crypto/secret_bytes.h>
 
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -53,25 +54,31 @@ public:
     }
 
     ~CallbackDeviceKeys() override {
-        if (armed_ && callbacks_.destroy != nullptr) callbacks_.destroy(callbacks_.user_data);
+        if (armed_.load(std::memory_order_acquire) && callbacks_.destroy != nullptr) {
+            callbacks_.destroy(callbacks_.user_data);
+        }
         secureZero(&callbacks_, sizeof(callbacks_));
     }
 
-    void arm() noexcept { armed_ = true; }
+    void arm() noexcept { armed_.store(true, std::memory_order_release); }
 
     const std::string& keyStoreName() const noexcept { return key_store_name_; }
 
     Result<P256Signature> sign(ByteView message) override {
         P256Signature signature{};
+        struct WipeGuard {
+            uint8_t* ptr;
+            size_t   len;
+            ~WipeGuard() { secureZero(ptr, len); }
+        } wipe_sig{signature.data(), signature.size()};
+
         const uint8_t dummy = 0;
         const uint8_t* ptr = message.empty() ? &dummy : message.data();
         const int32_t rc = callbacks_.sign(callbacks_.user_data, ptr, message.size(), signature.data(), signature.size());
         if (rc != AP_OK) {
-            secureZero(signature.data(), signature.size());
             return makeError(ErrorCode::Device, "external device keys sign callback failed");
         }
         Result<P256Signature> normalized = p256NormalizeLowS(signature);
-        secureZero(signature.data(), signature.size());
         if (!normalized.ok()) return normalized.error();
         return normalized.take();
     }
@@ -85,21 +92,24 @@ public:
         const Result<P256PublicKey> validated = p256ParsePublicKey(peer_public_key);
         if (!validated.ok()) return validated.error();
 
+        SecretBytes secret(kP256SharedSecretSize);
         std::array<uint8_t, kP256SharedSecretSize> raw_secret{};
+        struct WipeGuard {
+            uint8_t* ptr;
+            size_t   len;
+            ~WipeGuard() { secureZero(ptr, len); }
+        } wipe_raw{raw_secret.data(), raw_secret.size()};
+
         const int32_t rc = callbacks_.agree(callbacks_.user_data, peer_public_key.data(), peer_public_key.size(),
                                             raw_secret.data(), raw_secret.size());
         if (rc != AP_OK) {
-            secureZero(raw_secret.data(), raw_secret.size());
             return makeError(ErrorCode::Device, "external device keys agree callback failed");
         }
         static constexpr std::array<uint8_t, kP256SharedSecretSize> kZero32{};
         if (constantTimeEqual(raw_secret, kZero32)) {
-            secureZero(raw_secret.data(), raw_secret.size());
             return makeError(ErrorCode::Device, "external device keys agree returned all-zero secret");
         }
-        SecretBytes secret(raw_secret.size());
         std::memcpy(secret.mutableView().data(), raw_secret.data(), raw_secret.size());
-        secureZero(raw_secret.data(), raw_secret.size());
         return secret;
     }
 
@@ -129,7 +139,7 @@ private:
     P256PublicKey            signing_public_key_{};
     P256PublicKey            agreement_public_key_{};
     std::string              key_store_name_;
-    bool                     armed_ = false;
+    std::atomic<bool>        armed_{false};
 };
 
 }  // namespace

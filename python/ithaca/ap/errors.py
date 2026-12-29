@@ -1,4 +1,4 @@
-"""Vyjimky balicku ap.
+"""Vyjimky balicku `ithaca.ap`.
 
 @component ap-python
 @purpose Vyjimka ApError a jeji podtridy podle kodu chyby C API (stejne kody jako ithaca::ErrorCode).
@@ -6,12 +6,35 @@
 """
 from __future__ import annotations
 
+__all__ = [
+    "ApError",
+    "InvalidArgumentError",
+    "NotFoundError",
+    "PeerOfflineError",
+    "FormatError",
+    "UnsupportedError",
+    "InternalError",
+    "VerificationFailedError",
+    "LibraryNotFoundError",
+    "ERROR_CLASSES",
+]
+
 
 class ApError(Exception):
-    """Chyba vracena jadrem ap. `code` je kod C API, `name` jeho jmeno ("InvalidArgument"),
-    `message` anglicky text bez tajemstvi."""
+    """Chyba vracena jadrem ap.
 
-    def __init__(self, code: int, name: str, message: str):
+    Atributy:
+        code: celociselny kod C API (`AP_*`),
+        name: anglicky nazev kodu (`"InvalidArgument"`, `"NotFound"`, ...),
+        message: diagnosticky text v anglictine bez tajemstvi,
+        failure: u `Device.connect_to()` typovany duvod selhani (`"peer_offline"`, `"throttled"`, ...),
+        retry_after: u `Device.connect_to()` doporucene cekani v sekundach (jinak 0).
+    """
+
+    failure: str = ""
+    retry_after: int = 0
+
+    def __init__(self, code: int, name: str, message: str) -> None:
         super().__init__(message)
         self.code = code
         self.name = name
@@ -22,47 +45,52 @@ class ApError(Exception):
 
     @property
     def detail(self) -> str:
-        """Text chyby bez jmena kodu na zacatku ("Busy: blocked:900" -> "blocked:900"). U vzdaleneho
-        pristupu je to duvod: policy_denied, password_required, bad_password, blocked:<s>,
-        verifier_unavailable, host_key_mismatch."""
+        """Text chyby bez predpony jmena kodu (`"Busy: blocked:900"` -> `"blocked:900"`)."""
         prefix = self.name + ": "
         return self.message[len(prefix):] if self.message.startswith(prefix) else self.message
 
 
 class InvalidArgumentError(ApError):
-    """Volajici predal spatny parametr nebo zavolal operaci ve stavu, kdy nejde."""
+    """Volajici predal neplatny parametr nebo zavolal operaci v nepovolenem stavu (kod 1)."""
 
 
 class NotFoundError(ApError):
-    """Polozka, zarizeni nebo zadost neexistuje (kod 2, NotFound)."""
+    """Polozka, zarizeni, soubor nebo zadost neexistuje (kod 2)."""
 
 
 class PeerOfflineError(NotFoundError):
-    """Device.connect_to: relay odmitl spojeni, protoze cil nema ridici spojeni (peer_offline).
-    Zpravu lze nechat ve schrance cile (Device.mailbox_put); `failure` == "peer_offline"."""
+    """`Device.connect_to`: cilove zarizeni nema aktivni ridici spojeni (`failure == "peer_offline"`).
+
+    Zpravu lze zanechat v offline schrance cile (`Device.mailbox_put`).
+    """
 
 
 class FormatError(ApError):
-    """Data maji spatny format (zprava, seznam zarizeni, ramec)."""
-
-
-class VerificationFailedError(ApError):
-    """Podpis nebo overovaci znacka nesouhlasi - data nejsou prava."""
+    """Data maji neplatny format (zprava, seznam zarizeni, ramec, kodovani nebo UTF-8; kod 4)."""
 
 
 class UnsupportedError(ApError):
-    """Operace neni v teto situaci podporovana (kod 5, Unsupported): relay nevyjednal potrebnou verzi
-    protokolu (napr. pridani zarizeni bez verze 4), jina verze QR, uloziste klicu bez mazani. Podtrida
-    ApError, takze `except ApError` s testem `name == "Unsupported"` funguje dal."""
+    """Operace neni v teto konfiguraci nebo na teto platforme podporovana (kod 5)."""
 
 
 class InternalError(ApError):
-    """Chyba uvnitr knihovny."""
+    """Vnitrni chyba knihovny (kod 10)."""
+
+
+class VerificationFailedError(ApError):
+    """Podpis, overovaci znacka AEAD, certifikat nebo pripnuty klic nesouhlasi (kod 11)."""
 
 
 class LibraryNotFoundError(ImportError):
-    """Sdilena knihovna ap nebo hlavicka ap_c.h nejde najit nebo nacist."""
+    """Sdilena knihovna `ap`, hlavicka `ap_c.h` nebo `cffi` nejde najit ci nacist."""
 
 
-# Kod chyby C API -> trida vyjimky (ostatni kody davaji ApError).
-ERROR_CLASSES = {1: InvalidArgumentError, 2: NotFoundError, 4: FormatError, 5: UnsupportedError, 10: InternalError, 11: VerificationFailedError}
+# Kod chyby C API -> trida vyjimky (ostatni kody vraci zakladni ApError).
+ERROR_CLASSES: dict[int, type[ApError]] = {
+    1: InvalidArgumentError,
+    2: NotFoundError,
+    4: FormatError,
+    5: UnsupportedError,
+    10: InternalError,
+    11: VerificationFailedError,
+}

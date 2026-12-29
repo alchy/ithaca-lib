@@ -2,7 +2,7 @@
 
 @component ap-python-tests
 @purpose Test relace mezi zarizenimi: cely retez registrace -> pridani zarizeni -> connect -> incoming_session -> dve ap.core.DeviceSession pres hloupou rouru -> vymena dat; zaporne pripady.
-@depends ap-python
+@depends python-core, ap-python
 """
 from __future__ import annotations
 

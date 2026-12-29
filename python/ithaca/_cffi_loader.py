@@ -9,8 +9,17 @@ from __future__ import annotations
 import os
 import re
 import sys
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Iterable
+from typing import Any
+
+__all__ = [
+    "platform_library_name",
+    "extract_cdef_between_markers",
+    "find_header",
+    "find_shared_library",
+    "take_c_buffer_bytes",
+]
 
 # Direktivy preprocesoru, ktere cffi.cdef() neumi zpracovat; ciselne `#define` zustavaji.
 _UNSUPPORTED_PP_RE = re.compile(
@@ -59,9 +68,9 @@ def extract_cdef_between_markers(
 def find_header(
     *,
     env_var: str | None = None,
-    package_dir: Path | None = None,
+    package_dir: Path | str | None = None,
     header_name: str,
-    repo_candidates: Iterable[Path] = (),
+    repo_candidates: Iterable[Path | str] = (),
 ) -> Path:
     """Najde hlavicku C ABI v poradi: promenna prostredi, slozka balicku, kandidati v repozitari.
 
@@ -85,10 +94,10 @@ def find_header(
 def find_shared_library(
     *,
     stem: str,
-    override: Path | None = None,
+    override: Path | str | None = None,
     env_var: str | None = None,
-    package_dir: Path | None = None,
-    search_dirs: Iterable[Path] = (),
+    package_dir: Path | str | None = None,
+    search_dirs: Iterable[Path | str] = (),
 ) -> Path:
     """Najde sdilenou knihovnu v poradi: `override`, promenna prostredi, `package_dir`, `search_dirs`.
 
@@ -118,7 +127,7 @@ def find_shared_library(
     raise FileNotFoundError(f"sdilena knihovna {name} nenalezena (hledano: {searched}){hint}")
 
 
-def take_c_buffer_bytes(ffi, free_fn, buf) -> bytes:
+def take_c_buffer_bytes(ffi: Any, free_fn: Callable[[Any], None], buf: Any) -> bytes:
     """Zkopiruje bajty z C bufferu `{uint8_t* data; size_t size;}` a vzdy uvolni pamet pres `free_fn`."""
     try:
         return bytes(ffi.buffer(buf.data, buf.size)) if buf.size else b""

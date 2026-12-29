@@ -2,7 +2,7 @@
 
 @component ap-python-tests
 @purpose Test fasady Device proti malemu relay na 127.0.0.1: dva profily na disku, registrace, pridani zarizeni se schvalenim, novy start ze stavu na disku, relace s 1 MiB obema smery, prejmenovani, odvolani, zamek profilu a zmena klice sluzby.
-@depends ap-python
+@depends python-core, ap-python
 
 Protistrana: device_relay.DeviceRelay (automat relay knihovny + uloziste v pameti) za testovacim
 serverem TLS + WebSocket. Profily jsou docasne slozky; kody z telefonu jsou pevne hodnoty relay
@@ -28,7 +28,6 @@ RECONNECT = {"first_delay_ms": 100, "max_delay_ms": 400}
 EMAIL = "tomas@firma.cz"
 APPLICATION = "aptest"
 LIMIT = 30.0   # mez jednoho cekani na udalost (bezne desitky milisekund)
-VERSION4 = [1, 2, 3, 4]   # pridani zarizeni jde jen ve verzi 4 (vychozi ap.Device nabizi jen verzi 1)
 
 
 def open_device(profile: str, name: str | None = None, **options) -> ap.Device:
@@ -127,8 +126,8 @@ class DeviceFlow(unittest.TestCase):
         device.free()
 
     def test_whole_flow_of_two_devices(self):
-        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
-        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        pc = self.device("pc", "PC-pracovna")
+        mac = self.device("mac", "MacBook")
         pc_seen, mac_seen = Watch(pc), Watch(mac)
         pc_id, mac_id = pc.status().device_id, mac.status().device_id
         self.assertNotEqual(pc_id, mac_id)
@@ -407,10 +406,10 @@ class DeviceFlow(unittest.TestCase):
                 self.assertNotIn(secret, text)
 
     def test_rejected_device_add_and_cancelled_registration(self):
-        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        pc = self.device("pc", "PC-pracovna")
         pc_seen = Watch(pc)
         register(pc, pc_seen)
-        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac = self.device("mac", "MacBook")
         mac_seen = Watch(mac)
         mac.connect()
         mac.wait_connected(20000)
@@ -432,10 +431,10 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(pc.status().device_count, 1)
 
     def test_device_add_ended_detail_tells_user_discard(self):
-        # Od 11200: device_add_ended nese detail (discard_reason automatu); zruseni uzivatelem = not_confirmed.
-        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        # device_add_ended nese detail (discard_reason automatu); zruseni uzivatelem = not_confirmed.
+        pc = self.device("pc", "PC-pracovna")
         register(pc, Watch(pc))
-        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac = self.device("mac", "MacBook")
         mac_seen = Watch(mac)
         mac.connect()
         mac.wait_connected(20000)
@@ -446,12 +445,12 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual((ended.reason, ended.detail), ("discarded", "not_confirmed"))
 
     def test_link_loss_ends_device_add_once(self):
-        # Od 11100: nonce_b zavazku zna jen spojeni, ktere zadost poslalo. Konec spojeni ukonci rozpracovane
+        # nonce_b zavazku zna jen spojeni, ktere zadost poslalo. Konec spojeni ukonci rozpracovane
         # pridani hned (commitment_lost) a po novem pripojeni se tyz konec nehlasi znovu; nova zadost jde hned.
-        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        pc = self.device("pc", "PC-pracovna")
         pc_seen = Watch(pc)
         register(pc, pc_seen)
-        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac = self.device("mac", "MacBook")
         mac_seen = Watch(mac)
         mac.connect()
         mac.wait_connected(20000)
@@ -479,9 +478,9 @@ class DeviceFlow(unittest.TestCase):
     def test_link_loss_end_not_repeated_by_rejected_hello(self):
         # Jedno pridani = jeden konec: po link_closed (commitment_lost) fasada nehlasi ani `rejected`,
         # ktery nove spojeni vyda z `hello.pending` pro totez pridani.
-        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        pc = self.device("pc", "PC-pracovna")
         register(pc, Watch(pc))
-        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac = self.device("mac", "MacBook")
         mac_seen = Watch(mac)
         mac.connect()
         mac.wait_connected(20000)
@@ -505,9 +504,9 @@ class DeviceFlow(unittest.TestCase):
 
     def test_link_loss_does_not_hide_end_of_other_add(self):
         # Potlaceni po link_closed plati jen pro totez pridani: konec zadosti s jinym pairing_id se hlasi.
-        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        pc = self.device("pc", "PC-pracovna")
         register(pc, Watch(pc))
-        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac = self.device("mac", "MacBook")
         mac_seen = Watch(mac)
         mac.connect()
         mac.wait_connected(20000)
@@ -550,13 +549,13 @@ class DeviceFlow(unittest.TestCase):
     def test_peer_offline_keeps_device_add_waiting_for_code(self):
         # Regrese: po `peer_offline` na device_add_confirm hlasila fasada pending "none", zatimco
         # automat dal cekal na kod. Podle pairing.md (tabulka stavu B) zadost zustava a jde potvrdit znovu.
-        pc = self.device("pc", "PC-pracovna", protocol_versions=VERSION4)
+        pc = self.device("pc", "PC-pracovna")
         pc_seen = Watch(pc)
         register(pc, pc_seen)
         pc_id = pc.status().device_id
         pc.disconnect()
         wait_until(lambda: pc_id not in RELAY.online, "pc is offline at the relay")
-        mac = self.device("mac", "MacBook", protocol_versions=VERSION4)
+        mac = self.device("mac", "MacBook")
         mac_seen = Watch(mac)
         mac.connect()
         mac.wait_connected(20000)
@@ -581,7 +580,7 @@ class DeviceFlow(unittest.TestCase):
         # Restart B: od verze 2 zna nonce_b zavazku jen spojeni, ktere zadost zalozilo. Zadost obnovena
         # z `hello.pending` je neoveritelna, knihovna ji zahodi (commitment_lost) a uzivatel zacne znovu.
         self.close(mac)
-        mac = self.device("mac", create=False, protocol_versions=VERSION4)
+        mac = self.device("mac", create=False)
         mac_seen = Watch(mac)
         self.assertIsNone(mac.status().pairing_id)              # bez spojeni ho knihovna nezna
         mac.connect()
@@ -792,7 +791,7 @@ class DeviceFlow(unittest.TestCase):
                        primary_service_key_pin=tls_test_server.SERVICE_KEY,
                        require_service_key_pin=True,
                        secondary_relay={"relay": "backup.example.org:8443", "service_key": sec_key},
-                       hardware_keys=hw, protocol_versions=VERSION4) as pc:
+                       hardware_keys=hw) as pc:
             pc_watch = Watch(pc)
             self.assertEqual(pc.status().key_store, "py_se")
             self.assertTrue(pc.invisible)
@@ -835,7 +834,7 @@ class DeviceFlow(unittest.TestCase):
 
             # Pridani druheho zarizeni (mac) a aktivni relace s with blokem + okamzite odriznuti pri revoke!
             with ap.Device(profile=mac_dir, log=False, transport=TRANSPORT, reconnect=RECONNECT,
-                           contact_applications=["chat"], protocol_versions=VERSION4) as mac:
+                           contact_applications=["chat"]) as mac:
                 mac_watch = Watch(mac)
                 mac.set_setting("name", "Mac-2")
                 mac.set_setting("relay", ADDRESS)
@@ -932,7 +931,7 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(len(core._LIVE_HARDWARE_BINDINGS), live_before)
 
 
-    def _registered(self, name: str, email: str, versions: list):
+    def _registered(self, name: str, email: str, versions: list | None = None):
         device = self.device(name, name, protocol_versions=versions)
         watch = Watch(device)
         device.connect()
@@ -944,10 +943,10 @@ class DeviceFlow(unittest.TestCase):
         return device, watch, completed.user_id
 
     def test_invite_events_carry_peer_account_on_version_4(self):
-        # Verze 4: invite_fetched nese ucet tvurce a invite_request_received ucet prijemce podle relay;
-        # pod verzi 4 pole chybi.
-        anna, anna_watch, anna_id = self._registered("inv4-anna", "anna_v4@firma.cz", VERSION4)
-        bert, bert_watch, bert_id = self._registered("inv4-bert", "bert_v4@firma.cz", VERSION4)
+        # Vychozi ap.Device vyjednava verzi 4: invite_fetched nese ucet tvurce a invite_request_received
+        # ucet prijemce podle relay; pod verzi 4 pole chybi.
+        anna, anna_watch, anna_id = self._registered("inv4-anna", "anna_v4@firma.cz")
+        bert, bert_watch, bert_id = self._registered("inv4-bert", "bert_v4@firma.cz")
         handle = os.urandom(8)
         anna.invite_create(handle, b"box-a")
         anna_watch.wait("invite_created")

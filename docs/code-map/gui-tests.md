@@ -6,66 +6,66 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_example_gui_cpp["<b>example_gui.cpp</b><br/>CounterApp<br/>CounterApp()<br/>draw()<br/>runCounterHeadless()"]:::c60
-        n_tests_gui_gui_test_app_h["<b>gui_test_app.h</b><br/>TempDir<br/>testSpec()<br/>solidImage()<br/>FakeSampleHooks<br/>ProbeLog<br/>ProbeApp<br/>draw()<br/>onDrop()<br/>… +2"]:::c60
-        n_tests_gui_test_dialogs_theme_cpp["<b>test_dialogs_theme.cpp</b>"]:::c60
-        n_tests_gui_test_embedded_view_cpp["<b>test_embedded_view.cpp</b><br/>solidImage()<br/>NoopApp<br/>TestNativeHost<br/>InstanceState<br/>EmbeddedProbeApp<br/>draw()<br/>injectClick()<br/>distinctColors()<br/>… +3"]:::c60
-        n_tests_gui_test_headless_cpp["<b>test_headless.cpp</b><br/>openProbe()<br/>frames()<br/>click()<br/>EverythingApp<br/>draw()"]:::c60
-        n_tests_gui_test_images_cpp["<b>test_images.cpp</b><br/>solid()<br/>firstByte()<br/>images()"]:::c60
-        n_tests_gui_test_input_map_cpp["<b>test_input_map.cpp</b><br/>ShortcutLog<br/>ShortcutApp<br/>draw()<br/>openShortcutApp()<br/>pressS()"]:::c60
-        n_tests_gui_test_last_box_cpp["<b>test_last_box.cpp</b><br/>BoxLog<br/>BoxApp<br/>draw()<br/>clickAt()<br/>ParamApp"]:::c60
-        n_tests_gui_test_status_texts_cpp["<b>test_status_texts.cpp</b><br/>StatusLog<br/>StatusApp<br/>draw()<br/>badgeText()<br/>jobs()"]:::c60
-        n_tests_gui_test_system_cpp["<b>test_system.cpp</b><br/>SystemApp<br/>SystemApp()<br/>Fixture<br/>Fixture()<br/>icon()<br/>f()<br/>MinimalServices<br/>TrayApp<br/>… +5"]:::c60
-        n_tests_gui_test_table_cpp["<b>test_table.cpp</b><br/>TableLog<br/>TableApp<br/>draw()"]:::c60
-        n_tests_gui_test_widgets_cpp["<b>test_widgets.cpp</b><br/>GalleryApp<br/>GalleryApp()<br/>draw()<br/>Gallery<br/>frames()<br/>move()<br/>press()<br/>release()<br/>… +3"]:::c60
-        n_tests_gui_test_window_cpp["<b>test_window.cpp</b><br/>openProbe()<br/>pixelAt()<br/>distinctColors()<br/>PixelApp<br/>PixelApp()<br/>draw()<br/>redLevels()<br/>main()<br/>… +1"]:::c60
+        n_tests_gui_example_gui_cpp["<b>example_gui.cpp</b><br/>CounterApp<br/>CounterApp()<br/>draw()<br/>runCounterHeadless()"]:::c61
+        n_tests_gui_gui_test_app_h["<b>gui_test_app.h</b><br/>TempDir<br/>testSpec()<br/>solidImage()<br/>FakeSampleHooks<br/>ProbeLog<br/>ProbeApp<br/>draw()<br/>onDrop()<br/>… +2"]:::c61
+        n_tests_gui_test_dialogs_theme_cpp["<b>test_dialogs_theme.cpp</b>"]:::c61
+        n_tests_gui_test_embedded_view_cpp["<b>test_embedded_view.cpp</b><br/>solidImage()<br/>NoopApp<br/>TestNativeHost<br/>InstanceState<br/>EmbeddedProbeApp<br/>draw()<br/>injectClick()<br/>distinctColors()<br/>… +3"]:::c61
+        n_tests_gui_test_headless_cpp["<b>test_headless.cpp</b><br/>openProbe()<br/>frames()<br/>click()<br/>EverythingApp<br/>draw()"]:::c61
+        n_tests_gui_test_images_cpp["<b>test_images.cpp</b><br/>solid()<br/>firstByte()<br/>images()"]:::c61
+        n_tests_gui_test_input_map_cpp["<b>test_input_map.cpp</b><br/>ShortcutLog<br/>ShortcutApp<br/>draw()<br/>openShortcutApp()<br/>pressS()"]:::c61
+        n_tests_gui_test_last_box_cpp["<b>test_last_box.cpp</b><br/>BoxLog<br/>BoxApp<br/>draw()<br/>clickAt()<br/>ParamApp"]:::c61
+        n_tests_gui_test_status_texts_cpp["<b>test_status_texts.cpp</b><br/>StatusLog<br/>StatusApp<br/>draw()<br/>badgeText()<br/>jobs()"]:::c61
+        n_tests_gui_test_system_cpp["<b>test_system.cpp</b><br/>SystemApp<br/>SystemApp()<br/>Fixture<br/>Fixture()<br/>icon()<br/>f()<br/>MinimalServices<br/>TrayApp<br/>… +5"]:::c61
+        n_tests_gui_test_table_cpp["<b>test_table.cpp</b><br/>TableLog<br/>TableApp<br/>draw()"]:::c61
+        n_tests_gui_test_widgets_cpp["<b>test_widgets.cpp</b><br/>GalleryApp<br/>GalleryApp()<br/>draw()<br/>Gallery<br/>frames()<br/>move()<br/>press()<br/>release()<br/>… +3"]:::c61
+        n_tests_gui_test_window_cpp["<b>test_window.cpp</b><br/>openProbe()<br/>pixelAt()<br/>distinctColors()<br/>PixelApp<br/>PixelApp()<br/>draw()<br/>redLevels()<br/>main()<br/>… +1"]:::c61
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c57
-        n_include_ithaca_gui_embedded_view_h["embedded_view.h"]:::c57
-        n_include_ithaca_gui_fake_system_port_h["fake_system_port.h"]:::c57
-        n_include_ithaca_gui_images_h["images.h"]:::c57
-        n_include_ithaca_gui_texts_h["texts.h"]:::c57
-        n_include_ithaca_gui_theme_h["theme.h"]:::c57
-        n_src_gui_dialog_results_h["dialog_results.h"]:::c57
-        n_src_gui_input_map_h["input_map.h"]:::c57
-        n_src_gui_system_ports_h["system_ports.h"]:::c57
-        n_src_gui_theme_internal_h["theme_internal.h"]:::c57
+        n_include_ithaca_gui_app_h["app.h"]:::c58
+        n_include_ithaca_gui_embedded_view_h["embedded_view.h"]:::c58
+        n_include_ithaca_gui_fake_system_port_h["fake_system_port.h"]:::c58
+        n_include_ithaca_gui_images_h["images.h"]:::c58
+        n_include_ithaca_gui_texts_h["texts.h"]:::c58
+        n_include_ithaca_gui_theme_h["theme.h"]:::c58
+        n_src_gui_dialog_results_h["dialog_results.h"]:::c58
+        n_src_gui_input_map_h["input_map.h"]:::c58
+        n_src_gui_system_ports_h["system_ports.h"]:::c58
+        n_src_gui_theme_internal_h["theme_internal.h"]:::c58
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c63
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c64
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c68
+        n_include_ithaca_io_image_h["image.h"]:::c69
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c70
+        n_include_ithaca_log_log_h["log.h"]:::c71
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c88
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c89
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c91
-        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c91
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c91
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c92
+        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c92
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c92
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_i18n_h["i18n.h"]:::c96
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c97
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["app.h"]:::c98
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c98
-        n_include_ithaca_view_grid_h["grid.h"]:::c98
-        n_include_ithaca_view_input_h["input.h"]:::c98
-        n_include_ithaca_view_keyboard_h["keyboard.h"]:::c98
-        n_include_ithaca_view_style_h["style.h"]:::c98
-        n_include_ithaca_view_ui_h["ui.h"]:::c98
+        n_include_ithaca_view_app_h["app.h"]:::c99
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c99
+        n_include_ithaca_view_grid_h["grid.h"]:::c99
+        n_include_ithaca_view_input_h["input.h"]:::c99
+        n_include_ithaca_view_keyboard_h["keyboard.h"]:::c99
+        n_include_ithaca_view_style_h["style.h"]:::c99
+        n_include_ithaca_view_ui_h["ui.h"]:::c99
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_sample_page_h["sample_page.h"]:::c99
+        n_tests_view_sample_page_h["sample_page.h"]:::c100
     end
     n_tests_gui_example_gui_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_example_gui_cpp --> n_include_ithaca_io_image_h
@@ -249,6 +249,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

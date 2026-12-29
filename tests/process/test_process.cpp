@@ -18,8 +18,10 @@
 #include <vector>
 
 #if !defined(_WIN32)
+#  include "../../src/process/process_shared.h"
 #  include <cerrno>
 #  include <signal.h>
+#  include <sys/stat.h>
 #endif
 
 using namespace ithaca;
@@ -470,3 +472,110 @@ TEST_CASE("process: writeSome neceka - plna roura = 0 bajtu hned; po precteni za
     CHECK(last.error().code == ErrorCode::Io);
     REQUIRE(process.wait(sink).ok());
 }
+
+#if !defined(_WIN32)
+TEST_CASE("process: POSIX zaloha fork+chdir+execve (Android API < 34)") {
+    struct ScopedForceForkChdir {
+        ScopedForceForkChdir() { process::detail::setForceForkChdirForTests(true); }
+        ~ScopedForceForkChdir() { process::detail::setForceForkChdirForTests(false); }
+    };
+
+    SUBCASE("resolveExecCandidates: cesta s lomitkem, PATH v env, prazdna polozka i vychozi PATH") {
+        CHECK(process::detail::resolveExecCandidates("/usr/bin/env", {}) == std::vector<std::string>{"/usr/bin/env"});
+        CHECK(process::detail::resolveExecCandidates("./tool", {"PATH=/bin"}) == std::vector<std::string>{"./tool"});
+        CHECK(process::detail::resolveExecCandidates("prog", {"FOO=1", "PATH=/bin:/usr/bin/::/opt"}) ==
+              std::vector<std::string>{"/bin/prog", "/usr/bin/prog", "./prog", "/opt/prog"});
+    }
+
+    SUBCASE("pracovni slozka, PATH, stdin, merge_stderr a presny prenos errno pres CLOEXEC rouru") {
+        REQUIRE_PYTHON();
+        const ScopedForceForkChdir force;
+        TempDir                    dir("process-fork-chdir");
+
+        // 1. Spusteni skriptu v cilove pracovni slozce + env override.
+        process::ProcessSpec spec = scriptSpec("oneshot.py", {"env"});
+        spec.working_dir = dir.str();
+        spec.env.push_back({"ITHACA_TEST_EXTRA", "fork-ok"});
+        process::Process proc;
+        REQUIRE(proc.start(spec).ok());
+        CollectSink sink;
+        Result<process::ProcessExit> exit = proc.wait(sink);
+        REQUIRE(exit.ok());
+        CHECK(exit.value().code == 0);
+        REQUIRE(sink.out.size() == 2);
+        const process::JobEvent result = process::parseEventLine(sink.out[1]);
+        REQUIRE(result.type == process::JobEventType::Result);
+        CHECK(result.data["cwd"].get<std::string>() == std::filesystem::canonical(dir.path).string());
+        CHECK(result.data["env"]["ITHACA_TEST_EXTRA"] == "fork-ok");
+
+        // 2. Vyhledani binarky podle jmena v PATH (pwd v cilove slozce) a slouceni stderr.
+        process::ProcessSpec sh_spec;
+        sh_spec.args = {"sh", "-c", "pwd; echo err-line >&2"};
+        sh_spec.working_dir = dir.str();
+        sh_spec.merge_stderr = true;
+        sink.out.clear();
+        sink.err.clear();
+        REQUIRE(proc.start(sh_spec).ok());
+        exit = proc.wait(sink);
+        REQUIRE(exit.ok());
+        CHECK(exit.value().code == 0);
+        REQUIRE(sink.out.size() == 2);
+        CHECK(std::filesystem::canonical(sink.out[0]) == std::filesystem::canonical(dir.path));
+        CHECK(sink.out[1] == "err-line");
+        CHECK(sink.err.empty());
+
+        // 3. Stdin/stdout komunikace v zalozni ceste.
+        process::ProcessSpec io_spec = inlineSpec(
+            "import os, sys\n"
+            "line = sys.stdin.readline().strip()\n"
+            "print(line + ':' + os.getcwd(), flush=True)\n");
+        io_spec.working_dir = dir.str();
+        io_spec.open_stdin = true;
+        sink.out.clear();
+        REQUIRE(proc.start(io_spec).ok());
+        REQUIRE(proc.writeLine("ping").ok());
+        proc.closeStdin();
+        exit = proc.wait(sink);
+        REQUIRE(exit.ok());
+        CHECK(exit.value().code == 0);
+        REQUIRE(sink.out.size() == 1);
+        CHECK(sink.out[0] == "ping:" + std::filesystem::canonical(dir.path).string());
+
+        // 4. Neexistujici pracovni slozka -> presne ErrorCode::NotFound (ENOENT ze stavove roury).
+        process::ProcessSpec missing_dir = spec;
+        missing_dir.working_dir = dir.file("does-not-exist");
+        const Status missing_dir_status = proc.start(missing_dir);
+        CHECK(missing_dir_status.code == ErrorCode::NotFound);
+
+        // 5. Neexistujici program -> ErrorCode::NotFound.
+        process::ProcessSpec missing_bin;
+        missing_bin.args = {"ithaca-nonexistent-binary-xyz-9999"};
+        missing_bin.working_dir = dir.str();
+        CHECK(proc.start(missing_bin).code == ErrorCode::NotFound);
+
+        // 6. Nespustitelny soubor v ceste -> ErrorCode::Io (EACCES zachovan pred ENOENT).
+        const std::string non_exec = dir.file("not-exec.sh");
+        {
+            std::ofstream file(non_exec);
+            file << "#!/bin/sh\necho nope\n";
+        }
+        REQUIRE(::chmod(non_exec.c_str(), 0600) == 0);
+        process::ProcessSpec no_exec_spec;
+        no_exec_spec.args = {non_exec};
+        no_exec_spec.working_dir = dir.str();
+        CHECK(proc.start(no_exec_spec).code == ErrorCode::Io);
+
+        // 7. Skupina procesu (setpgid): terminate() ukonci bezici proces.
+        process::ProcessSpec sleeper = inlineSpec("import time; print('ready', flush=True); time.sleep(30)");
+        sleeper.working_dir = dir.str();
+        sleeper.kill_grace_ms = 200;
+        sink.out.clear();
+        REQUIRE(proc.start(sleeper).ok());
+        CHECK(waitUntil([&] { proc.pump(&sink, 10); return !sink.out.empty(); }));
+        proc.terminate();
+        exit = proc.wait(sink);
+        REQUIRE(exit.ok());
+        CHECK(exit.value().cancelled);
+    }
+}
+#endif

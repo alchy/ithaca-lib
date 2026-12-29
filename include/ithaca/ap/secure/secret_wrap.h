@@ -65,14 +65,6 @@ Result<std::vector<uint8_t>> wrapUserKey(ByteView user_private_key, std::string_
                                          const crypto::P256Signature& recipient_key_agreement_signature,
                                          RandomSource* random = nullptr);
 
-// ZASTARALE (bez realm): podpis bez uctu uz neplati, proto vraci vzdy VerificationFailed a nic
-// neobali. Pouzijte pretizeni s realm.
-Result<std::vector<uint8_t>> wrapUserKey(ByteView user_private_key, std::string_view user_id,
-                                         const crypto::P256PublicKey& recipient_signing_key,
-                                         const crypto::P256PublicKey& recipient_key_agreement_key,
-                                         const crypto::P256Signature& recipient_key_agreement_signature,
-                                         RandomSource* random = nullptr);
-
 // Rozbali uzivatelsky klic a POVINNE overi, ze jeho verejna cast je `expected_user_public_key`.
 // Chyba: VerificationFailed (obal nejde otevrit, nebo klic neodpovida - vse se zahodi),
 // InvalidArgument (obal nema 113 B), Device, Internal.

@@ -24,13 +24,13 @@ flowchart LR
         n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c52
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c68
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c69
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c76
+        n_include_ithaca_net_socket_h["socket.h"]:::c77
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c96
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c97
     end
     n_include_ithaca_ap_local_ui_http_server_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_local_ui_local_ui_h --> n_include_ithaca_ap_local_ui_http_server_h
@@ -153,6 +153,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

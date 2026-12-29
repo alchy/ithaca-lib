@@ -53,7 +53,9 @@ kód, který stojí pod fasádou, a pro testy.
   implementace portu [`crypto::DeviceKeys`](crypto.md). Soukromé klíče z úložiště nikdy nevyjdou.
   Kód nad portem (profil, fasáda `Device`) se nemění.
 - **`PlatformSecretStore`** – malé tajemství (např. klíč místní databáze, 32 B) uložené v úložišti
-  OS pod jménem služby a účtu.
+  OS pod jménem služby a účtu. Z Pythonu je dostupné přes `ithaca.ap.platform` i samostatný modul
+  `ithaca.crypto` (`SecretStore`, `PlatformDeviceKeys`, `load_or_create_secret`, `store_secret`,
+  `load_secret`, `delete_secret`, `secret_backend`).
 
 Ve složce profilu zůstává jen **značka** (`.ithaca_pdk_<id>.bin`, 171 B): druh úložiště a dva
 **veřejné** klíče s kontrolním součtem. Podle ní knihovna pozná, že klíče už existují – a když

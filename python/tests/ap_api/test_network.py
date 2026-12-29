@@ -2,7 +2,7 @@
 
 @component ap-python-tests
 @purpose Test funkci nad siti: compat, ap.core.Connection proti automatu relay za testovacim serverem TLS + WebSocket na 127.0.0.1, relace dvou zarizeni pres datovou nohu, asyncio, overeni certifikatu.
-@depends ap-python, ap_transport-tests
+@depends python-core, ap-python, ap_transport-tests
 
 Protistrana: tests/ap/transport/tls_test_server.py (jen standardni knihovna) bezi ve vlakne
 tohoto procesu; ridici spojeni za nim obsluhuje automat relay z ap.server (trida Backend).

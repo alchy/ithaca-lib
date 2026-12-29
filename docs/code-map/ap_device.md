@@ -74,13 +74,13 @@ flowchart LR
         n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c52
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c70
-        n_include_ithaca_log_log_h["log.h"]:::c70
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c71
+        n_include_ithaca_log_log_h["log.h"]:::c71
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c76
-        n_include_ithaca_net_route_h["route.h"]:::c76
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c76
+        n_include_ithaca_net_punch_h["punch.h"]:::c77
+        n_include_ithaca_net_route_h["route.h"]:::c77
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c77
     end
     n_include_ithaca_ap_ap_c_extension_h --> n_include_ithaca_ap_device_device_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_connection_control_connection_h
@@ -263,6 +263,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

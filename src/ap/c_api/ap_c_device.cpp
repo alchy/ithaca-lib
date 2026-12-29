@@ -330,7 +330,7 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
             options.default_realm = reader.textOr("default_realm", "");
             options.log_to_profile = reader.booleanOr("log", true);
             options.allow_phone_user_key = reader.booleanOr("allow_phone_user_key", false);
-            options.require_pairing_commitment = reader.booleanOr("require_pairing_commitment", false);
+            options.require_pairing_commitment = reader.booleanOr("require_pairing_commitment", true);
             options.require_service_key_pin = reader.booleanOr("require_service_key_pin", false);
             options.invisible = reader.booleanOr("invisible", false);
             options.verify_dns_pin = reader.booleanOr("verify_dns_pin", false);
@@ -463,7 +463,7 @@ int32_t ap_device_set_contact_peers(ap_device* device, const uint8_t* peers_json
             if (reader.optionalFixed("key_agreement_key", ka_key)) peer.key_agreement_public_key = ka_key;
             crypto::P256Signature ka_signature{};
             if (reader.optionalFixed("key_agreement_signature", ka_signature)) peer.key_agreement_signature = ka_signature;
-            peer.realm = reader.textOr("realm", "");       // od 10800: ucet kontaktu pro ap-ka/2
+            peer.realm = reader.textOr("realm", "");
             peer.user_id = reader.textOr("user_id", "");
             peer.user_fp = reader.fixed<32>("user_fp");
             const Status status = reader.finish();

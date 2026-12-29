@@ -3,7 +3,7 @@
 // @depends   core, crypto
 // @thread    any
 //
-// Doplnek S19 bod 18. Kde tajemstvi lezi (backendName()):
+// Kde tajemstvi lezi (backendName()):
 //   macOS    "macos_keychain"  polozka Keychain (kSecClassGenericPassword, AfterFirstUnlockThisDeviceOnly);
 //                              `metadata_dir` se nepouziva, ale kvuli prenositelnosti musi byt neprazdna
 //   Windows  "windows_dpapi"   obalka DPAPI (CryptProtectData, entropie = jmeno sluzby a uctu) v souboru

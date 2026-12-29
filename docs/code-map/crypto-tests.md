@@ -6,23 +6,23 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_crypto_tests["crypto-tests"]
-        n_tests_crypto_crypto_test_util_h["<b>crypto_test_util.h</b><br/>fromHex()<br/>toHex()<br/>bytesOf()"]:::c53
-        n_tests_crypto_example_crypto_cpp["<b>example_crypto.cpp</b><br/>bytesOf()<br/>crypto::ByteView()<br/>Wrapped<br/>wrapFor()<br/>unwrap()"]:::c53
-        n_tests_crypto_internal_ca_directory_cpp["<b>internal_ca_directory.cpp</b><br/>Fixture<br/>write()<br/>Loaded<br/>chainHas()<br/>load()"]:::c53
-        n_tests_crypto_test_aead_cpp["<b>test_aead.cpp</b>"]:::c53
-        n_tests_crypto_test_aead_pages_cpp["<b>test_aead_pages.cpp</b><br/>master()<br/>info()<br/>page()<br/>out()<br/>short_rec()"]:::c53
-        n_tests_crypto_test_argon2_cpp["<b>test_argon2.cpp</b><br/>filled()<br/>crypto::SecretBytes()<br/>salt()<br/>associated_data()"]:::c53
-        n_tests_crypto_test_blake2b_cpp["<b>test_blake2b.cpp</b><br/>selftestSequence()<br/>out()<br/>long_key()<br/>max_key()"]:::c53
-        n_tests_crypto_test_callback_device_keys_cpp["<b>test_callback_device_keys.cpp</b><br/>MockStore<br/>cbSigningPub()<br/>cbAgreePub()<br/>cbSign()<br/>cbAgree()<br/>cbDelete()<br/>makeCallbacks()"]:::c53
-        n_tests_crypto_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>seededKeys()<br/>off_curve()"]:::c53
-        n_tests_crypto_test_hash_cpp["<b>test_hash.cpp</b><br/>sha256Hex()<br/>toHex()<br/>hmacHex()"]:::c53
-        n_tests_crypto_test_hmac_cpp["<b>test_hmac.cpp</b><br/>HmacVector<br/>key()"]:::c53
-        n_tests_crypto_test_p256_cpp["<b>test_p256.cpp</b><br/>compressed()<br/>r_small()"]:::c53
-        n_tests_crypto_test_pbkdf2_cpp["<b>test_pbkdf2.cpp</b><br/>t1()<br/>t2()"]:::c53
-        n_tests_crypto_test_secret_bytes_cpp["<b>test_secret_bytes.cpp</b><br/>zeros()<br/>secret()<br/>target()<br/>large()"]:::c53
-        n_tests_crypto_test_sha256_stream_cpp["<b>test_sha256_stream.cpp</b><br/>streamHex()<br/>toHex()<br/>data()<br/>moved()"]:::c53
-        n_tests_crypto_test_system_trust_cpp["<b>test_system_trust.cpp</b><br/>SilentStream<br/>createWithSystemTrust()<br/>okStatus()<br/>TempDirectory<br/>ScopedEnvironment<br/>no_file()<br/>no_directory()"]:::c53
-        n_tests_crypto_test_x25519_cpp["<b>test_x25519.cpp</b>"]:::c53
+        n_tests_crypto_crypto_test_util_h["<b>crypto_test_util.h</b><br/>fromHex()<br/>toHex()<br/>bytesOf()"]:::c54
+        n_tests_crypto_example_crypto_cpp["<b>example_crypto.cpp</b><br/>bytesOf()<br/>crypto::ByteView()<br/>Wrapped<br/>wrapFor()<br/>unwrap()"]:::c54
+        n_tests_crypto_internal_ca_directory_cpp["<b>internal_ca_directory.cpp</b><br/>Fixture<br/>write()<br/>Loaded<br/>chainHas()<br/>load()"]:::c54
+        n_tests_crypto_test_aead_cpp["<b>test_aead.cpp</b>"]:::c54
+        n_tests_crypto_test_aead_pages_cpp["<b>test_aead_pages.cpp</b><br/>master()<br/>info()<br/>page()<br/>out()<br/>short_rec()"]:::c54
+        n_tests_crypto_test_argon2_cpp["<b>test_argon2.cpp</b><br/>filled()<br/>crypto::SecretBytes()<br/>salt()<br/>associated_data()"]:::c54
+        n_tests_crypto_test_blake2b_cpp["<b>test_blake2b.cpp</b><br/>selftestSequence()<br/>out()<br/>long_key()<br/>max_key()"]:::c54
+        n_tests_crypto_test_callback_device_keys_cpp["<b>test_callback_device_keys.cpp</b><br/>MockStore<br/>cbSigningPub()<br/>cbAgreePub()<br/>cbSign()<br/>cbAgree()<br/>cbDelete()<br/>makeCallbacks()"]:::c54
+        n_tests_crypto_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>seededKeys()<br/>off_curve()"]:::c54
+        n_tests_crypto_test_hash_cpp["<b>test_hash.cpp</b><br/>sha256Hex()<br/>toHex()<br/>hmacHex()"]:::c54
+        n_tests_crypto_test_hmac_cpp["<b>test_hmac.cpp</b><br/>HmacVector<br/>key()"]:::c54
+        n_tests_crypto_test_p256_cpp["<b>test_p256.cpp</b><br/>compressed()<br/>r_small()"]:::c54
+        n_tests_crypto_test_pbkdf2_cpp["<b>test_pbkdf2.cpp</b><br/>t1()<br/>t2()"]:::c54
+        n_tests_crypto_test_secret_bytes_cpp["<b>test_secret_bytes.cpp</b><br/>zeros()<br/>secret()<br/>target()<br/>large()"]:::c54
+        n_tests_crypto_test_sha256_stream_cpp["<b>test_sha256_stream.cpp</b><br/>streamHex()<br/>toHex()<br/>data()<br/>moved()"]:::c54
+        n_tests_crypto_test_system_trust_cpp["<b>test_system_trust.cpp</b><br/>SilentStream<br/>createWithSystemTrust()<br/>okStatus()<br/>TempDirectory<br/>ScopedEnvironment<br/>no_file()<br/>no_directory()"]:::c54
+        n_tests_crypto_test_x25519_cpp["<b>test_x25519.cpp</b>"]:::c54
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c50
@@ -209,6 +209,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -169,11 +169,8 @@ Result<crypto::SecretBytes> unwrapUserKey(ByteView wrapped_user_key, std::string
   `wrapped_user_key`.
 - **Chyby:** `VerificationFailed` (podpis příjemce neplatí pro tento účet – i podpis bez účtu
   ap-ka/1 nebo podpis pro jiný účet; nic se neobalí), `InvalidArgument` (klíč nemá 32 B, tvar
-  `realm` nebo `user_id`, klíč příjemce není bod), `Internal`.
-- **Zastaralé přetížení bez `realm`** (`wrapUserKey(user_private_key, user_id, …)`) zůstává kvůli
-  překladu starého kódu, ale od `AP_API_VERSION` 10800 **nic neobalí**: s klíčem 32 B vrátí vždy
-  `VerificationFailed`, se špatnou délkou klíče `InvalidArgument`. Záznam bez účtu by šel přenést
-  do seznamu cizího účtu, proto se na něj uživatelský klíč neobaluje.
+  `realm` nebo `user_id`, klíč příjemce není bod), `Internal`. Starší přetížení `wrapUserKey` bez
+  `realm` bylo odstraněno v `AP_API_VERSION` 11500.
 
 `unwrapUserKey` po rozbalení ověří, že veřejný klíč k rozbalenému skaláru je `user_public_key`,
 který zařízení zná z párovacího kódu. Bez této kontroly by relay (zná dohodový klíč zařízení)
@@ -229,9 +226,9 @@ Výsledky (`Result`), `SecretBytes` a mapování chyb popisuje
    - C `ap_verify_key_agreement_signature_for_account(signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)`.
 
    Chyby: `VerificationFailed` (podpis neplatí pro účet) nebo `InvalidArgument` (klíč není bod, tvar
-   `realm` nebo `user_id`, v C/Pythonu i špatná délka). Funkce bez účtu (`verifyKeyAgreementSignature`,
-   `verify_key_agreement_signature`, `ap_verify_key_agreement_signature`) od `AP_API_VERSION` 10800
-   vrací vždy `VerificationFailed` – nepoužívat.
+   `realm` nebo `user_id`, v C/Pythonu i špatná délka). Staré funkce bez účtu (`verifyKeyAgreementSignature`,
+   `verify_key_agreement_signature`, `ap_verify_key_agreement_signature`) byly v `AP_API_VERSION` 11500
+   odstraněny.
 2. Data ≤ 16 MiB (box tedy ≤ 16 MiB + 82 B).
 3. Příjemce umí sestavit **tatáž** přidružená data.
 4. `device_id` i klíč pocházejí z ověřeného seznamu zařízení a **`device_id` patří k `signing_key`**.
@@ -611,20 +608,20 @@ rc = ap_verify_add_account(user_public_key, 65, pairing_id, 16, nonce_a, 32, non
 if (rc == AP_VERIFICATION_FAILED) { /* párování ukončit, nic nepodepisovat */ }
 ```
 
-### Zastaralé funkce bez účtu (ap-ka/1)
+### Odstraněné funkce bez účtu (`ap-ka/1`)
 
-Od `AP_API_VERSION` 10800 platí jen podpis vázaný na účet. Funkce bez účtu zůstaly, aby starý kód
-šel přeložit. **Ověření a obalení bez účtu vždy selže** stejnou chybou jako neplatný podpis (starý
-podpis od neplatného rozlišit nejde). Podpis a vstupní bajty bez účtu se dál vyrobí, ale takový
-podpis nikde neprojde; popis klíčů bez účtu podpis už nevrací.
+Platí výhradně podpis vázaný na účet (`ap-ka/2`). Mrtvé ověřovací a obalovací funkce bez účtu
+(které od `AP_API_VERSION` 10800 vždy selhávaly s `VerificationFailed`) byly v `AP_API_VERSION`
+11500 odstraněny; v C++ zůstávají jen pomocné `signKeyAgreementKey` / `keyAgreementSignatureInput`
+pro negativní testy odmítnutí formátu `ap-ka/1`.
 
-| Zastaralé | Chování od 10800 | Náhrada |
+| Odstraněno / změněno | Stav v 11500 | Náhrada |
 |---|---|---|
-| `verifyKeyAgreementSignature(signing_key, key_agreement_key, signature)` | vždy `VerificationFailed` | `verifyKeyAgreementSignatureForAccount(…, realm, user_id, signature)` |
-| C `ap_verify_key_agreement_signature`, Python `primitives.verify_key_agreement_signature` | vždy `AP_VERIFICATION_FAILED` / `ap.VerificationFailedError` | `ap_verify_key_agreement_signature_for_account`, `verify_key_agreement_signature_for_account` |
-| `wrapUserKey(user_private_key, user_id, …)` (bez `realm`) | nic neobalí: vždy `VerificationFailed` (klíč jiné délky než 32 B `InvalidArgument`) | `wrapUserKey(user_private_key, realm, user_id, …)` |
-| `signKeyAgreementKey(keys)`, `keyAgreementSignatureInput(…)` | podepíší / vrátí bajty ap-ka/1, který se nikde nepřijme | `signKeyAgreementKeyForAccount`, `keyAgreementSignatureInputForAccount` |
-| C `ap_device_keys_describe`, Python `DeviceKeys.describe()` | JSON / záznam bez `key_agreement_signature` | `ap_device_keys_describe_for_account`, `describe_for_account(realm, user_id)` |
+| `verifyKeyAgreementSignature(signing_key, key_agreement_key, signature)` | odstraněno | `verifyKeyAgreementSignatureForAccount(…, realm, user_id, signature)` |
+| C `ap_verify_key_agreement_signature`, Python `primitives.verify_key_agreement_signature` | odstraněno | `ap_verify_key_agreement_signature_for_account`, `verify_key_agreement_signature_for_account` |
+| `wrapUserKey(user_private_key, user_id, …)` (bez `realm`) | odstraněno | `wrapUserKey(user_private_key, realm, user_id, …)` |
+| `signKeyAgreementKey(keys)`, `keyAgreementSignatureInput(…)` | jen negativní testy odmítnutí `ap-ka/1` | `signKeyAgreementKeyForAccount`, `keyAgreementSignatureInputForAccount` |
+| C `ap_device_keys_describe`, Python `DeviceKeys.describe()` | bez `key_agreement_signature` | `ap_device_keys_describe_for_account`, `describe_for_account(realm, user_id)` |
 
 Uložený seznam zařízení z dřívější verze, jehož záznam nese ap-ka/1, se už nepřijme (pravidla
 přijetí `invalid`) a na takový záznam se nic nezapečetí ani neobalí (`VerificationFailed`). Zařízení

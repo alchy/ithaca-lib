@@ -2,7 +2,7 @@
 
 @component ap-python-tests
 @purpose Test vsech jedenacti toku z control-flows.json (registrace, pridani zarizeni ve verzi 4, spojeni, vypadek): ap.core.ControlClient proti ap.server.ControlServer v pameti, bajty zprav a log proti vektoru.
-@depends ap-python
+@depends python-core, ap-python
 """
 from __future__ import annotations
 

@@ -14,7 +14,7 @@ flowchart LR
         n_include_ithaca_ap_local_ui_local_ui_h["local_ui.h"]:::c18
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c76
+        n_include_ithaca_net_socket_h["socket.h"]:::c77
     end
     n_tests_ap_local_ui_test_http_server_cpp --> n_include_ithaca_ap_local_ui_http_server_h
     n_tests_ap_local_ui_test_http_server_cpp --> n_include_ithaca_net_socket_h
@@ -126,6 +126,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

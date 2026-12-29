@@ -47,23 +47,19 @@ using SessionToken = std::array<uint8_t, 32>;
 // Uchyt pozvanky kontaktu: 8 nahodnych bajtu (64 bitu).
 using InviteHandle = std::array<uint8_t, 8>;
 
-// Verze ridicich zprav (tohoto katalogu), kterou knihovna umi.
+// Verze 1 ridicich zprav (zakladni katalog bez zavazku parovani, schranky a push).
 inline constexpr uint16_t kControlProtocolVersion = 1;
-// Verze 2 = verze 1 + parovaci kod se zavazkem (device_add_challenge / device_add_reveal, pole
-// `commit`) + offline schranka a push (push_*, mailbox_*) + chyby mailbox_full, group_limit a
-// group_member_limit. Zapina se vyjednanim v `hello` (Config::protocol_versions obou automatu);
-// vychozi zustava verze 1. Protistrana bez verze 2 = version_incompatible.
+// Verze 2 = verze 1 + parovani se zavazkem (device_add_challenge / device_add_reveal, pole `commit`)
+// + offline schranka a push (push_*, mailbox_*) + chyby mailbox_full, group_limit a group_member_limit.
 inline constexpr uint16_t kControlProtocolVersionPairingMailbox = 2;
-// Verze 3 = verze 2 + neprusvitny box vysledku pozvanky (pole `box` v invite_done, invite_result a ve
-// vysledku invite_status; docs/ap/invite-notices.md) + oznameni contact_account_reset. Zapina se
-// vyjednanim v `hello` jako verze 2. Na spojeni verze 2 server box vysledku nepredava a
-// contact_account_reset neposila; klient bez vyjednane verze 3 box neodesle (Unsupported).
+// Verze 3 = verze 2 + neprusvitny box vysledku pozvanky (pole `box` v invite_done, invite_result a
+// invite_status; docs/ap/invite-notices.md) + oznameni contact_account_reset.
 inline constexpr uint16_t kControlProtocolVersionInviteNotices = 3;
-// Verze 4 = verze 3 + pridani zarizeni vazane na ucet (docs/ap/pairing.md, kap. "Verze 4"):
-// device_add_request a device_add_pending bez key_agreement_signature, nove device_add_account /
-// device_add_account_delivered a device_add_signed / device_add_signature. Zarizeni B podepise dohodovy
-// klic (ap-ka/2) az pro ucet, ktery mu po SAS poslalo schvalujici zarizeni. Na spojeni pod verzi 4
-// server device_add_request odmitne (version_incompatible); ostatni zpravy se nemeni.
+// Verze 4 (aktualni a vychozi) = verze 3 + pridani zarizeni vazane na ucet (docs/ap/pairing.md):
+// device_add_request a device_add_pending bez key_agreement_signature, device_add_account /
+// device_add_account_delivered a device_add_signed / device_add_signature, plus peer_user_id v
+// invite_fetch a invite_request. Zarizeni B podepise dohodovy klic (ap-ka/2) az pro ucet, ktery
+// mu po overeni SAS poslalo schvalujici zarizeni.
 inline constexpr uint16_t kControlProtocolVersionAccountBinding = 4;
 // Nejvetsi zapeceteny obsah device_add_account (rezie zapeceteni 82 B + CBOR {realm, user_id,
 // nonce_a, user_sig} pod 256 B).
@@ -207,7 +203,7 @@ struct Pending {
 
 struct Hello {
     std::string           realm;
-    std::vector<uint16_t> protocol_versions = {kControlProtocolVersion};
+    std::vector<uint16_t> protocol_versions = {kControlProtocolVersionAccountBinding};
     DeviceInfo            device_info;
     std::vector<uint8_t>  device_list;                  // signed_device_list; prazdne = chybi
     bool operator==(const Hello&) const = default;
@@ -384,7 +380,7 @@ struct EmptyResult {
 struct HelloResult {
     DeviceState            device_state = DeviceState::Unregistered;
     std::string            user_id;                     // prave u Registered
-    uint16_t               protocol_version = kControlProtocolVersion;
+    uint16_t               protocol_version = kControlProtocolVersionAccountBinding;
     std::optional<Pending> pending;
     bool operator==(const HelloResult&) const = default;
 };

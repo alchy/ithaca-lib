@@ -6,24 +6,24 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_hooks_tests["hooks-tests"]
-        n_tests_hooks_example_hooks_cpp["<b>example_hooks.cpp</b><br/>PlayerState<br/>PlayerHooks<br/>masterParams()<br/>FrameResult<br/>oneFrame()<br/>FakePlayerHooks"]:::c64
-        n_tests_hooks_test_jobs_cpp["<b>test_jobs.cpp</b><br/>long_text()"]:::c64
-        n_tests_hooks_test_params_cpp["<b>test_params.cpp</b><br/>makeParams()"]:::c64
-        n_tests_hooks_test_service_state_cpp["<b>test_service_state.cpp</b><br/>PlayerState<br/>MoveAnchor"]:::c64
+        n_tests_hooks_example_hooks_cpp["<b>example_hooks.cpp</b><br/>PlayerState<br/>PlayerHooks<br/>masterParams()<br/>FrameResult<br/>oneFrame()<br/>FakePlayerHooks"]:::c65
+        n_tests_hooks_test_jobs_cpp["<b>test_jobs.cpp</b><br/>long_text()"]:::c65
+        n_tests_hooks_test_params_cpp["<b>test_params.cpp</b><br/>makeParams()"]:::c65
+        n_tests_hooks_test_service_state_cpp["<b>test_service_state.cpp</b><br/>PlayerState<br/>MoveAnchor"]:::c65
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_command_h["command.h"]:::c63
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c63
-        n_include_ithaca_hooks_params_h["params.h"]:::c63
-        n_include_ithaca_hooks_progress_h["progress.h"]:::c63
-        n_include_ithaca_hooks_service_h["service.h"]:::c63
-        n_include_ithaca_hooks_state_h["state.h"]:::c63
+        n_include_ithaca_hooks_command_h["command.h"]:::c64
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c64
+        n_include_ithaca_hooks_params_h["params.h"]:::c64
+        n_include_ithaca_hooks_progress_h["progress.h"]:::c64
+        n_include_ithaca_hooks_service_h["service.h"]:::c64
+        n_include_ithaca_hooks_state_h["state.h"]:::c64
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c91
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c92
     end
     n_tests_hooks_example_hooks_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_hooks_example_hooks_cpp --> n_include_ithaca_hooks_params_h
@@ -146,6 +146,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

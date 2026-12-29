@@ -6,37 +6,37 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator_tests["orchestrator/tests"]
-        n_orchestrator_tests_support_py["<b>support.py</b><br/>PortalCase<br/>setUp()<br/>tearDown()<br/>prepare()<br/>start_server()<br/>stop_server()<br/>call()<br/>raw()<br/>… +1"]:::c81
-        n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>test_question_answer_sets_status_and_user_event()<br/>test_links()<br/>test_previews_copy_and_serve_image()<br/>test_previews_are_authorized_before_the_file_is_copied()<br/>test_streams_link_journal_and_backlog()<br/>… +24"]:::c81
-        n_orchestrator_tests_test_authorize_py["<b>test_authorize.py</b><br/>RoleTest<br/>load()<br/>test_effective_roles()<br/>test_coordinator_without_owner_of_default_section()<br/>test_actors_key_is_optional_and_validated()<br/>test_known_actors_lists_how_to_fix_the_name()<br/>test_authorize_is_one_function_for_every_write()<br/>AuthorizeCase<br/>… +27"]:::c81
-        n_orchestrator_tests_test_checkmeta_py["<b>test_checkmeta.py</b><br/>fake_git()<br/>memory_db()<br/>ExternalDependencyTest<br/>test_library_dependency_is_external_not_unknown()<br/>test_colon_without_parts_still_warns()<br/>GitInfoTest<br/>setUp()<br/>tearDown()<br/>… +18"]:::c81
-        n_orchestrator_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_emit_architecture()<br/>test_emit_architecture_keeps_external_dependencies()<br/>test_lint_clean()<br/>… +13"]:::c81
-        n_orchestrator_tests_test_launcher_py["<b>test_launcher.py</b><br/>free_port()<br/>LauncherCase<br/>setUp()<br/>write_config()<br/>cli()<br/>target()<br/>started_pid()<br/>resume_quietly()<br/>… +17"]:::c81
-        n_orchestrator_tests_test_orchestrator_py["<b>test_orchestrator.py</b><br/>EntryCase<br/>setUp()<br/>run_entry()<br/>project()<br/>DispatchTest<br/>test_command_table_is_the_documented_set()<br/>test_service_commands_reach_the_launcher_with_the_project_target()<br/>test_service_output_says_what_happened()<br/>… +20"]:::c81
-        n_orchestrator_tests_test_project_py["<b>test_project.py</b><br/>ServerCase<br/>setUp()<br/>tearDown()<br/>prepare()<br/>raw()<br/>call()<br/>generate()<br/>ProjectTest<br/>… +63"]:::c81
-        n_orchestrator_tests_test_provision_py["<b>test_provision.py</b><br/>ProvisionCase<br/>setUp()<br/>tearDown()<br/>init()<br/>start()<br/>get()<br/>write_design()<br/>InitTest<br/>… +52"]:::c81
-        n_orchestrator_tests_test_sails_tooling_py["<b>test_sails_tooling.py</b><br/>write()<br/>LibraryUsageOptionsTest<br/>setUp()<br/>scan()<br/>test_prefix_stripped()<br/>test_direct_default()<br/>test_exclude()<br/>test_transitive()<br/>… +4"]:::c81
-        n_orchestrator_tests_test_workplace_py["<b>test_workplace.py</b><br/>make_repo()<br/>RepositoryNameTest<br/>test_name_from_url_forms()<br/>GitIdentityTest<br/>setUp()<br/>tearDown()<br/>test_name_from_origin_and_folder_is_worktree_root()<br/>test_without_origin_name_is_checkout_folder()<br/>… +10"]:::c81
+        n_orchestrator_tests_support_py["<b>support.py</b><br/>PortalCase<br/>setUp()<br/>tearDown()<br/>prepare()<br/>start_server()<br/>stop_server()<br/>call()<br/>raw()<br/>… +1"]:::c82
+        n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>test_question_answer_sets_status_and_user_event()<br/>test_links()<br/>test_previews_copy_and_serve_image()<br/>test_previews_are_authorized_before_the_file_is_copied()<br/>test_streams_link_journal_and_backlog()<br/>… +24"]:::c82
+        n_orchestrator_tests_test_authorize_py["<b>test_authorize.py</b><br/>RoleTest<br/>load()<br/>test_effective_roles()<br/>test_coordinator_without_owner_of_default_section()<br/>test_actors_key_is_optional_and_validated()<br/>test_known_actors_lists_how_to_fix_the_name()<br/>test_authorize_is_one_function_for_every_write()<br/>AuthorizeCase<br/>… +27"]:::c82
+        n_orchestrator_tests_test_checkmeta_py["<b>test_checkmeta.py</b><br/>fake_git()<br/>memory_db()<br/>ExternalDependencyTest<br/>test_library_dependency_is_external_not_unknown()<br/>test_colon_without_parts_still_warns()<br/>GitInfoTest<br/>setUp()<br/>tearDown()<br/>… +18"]:::c82
+        n_orchestrator_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_emit_architecture()<br/>test_emit_architecture_keeps_external_dependencies()<br/>test_lint_clean()<br/>… +13"]:::c82
+        n_orchestrator_tests_test_launcher_py["<b>test_launcher.py</b><br/>free_port()<br/>LauncherCase<br/>setUp()<br/>write_config()<br/>cli()<br/>target()<br/>started_pid()<br/>resume_quietly()<br/>… +17"]:::c82
+        n_orchestrator_tests_test_orchestrator_py["<b>test_orchestrator.py</b><br/>EntryCase<br/>setUp()<br/>run_entry()<br/>project()<br/>DispatchTest<br/>test_command_table_is_the_documented_set()<br/>test_service_commands_reach_the_launcher_with_the_project_target()<br/>test_service_output_says_what_happened()<br/>… +20"]:::c82
+        n_orchestrator_tests_test_project_py["<b>test_project.py</b><br/>ServerCase<br/>setUp()<br/>tearDown()<br/>prepare()<br/>raw()<br/>call()<br/>generate()<br/>ProjectTest<br/>… +63"]:::c82
+        n_orchestrator_tests_test_provision_py["<b>test_provision.py</b><br/>ProvisionCase<br/>setUp()<br/>tearDown()<br/>init()<br/>start()<br/>get()<br/>write_design()<br/>InitTest<br/>… +52"]:::c82
+        n_orchestrator_tests_test_sails_tooling_py["<b>test_sails_tooling.py</b><br/>write()<br/>LibraryUsageOptionsTest<br/>setUp()<br/>scan()<br/>test_prefix_stripped()<br/>test_direct_default()<br/>test_exclude()<br/>test_transitive()<br/>… +4"]:::c82
+        n_orchestrator_tests_test_workplace_py["<b>test_workplace.py</b><br/>make_repo()<br/>RepositoryNameTest<br/>test_name_from_url_forms()<br/>GitIdentityTest<br/>setUp()<br/>tearDown()<br/>test_name_from_origin_and_folder_is_worktree_root()<br/>test_without_origin_name_is_checkout_folder()<br/>… +10"]:::c82
     end
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_architecture_py["architecture.py"]:::c78
-        n_orchestrator_checkmeta_py["checkmeta.py"]:::c78
-        n_orchestrator_codemap_py["codemap.py"]:::c78
-        n_orchestrator_db_py["db.py"]:::c78
-        n_orchestrator_designtokens_py["designtokens.py"]:::c78
-        n_orchestrator_features_py["features.py"]:::c78
-        n_orchestrator_glossary_py["glossary.py"]:::c78
-        n_orchestrator_launcher_py["launcher.py"]:::c78
-        n_orchestrator_library_usage_py["library_usage.py"]:::c78
-        n_orchestrator_mockups_py["mockups.py"]:::c78
-        n_orchestrator_orchestrator_py["orchestrator.py"]:::c78
-        n_orchestrator_project_py["project.py"]:::c78
-        n_orchestrator_provision_py["provision.py"]:::c78
-        n_orchestrator_rules_py["rules.py"]:::c78
-        n_orchestrator_sails_py["sails.py"]:::c78
-        n_orchestrator_screens_py["screens.py"]:::c78
-        n_orchestrator_server_py["server.py"]:::c78
-        n_orchestrator_workplace_py["workplace.py"]:::c78
+        n_orchestrator_architecture_py["architecture.py"]:::c79
+        n_orchestrator_checkmeta_py["checkmeta.py"]:::c79
+        n_orchestrator_codemap_py["codemap.py"]:::c79
+        n_orchestrator_db_py["db.py"]:::c79
+        n_orchestrator_designtokens_py["designtokens.py"]:::c79
+        n_orchestrator_features_py["features.py"]:::c79
+        n_orchestrator_glossary_py["glossary.py"]:::c79
+        n_orchestrator_launcher_py["launcher.py"]:::c79
+        n_orchestrator_library_usage_py["library_usage.py"]:::c79
+        n_orchestrator_mockups_py["mockups.py"]:::c79
+        n_orchestrator_orchestrator_py["orchestrator.py"]:::c79
+        n_orchestrator_project_py["project.py"]:::c79
+        n_orchestrator_provision_py["provision.py"]:::c79
+        n_orchestrator_rules_py["rules.py"]:::c79
+        n_orchestrator_sails_py["sails.py"]:::c79
+        n_orchestrator_screens_py["screens.py"]:::c79
+        n_orchestrator_server_py["server.py"]:::c79
+        n_orchestrator_workplace_py["workplace.py"]:::c79
     end
     n_orchestrator_tests_support_py --> n_orchestrator_project_py
     n_orchestrator_tests_support_py --> n_orchestrator_server_py
@@ -181,6 +181,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

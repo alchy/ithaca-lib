@@ -10,8 +10,18 @@
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace ithaca::process::detail {
+
+#if !defined(_WIN32)
+// Rozliseni kandidatu cesty k programu podle PATH pred fork() (pro POSIX zalohu fork+chdir+execve).
+std::vector<std::string> resolveExecCandidates(const std::string& program, const std::vector<std::string>& env);
+
+// Testovaci prepinac (POSIX): vynuti cestu fork+chdir+execve i na systemech s posix_spawn_file_actions_addchdir_np.
+void setForceForkChdirForTests(bool enable) noexcept;
+bool forceForkChdirForTests() noexcept;
+#endif
 
 // Nejdelsi radek, ktery se drzi v pameti. Delsi "radek" (proces tiskne bez '\n') se preda po castech.
 inline constexpr size_t kMaxLineBytes = 1024 * 1024;

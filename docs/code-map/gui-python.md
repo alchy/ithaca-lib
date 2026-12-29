@@ -6,14 +6,14 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui_python["gui-python"]
-        n_python_ithaca_gui___init___py["<b>__init__.py</b><br/>DiagnosticKind<br/>NotificationPrivacy<br/>SystemEventKind<br/>SystemEvent<br/>StatusKind<br/>Box<br/>center()<br/>BannerResult<br/>… +81"]:::c58
-        n_python_ithaca_gui__native_py["<b>_native.py</b><br/>GuiError<br/>LibraryNotFoundError<br/>WidgetNotFoundError<br/>library_file_name()<br/>header_path()<br/>library_path()<br/>declarations()<br/>function_names()<br/>… +6"]:::c58
+        n_python_ithaca_gui___init___py["<b>__init__.py</b><br/>DiagnosticKind<br/>NotificationPrivacy<br/>SystemEventKind<br/>SystemEvent<br/>StatusKind<br/>Box<br/>center()<br/>BannerResult<br/>… +81"]:::c59
+        n_python_ithaca_gui__native_py["<b>_native.py</b><br/>GuiError<br/>LibraryNotFoundError<br/>WidgetNotFoundError<br/>library_file_name()<br/>header_path()<br/>library_path()<br/>declarations()<br/>function_names()<br/>… +6"]:::c59
     end
     subgraph n_sg_gui_python_tests["gui-python-tests"]
-        n_python_tests_test_gui_py["test_gui.py"]:::c59
+        n_python_tests_test_gui_py["test_gui.py"]:::c60
     end
     subgraph n_sg_python_core["python-core"]
-        n_python_ithaca__cffi_loader_py["_cffi_loader.py"]:::c84
+        n_python_ithaca__cffi_loader_py["_cffi_loader.py"]:::c85
     end
     n_python_ithaca_gui___init___py --> n_python_ithaca_gui__native_py
     n_python_ithaca_gui__native_py --> n_python_ithaca__cffi_loader_py
@@ -126,6 +126,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

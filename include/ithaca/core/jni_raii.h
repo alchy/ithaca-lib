@@ -172,8 +172,11 @@ private:
     bool                 ok_ = false;
 };
 
-// RAII ctecka tajneho retezce (hesla) z Java `String` do UTF-8 pres GetStringUTFRegion
+// RAII ctecka tajneho retezce (hesla) z Java `String` pres GetStringUTFRegion
 // (nevytvari nekontrolovatelnou kopii v JVM) s bezpecnym nulovanim v destruktoru.
+// Poznamka: JNI GetStringUTFRegion koduje v Modified UTF-8 (U+0000 a znaky mimo BMP > U+FFFF);
+// pro hesla obsahujici non-BMP znaky (emoji) predavana do striktniho RFC 3629 UTF-8 / NFC
+// prevedte v Jave String na UTF-8 `byte[]` a pouzijte ScopedJniSecretBytes + wipeJavaByteArray.
 class ScopedJniSecretCString {
 public:
     ScopedJniSecretCString(JNIEnv* env, jstring str) noexcept {

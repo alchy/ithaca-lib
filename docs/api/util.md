@@ -281,6 +281,8 @@ UTF-8 podle RFC 3629 a deterministickou normalizaci do tvaru **Unicode NFC (UAX 
 RAII stráž s `volatile` nulováním. Pro citlivá hesla před předáním do KDF (`argon2id`,
 `pbkdf2HmacSha256`) použijte `utf8NfcEncodedSize` + `normalizeUtf8NfcInto` přímo do
 `crypto::SecretBytes::mutableView()`, aby normalizované heslo vůbec nevzniklo v běžném `std::string`.
+V C ABI (`AP_API_VERSION` 11500) a Pythonu jsou k dispozici `ap_utf8_is_valid` / `ap_utf8_normalize_nfc`
+a `ithaca.crypto.utf8_is_valid` / `utf8_normalize_nfc` (též `ithaca.ap.primitives`).
 
 ```cpp
 #include <ithaca/util/utf8.h>
@@ -317,6 +319,9 @@ bezpečný lokální název pro macOS, Linux i Windows:
 - zkrátí výsledek na hranici platného UTF-8 znaku nejvýše na `options.max_bytes` bajtů (výchozí 128)
   se snahou zachovat krátkou příponu,
 - při prázdném výsledku vrátí sanitizovaný `options.fallback` (výchozí `"file"`).
+
+V C ABI (`AP_API_VERSION` 11500) a Pythonu je k dispozici `ap_sanitize_filename` a
+`ithaca.crypto.sanitize_filename` (též `ithaca.ap.primitives`).
 
 ```cpp
 #include <ithaca/util/safe_filename.h>

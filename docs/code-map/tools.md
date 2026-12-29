@@ -6,22 +6,22 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tools["tools"]
-        n_tools_ap_ap_cbor_py["<b>ap_cbor.py</b><br/>CborError<br/>_head()<br/>encode()<br/>_Reader<br/>take()<br/>head()<br/>item()<br/>decode()"]:::c94
-        n_tools_ap_ap_cddl_py["<b>ap_cddl.py</b><br/>CddlError<br/>_tokens()<br/>Schema<br/>_peek()<br/>_next()<br/>_expect()<br/>_type()<br/>_type1()<br/>… +5"]:::c94
-        n_tools_ap_ap_flows_py["<b>ap_flows.py</b><br/>upper()<br/>log_entry()<br/>Flow<br/>connect()<br/>_message()<br/>request()<br/>result()<br/>error()<br/>… +36"]:::c94
-        n_tools_ap_ap_formats_py["<b>ap_formats.py</b><br/>sha256()<br/>p256_private()<br/>p256_public_bytes()<br/>p256_load_public()<br/>ecdsa_sign()<br/>ecdsa_verify()<br/>fingerprint()<br/>fingerprint_display()<br/>… +38"]:::c94
-        n_tools_ap_ap_log_catalog_py["<b>ap_log_catalog.py</b><br/>events()<br/>markdown_tables()"]:::c94
-        n_tools_ap_ap_noise_py["<b>ap_noise.py</b><br/>x25519_public()<br/>x25519()<br/>hkdf2()<br/>nonce_bytes()<br/>CipherState<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>… +12"]:::c94
-        n_tools_ap_ap_primitives_py["<b>ap_primitives.py</b><br/>base32()<br/>crockford()<br/>base45()<br/>argon2id()<br/>build()<br/>stream()<br/>self_tests()"]:::c94
-        n_tools_ap_check_app_names_py["<b>check_app_names.py</b><br/>_scan_file()<br/>main()"]:::c94
-        n_tools_ap_generate_py["<b>generate.py</b><br/>seed()<br/>p256_seed_key()<br/>hexa()<br/>user_id_of_world()<br/>Device<br/>signature_for()<br/>entry()<br/>info()<br/>… +49"]:::c94
-        n_tools_ap_generate_event_catalog_py["<b>generate_event_catalog.py</b><br/>identifier()<br/>literal()<br/>render_header()<br/>render_table()<br/>main()"]:::c94
-        n_tools_doc_examples_py["<b>doc_examples.py</b><br/>Block<br/>_directive()<br/>extract()<br/>_split_snippet()<br/>_compile()<br/>check_block()<br/>_wrappers()<br/>_top_level_cuts()<br/>… +1"]:::c94
-        n_tools_lint_temporaries_py["<b>lint_temporaries.py</b><br/>_same()<br/>_calls()<br/>findings()<br/>main()"]:::c94
+        n_tools_ap_ap_cbor_py["<b>ap_cbor.py</b><br/>CborError<br/>_head()<br/>encode()<br/>_Reader<br/>take()<br/>head()<br/>item()<br/>decode()"]:::c95
+        n_tools_ap_ap_cddl_py["<b>ap_cddl.py</b><br/>CddlError<br/>_tokens()<br/>Schema<br/>_peek()<br/>_next()<br/>_expect()<br/>_type()<br/>_type1()<br/>… +5"]:::c95
+        n_tools_ap_ap_flows_py["<b>ap_flows.py</b><br/>upper()<br/>log_entry()<br/>Flow<br/>connect()<br/>_message()<br/>request()<br/>result()<br/>error()<br/>… +36"]:::c95
+        n_tools_ap_ap_formats_py["<b>ap_formats.py</b><br/>sha256()<br/>p256_private()<br/>p256_public_bytes()<br/>p256_load_public()<br/>ecdsa_sign()<br/>ecdsa_verify()<br/>fingerprint()<br/>fingerprint_display()<br/>… +38"]:::c95
+        n_tools_ap_ap_log_catalog_py["<b>ap_log_catalog.py</b><br/>events()<br/>markdown_tables()"]:::c95
+        n_tools_ap_ap_noise_py["<b>ap_noise.py</b><br/>x25519_public()<br/>x25519()<br/>hkdf2()<br/>nonce_bytes()<br/>CipherState<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>… +12"]:::c95
+        n_tools_ap_ap_primitives_py["<b>ap_primitives.py</b><br/>base32()<br/>crockford()<br/>base45()<br/>argon2id()<br/>build()<br/>stream()<br/>self_tests()"]:::c95
+        n_tools_ap_check_app_names_py["<b>check_app_names.py</b><br/>_scan_file()<br/>main()"]:::c95
+        n_tools_ap_generate_py["<b>generate.py</b><br/>seed()<br/>p256_seed_key()<br/>hexa()<br/>user_id_of_world()<br/>Device<br/>signature_for()<br/>entry()<br/>info()<br/>… +49"]:::c95
+        n_tools_ap_generate_event_catalog_py["<b>generate_event_catalog.py</b><br/>identifier()<br/>literal()<br/>render_header()<br/>render_table()<br/>main()"]:::c95
+        n_tools_doc_examples_py["<b>doc_examples.py</b><br/>Block<br/>_directive()<br/>extract()<br/>_split_snippet()<br/>_compile()<br/>check_block()<br/>_wrappers()<br/>_top_level_cuts()<br/>… +1"]:::c95
+        n_tools_lint_temporaries_py["<b>lint_temporaries.py</b><br/>_same()<br/>_calls()<br/>findings()<br/>main()"]:::c95
     end
     subgraph n_sg_tools_tests["tools/tests"]
-        n_tools_tests_test_doc_examples_py["test_doc_examples.py"]:::c95
-        n_tools_tests_test_lint_temporaries_py["test_lint_temporaries.py"]:::c95
+        n_tools_tests_test_doc_examples_py["test_doc_examples.py"]:::c96
+        n_tools_tests_test_lint_temporaries_py["test_lint_temporaries.py"]:::c96
     end
     n_tools_ap_ap_cddl_py --> n_tools_ap_ap_cbor_py
     n_tools_ap_ap_flows_py --> n_tools_ap_ap_cbor_py
@@ -144,6 +144,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

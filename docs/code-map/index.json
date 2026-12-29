@@ -272,6 +272,11 @@
       "file": "crypto.md"
     },
     {
+      "name": "crypto-python",
+      "title": "crypto-python",
+      "file": "crypto-python.md"
+    },
+    {
       "name": "crypto-tests",
       "title": "crypto-tests",
       "file": "crypto-tests.md"

@@ -5,9 +5,8 @@
 // Nezname znacky v zaznamu v=ap1 (napr. foo=bar) se preskoci zamerne: novejsi relay muze pridat pole
 // a stary klient musi pin dal precist. Bezpecnost nesou jen key a fp, ty se kontroluji vzdy.
 //
-// Doplnek S19 bod 20 (nalez auditu H-01: bez pinu se pri prvnim spojeni pripnul klic z odpovedi
-// relay = TOFU). Provozovatel relay zverejni verejny klic X25519 sluzby (`service_key` z GET
-// /ap/v1/compat) v zaznamu TXT na jmenu `_ap.<domena relay>`:
+// Provozovatel relay zverejni verejny klic X25519 sluzby (`service_key` z GET /ap/v1/compat)
+// v zaznamu TXT na jmenu `_ap.<domena relay>`:
 //
 //   _ap.relay.example.org. TXT "v=ap1; key=<64 hex service_key>; fp=<64 hex otisk>"
 //

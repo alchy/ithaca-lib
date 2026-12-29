@@ -72,7 +72,7 @@ flowchart LR
         n_include_ithaca_crypto_x25519_h["x25519.h"]:::c52
     end
     subgraph n_sg_examples["examples"]
-        n_examples_ap_probe_main_cpp["main.cpp"]:::c56
+        n_examples_ap_probe_main_cpp["main.cpp"]:::c57
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_connection_compat_h
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_connection_control_connection_h
@@ -248,6 +248,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

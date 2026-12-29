@@ -4,6 +4,45 @@ Behaviour changes of the public API that callers should know about. Newest first
 
 ## Unreleased
 
+### ap, crypto, process, python (`AP_API_VERSION` 11500)
+
+- **Default control protocol v4 & mandatory pairing commitment (`AP_API_VERSION` 11500).**
+  `Device::Options`, `ControlClient::Config`, `ControlServer::Config`, `Hello`, `HelloResult`, C API
+  JSON options (`ap_client_create`, `ap_connection_open`, `ap_server_create`, `ap_device_open*`),
+  and Python (`ithaca.ap.Device`, `ithaca.ap.core`, `ithaca.ap.server.RelayCore`) now default to
+  control protocol **v4** (`{kControlProtocolVersionAccountBinding}` / `[4]`) and
+  `require_pairing_commitment = true`. Older protocol versions can still be requested explicitly
+  for backward-compatibility tests.
+- **Removed dead `ap-ka/1` verifiers and 5-argument `wrapUserKey`.** Removed
+  `secure::verifyKeyAgreementSignature`, `secure::wrapUserKey(user_private_key, user_id, ...)`
+  without `realm`, C ABI `ap_verify_key_agreement_signature`, and Python
+  `ithaca.ap.primitives.verify_key_agreement_signature` (all had unconditionally returned
+  `VerificationFailed` since 10800). Callers use the account-bound `ap-ka/2` APIs
+  (`verifyKeyAgreementSignatureForAccount` / `ap_verify_key_agreement_signature_for_account` /
+  `verify_key_agreement_signature_for_account` and 6-argument `wrapUserKey` with `realm`).
+- **Expanded C ABI & Python primitives (`AP_API_VERSION` 11500).** Added to `ap_c.h`,
+  `ithaca.ap.primitives`, `ithaca.ap`, and new standalone `ithaca.crypto`:
+  - `ap_crockford_decode` mode constants (`AP_CROCKFORD_CANONICAL`, `AP_CROCKFORD_HUMAN`,
+    `AP_CROCKFORD_STRICT_CI`), `ap_crockford_encode_bits` / `ap_crockford_decode_bits`,
+  - `ap_sha256` and `ap_hmac_sha256`,
+  - sans-I/O paged and chunked AEAD (`AP_AEAD_AES_256_GCM`, `AP_AEAD_CHACHA20_POLY1305`):
+    `ap_aead_derive_subkey`, `ap_aead_seal_page`, `ap_aead_open_page`, `ap_aead_derive_chunk_nonce`,
+    `ap_aead_seal_chunk`, `ap_aead_open_chunk`,
+  - `ap_utf8_is_valid`, `ap_utf8_normalize_nfc`, and `ap_sanitize_filename`.
+  All temporary secret buffers across `src/ap/c_api/ap_c_primitives.cpp` are wiped via RAII guards
+  (`ithaca::core::wipeMemory` / `wipeString`) on every return and exception path.
+- **Standalone Python package `ithaca` & `ithaca.crypto` without `numpy`.** Updated
+  `python/pyproject.toml` (`dependencies = ["cffi>=1.15"]`, optional extras `cb11`, `artifact`,
+  `test`, PEP 561 `python/ithaca/py.typed`), lazy root `python/ithaca/__init__.py`, new
+  `python/ithaca/crypto.py` (`crypto-python` component in `docs/layers.json`), full type
+  annotations, `__all__`, and cleaned Czech docstrings across `python/ithaca/**`.
+- **Android API < 34 POSIX process fallback.** `src/process/process_posix.cpp` now provides an
+  async-signal-safe `fork` + `setpgid` + `chdir` + `execve` fallback with `FD_CLOEXEC` errno status
+  pipe when `posix_spawn_file_actions_addchdir_np` is unavailable (`__ANDROID_API__ < 34`),
+  compiled on all POSIX targets and verified by unit tests in `tests/process/test_process.cpp`.
+- **Header & doc hygiene.** Cleaned historical `Od 10xxx / ZASTARALE` comments from public C/C++
+  headers and Python docstrings and updated `docs/api/ap_python.md` and component documentation.
+
 ### core, util, crypto, python, cmake
 
 - **PBKDF2-HMAC-SHA256 / SHA-512 (add-only, `AP_API_VERSION` 11400).** New
@@ -242,7 +281,6 @@ Behaviour changes of the public API that callers should know about. Newest first
   Service. A locked or failing Secret Service now returns `Device` instead of `ok`, so an item is not
   left behind while the caller believes it is deleted; retry after the keyring is unlocked. A system
   without Secret Service (`Unsupported`) still returns `ok`. Signature unchanged.
->>>>>>> main
 
 ### util
 

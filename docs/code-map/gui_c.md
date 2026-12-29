@@ -6,31 +6,31 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui_c["gui_c"]
-        n_include_ithaca_gui_gui_c_h["<b>gui_c.h</b><br/>void()<br/>ithaca_gui_api_version()<br/>ithaca_gui_buffer_free()<br/>ithaca_gui_last_error()<br/>ithaca_gui_error_name()<br/>ithaca_gui_set_theme()<br/>ithaca_gui_current_theme()<br/>ithaca_gui_is_dark_theme()<br/>… +55"]:::c61
-        n_src_gui_c_api_gui_c_cpp["<b>gui_c.cpp</b><br/>clearError()<br/>fail()<br/>failStatus()<br/>fillBuffer()<br/>fillStringBuffer()<br/>lowerAscii()<br/>out()<br/>resolveThemeKey()<br/>… +81"]:::c61
+        n_include_ithaca_gui_gui_c_h["<b>gui_c.h</b><br/>void()<br/>ithaca_gui_api_version()<br/>ithaca_gui_buffer_free()<br/>ithaca_gui_last_error()<br/>ithaca_gui_error_name()<br/>ithaca_gui_set_theme()<br/>ithaca_gui_current_theme()<br/>ithaca_gui_is_dark_theme()<br/>… +55"]:::c62
+        n_src_gui_c_api_gui_c_cpp["<b>gui_c.cpp</b><br/>clearError()<br/>fail()<br/>failStatus()<br/>fillBuffer()<br/>fillStringBuffer()<br/>lowerAscii()<br/>out()<br/>resolveThemeKey()<br/>… +81"]:::c62
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c57
-        n_include_ithaca_gui_theme_h["theme.h"]:::c57
+        n_include_ithaca_gui_app_h["app.h"]:::c58
+        n_include_ithaca_gui_theme_h["theme.h"]:::c58
     end
     subgraph n_sg_gui_c_tests["gui_c-tests"]
-        n_tests_gui_c_api_header_check_c["header_check.c"]:::c62
-        n_tests_gui_c_api_test_gui_c_cpp["test_gui_c.cpp"]:::c62
+        n_tests_gui_c_api_header_check_c["header_check.c"]:::c63
+        n_tests_gui_c_api_test_gui_c_cpp["test_gui_c.cpp"]:::c63
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c68
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c68
+        n_include_ithaca_io_image_h["image.h"]:::c69
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c69
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c70
+        n_include_ithaca_log_log_h["log.h"]:::c71
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_qr_code_h["qr_code.h"]:::c98
-        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c98
-        n_include_ithaca_view_widgets_ext_h["widgets_ext.h"]:::c98
+        n_include_ithaca_view_qr_code_h["qr_code.h"]:::c99
+        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c99
+        n_include_ithaca_view_widgets_ext_h["widgets_ext.h"]:::c99
     end
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_core_result_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_gui_app_h
@@ -151,6 +151,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

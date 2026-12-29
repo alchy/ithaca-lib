@@ -6,10 +6,10 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_python_core_tests["python-core-tests"]
-        n_python_tests_test_cffi_loader_py["<b>test_cffi_loader.py</b><br/>CffiLoaderTests<br/>test_platform_library_name()<br/>test_extract_cdef_between_markers()<br/>test_find_header_priority()<br/>test_find_shared_library_priority()<br/>test_take_c_buffer_bytes_always_frees()"]:::c85
+        n_python_tests_test_cffi_loader_py["<b>test_cffi_loader.py</b><br/>CffiLoaderTests<br/>test_platform_library_name()<br/>test_extract_cdef_between_markers()<br/>test_find_header_priority()<br/>test_find_shared_library_priority()<br/>test_take_c_buffer_bytes_always_frees()"]:::c86
     end
     subgraph n_sg_python_core["python-core"]
-        n_python_ithaca__cffi_loader_py["_cffi_loader.py"]:::c84
+        n_python_ithaca__cffi_loader_py["_cffi_loader.py"]:::c85
     end
     n_python_tests_test_cffi_loader_py --> n_python_ithaca__cffi_loader_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -119,6 +119,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

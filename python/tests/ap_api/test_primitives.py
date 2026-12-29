@@ -2,7 +2,7 @@
 
 @component ap-python-tests
 @purpose Test ithaca.ap.primitives: Base32 (RFC 4648), Crockford, Base45 (RFC 9285), HMAC-SHA1 (RFC 2202), HMAC-SHA512 (RFC 4231), BLAKE2b (RFC 7693), SHA-256 po castech, Argon2id (RFC 9106), zapeceteni pro zarizeni a soukromy soubor; vysledky knihovny porovna s base64, hashlib a hmac Pythonu.
-@depends ap-python
+@depends python-core, ap-python, crypto-python
 """
 from __future__ import annotations
 
@@ -10,12 +10,14 @@ import base64
 import hashlib
 import hmac
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import ithaca.ap.core as core
-from ithaca import ap
+from ithaca import ap, crypto
 from ithaca.ap import primitives as p
 from flow_relay import load_fixture
 
@@ -209,9 +211,14 @@ class GoldenVectorTests(unittest.TestCase):
         with self.assertRaises(ap.InvalidArgumentError):
             p.verify_key_agreement_signature_for_account(info.signing_key[:64], info.key_agreement_key, "ap", user_id,
                                                          info.key_agreement_signature)
-        # Zastarale overeni bez uctu (ap-ka/1) neprijme nic, ani platny podpis pro ucet.
+        # Mrtve overeni bez uctu (ap-ka/1) bylo odstraneno; pro jiny ucet/realm musi ap-ka/2 selhat.
+        self.assertFalse(hasattr(p, "verify_key_agreement_signature"))
+        self.assertFalse(hasattr(ap, "verify_key_agreement_signature"))
+        self.assertFalse(hasattr(crypto, "verify_key_agreement_signature"))
         with self.assertRaises(ap.VerificationFailedError):
-            p.verify_key_agreement_signature(info.signing_key, info.key_agreement_key, info.key_agreement_signature)
+            p.verify_key_agreement_signature_for_account(
+                info.signing_key, info.key_agreement_key, "other", user_id, info.key_agreement_signature
+            )
 
     def test_key_agreement_signature_account_json(self):
         document = load_fixture("key-agreement-signature-account.json")
@@ -343,6 +350,168 @@ class Pbkdf2Tests(unittest.TestCase):
                 fn(b"p", b"s", 1, 0)
             with self.assertRaises(ap.InvalidArgumentError):
                 fn(b"p", b"s", 1, 1025)
+
+
+class NewCryptoAndTextPrimitivesTests(unittest.TestCase):
+    """Nova primitiva v ithaca.ap.primitives a samostatny modul ithaca.crypto (AP_API_VERSION 11500)."""
+
+    def test_crockford_strict_ci_and_bit_stream(self):
+        self.assertEqual(p.crockford_decode("91jp-rv3f", mode="strict_case_insensitive"), b"Hello")
+        for forbidden in ("i", "I", "l", "L", "o", "O", "u", "U"):
+            with self.assertRaises(ap.FormatError):
+                p.crockford_decode("91jp-rv3" + forbidden, mode="strict_case_insensitive")
+        with self.assertRaises(ValueError):
+            p.crockford_decode("91JPRV3F", human=True, mode="canonical")
+        with self.assertRaises(ValueError):
+            p.crockford_decode("91JPRV3F", mode="unknown")
+
+        raw = bytes([0xAB, 0xCD, 0xEF])
+        grouped = p.crockford_encode_bits(raw, 4, group_size=2)
+        self.assertEqual(len(grouped), 5)
+        self.assertEqual(grouped[2], "-")
+        self.assertEqual(crypto.crockford_encode_bits(raw, 4, group_size=2), grouped)
+
+        decoded = p.crockford_decode_bits(" " + grouped.lower() + "\t", 4, mode="strict_case_insensitive",
+                                          skip_whitespace=True)
+        self.assertEqual(decoded, bytes([0xAB, 0xCD, 0xE0]))
+        with self.assertRaises(ap.FormatError):
+            p.crockford_decode_bits(" " + grouped, 4, mode="strict_case_insensitive", skip_whitespace=False)
+        with self.assertRaises(ap.FormatError):
+            p.crockford_decode_bits(grouped, 5, mode="canonical")
+        with self.assertRaises(ap.InvalidArgumentError):
+            p.crockford_encode_bits(b"\x01", 4)
+
+    def test_sha256_and_hmac_sha256(self):
+        for payload in (b"", b"abc", os.urandom(1024)):
+            self.assertEqual(p.sha256(payload), hashlib.sha256(payload).digest())
+            self.assertEqual(crypto.sha256(payload), hashlib.sha256(payload).digest())
+            self.assertEqual(ap.sha256(payload), hashlib.sha256(payload).digest())
+        for key in (b"", b"Jefe", os.urandom(70)):
+            for payload in (b"", b"what do ya want for nothing?", os.urandom(256)):
+                expected = hmac.new(key, payload, hashlib.sha256).digest()
+                self.assertEqual(p.hmac_sha256(key, payload), expected)
+                self.assertEqual(crypto.hmac_sha256(key, payload), expected)
+                self.assertEqual(ap.hmac_sha256(key, payload), expected)
+
+    def test_utf8_and_sanitize_filename(self):
+        nfd_str = "cafe\u0301"
+        nfc_str = "caf\u00e9"
+        self.assertTrue(p.utf8_is_valid(nfd_str.encode("utf-8")))
+        self.assertFalse(p.utf8_is_valid(b"\xc0\xaf"))
+        self.assertFalse(p.utf8_is_valid(b"\xed\xa0\x80"))  # UTF-16 surrogat
+
+        self.assertEqual(p.utf8_normalize_nfc(nfd_str), nfc_str)
+        self.assertEqual(p.utf8_normalize_nfc(nfd_str.encode("utf-8")), nfc_str)
+        self.assertEqual(crypto.utf8_normalize_nfc(nfd_str), nfc_str)
+        with self.assertRaises(ap.FormatError):
+            p.utf8_normalize_nfc(b"\xff\xfe")
+
+        safe = p.sanitize_filename("../tajny\u202egpj.exe", max_bytes=64)
+        self.assertNotIn("/", safe)
+        self.assertNotIn("\\", safe)
+        self.assertNotIn("..", safe)
+        self.assertNotIn("\u202e", safe)
+        self.assertTrue(len(safe.encode("utf-8")) <= 64)
+        self.assertEqual(crypto.sanitize_filename("...", fallback="zaloha"), "zaloha")
+        self.assertNotEqual(p.sanitize_filename("CON.txt"), "CON.txt")
+        self.assertEqual(len(p.sanitize_filename("ž" * 50, max_bytes=10).encode("utf-8")), 10)
+
+    def test_aead_pages_and_chunks(self):
+        master = os.urandom(32)
+        subkey = crypto.aead_derive_subkey(master, "vault.pages")
+        self.assertEqual(len(subkey), 32)
+        self.assertEqual(p.aead_derive_subkey(master, "vault.pages"), subkey)
+        self.assertNotEqual(subkey, crypto.aead_derive_subkey(master, "vault.other"))
+        with self.assertRaises(ap.InvalidArgumentError):
+            p.aead_derive_subkey(b"", "vault.pages")
+        with self.assertRaises(ap.InvalidArgumentError):
+            p.aead_derive_subkey(master, "")
+
+        plain = b"citlivy obsah stranky 0123456789"
+        for alg in ("aes-256-gcm", "chacha20-poly1305"):
+            record = crypto.aead_seal_page(subkey, "vault.page", role=3, page_index=99, plaintext=plain, algorithm=alg)
+            self.assertEqual(len(record), len(plain) + crypto.AEAD_RECORD_OVERHEAD_BYTES)
+            self.assertEqual(
+                crypto.aead_open_page(subkey, "vault.page", role=3, page_index=99, record=record, algorithm=alg),
+                plain,
+            )
+            # Pozmeneny tag, AAD (domena/role/index) a spatny klic musi selhat VerificationFailedError.
+            tampered = record[:-1] + bytes([record[-1] ^ 0x01])
+            with self.assertRaises(ap.VerificationFailedError):
+                p.aead_open_page(subkey, "vault.page", 3, 99, tampered, algorithm=alg)
+            with self.assertRaises(ap.VerificationFailedError):
+                p.aead_open_page(subkey, "vault.page", 4, 99, record, algorithm=alg)
+            with self.assertRaises(ap.VerificationFailedError):
+                p.aead_open_page(subkey, "vault.page", 3, 100, record, algorithm=alg)
+            with self.assertRaises(ap.VerificationFailedError):
+                p.aead_open_page(subkey, "other.page", 3, 99, record, algorithm=alg)
+            with self.assertRaises(ap.InvalidArgumentError):
+                p.aead_open_page(subkey, "vault.page", 3, 99, b"short", algorithm=alg)
+
+            # Chunkovane AEAD: vlozeny nahodny nonce
+            embedded = crypto.aead_seal_chunk(subkey, "vault.blob", b"ctx-1", 5, False, plain, algorithm=alg)
+            self.assertEqual(len(embedded), len(plain) + crypto.AEAD_RECORD_OVERHEAD_BYTES)
+            self.assertEqual(
+                crypto.aead_open_chunk(subkey, "vault.blob", b"ctx-1", 5, False, embedded, algorithm=alg),
+                plain,
+            )
+            with self.assertRaises(ap.VerificationFailedError):
+                p.aead_open_chunk(subkey, "vault.blob", b"ctx-1", 5, True, embedded, algorithm=alg)
+            with self.assertRaises(ap.VerificationFailedError):
+                p.aead_open_chunk(subkey, "vault.blob", b"ctx-2", 5, False, embedded, algorithm=alg)
+
+            # Chunkovane AEAD: deterministicky externi nonce
+            base_nonce = bytes(range(1, 13))
+            chunk_nonce = crypto.aead_derive_chunk_nonce(base_nonce, 5)
+            self.assertEqual(len(chunk_nonce), crypto.AEAD_NONCE_BYTES)
+            self.assertEqual(chunk_nonce[11], 12 ^ 5)
+            ext_ct = crypto.aead_seal_chunk(subkey, "vault.blob", b"ctx-1", 5, True, plain,
+                                            nonce=chunk_nonce, algorithm=alg)
+            self.assertEqual(len(ext_ct), len(plain) + crypto.AEAD_TAG_BYTES)
+            self.assertEqual(
+                crypto.aead_open_chunk(subkey, "vault.blob", b"ctx-1", 5, True, ext_ct,
+                                       nonce=chunk_nonce, algorithm=alg),
+                plain,
+            )
+            with self.assertRaises(ap.VerificationFailedError):
+                p.aead_open_chunk(subkey, "vault.blob", b"ctx-1", 5, True,
+                                  ext_ct[:-1] + bytes([ext_ct[-1] ^ 0xFF]), nonce=chunk_nonce, algorithm=alg)
+            with self.assertRaises(ap.InvalidArgumentError):
+                p.aead_seal_chunk(subkey, "vault.blob", b"ctx-1", 5, True, plain, nonce=b"", algorithm=alg)
+
+        with self.assertRaises(ValueError):
+            p.aead_seal_page(subkey, "vault.page", 0, 0, plain, algorithm="rc4")
+
+    def test_ithaca_crypto_facade_and_numpy_free_imports(self):
+        # Samostatny modul ithaca.crypto zpřístupnuje primitiva i uloziste OS.
+        with tempfile.TemporaryDirectory() as folder:
+            private_dir = os.path.join(folder, "secret-dir")
+            crypto.ensure_private_directory(private_dir)
+            self.assertTrue(crypto.is_private_directory(private_dir))
+            store = crypto.SecretStore("ithaca.test", private_dir)
+            self.assertIsInstance(store.backend(), str)
+            self.assertTrue(hasattr(crypto, "PlatformDeviceKeys"))
+
+        # Cisty import balicku ithaca + submodulu bez numpy (sys.modules["numpy"] = None).
+        python_root = str(Path(__file__).resolve().parents[2])
+        script = (
+            "import sys\n"
+            "sys.modules['numpy'] = None\n"
+            "import ithaca\n"
+            "import ithaca.crypto\n"
+            "import ithaca.ap\n"
+            "import ithaca.ap.primitives\n"
+            "import ithaca.ap.server\n"
+            "import ithaca.ap.platform\n"
+            "import ithaca.gui\n"
+            "assert ithaca.crypto.sha256(b'abc').hex() == "
+            "'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'\n"
+            "assert 'numpy' in sys.modules and sys.modules['numpy'] is None\n"
+        )
+        env = dict(os.environ)
+        env["PYTHONPATH"] = python_root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        proc = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr or proc.stdout)
 
 
 if __name__ == "__main__":

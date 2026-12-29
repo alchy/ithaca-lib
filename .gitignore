@@ -10,6 +10,9 @@ run_orchestrator.sh
 .venv/
 __pycache__/
 *.pyc
+*.egg-info/
+python/build/
+python/dist/
 
 # Build a aktualizacni cache
 build/

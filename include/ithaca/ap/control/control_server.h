@@ -20,9 +20,9 @@
 // cekaji ve fronte (`ping` se vyrizuje hned). Automat nema sokety, vlakna ani hodiny; cas se
 // predava (milisekundy od epochy UTC).
 //
-// Verze 2 (Config::protocol_versions obsahuje 2 a zarizeni ji nabidlo): zpravy device_add_challenge /
-// reveal, push_* a mailbox_*; na spojeni verze 1 odpovi `unknown_type`. Oznameni verze 2 a
-// device_add_pending se zavazkem se spojeni verze 1 nedoruci (offerNotification vrati false).
+// Vychozi verze ridicich zprav je verze 4 (kControlProtocolVersionAccountBinding): parovani se
+// zavazkem a vazbou na ucet, pozvanky s peer_user_id a result_box, push a offline schranka.
+// Nizsi verze lze pro testy vyjednat explicitne pres Config::protocol_versions.
 //
 // Log: provozni udalosti (relay_handshake_rejected, hello_rejected; kanal ap.relay) a auditni
 // stopa spojeni (connect, disconnect, register, device_add, device_added, device_list_stored,
@@ -400,7 +400,7 @@ public:
         log::Logger*          logger = nullptr;         // nullptr = nelogovat
         std::string           node;                     // uzel relay (pole `node` logu)
         std::string           client_address;           // adresa zarizeni (pole `client_address` logu)
-        std::vector<uint16_t> protocol_versions = {kControlProtocolVersion};   // verze ridicich zprav
+        std::vector<uint16_t> protocol_versions = {kControlProtocolVersionAccountBinding};   // verze ridicich zprav (vychozi 4)
         ControlTiming         timing;
         bool                  record_messages = false;  // zaznam otevrenych zprav (testy)
         // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?

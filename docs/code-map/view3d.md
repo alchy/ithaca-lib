@@ -6,43 +6,43 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["<b>viewport.h</b><br/>MeshView<br/>Shading<br/>MeshStyle<br/>PointMarker<br/>Polyline3<br/>LabelMode<br/>ViewportEvents<br/>Viewport<br/>… +14"]:::c100
-        n_src_view3d_viewport_cpp["<b>viewport.cpp</b><br/>Layer<br/>Line<br/>PixelRect<br/>copyColor()<br/>eyePixels()<br/>eyeBox()<br/>Viewport<br/>findLayer()<br/>… +17"]:::c100
+        n_include_ithaca_view3d_viewport_h["<b>viewport.h</b><br/>MeshView<br/>Shading<br/>MeshStyle<br/>PointMarker<br/>Polyline3<br/>LabelMode<br/>ViewportEvents<br/>Viewport<br/>… +14"]:::c101
+        n_src_view3d_viewport_cpp["<b>viewport.cpp</b><br/>Layer<br/>Line<br/>PixelRect<br/>copyColor()<br/>eyePixels()<br/>eyeBox()<br/>Viewport<br/>findLayer()<br/>… +17"]:::c101
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_3d_main_cpp["main.cpp"]:::c56
+        n_examples_hello_3d_main_cpp["main.cpp"]:::c57
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c57
-        n_include_ithaca_gui_images_h["images.h"]:::c57
+        n_include_ithaca_gui_app_h["app.h"]:::c58
+        n_include_ithaca_gui_images_h["images.h"]:::c58
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c68
+        n_include_ithaca_io_image_h["image.h"]:::c69
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c70
+        n_include_ithaca_log_log_h["log.h"]:::c71
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c88
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c89
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c98
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c98
-        n_include_ithaca_view_style_h["style.h"]:::c98
-        n_include_ithaca_view_ui_h["ui.h"]:::c98
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c99
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c99
+        n_include_ithaca_view_style_h["style.h"]:::c99
+        n_include_ithaca_view_ui_h["ui.h"]:::c99
     end
     subgraph n_sg_view3d_tests["view3d-tests"]
-        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c101
+        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c102
     end
     subgraph n_sg_view3d_core["view3d_core"]
-        n_include_ithaca_view3d_camera_h["camera.h"]:::c102
-        n_include_ithaca_view3d_labels_h["labels.h"]:::c102
-        n_include_ithaca_view3d_math_h["math.h"]:::c102
-        n_include_ithaca_view3d_picking_h["picking.h"]:::c102
-        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c102
+        n_include_ithaca_view3d_camera_h["camera.h"]:::c103
+        n_include_ithaca_view3d_labels_h["labels.h"]:::c103
+        n_include_ithaca_view3d_math_h["math.h"]:::c103
+        n_include_ithaca_view3d_picking_h["picking.h"]:::c103
+        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c103
     end
     n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_viewport_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_core_result_h
@@ -170,6 +170,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

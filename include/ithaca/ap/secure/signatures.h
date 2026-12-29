@@ -1,13 +1,12 @@
 // @component ap_secure
-// @purpose   Podpisy s kontextem vrstvy L2: vstup podpisu handshaku, podpis dohodoveho klice vazany na ucet (ap-ka/2, starsi ap-ka/1) a podpis uctu pri pridani zarizeni (ap-add-account/1).
+// @purpose   Podpisy s kontextem vrstvy L2: vstup podpisu handshaku, podpis dohodoveho klice vazany na ucet (ap-ka/2) a podpis uctu pri pridani zarizeni (ap-add-account/1).
 // @depends   core, crypto
 // @thread    any
 //
 // Kazdy podpis zacina kontextem, takze stejny klic nikdy nepodepise stejne bajty pro dva ucely
 // (ap-protocol.md, kap. 3):
 //   handshake obalu relay   "ap/1 relay" || 0x00 || role || 0x00 || h      (51 B)
-//   handshake ap obalu   "ap/1 e2e"   || 0x00 || role || 0x00 || h      (49 B)
-//   key_agreement_signature "ap-ka/1" || device_id || key_agreement_key    (104 B, zastarale)
+//   handshake ap obalu      "ap/1 e2e"   || 0x00 || role || 0x00 || h      (49 B)
 //   key_agreement_signature "ap-ka/2" || device_id || key_agreement_key || L(realm) || L(user_id)
 //   podpis uctu pri pridani "ap-add-account/1" || pairing_id || nonce_a || nonce_b || signing_key
 //                           || key_agreement_key || L(realm) || L(user_id)
@@ -33,18 +32,9 @@ namespace ithaca::ap::secure {
 // Presne bajty, ktere se podepisuji v handshaku daneho obalu a role. Chybu nehlasi.
 std::vector<uint8_t> handshakeSignatureInput(Envelope envelope, HandshakeRole role, const HandshakeHash& handshake_hash);
 
-// Presne bajty podpisu dohodoveho klice. Chybu nehlasi.
+// Jen pro negativni testy odmitnuti stareho formatu bez uctu (ap-ka/1): vstup a podpis bez uctu.
 std::vector<uint8_t> keyAgreementSignatureInput(const DeviceId& device_id, const crypto::P256PublicKey& key_agreement_key);
-
-// Podepise dohodovy klic zarizeni jeho podpisovym klicem (dela nove zarizeni pri registraci a
-// pridani). Chyba: Device, Internal.
 Result<crypto::P256Signature> signKeyAgreementKey(crypto::DeviceKeys& device_keys);
-
-// ZASTARALE: podpis bez uctu (ap-ka/1) uz neplati. Vraci vzdy VerificationFailed (stejna chyba jako
-// neplatny podpis), at je podpis jakykoli. Pouzijte verifyKeyAgreementSignatureForAccount.
-Status verifyKeyAgreementSignature(const crypto::P256PublicKey& signing_key,
-                                   const crypto::P256PublicKey& key_agreement_key,
-                                   const crypto::P256Signature& key_agreement_signature);
 
 
 // --- ap-ka/2: podpis dohodoveho klice vazany na ucet -------------------------------------------

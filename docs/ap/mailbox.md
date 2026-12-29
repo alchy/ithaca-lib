@@ -94,9 +94,10 @@ Zásady:
 
 ## 2. Zapnutí
 
-Stejně jako párování se závazkem: `protocol_versions = {1, 2}` na zařízení i relay
-([`pairing.md`](pairing.md), kap. 2). Bez vyjednané verze 2 vrací metody chybu `Unsupported`.
-Zařízení musí být **registrované** (jinak `InvalidArgument`).
+Od `AP_API_VERSION` 11500 je výchozí verzí **verze 4** (`protocol_versions = {4}`), takže push i
+offline schránka fungují bez další konfigurace (při explicitním snížení pod verzi 2 vrací metody
+chybu `Unsupported`; [`pairing.md`](pairing.md), kap. 2). Zařízení musí být **registrované** (jinak
+`InvalidArgument`).
 
 ## 3. API fasády `Device`
 

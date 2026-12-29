@@ -6,31 +6,31 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
-        n_tests_crypto_platform_example_crypto_platform_cpp["<b>example_crypto_platform.cpp</b><br/>Cleanup<br/>main()"]:::c55
-        n_tests_crypto_platform_linux_fake_secret_service_h["<b>fake_secret_service.h</b><br/>FakeSecretService<br/>setState()<br/>itemCount()<br/>values()<br/>failAfterProbe()<br/>wipeAll()<br/>probe()<br/>lookup()<br/>… +4"]:::c55
-        n_tests_crypto_platform_linux_test_secret_file_cpp["<b>test_secret_file.cpp</b><br/>bytesOf()<br/>crypto::ByteView()<br/>modeOf()<br/>PrivateDir<br/>entryCount()<br/>dir()<br/>copy()<br/>content()"]:::c55
-        n_tests_crypto_platform_linux_test_store_cpp["<b>test_store.cpp</b><br/>FakeService<br/>KeysFixture<br/>filesWith()<br/>readAll()<br/>in()<br/>directoryContains()<br/>modeOf()<br/>checkWorks()<br/>… +2"]:::c55
-        n_tests_crypto_platform_os_keystore_os_keystore_test_h["<b>os_keystore_test.h</b><br/>optedIn()<br/>storeAvailable()<br/>announceSkip()"]:::c55
-        n_tests_crypto_platform_os_keystore_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>Fixture<br/>filesIn()<br/>markerOf()<br/>readAll()<br/>in()<br/>scalarAccount()<br/>CHECK()"]:::c55
-        n_tests_crypto_platform_os_keystore_test_secret_store_cpp["<b>test_secret_store.cpp</b><br/>Cleanup<br/>directoryContains()<br/>dir()<br/>replacement()<br/>seen()<br/>codes()"]:::c55
-        n_tests_crypto_platform_platform_test_util_h["<b>platform_test_util.h</b><br/>processId()<br/>_getpid()<br/>uniqueName()<br/>TempDir<br/>TempDir()"]:::c55
-        n_tests_crypto_platform_test_device_keys_cpp["<b>test_device_keys.cpp</b>"]:::c55
-        n_tests_crypto_platform_test_pair_presence_cpp["<b>test_pair_presence.cpp</b>"]:::c55
-        n_tests_crypto_platform_test_secret_store_cpp["<b>test_secret_store.cpp</b><br/>secret()<br/>too_big()<br/>dir()"]:::c55
+        n_tests_crypto_platform_example_crypto_platform_cpp["<b>example_crypto_platform.cpp</b><br/>Cleanup<br/>main()"]:::c56
+        n_tests_crypto_platform_linux_fake_secret_service_h["<b>fake_secret_service.h</b><br/>FakeSecretService<br/>setState()<br/>itemCount()<br/>values()<br/>failAfterProbe()<br/>wipeAll()<br/>probe()<br/>lookup()<br/>… +4"]:::c56
+        n_tests_crypto_platform_linux_test_secret_file_cpp["<b>test_secret_file.cpp</b><br/>bytesOf()<br/>crypto::ByteView()<br/>modeOf()<br/>PrivateDir<br/>entryCount()<br/>dir()<br/>copy()<br/>content()"]:::c56
+        n_tests_crypto_platform_linux_test_store_cpp["<b>test_store.cpp</b><br/>FakeService<br/>KeysFixture<br/>filesWith()<br/>readAll()<br/>in()<br/>directoryContains()<br/>modeOf()<br/>checkWorks()<br/>… +2"]:::c56
+        n_tests_crypto_platform_os_keystore_os_keystore_test_h["<b>os_keystore_test.h</b><br/>optedIn()<br/>storeAvailable()<br/>announceSkip()"]:::c56
+        n_tests_crypto_platform_os_keystore_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>Fixture<br/>filesIn()<br/>markerOf()<br/>readAll()<br/>in()<br/>scalarAccount()<br/>CHECK()"]:::c56
+        n_tests_crypto_platform_os_keystore_test_secret_store_cpp["<b>test_secret_store.cpp</b><br/>Cleanup<br/>directoryContains()<br/>dir()<br/>replacement()<br/>seen()<br/>codes()"]:::c56
+        n_tests_crypto_platform_platform_test_util_h["<b>platform_test_util.h</b><br/>processId()<br/>_getpid()<br/>uniqueName()<br/>TempDir<br/>TempDir()"]:::c56
+        n_tests_crypto_platform_test_device_keys_cpp["<b>test_device_keys.cpp</b>"]:::c56
+        n_tests_crypto_platform_test_pair_presence_cpp["<b>test_pair_presence.cpp</b>"]:::c56
+        n_tests_crypto_platform_test_secret_store_cpp["<b>test_secret_store.cpp</b><br/>secret()<br/>too_big()<br/>dir()"]:::c56
     end
     subgraph n_sg_crypto["crypto"]
         n_include_ithaca_crypto_hash_h["hash.h"]:::c52
     end
     subgraph n_sg_crypto_platform["crypto_platform"]
-        n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c54
-        n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c54
-        n_src_crypto_platform_linux_store_h["linux_store.h"]:::c54
-        n_src_crypto_platform_os_store_h["os_store.h"]:::c54
-        n_src_crypto_platform_secret_file_posix_h["secret_file_posix.h"]:::c54
-        n_src_crypto_platform_secret_service_h["secret_service.h"]:::c54
+        n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c55
+        n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c55
+        n_src_crypto_platform_linux_store_h["linux_store.h"]:::c55
+        n_src_crypto_platform_os_store_h["os_store.h"]:::c55
+        n_src_crypto_platform_secret_file_posix_h["secret_file_posix.h"]:::c55
+        n_src_crypto_platform_secret_service_h["secret_service.h"]:::c55
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c68
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c69
     end
     n_tests_crypto_platform_example_crypto_platform_cpp --> n_include_ithaca_crypto_platform_device_keys_h
     n_tests_crypto_platform_example_crypto_platform_cpp --> n_include_ithaca_crypto_platform_secret_store_h
@@ -167,6 +167,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

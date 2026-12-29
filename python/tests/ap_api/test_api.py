@@ -2,7 +2,7 @@
 
 @component ap-python-tests
 @purpose Test shody seznamu funkci ap_c.h s balickem ap, volby knihovny (use_library), udalosti logu proti log-events.json, otisku, klicu a prevodu chyb na vyjimky.
-@depends ap-python
+@depends python-core, ap-python
 """
 from __future__ import annotations
 

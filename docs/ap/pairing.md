@@ -27,21 +27,23 @@ Verze 2 přidává:
 
 `pairingCode()` (verze 1) zůstává beze změny a funguje dál; verze 2 se zapíná vyjednáním.
 
-## 2. Jak se verze 2 zapne
+## 2. Jak se verze 2 / 4 zapne
 
-Obě strany nabídnou verzi 2 v `hello` (`protocol_versions`) a relay ji vybere:
+Od `AP_API_VERSION` 11500 je **výchozí verzí řídicích zpráv verze 4** (`{4}`,
+`require_pairing_commitment = true`), která obsahuje vše z verzí 2–4 včetně párování se závazkem
+a účetní vazbou `ap-ka/2`. Pro běžné aplikace tedy není nutné `protocol_versions` nastavovat.
+Explicitní nastavení (např. `{1, 2, 3, 4}` pro kompatibilitu se staršími klienty/testy):
 
-| Vrstva | Jak nabídnout verzi 2 | Jak zjistit vyjednanou verzi |
+| Vrstva | Výchozí / explicitní `protocol_versions` | Jak zjistit vyjednanou verzi |
 |---|---|---|
-| C++ `ControlClient` / `ControlServer` | `Config::protocol_versions = {1, 2}` | `ControlClient::protocolVersion()`, `HelloCompleted` |
-| C++ `Device` | `Device::Options::protocol_versions = {1, 2}` | `DeviceStatus::protocol_version` |
-| C API | config / options `"protocol_versions": [1, 2]` | stav zařízení `"protocol_version"` |
-| Python | `ap.Device(..., protocol_versions=[1, 2])`, `core.ControlClient({... "protocol_versions": [1, 2]})` | `dev.status().protocol_version` |
+| C++ `ControlClient` / `ControlServer` | výchozí `{4}` (explicitně `Config::protocol_versions`) | `ControlClient::protocolVersion()`, `HelloCompleted` |
+| C++ `Device` | výchozí `{4}` (explicitně `Device::Options::protocol_versions`) | `DeviceStatus::protocol_version` |
+| C API | výchozí `[4]` (explicitně `"protocol_versions"`) | stav zařízení `"protocol_version"` |
+| Python | výchozí `[4]` (`ap.Device(...)`, `RelayCore.create_connection(...)`) | `dev.status().protocol_version` |
 
-Výchozí je `{1}` – kdo nic nezmění, chová se přesně jako dřív. Bez vyjednané verze 2 vrací
-metody verze 2 chybu **`Unsupported`** (v Pythonu `ApError` s `name == "Unsupported"`).
-Protějšek, který verzi 2 nezná, nikdy nedostane zprávu verze 2 (relay mu nepošle ani
-žádost se závazkem – takovou žádost může schválit jen zařízení verze 2).
+Při explicitním snížení pod verzi 2 vrací metody verze 2 chybu **`Unsupported`** (v Pythonu
+`ap.UnsupportedError`). Protějšek, který verzi 2 nezná, nikdy nedostane zprávu verze 2 (relay mu
+nepošle ani žádost se závazkem – takovou žádost může schválit jen zařízení verze 2+).
 
 ## 3. Průběh (krok za krokem)
 
@@ -240,9 +242,10 @@ délka u16 big-endian a bajty textu). Podepíše ho, až když ví, ke kterému 
 podpisu účtu `user_sig` (ap-add-account/1, kap. 4), který udělal uživatelský klíč ověřený přes QR
 nebo krátký kód. `ka_sig` ve schématu níže = tento podpis ap-ka/2.
 
-**Jak se zapne.** Obě strany nabídnou verzi 4 (`protocol_versions = {1, 2, 3, 4}`) a relay ji
-vybere. Verze 4 obsahuje vše z verze 2 (závazek, QR, SAS) – kap. 2 a 3 platí beze změny. Bez
-vyjednané verze 4 (spojení verze 1–3):
+**Jak se zapne.** Od `AP_API_VERSION` 11500 je verze 4 (`{4}`, `require_pairing_commitment = true`)
+**výchozí** v C++, C API i Pythonu – funguje bez další konfigurace. Verze 4 obsahuje vše z verzí 2
+a 3 (závazek, QR, SAS, pozvánky, schránka, push). Bez vyjednané verze 4 (při explicitním snížení na
+verze 1–3):
 
 - B: `startDeviceAdd()` / `requestDeviceAdd()` vrátí **`Unsupported`** (nic se nepošle);
 - relay postavený na knihovně odpoví na `device_add_request` chybou **`version_incompatible`**;

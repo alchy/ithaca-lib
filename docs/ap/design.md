@@ -406,7 +406,7 @@ v nadřazené aplikaci mimo `ithaca-lib`. Jak se rozhodly otevřené body:
   `previous_list_hash` = SHA-256 bajtů předchozí verze (řetěz, první seznam 32 nul),
   `key_agreement_signature` = `ECDSA-P256-SHA256("ap-ka/2" ‖ device_id ‖ key_agreement_key ‖
   L(realm) ‖ L(user_id))` podpisovým klíčem čipu – podpis váže záznam na účet seznamu, takže ho
-  nejde přenést do seznamu cizího účtu (do `AP_API_VERSION` 10800 ap-ka/1 bez účtu, dnes neplatí). **Obal:** CBOR pole `[list_bytes, signature]` – podpis se ověřuje nad
+  nejde přenést do seznamu cizího účtu (starší `ap-ka/1` bez účtu neplatí a jeho ověřovací funkce byly v `AP_API_VERSION` 11500 odstraněny; výchozí verze řídicích zpráv je verze 4 s `require_pairing_commitment = true`). **Obal:** CBOR pole `[list_bytes, signature]` – podpis se ověřuje nad
   přijatými bajty, **nikdy se nekóduje znovu**; pole `devices` seřazené podle `device_id`.
 - **Pravidla přijetí seznamu:** podpis se ověřuje vždy a jako první, proti `user_public_key`
   uloženému v profilu; vyšší `version` → přijmout, přičemž u verze **o 1 vyšší** musí navazovat

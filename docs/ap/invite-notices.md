@@ -16,9 +16,9 @@ Přehled zpráv: [`../protocols/ap-messages.md`](../protocols/ap-messages.md), k
 ## 1. Vyjednání
 
 - Verze se vyjedná v `hello` jako dosud: relay zvolí nejvyšší verzi, kterou nabídlo zařízení
-  i relay (`protocol_versions`). Zařízení verzi 3 zapne tak, že ji nabídne
-  (`ControlClient::Config::protocol_versions = {1, 2, 3}`, v C API a Pythonu volba
-  `"protocol_versions": [1, 2, 3]`).
+  i relay (`protocol_versions`). Od `AP_API_VERSION` 11500 je výchozí verzí **verze 4** (`{4}`),
+  která vše z verze 3 již obsahuje bez další konfigurace (pro samotnou verzi 3 lze explicitně nastavit
+  `protocol_versions = {1, 2, 3}`).
 - **Spojení s vyjednanou verzí nižší než 3 nedostane nic z verze 3:**
   - `invite_done` s boxem od takového zařízení relay odmítne chybou `invalid`
     (klient ho ani neodešle: `completeInvite` s boxem vrátí `Unsupported`

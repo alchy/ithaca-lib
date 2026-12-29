@@ -54,7 +54,7 @@ struct DeviceEntry {
     crypto::P256PublicKey signing_key{};
     DeviceClass           device_class = DeviceClass::Computer;
     crypto::P256PublicKey key_agreement_key{};
-    crypto::P256Signature key_agreement_signature{};  // ECDSA("ap-ka/1" || device_id || key_agreement_key)
+    crypto::P256Signature key_agreement_signature{};  // ECDSA("ap-ka/2" || device_id || key_agreement_key || L(realm) || L(user_id))
 };
 
 // Obsah seznamu (list_bytes po rozboru).

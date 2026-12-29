@@ -52,7 +52,9 @@ struct RawRelay {
     std::unique_ptr<ControlClient>              client;
     uint64_t                                    now = 1797120000000;
 
-    explicit RawRelay(bool handshake = true) {
+    explicit RawRelay(bool handshake = true,
+                      std::vector<uint16_t> protocol_versions = {kControlProtocolVersionAccountBinding},
+                      bool require_pairing_commitment = true) {
         random.push(hexBytes(world.at("devices").at("pc").at("noise_ephemeral_private_key")));
         ControlClient::Config config;
         config.service_key = hexArray<32>(world.at("service_key"));
@@ -60,6 +62,8 @@ struct RawRelay {
         config.random = &random;
         config.logger = &log.logger;
         config.realm = "ap";
+        config.protocol_versions = std::move(protocol_versions);
+        config.require_pairing_commitment = require_pairing_commitment;
         config.device_info.device_name = "PC-pracovna";
         config.device_info.os_account = "tomas";
         config.device_info.os_version = "Windows 11 26100";
@@ -898,14 +902,34 @@ TEST_CASE("ap_control client: hostile relay") {
         CHECK(relay.client->state() == ControlClient::State::Ready);
         CHECK(relay.client->deviceList() == nullptr);
     }
-    // Verze 4: schvaleny vysledek v `pending` po hello patri k parovani, ve kterem toto zarizeni nic
-    // nepodepsalo pro ucet - zahodi se driv, nez se cte seznam nebo obal (account_mismatch). Kontroly
-    // seznamu, obalu a klice uctu po podepsanem parovani pokryvaji toky verze 4.
-    SUBCASE("a pending result with a list of another account is discarded") {
+    // Na vychozim spojeni verze 4 je schvaleny vysledek v `pending` po hello bez zavazku okamzite
+    // zahozen jako commitment_lost (jeste pred potvrzenim kodu). Na explicitnim spojeni verze 1
+    // patri k parovani bez podpisu pro ucet a zahodi se jako account_mismatch.
+    SUBCASE("v4 default: pending approved result without commitment is discarded immediately") {
         RawRelay relay;
         const std::vector<DecodedMessage> messages = relay.received();
         REQUIRE(messages.size() == 1);
         HelloResult hello;
+        Pending pending;
+        pending.kind = PendingKind::DeviceAdd;
+        pending.state = PendingState::Approved;
+        pending.expires_at = relay.now / 1000 + 100;
+        pending.user_public_key = hexArray<65>(relay.world.at("user_public_key"));
+        pending.device_list = hexBytes(relay.world.at("signed_list_1"));
+        pending.wrapped_user_key = hexBytes(relay.world.at("wrapped_for_pc"));
+        hello.pending = pending;
+        relay.send(encodeResult(messages[0].request.request_id, hello));
+        CHECK(relay.logged("\"reason\":\"commitment_lost\""));
+        CHECK_FALSE(relay.client->confirmPairingCode(relay.now).ok());
+        CHECK_FALSE(relay.client->isRegistered());
+        CHECK(relay.client->deviceList() == nullptr);
+    }
+    SUBCASE("a pending result with a list of another account is discarded") {
+        RawRelay relay(true, {kControlProtocolVersion}, false);
+        const std::vector<DecodedMessage> messages = relay.received();
+        REQUIRE(messages.size() == 1);
+        HelloResult hello;
+        hello.protocol_version = kControlProtocolVersion;
         Pending pending;
         pending.kind = PendingKind::DeviceAdd;
         pending.state = PendingState::Approved;
@@ -922,10 +946,11 @@ TEST_CASE("ap_control client: hostile relay") {
         CHECK(relay.client->deviceList() == nullptr);
     }
     SUBCASE("a wrapped key that is not the account key is discarded") {
-        RawRelay relay;
+        RawRelay relay(true, {kControlProtocolVersion}, false);
         const std::vector<DecodedMessage> messages = relay.received();
         REQUIRE(messages.size() == 1);
         HelloResult hello;
+        hello.protocol_version = kControlProtocolVersion;
         Pending pending;
         pending.kind = PendingKind::DeviceAdd;
         pending.state = PendingState::Approved;
@@ -942,7 +967,7 @@ TEST_CASE("ap_control client: hostile relay") {
     SUBCASE("a key wrapped for this device that is not the user key of the account is discarded") {
         // Obal jde otevrit (je pro toto zarizeni), ale uvnitr je jiny klic nez ten, ze ktereho se
         // pocital potvrzeny parovaci kod: user_key_mismatch.
-        RawRelay relay;
+        RawRelay relay(true, {kControlProtocolVersion}, false);
         const std::vector<DecodedMessage> messages = relay.received();
         REQUIRE(messages.size() == 1);
         const crypto::P256KeyPair other = crypto::p256GenerateKeyPair().take();
@@ -952,6 +977,7 @@ TEST_CASE("ap_control client: hostile relay") {
             secure::signKeyAgreementKeyForAccount(*relay.keys, "ap", relay.world.at("user_id").get<std::string>()).value());
         REQUIRE(wrapped.ok());
         HelloResult hello;
+        hello.protocol_version = kControlProtocolVersion;
         Pending pending;
         pending.kind = PendingKind::DeviceAdd;
         pending.state = PendingState::Approved;

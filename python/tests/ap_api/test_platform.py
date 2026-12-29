@@ -2,7 +2,7 @@
 
 @component ap-python-tests
 @purpose Konformni test ithaca.ap.platform a novych voleb ap.Device (verify_dns_pin, key_store) proti stejnym vektorum jako testy C++ (tests/ap/connection/test_dns_pin.cpp, tests/crypto_platform, tests/io).
-@depends ap-python
+@depends python-core, ap-python
 
 Sit se nevola: dotaz DNS jen pro lokalni jmena (skipped_local). Uloziste OS se zkousi jen tam,
 kde je (macOS Keychain, Windows DPAPI); na Linuxu jen bez sbernice D-Bus (souborova zaloha linux_file);

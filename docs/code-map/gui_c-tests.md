@@ -6,11 +6,11 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui_c_tests["gui_c-tests"]
-        n_tests_gui_c_api_header_check_c["<b>header_check.c</b><br/>ithaca_gui_c_header_check()<br/>ithaca_gui_api_version()"]:::c62
-        n_tests_gui_c_api_test_gui_c_cpp["<b>test_gui_c.cpp</b><br/>TestState<br/>onFrame()<br/>onDraw()<br/>clickWidget()"]:::c62
+        n_tests_gui_c_api_header_check_c["<b>header_check.c</b><br/>ithaca_gui_c_header_check()<br/>ithaca_gui_api_version()"]:::c63
+        n_tests_gui_c_api_test_gui_c_cpp["<b>test_gui_c.cpp</b><br/>TestState<br/>onFrame()<br/>onDraw()<br/>clickWidget()"]:::c63
     end
     subgraph n_sg_gui_c["gui_c"]
-        n_include_ithaca_gui_gui_c_h["gui_c.h"]:::c61
+        n_include_ithaca_gui_gui_c_h["gui_c.h"]:::c62
     end
     n_tests_gui_c_api_header_check_c --> n_include_ithaca_gui_gui_c_h
     n_tests_gui_c_api_test_gui_c_cpp --> n_include_ithaca_gui_gui_c_h
@@ -121,6 +121,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

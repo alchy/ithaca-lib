@@ -118,7 +118,7 @@ struct DeviceAddCompleted {
 struct DeviceAddEnded {
     std::string   reason;
     control::Id16 pairing_id{};   // zadost, ktera skoncila; i u "commitment_lost" hned po restartu
-    // Od 11200: duvod zahozeni z automatu (control::DeviceAddEnded::discard_reason), jinak "".
+    // Duvod zahozeni z automatu (control::DeviceAddEnded::discard_reason), jinak "".
     // U "discarded": "not_confirmed" = zrusil uzivatel (discardDeviceAdd); ostatni = selhani overeni
     // (account_invalid, account_mismatch, list_rejected, unwrap_failed, user_key_mismatch, sas_failed,
     // reveal_failed, signed_failed, result_unexpected) - aplikace ho ukaze jako chybu, ne jako zruseni.
@@ -207,8 +207,7 @@ using MailboxAcked = control::MailboxAcked;
 using MailboxAvailable = control::MailboxAvailableReceived;
 // Verze 3: ucet kontaktu byl obnoven (neovereno, jen oznacit; popis v control_client.h).
 using ContactAccountResetReceived = control::ContactAccountResetReceived;
-// Since 11300: signature of the new device's key agreement key failed verification on the approving
-// device; the request is rejected (description in control_client.h).
+// Schvalujici zarizeni: podpis dohodoveho klice noveho zarizeni neplati pro vlastni ucet (zadost zamitnuta).
 using PairingSignatureInvalid = control::PairingSignatureInvalid;
 
 using Event = std::variant<ConnectionChanged, Connected, AccountLost, RegistrationStarted, RegistrationEmailConfirmed,
@@ -293,7 +292,7 @@ struct DeviceStatus {
     // Nove zarizeni (B): pairing_id vlastni rozpracovane zadosti o pridani (DeviceAddStarted a dal),
     // i po obnoveni spojeni z `hello.pending`; nullopt mimo DeviceAddWaiting*. Neni tajemstvi.
     std::optional<control::Id16> pairing_id;
-    // Zero-TOFU (doplnek S19 bod 20). Odkud je klic primarniho relay overen pri poslednim connect():
+    // Zero-TOFU: odkud je klic primarniho relay overen pri poslednim connect():
     // "none" (connect jeste nebezel), "manual" (primary_service_key_pin), "dns_txt" / "dns_txt_dnssec"
     // (zaznam _ap.<domena>, s DNSSEC podle DoH), "stored" (pin z profilu), "tofu" (pripnut bez overeni).
     std::string                pin_source = "none";
@@ -389,12 +388,12 @@ public:
         // Zero-TOFU vynuceni: connect() selze s InvalidArgument, pokud neni nastaven pin ani v profilu
         // (s verify_dns_pin se pin hleda i v DNS).
         bool                        require_service_key_pin = false;
-        // Zero-TOFU pres DNS (doplnek S19 bod 20, connection/dns_pin.h): bez primary_service_key_pin overi
-        // connect() klic relay zaznamem TXT `_ap.<domena relay>`. Nalezeny klic = pin (neshoda s compat =
-        // VerificationFailed, nic se neulozi). Bez zaznamu plati pin z profilu ("stored"); bez nej connect()
-        // selze: NotFound (zaznam neni, jmeno neni verejne), Io (DoH nedostupne), VerificationFailed
-        // (poruseny nebo rozporny zaznam - vzdy, i s pinem v profilu). TOFU s touto volbou nenastane.
-        // Vychozi false = chovani beze zmeny.
+        // Zero-TOFU pres DNS (connection/dns_pin.h): bez primary_service_key_pin overi connect()
+        // klic relay zaznamem TXT `_ap.<domena relay>`. Nalezeny klic = pin (neshoda s compat =
+        // VerificationFailed, nic se neulozi). Bez zaznamu plati pin z profilu ("stored"); bez nej
+        // connect() selze: NotFound (zaznam neni, jmeno neni verejne), Io (DoH nedostupne),
+        // VerificationFailed (poruseny nebo rozporny zaznam - vzdy, i s pinem v profilu). TOFU s
+        // touto volbou nenastane. Vychozi false.
         bool                        verify_dns_pin = false;
         // Vymenitelny dotaz DNS (testy, vlastni resolver). Prazdny = connection::lookupDnsServiceKeyPin
         // s volbami `transport` (proxy, casove meze). Vola se z vlakna, ktere vola connect().
@@ -403,15 +402,15 @@ public:
         bool                        invisible = false;
         // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?
         bool                        allow_phone_user_key = false;
-        // Zadost o pridani bez zavazku se odmitne i na spojeni verze 1 (ucet bez zarizeni verze 1;
-        // ControlClient::Config::require_pairing_commitment). Nove aplikace nastavi true.
-        bool                        require_pairing_commitment = false;
+        // Vyzadovat zavazek parovani (QR/SAS) u vsech zadosti o pridani zarizeni; zadost bez zavazku
+        // se vzdy odmitne (ControlClient::Config::require_pairing_commitment). Vychozi true.
+        bool                        require_pairing_commitment = true;
         // Volitelny sekundarni relay pro Active-Passive failover (vlastni pripnuty klic, nikdy nesdileny).
         std::optional<transport::RelayEndpoint> secondary_relay;
         transport::RelayFailoverPolicy          failover;
-        // Nabizene verze ridicich zprav. Vychozi {1}. {1, 2} zapne parovani se zavazkem (QR / kratky
-        // kod), offline schranku a push - kdyz je vyjedna i relay (DeviceStatus::protocol_version).
-        std::vector<uint16_t>                   protocol_versions{control::kControlProtocolVersion};
+        // Nabizene verze ridicich zprav. Vychozi {4} (kControlProtocolVersionAccountBinding: parovani se
+        // zavazkem a vazbou na ucet ap-ka/2, pozvanky s peer_user_id a result_box, push, offline schranka).
+        std::vector<uint16_t>                   protocol_versions{control::kControlProtocolVersionAccountBinding};
     };
 
     // Otevre (nebo zalozi) profil a zamkne ho; k relay se nepripojuje. Chyby jako profile::Profile::open.
@@ -608,7 +607,7 @@ public:
                                                ConnectFailure& failure);
     // Totez; `retry_after` navic dostane pocet sekund, po ktere relay zada dalsi pokus nezkouset
     // (jen u failure Throttled a Unavailable, 1 .. 86 400; jinak 0). Limit relay na otevirani relaci
-    // plati pro cele zarizeni, ne jen pro tento cil. Od AP_API_VERSION 10900.
+    // plati pro cele zarizeni, ne jen pro tento cil.
     Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
                                                ConnectFailure& failure, uint32_t& retry_after);
     // Prijme prichozi relaci z udalosti IncomingSession. Chyba: NotFound (zadost neni nebo vyprsela), Io,

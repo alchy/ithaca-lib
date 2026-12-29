@@ -2,7 +2,7 @@
 
 @component ap-python-tests
 @purpose Toky verze 4 pres ap.core.ControlClient a ap.server: nove zarizeni podepise dohodovy klic (ap-ka/2) jen pro ucet s platnym user_sig, schvalujici zarizeni prijme jen podpis pro vlastni ucet a pod verzi 4 pridani zarizeni nejde.
-@depends ap-python
+@depends python-core, ap-python
 
 Relay je pairing_relay.PairingRelay; zlovolny relay podvrhne zapeceteny ucet (account_rewrite)
 nebo podpis noveho zarizeni (signature_override). Overuji jen automaty knihovny.

@@ -268,10 +268,9 @@ struct DeviceAddClaimedElsewhere {
     DeviceId claimed_by_device_id{};
 };
 
-// Approving device (since 11300): the key agreement signature of the new device in device_add_signature
-// does not verify for this device's own account, although the relay was expected to check it. The
-// request was rejected on its own (see log events in ap-log-events.md); the layer above the state
-// machine shows a security alert. Emitted once per request.
+// Schvalujici zarizeni: podpis dohodoveho klice noveho zarizeni v device_add_signature neplati pro
+// vlastni ucet tohoto zarizeni. Zadost byla automaticky zamitnuta; vrstva nad automatem zobrazi
+// bezpecnostni varovani. Vyda se nejvys jednou pro zadost.
 struct PairingSignatureInvalid {
     Id16 pairing_id{};
 };
@@ -351,7 +350,7 @@ public:
         std::string                  realm;
         DeviceInfo                   device_info;
         std::optional<ClientAccount> account;                 // zarizeni uz je registrovane
-        std::vector<uint16_t>        protocol_versions = {kControlProtocolVersion};   // verze ridicich zprav
+        std::vector<uint16_t>        protocol_versions = {kControlProtocolVersionAccountBinding};   // verze ridicich zprav (vychozi 4)
         ControlTiming                timing;
         bool                         record_messages = false; // zaznam otevrenych zprav (testy)
         // Aplikace, jejichz prichozi relace prijme zarizeni s roli `client` (jine automat odmitne sam
@@ -364,10 +363,9 @@ public:
         // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?
         // Vychozi false (jen Computer); realmy, ktere to vyzaduji, nastavi true.
         bool                         allow_phone_user_key = false;
-        // Politika uctu bez zarizeni verze 1: zadost o pridani bez zavazku se odmitne i na spojeni
-        // verze 1 (version_incompatible; relay pak nemuze podstrcit "zarizeni verze 1"). Na spojeni
-        // verze 2 se zadost bez zavazku odmita vzdy. Vychozi false; nove aplikace nastavi true.
-        bool                         require_pairing_commitment = false;
+        // Vyzadovat zavazek parovani (QR/SAS) u vsech zadosti o pridani zarizeni; zadost bez zavazku
+        // se vzdy odmitne (version_incompatible). Vychozi true.
+        bool                         require_pairing_commitment = true;
     };
 
     enum class State : uint8_t {

@@ -75,6 +75,10 @@ class TestRelay:
         self.hold = False             # zdrzet oznameni ostatnim spojenim (release())
         self._held = []
         self.override_next = {}       # jmeno prikazu -> vysledek pristiho prikazu toho jmena
+        # Zlate vektory control-flows.json pouzivaji dratovy format verze 1.
+        self.client_versions = [1]
+        self.server_versions = [1]
+        self.require_pairing_commitment = False
 
     # --- svet ---
     def seconds(self, offset: int) -> int:
@@ -102,9 +106,12 @@ class TestRelay:
         connection = Connection(name, peer)
         connection.client = core.ControlClient(
             {"service_key": self.bytes("service_key"), "realm": self.world["realm"], "device_info": peer.info,
-             "account": account, "record_messages": True, "random": peer.noise_ephemeral}, peer.keys, self.now_ms)
+             "account": account, "record_messages": True, "random": peer.noise_ephemeral,
+             "protocol_versions": list(self.client_versions),
+             "require_pairing_commitment": self.require_pairing_commitment}, peer.keys, self.now_ms)
         relay_core = server.create_relay_core(self.bytes("service_private_key"), self.world["node"])
-        connection.server = relay_core.create_connection(peer.address, self.now_ms)
+        connection.server = relay_core.create_connection(peer.address, self.now_ms,
+                                                         protocol_versions=list(self.server_versions))
         self.order.append(connection)
         self.connections[name] = connection
         self.pump()

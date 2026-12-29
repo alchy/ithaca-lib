@@ -216,9 +216,10 @@ záznamům čas předaný voláním (`now_ms`), viz [ap_c.md](ap_c.md).
 
 ### Verze 2: párování se závazkem, schránka, push
 
-Zapíná se `Config::protocol_versions = {1, 2}` u `ControlClient` i `ControlServer` (výchozí
-`{1}`); vyjednanou verzi vrací `ControlClient::protocolVersion()`. Bez verze 2 vrací metody níže
-`Unsupported`; `ControlServer` odpoví na zprávu verze 2 po spojení verze 1 `unknown_type`.
+Součást výchozí verze 4 (`Config::protocol_versions = {4}` u `ControlClient` i `ControlServer`;
+`require_pairing_commitment = true`); vyjednanou verzi vrací `ControlClient::protocolVersion()`. Při
+explicitním snížení pod verzi 2 vrací metody níže `Unsupported` a `ControlServer` odpoví na zprávu
+verze 2 po spojení verze 1 `unknown_type`.
 Podrobně: [`../ap/pairing.md`](../ap/pairing.md), [`../ap/mailbox.md`](../ap/mailbox.md).
 
 | `ControlClient` | Výsledek (událost) | Chyby hned |
@@ -279,8 +280,9 @@ schvalující zařízení přidává, a to až po ověření podpisu účtu uži
 tak nejde přenést do seznamu cizího účtu. Průběh, kryptografie a pravidla:
 [`../ap/pairing.md`, kap. 3a](../ap/pairing.md); zprávy: [`../protocols/ap-messages.md`, kap. 11](../protocols/ap-messages.md).
 
-**Zapnutí:** `Config::protocol_versions` musí obsahovat 4 u `ControlClient` i `ControlServer`
-(např. `{1, 2, 3, 4}`; výchozí je dál `{1}`); `ControlClient::protocolVersion()` vrátí 4. Na
+**Zapnutí:** výchozí `Config::protocol_versions` u `ControlClient` i `ControlServer` je `{4}`
+(`kControlProtocolVersionAccountBinding`), takže verze 4 funguje bez další konfigurace;
+`ControlClient::protocolVersion()` vrátí 4. Nižší verze lze vyjednat explicitně pro testy. Na
 spojení nižší verze:
 
 - `ControlClient::startDeviceAdd` vrátí `Unsupported` a nic nepošle;

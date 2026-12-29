@@ -160,42 +160,42 @@ flowchart LR
         n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_crypto_tests["crypto-tests"]
-        n_tests_crypto_crypto_test_util_h["crypto_test_util.h"]:::c53
-        n_tests_crypto_example_crypto_cpp["example_crypto.cpp"]:::c53
-        n_tests_crypto_internal_ca_directory_cpp["internal_ca_directory.cpp"]:::c53
-        n_tests_crypto_test_aead_cpp["test_aead.cpp"]:::c53
-        n_tests_crypto_test_aead_pages_cpp["test_aead_pages.cpp"]:::c53
-        n_tests_crypto_test_argon2_cpp["test_argon2.cpp"]:::c53
-        n_tests_crypto_test_blake2b_cpp["test_blake2b.cpp"]:::c53
-        n_tests_crypto_test_callback_device_keys_cpp["test_callback_device_keys.cpp"]:::c53
-        n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c53
-        n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c53
-        n_tests_crypto_test_hmac_cpp["test_hmac.cpp"]:::c53
-        n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c53
-        n_tests_crypto_test_pbkdf2_cpp["test_pbkdf2.cpp"]:::c53
-        n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c53
-        n_tests_crypto_test_sha256_stream_cpp["test_sha256_stream.cpp"]:::c53
-        n_tests_crypto_test_system_trust_cpp["test_system_trust.cpp"]:::c53
-        n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c53
+        n_tests_crypto_crypto_test_util_h["crypto_test_util.h"]:::c54
+        n_tests_crypto_example_crypto_cpp["example_crypto.cpp"]:::c54
+        n_tests_crypto_internal_ca_directory_cpp["internal_ca_directory.cpp"]:::c54
+        n_tests_crypto_test_aead_cpp["test_aead.cpp"]:::c54
+        n_tests_crypto_test_aead_pages_cpp["test_aead_pages.cpp"]:::c54
+        n_tests_crypto_test_argon2_cpp["test_argon2.cpp"]:::c54
+        n_tests_crypto_test_blake2b_cpp["test_blake2b.cpp"]:::c54
+        n_tests_crypto_test_callback_device_keys_cpp["test_callback_device_keys.cpp"]:::c54
+        n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c54
+        n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c54
+        n_tests_crypto_test_hmac_cpp["test_hmac.cpp"]:::c54
+        n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c54
+        n_tests_crypto_test_pbkdf2_cpp["test_pbkdf2.cpp"]:::c54
+        n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c54
+        n_tests_crypto_test_sha256_stream_cpp["test_sha256_stream.cpp"]:::c54
+        n_tests_crypto_test_system_trust_cpp["test_system_trust.cpp"]:::c54
+        n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c54
     end
     subgraph n_sg_crypto_platform["crypto_platform"]
-        n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c54
-        n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c54
-        n_src_crypto_platform_device_keys_cpp["device_keys.cpp"]:::c54
-        n_src_crypto_platform_linux_store_cpp["linux_store.cpp"]:::c54
-        n_src_crypto_platform_os_store_h["os_store.h"]:::c54
-        n_src_crypto_platform_os_store_macos_cpp["os_store_macos.cpp"]:::c54
-        n_src_crypto_platform_os_store_windows_cpp["os_store_windows.cpp"]:::c54
-        n_src_crypto_platform_secret_file_posix_cpp["secret_file_posix.cpp"]:::c54
-        n_src_crypto_platform_secret_file_posix_h["secret_file_posix.h"]:::c54
-        n_src_crypto_platform_secret_service_h["secret_service.h"]:::c54
-        n_src_crypto_platform_secret_store_cpp["secret_store.cpp"]:::c54
+        n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c55
+        n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c55
+        n_src_crypto_platform_device_keys_cpp["device_keys.cpp"]:::c55
+        n_src_crypto_platform_linux_store_cpp["linux_store.cpp"]:::c55
+        n_src_crypto_platform_os_store_h["os_store.h"]:::c55
+        n_src_crypto_platform_os_store_macos_cpp["os_store_macos.cpp"]:::c55
+        n_src_crypto_platform_os_store_windows_cpp["os_store_windows.cpp"]:::c55
+        n_src_crypto_platform_secret_file_posix_cpp["secret_file_posix.cpp"]:::c55
+        n_src_crypto_platform_secret_file_posix_h["secret_file_posix.h"]:::c55
+        n_src_crypto_platform_secret_service_h["secret_service.h"]:::c55
+        n_src_crypto_platform_secret_store_cpp["secret_store.cpp"]:::c55
     end
     subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
-        n_tests_crypto_platform_os_keystore_test_device_keys_cpp["test_device_keys.cpp"]:::c55
+        n_tests_crypto_platform_os_keystore_test_device_keys_cpp["test_device_keys.cpp"]:::c56
     end
     subgraph n_sg_examples["examples"]
-        n_examples_ap_probe_main_cpp["main.cpp"]:::c56
+        n_examples_ap_probe_main_cpp["main.cpp"]:::c57
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_include_ithaca_ap_ap_c_extension_h --> n_include_ithaca_crypto_device_keys_h
@@ -283,6 +283,8 @@ flowchart LR
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_x25519_h
     n_src_ap_c_api_ap_c_device_cpp --> n_include_ithaca_crypto_c_device_keys_h
+    n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_crypto_aead_h
+    n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_crypto_aead_pages_h
     n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_crypto_argon2_h
     n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_crypto_blake2b_h
     n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_crypto_hash_h
@@ -537,6 +539,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

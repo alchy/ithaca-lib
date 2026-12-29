@@ -44,7 +44,8 @@ inline constexpr size_t kSealToDeviceMaxPlaintextBytes = 16u * 1024u * 1024u;
 // Zapeceti data pro zarizeni s danym id a dohodovym klicem. `associated_data` se nesifruje, ale
 // je chranena znackou: prijemce musi predat presne stejne bajty. Nahoda z portu da jednorazovy
 // klic (nullptr = system).
-// POZOR: volajici musi mit overeny key_agreement_signature prijemce (verifyKeyAgreementSignature).
+// POZOR: volajici musi mit overeny key_agreement_signature prijemce pro jeho ucet
+// (verifyKeyAgreementSignatureForAccount).
 // Chyba: InvalidArgument (data nad kSealToDeviceMaxPlaintextBytes, dohodovy klic neni platny bod),
 // Internal.
 Result<std::vector<uint8_t>> sealToDevice(ByteView plaintext, ByteView associated_data, const DeviceId& recipient_device_id,

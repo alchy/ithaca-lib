@@ -92,8 +92,7 @@ class DeviceRelay:
     # --- obsluha spojeni (vlakno serveru) ---
 
     async def __call__(self, websocket) -> None:
-        # Verze 1-4: zarizeni bez nabidky vyssi verze dal jedou ve verzi 1 (vychozi ap.Device); pridat
-        # zarizeni jde jen ve verzi 4.
+        # Vychozi ap.Device i RelayCore pouzivaji verzi 4; tady povolujeme 1..4 i pro testy nizsich verzi.
         connection = _Connection(self.relay.create_connection("127.0.0.1", now_ms(), protocol_versions=[1, 2, 3, 4]),
                                  websocket)
         self.connections.append(connection)

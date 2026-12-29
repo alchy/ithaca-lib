@@ -88,8 +88,8 @@ TEST_CASE("invite peer account: kodek - peer_user_id je volitelny a projde beze 
 }
 
 TEST_CASE("invite peer account: kodek - peer_user_id mimo tvar u_ + 32 hex neprojde") {
-    for (const std::string bad : {std::string(), std::string("u_alice"), std::string("u_00112233445566778899AABBCCDDEEFF"),
-                                  kPeer + "0"}) {
+    for (const std::string& bad : {std::string(), std::string("u_alice"), std::string("u_00112233445566778899AABBCCDDEEFF"),
+                                   kPeer + "0"}) {
         CborValue body = fetchBody();
         body.set("peer_user_id", CborValue::text(bad));
         CHECK_FALSE(fetchResult(body).ok());
@@ -123,7 +123,7 @@ TEST_CASE("invite peer account: verze 4 - relay posle ucet tvurce i prijemce, kl
 
 TEST_CASE("invite peer account: verze 4 - relay bez platneho uctu vysledek ani oznameni neposle") {
     // Kazda hodnota zvlast: odmitnuty vysledek nechava prikaz otevreny a dalsi by cekal ve fronte.
-    for (const std::string bad : {std::string(), std::string("u_alice")}) {
+    for (const std::string& bad : {std::string(), std::string("u_alice")}) {
         Scenario s(kV4, kV4);
         Connection& pc = s.pc();
         s.relay.invite_peer_user_id = bad;

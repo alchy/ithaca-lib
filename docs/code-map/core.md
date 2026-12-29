@@ -173,155 +173,155 @@ flowchart LR
         n_src_crypto_tls_internal_h["tls_internal.h"]:::c52
     end
     subgraph n_sg_crypto_tests["crypto-tests"]
-        n_tests_crypto_example_crypto_cpp["example_crypto.cpp"]:::c53
-        n_tests_crypto_test_aead_cpp["test_aead.cpp"]:::c53
-        n_tests_crypto_test_aead_pages_cpp["test_aead_pages.cpp"]:::c53
-        n_tests_crypto_test_argon2_cpp["test_argon2.cpp"]:::c53
-        n_tests_crypto_test_blake2b_cpp["test_blake2b.cpp"]:::c53
-        n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c53
-        n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c53
-        n_tests_crypto_test_hmac_cpp["test_hmac.cpp"]:::c53
-        n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c53
-        n_tests_crypto_test_pbkdf2_cpp["test_pbkdf2.cpp"]:::c53
-        n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c53
-        n_tests_crypto_test_sha256_stream_cpp["test_sha256_stream.cpp"]:::c53
-        n_tests_crypto_test_system_trust_cpp["test_system_trust.cpp"]:::c53
-        n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c53
+        n_tests_crypto_example_crypto_cpp["example_crypto.cpp"]:::c54
+        n_tests_crypto_test_aead_cpp["test_aead.cpp"]:::c54
+        n_tests_crypto_test_aead_pages_cpp["test_aead_pages.cpp"]:::c54
+        n_tests_crypto_test_argon2_cpp["test_argon2.cpp"]:::c54
+        n_tests_crypto_test_blake2b_cpp["test_blake2b.cpp"]:::c54
+        n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c54
+        n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c54
+        n_tests_crypto_test_hmac_cpp["test_hmac.cpp"]:::c54
+        n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c54
+        n_tests_crypto_test_pbkdf2_cpp["test_pbkdf2.cpp"]:::c54
+        n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c54
+        n_tests_crypto_test_sha256_stream_cpp["test_sha256_stream.cpp"]:::c54
+        n_tests_crypto_test_system_trust_cpp["test_system_trust.cpp"]:::c54
+        n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c54
     end
     subgraph n_sg_crypto_platform["crypto_platform"]
-        n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c54
-        n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c54
-        n_src_crypto_platform_os_store_h["os_store.h"]:::c54
-        n_src_crypto_platform_os_store_macos_cpp["os_store_macos.cpp"]:::c54
-        n_src_crypto_platform_secret_file_posix_h["secret_file_posix.h"]:::c54
-        n_src_crypto_platform_secret_service_h["secret_service.h"]:::c54
+        n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c55
+        n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c55
+        n_src_crypto_platform_os_store_h["os_store.h"]:::c55
+        n_src_crypto_platform_os_store_macos_cpp["os_store_macos.cpp"]:::c55
+        n_src_crypto_platform_secret_file_posix_h["secret_file_posix.h"]:::c55
+        n_src_crypto_platform_secret_service_h["secret_service.h"]:::c55
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c57
-        n_include_ithaca_gui_embedded_view_h["embedded_view.h"]:::c57
-        n_include_ithaca_gui_images_h["images.h"]:::c57
-        n_include_ithaca_gui_system_h["system.h"]:::c57
-        n_src_gui_d3d11_renderer_cpp["d3d11_renderer.cpp"]:::c57
-        n_src_gui_d3d11_renderer_h["d3d11_renderer.h"]:::c57
-        n_src_gui_embedded_view_macos_mm["embedded_view_macos.mm"]:::c57
-        n_src_gui_embedded_view_stub_cpp["embedded_view_stub.cpp"]:::c57
-        n_src_gui_embedded_view_windows_cpp["embedded_view_windows.cpp"]:::c57
-        n_src_gui_metal_renderer_h["metal_renderer.h"]:::c57
-        n_src_gui_metal_renderer_mm["metal_renderer.mm"]:::c57
-        n_src_gui_system_ports_h["system_ports.h"]:::c57
+        n_include_ithaca_gui_app_h["app.h"]:::c58
+        n_include_ithaca_gui_embedded_view_h["embedded_view.h"]:::c58
+        n_include_ithaca_gui_images_h["images.h"]:::c58
+        n_include_ithaca_gui_system_h["system.h"]:::c58
+        n_src_gui_d3d11_renderer_cpp["d3d11_renderer.cpp"]:::c58
+        n_src_gui_d3d11_renderer_h["d3d11_renderer.h"]:::c58
+        n_src_gui_embedded_view_macos_mm["embedded_view_macos.mm"]:::c58
+        n_src_gui_embedded_view_stub_cpp["embedded_view_stub.cpp"]:::c58
+        n_src_gui_embedded_view_windows_cpp["embedded_view_windows.cpp"]:::c58
+        n_src_gui_metal_renderer_h["metal_renderer.h"]:::c58
+        n_src_gui_metal_renderer_mm["metal_renderer.mm"]:::c58
+        n_src_gui_system_ports_h["system_ports.h"]:::c58
     end
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_test_embedded_view_cpp["test_embedded_view.cpp"]:::c60
+        n_tests_gui_test_embedded_view_cpp["test_embedded_view.cpp"]:::c61
     end
     subgraph n_sg_gui_c["gui_c"]
-        n_src_gui_c_api_gui_c_cpp["gui_c.cpp"]:::c61
+        n_src_gui_c_api_gui_c_cpp["gui_c.cpp"]:::c62
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_service_h["service.h"]:::c63
+        n_include_ithaca_hooks_service_h["service.h"]:::c64
     end
     subgraph n_sg_hooks_tests["hooks-tests"]
-        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c64
+        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c65
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c68
-        n_include_ithaca_io_hash_h["hash.h"]:::c68
-        n_include_ithaca_io_image_h["image.h"]:::c68
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c68
-        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c68
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c68
-        n_include_ithaca_io_prefs_h["prefs.h"]:::c68
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c68
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c68
-        n_include_ithaca_io_work_dir_h["work_dir.h"]:::c68
+        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c69
+        n_include_ithaca_io_hash_h["hash.h"]:::c69
+        n_include_ithaca_io_image_h["image.h"]:::c69
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c69
+        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c69
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c69
+        n_include_ithaca_io_prefs_h["prefs.h"]:::c69
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c69
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c69
+        n_include_ithaca_io_work_dir_h["work_dir.h"]:::c69
     end
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_io_cpp["example_io.cpp"]:::c69
-        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c69
+        n_tests_io_example_io_cpp["example_io.cpp"]:::c70
+        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c70
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c70
-        n_include_ithaca_log_log_h["log.h"]:::c70
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c71
+        n_include_ithaca_log_log_h["log.h"]:::c71
     end
     subgraph n_sg_log_tests["log-tests"]
-        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c71
-        n_tests_log_example_log_cpp["example_log.cpp"]:::c71
+        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c72
+        n_tests_log_example_log_cpp["example_log.cpp"]:::c72
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c76
-        n_include_ithaca_net_route_h["route.h"]:::c76
-        n_include_ithaca_net_socket_h["socket.h"]:::c76
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c76
-        n_src_net_punch_cpp["punch.cpp"]:::c76
-        n_src_net_route_cpp["route.cpp"]:::c76
-        n_src_net_system_proxy_cpp["system_proxy.cpp"]:::c76
+        n_include_ithaca_net_punch_h["punch.h"]:::c77
+        n_include_ithaca_net_route_h["route.h"]:::c77
+        n_include_ithaca_net_socket_h["socket.h"]:::c77
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c77
+        n_src_net_punch_cpp["punch.cpp"]:::c77
+        n_src_net_route_cpp["route.cpp"]:::c77
+        n_src_net_system_proxy_cpp["system_proxy.cpp"]:::c77
     end
     subgraph n_sg_net_tests["net-tests"]
-        n_tests_net_test_punch_cpp["test_punch.cpp"]:::c77
-        n_tests_net_test_route_cpp["test_route.cpp"]:::c77
-        n_tests_net_test_system_proxy_cpp["test_system_proxy.cpp"]:::c77
+        n_tests_net_test_punch_cpp["test_punch.cpp"]:::c78
+        n_tests_net_test_route_cpp["test_route.cpp"]:::c78
+        n_tests_net_test_system_proxy_cpp["test_system_proxy.cpp"]:::c78
     end
     subgraph n_sg_process["process"]
-        n_include_ithaca_process_process_h["process.h"]:::c82
-        n_include_ithaca_process_pty_process_h["pty_process.h"]:::c82
-        n_include_ithaca_process_worker_process_h["worker_process.h"]:::c82
-        n_src_process_pty_posix_cpp["pty_posix.cpp"]:::c82
-        n_src_process_pty_win_cpp["pty_win.cpp"]:::c82
+        n_include_ithaca_process_process_h["process.h"]:::c83
+        n_include_ithaca_process_pty_process_h["pty_process.h"]:::c83
+        n_include_ithaca_process_worker_process_h["worker_process.h"]:::c83
+        n_src_process_pty_posix_cpp["pty_posix.cpp"]:::c83
+        n_src_process_pty_win_cpp["pty_win.cpp"]:::c83
     end
     subgraph n_sg_process_tests["process-tests"]
-        n_tests_process_test_executable_path_cpp["test_executable_path.cpp"]:::c83
-        n_tests_process_test_process_cpp["test_process.cpp"]:::c83
-        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c83
-        n_tests_process_test_pty_cpp["test_pty.cpp"]:::c83
-        n_tests_process_test_worker_cpp["test_worker.cpp"]:::c83
+        n_tests_process_test_executable_path_cpp["test_executable_path.cpp"]:::c84
+        n_tests_process_test_process_cpp["test_process.cpp"]:::c84
+        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c84
+        n_tests_process_test_pty_cpp["test_pty.cpp"]:::c84
+        n_tests_process_test_worker_cpp["test_worker.cpp"]:::c84
     end
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["opengl.h"]:::c86
-        n_src_render_gl_scene_h["gl_scene.h"]:::c86
+        n_include_ithaca_render_opengl_h["opengl.h"]:::c87
+        n_src_render_gl_scene_h["gl_scene.h"]:::c87
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c88
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c89
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c89
-        n_include_ithaca_tasks_service_h["service.h"]:::c89
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c90
+        n_include_ithaca_tasks_service_h["service.h"]:::c90
     end
     subgraph n_sg_tasks_tests["tasks-tests"]
-        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c90
-        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c90
-        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c90
+        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c91
+        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c91
+        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c91
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c91
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c91
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c92
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c92
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c96
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c96
-        n_include_ithaca_util_utf8_h["utf8.h"]:::c96
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c97
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c97
+        n_include_ithaca_util_utf8_h["utf8.h"]:::c97
     end
     subgraph n_sg_util_tests["util-tests"]
-        n_tests_util_example_util_cpp["example_util.cpp"]:::c97
+        n_tests_util_example_util_cpp["example_util.cpp"]:::c98
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_qr_code_h["qr_code.h"]:::c98
-        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c98
+        n_include_ithaca_view_qr_code_h["qr_code.h"]:::c99
+        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c99
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_test_qr_decode_cpp["test_qr_decode.cpp"]:::c99
+        n_tests_view_test_qr_decode_cpp["test_qr_decode.cpp"]:::c100
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c100
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c101
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c104
-        n_include_ithaca_workflow_registry_h["registry.h"]:::c104
-        n_include_ithaca_workflow_session_h["session.h"]:::c104
-        n_include_ithaca_workflow_state_h["state.h"]:::c104
-        n_include_ithaca_workflow_step_h["step.h"]:::c104
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c105
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c105
+        n_include_ithaca_workflow_session_h["session.h"]:::c105
+        n_include_ithaca_workflow_state_h["state.h"]:::c105
+        n_include_ithaca_workflow_step_h["step.h"]:::c105
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c105
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c105
+        n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c106
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c106
     end
     n_include_ithaca_ap_ap_c_extension_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_codec_cbor_h --> n_include_ithaca_core_result_h
@@ -436,6 +436,7 @@ flowchart LR
     n_include_ithaca_workflow_step_h --> n_include_ithaca_core_result_h
     n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_core_base32_h
     n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_core_base45_h
+    n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_core_c_abi_guard_h
     n_src_ap_c_api_c_api_support_h --> n_include_ithaca_core_result_h
     n_src_ap_c_api_json_values_h --> n_include_ithaca_core_result_h
     n_src_ap_device_candidates_h --> n_include_ithaca_core_result_h
@@ -646,6 +647,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

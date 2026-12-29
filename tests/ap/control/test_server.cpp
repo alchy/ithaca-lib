@@ -1182,6 +1182,7 @@ TEST_CASE("ap_control server: atomic device migration A -> B in completeLookup")
     // Device "mac" is NOT in signed_list_1 (only "pc" is in signed_list_1),
     // but "mac" IS in signed_list_2 (signed by user_private_key, version 2, chained to v1).
     RawDevice device("mac", {}, false);
+    device.offered = {kControlProtocolVersionAccountBinding};
     const std::string realm = device.world.at("realm").get<std::string>();
     const std::string user_id = device.world.at("user_id").get<std::string>();
     const ServerAccount stored_account{user_id, hexArray<65>(device.world.at("user_public_key")),
@@ -1317,6 +1318,7 @@ TEST_CASE("ap_control server: allow_phone_user_key realm policy flag") {
         cfg.logger = &approver.log.logger;
         cfg.node = "1";
         cfg.client_address = "198.51.100.10";
+        cfg.protocol_versions = {kControlProtocolVersion};
         cfg.allow_phone_user_key = allow_phone;
         approver.server = ControlServer::create(cfg, approver.now).take();
         approver.flush();

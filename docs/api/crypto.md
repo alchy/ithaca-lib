@@ -192,7 +192,7 @@ a volající počká na soketu.
 
 Funkce přidané pro aplikace nad protokolem (TOTP, šifrovaná záloha, zámek aplikace, otisk
 přílohy). Stávající funkce se nezměnily. Z Pythonu jsou tytéž funkce v modulu
-`ithaca.ap.primitives` ([ap_python](ap_python.md#12-primitiva-pod-protokolem-ithacaapprimitives)), z C v
+`ithaca.crypto` a `ithaca.ap.primitives` ([ap_python](ap_python.md#9-přehled-primitiv-ithacacrypto-a-ithacaapprimitives)), z C v
 [ap_c](ap_c.md#primitiva).
 
 **Sestavení:** C++ linkuje cíl CMake `ithaca::crypto` (`target_link_libraries(app PRIVATE ithaca::crypto)`,
@@ -325,9 +325,9 @@ Result<Sha512Digest> hmacSha512(ByteView key, ByteView data);   // 64 B
 ```
 
 - **Účel:** HMAC podle RFC 2104. `hmacSha1` jen tam, kde ho protokol předepisuje (TOTP podle
-  RFC 6238 má výchozí algoritmus SHA1); pro nový návrh `hmacSha256` nebo `hmacSha512`
-  (`hmacSha256` je starší funkce jen v C++; C a Python mají jen `ap_hmac_sha1`/`ap_hmac_sha512` a
-  `hmac_sha1`/`hmac_sha512`).
+  RFC 6238 má výchozí algoritmus SHA1); pro nový návrh použijte `hmacSha256` nebo `hmacSha512`
+  (v C `ap_hmac_sha1` / `ap_hmac_sha256` / `ap_hmac_sha512`, v Pythonu `hmac_sha1` / `hmac_sha256` /
+  `hmac_sha512`).
 - **Parametry:** `key` smí být prázdný i delší než blok (dlouhý klíč se nejdřív zahashuje, jak
   říká RFC); `data` libovolná.
 - **Chyby:** `InvalidArgument` – klíč delší než 8191 B (strop PSA Crypto pro import klíče:
@@ -773,8 +773,8 @@ Result<SecretBytes> pbkdf2HmacSha512(ByteView password, ByteView salt,
   takže dlouhý výpočet (např. 600 000 iterací) neblokuje TLS ani AEAD běžící na jiných vláknech.
 - **Chyby:** `InvalidArgument` (`iterations` mimo `[1, 10 000 000]` nebo `output_size` mimo `[1, 1024]`),
   `Internal`. Výstup je v `SecretBytes` (vynuluje se při zániku i při chybě).
-- **C API (od 11400) a Python:** `ap_pbkdf2_hmac_sha256`, `ap_pbkdf2_hmac_sha512` v `ap_c.h` a
-  `ithaca.ap.primitives.pbkdf2_hmac_sha256` / `pbkdf2_hmac_sha512` (re-export také na `ithaca.ap`).
+- **C API a Python:** `ap_pbkdf2_hmac_sha256`, `ap_pbkdf2_hmac_sha512` v `ap_c.h` a
+  `ithaca.crypto.pbkdf2_hmac_sha256` / `pbkdf2_hmac_sha512` (též `ithaca.ap.primitives` a `ithaca.ap`).
 
 ```cpp
 #include <ithaca/crypto/pbkdf2.h>
@@ -810,6 +810,14 @@ nonce je `kAeadRecordOverhead = kAeadNonceSize + kAeadTagSize` (28 B).
 | `deriveChunkNonce(base_nonce, chunk_index)` | `base_nonce XOR (4x 0x00 \|\| be64(chunk_index))` (`RT-SAFE`, `noexcept`) | deterministické nonce pro streaming proudy chunků |
 | `sealAeadChunk` / `openAeadChunk` | AAD `domain \|\| context_id \|\| be64(chunk_index) \|\| uint8_t(is_final ? 1 : 0)`; `[12 B náhodný nonce][ct][16 B tag]` | šifrované chunky příloh a blobů |
 | `sealAeadChunkWithNonce` / `openAeadChunkWithNonce` | totéž AAD s externím 12 B nonce; výstup jen `[ct][16 B tag]` | deterministické proudy šifrovaných záloh |
+
+- **C API (`AP_API_VERSION` 11500) a Python:** `ap_aead_derive_subkey`, `ap_aead_seal_page`,
+  `ap_aead_open_page`, `ap_aead_derive_chunk_nonce`, `ap_aead_seal_chunk`, `ap_aead_open_chunk`
+  (`AP_AEAD_AES_256_GCM`, `AP_AEAD_CHACHA20_POLY1305`) v `ap_c.h`; v Pythonu `ithaca.crypto` a
+  `ithaca.ap.primitives` (`aead_derive_subkey`, `aead_seal_page`, `aead_open_page`,
+  `aead_derive_chunk_nonce`, `aead_seal_chunk`, `aead_open_chunk`). Jednorázový SHA-256 a
+  HMAC-SHA256 jsou v C ABI jako `ap_sha256` / `ap_hmac_sha256` a v Pythonu jako `crypto.sha256` /
+  `crypto.hmac_sha256`.
 
 ```cpp
 #include <ithaca/crypto/aead_pages.h>

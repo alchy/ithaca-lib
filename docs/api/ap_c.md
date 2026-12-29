@@ -25,9 +25,9 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 Volba `default_realm` v `ap_device_open` určuje realm nového profilu (volí aplikace; bez ní vychozí realm knihovny `ap`). Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
 zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné jméno aplikace nezná).
 
-**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`11400`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
+**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`11500`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
 důvod spojení – [Obsah verze 10100](#obsah-verze-10100); 10200: potvrzení krátkého kódu a
-`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500); 10600: shoda jmen zařízení – [Obsah verze 10600](#obsah-verze-10600); 10700: podpisy vázané na účet – [Obsah verze 10700](#obsah-verze-10700); 10800: záznam zařízení platí jen pro svůj účet, přidání zařízení ve verzi 4 – **zdokumentovaná bezpečnostní výjimka**, mění chování stávajících funkcí – [Obsah verze 10800](#obsah-verze-10800); 10900: `retry_after` z odmítnutého spojení – [Obsah verze 10900](#obsah-verze-10900); 11000–11300: `peer_user_id` v pozvánkách, ukončení přidání při konci spojení, `detail` v `device_add_ended`, `pairing_signature_invalid`; 11400: PBKDF2-HMAC-SHA256/512, klíče v `ap_device_devices` a sdílená stráž `ap_device_keys_callbacks` – [Obsah verze 11400](#obsah-verze-11400)). Funkci označenou „od N“
+`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200); 10300 a 10400: klíč vlastního účtu, seznam zařízení – [Obsah verze 10300](#obsah-verze-10300); 10500: řídicí zprávy verze 3 – [Obsah verze 10500](#obsah-verze-10500); 10600: shoda jmen zařízení – [Obsah verze 10600](#obsah-verze-10600); 10700: podpisy vázané na účet – [Obsah verze 10700](#obsah-verze-10700); 10800: záznam zařízení platí jen pro svůj účet, přidání zařízení ve verzi 4 – [Obsah verze 10800](#obsah-verze-10800); 10900: `retry_after` z odmítnutého spojení – [Obsah verze 10900](#obsah-verze-10900); 11000–11300: `peer_user_id` v pozvánkách, ukončení přidání při konci spojení, `detail` v `device_add_ended`, `pairing_signature_invalid`; 11400: PBKDF2-HMAC-SHA256/512, klíče v `ap_device_devices` a sdílená stráž `ap_device_keys_callbacks` – [Obsah verze 11400](#obsah-verze-11400); 11500: výchozí protokol v4 a `require_pairing_commitment = true`, nová C ABI primitiva Crockford bit-stream, `ap_sha256`, `ap_hmac_sha256`, stránkové/chunkované AEAD `ap_aead_*`, UTF-8/NFC, `ap_sanitize_filename` a odstranění mrtvé `ap_verify_key_agreement_signature` – [Obsah verze 11500](#obsah-verze-11500)). Funkci označenou „od N“
 volejte jen po kontrole `ap_api_version() >= N`.
 Funkce konkrétních koncových aplikací (vzdálená správa, chat aj.) v této hlavičce nejsou;
 aplikace je může přidat do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
@@ -151,7 +151,7 @@ využívat i nadstavbové Python balíčky.
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `11400`; viz přehledy verzí `10100` až `11400` níže);
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `11500`; viz přehledy verzí `10100` až `11500` níže);
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí. **Pozor:** štítky „1.1.0“ – „1.3.0“ u skupin funkcí
@@ -199,6 +199,17 @@ Kontrola u volajícího: `ap_api_version() >= 10500`. Jen přidává (kromě př
 | Oblast | Co přibylo |
 |---|---|
 | verze 3 řídicích zpráv | `int32_t ap_device_invite_done_box(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);` (starší, beze změny: `int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size);` a záložní dotaz `int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);`, který verzi 3 nepotřebuje) – dokončení pozvánky s neprůhledným boxem výsledku pro příjemce (1–256 B). Bez vyjednané verze 3 (volba `"protocol_versions": [1, 2, 3]`) `AP_UNSUPPORTED`; prázdný nebo delší box `AP_INVALID_ARGUMENT`. Události `invite_result_received` a `invite_status_received` (stejná jména pro `ap_device` i automat) nesou `"box"` (hex; jen u `outcome` `done`, když ho tvůrce poslal). Nová událost `contact_account_reset` (`ap_device`) / `contact_account_reset_received` (automat) s `"user_id"` – neověřené tvrzení relay, může přijít opakovaně. Relay (`ap_server_*`): příkaz `invite_done` nese `"box"` (hex), oznámení `contact_account_reset` (`user_id`) a `invite_result` s `"box"` přes `ap_server_notify`. Událost `operation_failed` u `group_edges_sync` nese `"remove"` (bool, příznak odmítnutého požadavku). Změna chování relay C API: pole `"box"` ve výsledku příkazu `invite_status` se dřív ignorovalo; od 10500 se kontroluje (jen `outcome` `done`, 1–256 B, jinak chyba) a spojení verze 3 se předá. Podrobně viz [`../ap/invite-notices.md`](../ap/invite-notices.md). |
+
+### Obsah verze 11500
+
+Kontrola u volajícího: `ap_api_version() >= 11500`.
+
+| Oblast | Co se změnilo / přibylo |
+|---|---|
+| výchozí protokol v4 | Výchozí `"protocol_versions"` je `[4]` (`kControlProtocolVersionAccountBinding`) a `"require_pairing_commitment"` je `true` v `ap_client_create`, `ap_connection_open`, `ap_server_create`, `ap_device_open` i `ap_device_open_with_keys`. Nižší verze lze pro testy vyjednat explicitně. |
+| kódování a text | `ap_crockford_decode` přijímá režim `AP_CROCKFORD_CANONICAL (0)` \| `AP_CROCKFORD_HUMAN (1)` \| `AP_CROCKFORD_STRICT_CI (2)`; nové `ap_crockford_encode_bits`, `ap_crockford_decode_bits`, `ap_utf8_is_valid`, `ap_utf8_normalize_nfc`, `ap_sanitize_filename`. |
+| hashe a AEAD | Nové jednorázové `ap_sha256`, `ap_hmac_sha256` a stránkové / chunkované AEAD (`AP_AEAD_AES_256_GCM = 0`, `AP_AEAD_CHACHA20_POLY1305 = 1`): `ap_aead_derive_subkey`, `ap_aead_seal_page`, `ap_aead_open_page`, `ap_aead_derive_chunk_nonce`, `ap_aead_seal_chunk`, `ap_aead_open_chunk`. |
+| odstranění `ap-ka/1` | Odstraněna mrtvá funkce `ap_verify_key_agreement_signature` (od 10800 vždy vracela `AP_VERIFICATION_FAILED`); používá se `ap_verify_key_agreement_signature_for_account`. |
 
 ### Obsah verze 11400
 
@@ -416,8 +427,8 @@ Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 ### Fasáda
 
 `ap_device_open(options_json)` (a `ap_device_open_with_keys(options_json, callbacks)`) bere
-`{"profile", "create" (výchozí `true`; `false` = profil musí existovat), "log" (výchozí `true`), "transport", "reconnect", "default_realm", "client_role_applications", "contact_applications", "primary_service_key_pin", "secondary_relay": {"relay", "service_key"}, "require_service_key_pin", "invisible", "allow_phone_user_key", "protocol_versions", "require_pairing_commitment", "verify_dns_pin", "key_store": "software" | "platform"}`
-(vše volitelné; `"require_pairing_commitment"`: bool, výchozí `false`, od 10200 – `true` = žádost o přidání
+`{"profile", "create" (výchozí `true`; `false` = profil musí existovat), "log" (výchozí `true`), "transport", "reconnect", "default_realm", "client_role_applications", "contact_applications", "primary_service_key_pin", "secondary_relay": {"relay", "service_key"}, "require_service_key_pin", "invisible", "allow_phone_user_key", "protocol_versions" (výchozí `[4]`), "require_pairing_commitment" (výchozí `true`), "verify_dns_pin", "key_store": "software" | "platform"}`
+(vše volitelné; `"require_pairing_commitment"`: bool, výchozí `true` – `true` = žádost o přidání
 zařízení bez závazku se odmítne i na spojení verze 1; neznámý klíč nebo hodnota špatného typu =
 `AP_INVALID_ARGUMENT` a žádný objekt, takže knihovna starší než 10200 tento klíč odmítne; `profile` = složka, jinak `ITHACA_CONFIG_DIR` / výchozí; `log` = log do
 `<profil>/ap.log`). `ap_device_status` vrací kromě údajů o profilu, účtu a lince také `"gateway_state"` (`"unconfigured"` · `"connecting"` · `"connected_primary"` · `"connected_secondary"` · `"offline_retrying"` · `"pin_mismatch_mitm"`) a `"invisible"`, verze 2 navíc `"pairing_qr"`, `"pairing_sas"` a `"protocol_version"`; dále `"pin_source"`, `"primary_pin_mismatch"` a `"dns_pin"` (null nebo výsledek dotazu DNS). `"key_store": "platform"` vyžaduje `"profile"` a nejde s callbacky. Stav, zařízení, žádosti a události jsou JSON podle
@@ -685,7 +696,7 @@ Jména polí jsou stejná jako v katalogu zpráv a v typech [`ap_control`](ap_co
 
 | Hodnota | Tvar |
 |---|---|
-| konfigurace zařízení | `{service_key, realm, device_info, account?, protocol_versions?, allow_phone_user_key?, require_pairing_commitment?, timing?, record_messages?, random?}` – `require_pairing_commitment` bool, výchozí `false` (od 10200); neznámý klíč = `AP_INVALID_ARGUMENT` |
+| konfigurace zařízení | `{service_key, realm, device_info, account?, protocol_versions?, allow_phone_user_key?, require_pairing_commitment?, timing?, record_messages?, random?}` – `protocol_versions` výchozí `[4]`, `require_pairing_commitment` bool výchozí `true`; neznámý klíč = `AP_INVALID_ARGUMENT` |
 | `device_info` | `{device_name, device_class, role, os_account, os_version, ap_version}` |
 | `account` (zařízení) | `{user_id, user_public_key, signed_device_list, wrapped_user_key?}` |
 | konfigurace relay | `{service_private_key, node, client_address, allow_phone_user_key?, max_devices?, cross_account_applications?, protocol_versions?, timing?, record_messages?, random?}` |
@@ -796,26 +807,32 @@ uložit a předat `ap_client_accept_peer_device_list`.
 
 Od `AP_API_VERSION` 10100 C API zpřístupňuje i primitiva pod protokolem pro
 aplikace a jiné jazyky. Chování, meze a chyby jsou stejné jako u funkcí C++, které volají
-([core](core.md#kódování-textu-base32-crockford-base32-base45), [crypto](crypto.md#doplňky-hmac-sha1512-sha-256-po-částech-blake2b-argon2id),
+([core](core.md#kódování-textu-base32-crockford-base32-base45), [crypto](crypto.md#doplňky-hmac-sha1512-sha-256-po-částech-blake2b-argon2id-pbkdf2),
 [io](io.md#soukromý-soubor-čtení-a-skartace), [ap_secure](ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice));
-z Pythonu je volá `ithaca.ap.primitives` ([ap_python](ap_python.md#12-primitiva-pod-protokolem-ithacaapprimitives)).
+z Pythonu je volá `ithaca.ap.primitives` a `ithaca.crypto` ([ap_python](ap_python.md#9-přehled-primitiv-ithacacrypto-a-ithacaapprimitives)).
 
 | Funkce | C++ pod ní |
 |---|---|
 | `ap_base32_encode(data, size, padding, out_text)`, `ap_base32_decode(text, text_size, padding, out_data)` | `core::base32Encode/Decode`; `padding` 1 = `Required`, 0 = `None` |
-| `ap_crockford_encode(data, size, out_text)`, `ap_crockford_decode(text, text_size, human, out_data)` | `core::crockfordEncode/Decode`; `human` 1 = `CrockfordInput::Human` |
+| `ap_crockford_encode(data, size, out_text)`, `ap_crockford_decode(text, text_size, mode, out_data)` | `core::crockfordEncode/Decode`; `mode`: `AP_CROCKFORD_CANONICAL (0)` \| `AP_CROCKFORD_HUMAN (1)` \| `AP_CROCKFORD_STRICT_CI (2)` |
+| `ap_crockford_encode_bits(msb_bits, bits_size, symbol_count, group_size, out_text)`, `ap_crockford_decode_bits(text, text_size, expected_symbols, mode, skip_whitespace, out_msb_bits)` | `core::crockfordEncodeBits`, `core::crockfordDecodeBitsInto` (bitový proud MSB-first, seskupování) |
 | `ap_base45_encode(data, size, out_text)`, `ap_base45_decode(text, text_size, out_data)` | `core::base45Encode/Decode` |
-| `ap_hmac_sha1(key, key_size, data, size, out_mac)`, `ap_hmac_sha512(…)` | `crypto::hmacSha1/hmacSha512` |
+| `ap_sha256(data, size, out_digest)` | `crypto::sha256` (jednorázový SHA-256, 32 B) |
+| `ap_hmac_sha1(key, key_size, data, size, out_mac)`, `ap_hmac_sha256(…)`, `ap_hmac_sha512(…)` | `crypto::hmacSha1`, `crypto::hmacSha256`, `crypto::hmacSha512` |
 | `ap_blake2b(key, key_size, data, size, output_size, out_digest)` | `crypto::blake2bKeyed` (`key_size` 0 = bez klíče) |
 | `ap_sha256_stream_create(&stream)`, `ap_sha256_stream_update(stream, data, size)`, `ap_sha256_stream_finish(stream, out_digest)`, `ap_sha256_stream_reset(stream)`, `ap_sha256_stream_free(stream)` | `crypto::Sha256Stream`; jeden objekt v jednu chvíli jen jedno vlákno (střídání se synchronizací smí) |
 | `ap_argon2id(password, password_size, salt, salt_size, secret, secret_size, associated_data, associated_data_size, memory_kib, iterations, parallelism, output_size, out_key)` | `crypto::argon2idWithSecret` (prázdné `secret` a AAD = `argon2id`) |
-| `ap_pbkdf2_hmac_sha256(password, password_size, salt, salt_size, iterations, output_size, out)`, `ap_pbkdf2_hmac_sha512(…)` (od 11400) | `crypto::pbkdf2HmacSha256` / `pbkdf2HmacSha512` (RFC 8018, bez globálního PSA zámku) |
+| `ap_pbkdf2_hmac_sha256(password, password_size, salt, salt_size, iterations, output_size, out)`, `ap_pbkdf2_hmac_sha512(…)` | `crypto::pbkdf2HmacSha256` / `pbkdf2HmacSha512` (RFC 8018, bez globálního PSA zámku) |
+| `ap_aead_derive_subkey(master_key, size, domain, domain_size, out_subkey)` | `crypto::deriveAeadSubkey` (32 B podklíč přes HKDF-SHA256) |
+| `ap_aead_seal_page(key, key_size, domain, domain_size, role, page_index, plaintext, size, algorithm, out_record)`, `ap_aead_open_page(…)` | `crypto::sealAeadPage`, `crypto::openAeadPageInto` (`AP_AEAD_AES_256_GCM` / `AP_AEAD_CHACHA20_POLY1305`) |
+| `ap_aead_derive_chunk_nonce(base_nonce, 12, chunk_index, out_nonce)`, `ap_aead_seal_chunk(…)`, `ap_aead_open_chunk(…)` | `crypto::deriveChunkNonce`, `crypto::sealAeadChunk*` / `openAeadChunk*` (`nonce == NULL && nonce_size == 0` = vložený náhodný nonce, `12 B` = externí nonce) |
+| `ap_utf8_is_valid(data, size, out_valid)`, `ap_utf8_normalize_nfc(text, size, out_utf8)` | `util::isValidUtf8`, `util::normalizeUtf8Nfc` (RFC 3629, deterministické NFC bez ICU) |
+| `ap_sanitize_filename(raw, raw_size, max_bytes, fallback, fallback_size, out_name)` | `util::sanitizeFilename` (traversal, BiDi RLO, Windows rezervy, ořez na hranici UTF-8) |
 | `ap_seal_to_device_overhead_bytes()` | `secure::kSealToDeviceOverheadBytes` (82) |
 | `ap_seal_to_device(plaintext, size, associated_data, size, recipient_device_id, 32, key_agreement_key, 65, out_sealed)` | `secure::sealToDevice` |
-| `ap_verify_key_agreement_signature(signing_key, 65, key_agreement_key, 65, signature, 64)` | **zastaralé** (`secure::verifyKeyAgreementSignature`): od 10800 vždy `AP_VERIFICATION_FAILED`; před zapečetěním použít variantu pro účet |
-| `ap_verify_key_agreement_signature_for_account(signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)` (od 10700) | `secure::verifyKeyAgreementSignatureForAccount` (před zapečetěním: účet příjemce) |
-| `ap_sign_add_account(user_private_key, 32, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, out_signature)` (od 10700) | `secure::signAddAccount` |
-| `ap_verify_add_account(user_public_key, 65, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)` (od 10700) | `secure::verifyAddAccount` |
+| `ap_verify_key_agreement_signature_for_account(signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)` | `secure::verifyKeyAgreementSignatureForAccount` (před zapečetěním: účet příjemce `ap-ka/2`) |
+| `ap_sign_add_account(user_private_key, 32, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, out_signature)` | `secure::signAddAccount` |
+| `ap_verify_add_account(user_public_key, 65, pairing_id, 16, nonce_a, 32, nonce_b, 32, signing_key, 65, key_agreement_key, 65, realm, user_id, signature, 64)` | `secure::verifyAddAccount` |
 | `ap_open_from_device(keys, sealed, size, associated_data, size, out_plaintext)` | `secure::openFromDevice` |
 | `ap_read_private_file(path, max_size, out_data)`, `ap_shred_file(path)` | `io::readPrivateFile`, `io::shredFile` (cesta UTF-8) |
 

@@ -747,11 +747,9 @@ TEST_CASE("ap_c: ap-ka/2 a ap-add-account/1 - describe_for_account, overeni pro 
     CHECK(ap_verify_key_agreement_signature_for_account(signing.data(), signing.size(), agreement.data(), agreement.size(),
                                                         kRealm, kOtherUserId, signature.data(),
                                                         signature.size()) == AP_VERIFICATION_FAILED);
-    // Od 10800 ap_device_keys_describe podpis bez uctu (ap-ka/1) nevraci a zastarale overeni ho neprijme.
+    // ap_device_keys_describe podpis bez uctu (ap-ka/1) nevraci; podpis pro ucet vraci *_for_account.
     REQUIRE(ap_device_keys_describe(keys, &described) == AP_OK);
     CHECK(take(described).find("key_agreement_signature") == std::string::npos);
-    CHECK(ap_verify_key_agreement_signature(signing.data(), signing.size(), agreement.data(), agreement.size(),
-                                            signature.data(), signature.size()) == AP_VERIFICATION_FAILED);
     CHECK(ap_device_keys_describe_for_account(keys, "Ap", kUserId, &described) == AP_INVALID_ARGUMENT);
     CHECK(described.data == nullptr);
     CHECK(ap_device_keys_describe_for_account(keys, kRealm, nullptr, &described) == AP_INVALID_ARGUMENT);
@@ -792,8 +790,9 @@ TEST_CASE("ap_c: ap-ka/2 a ap-add-account/1 - describe_for_account, overeni pro 
     ap_device_keys_free(keys);
 }
 
-TEST_CASE("ap_c: ap_pbkdf2_hmac_sha256 a ap_pbkdf2_hmac_sha512 (od 11400)") {
-    CHECK(ap_api_version() == 11400u);
+TEST_CASE("ap_c: ap_pbkdf2_hmac_sha256 a ap_pbkdf2_hmac_sha512") {
+    CHECK(ap_api_version() == 11500u);
+    CHECK(AP_API_VERSION == 11500);
     CHECK(ITHACA_AP_DEVICE_KEYS_CALLBACKS_DEFINED == 1);
 
     const std::string pwd = "password";
@@ -823,4 +822,176 @@ TEST_CASE("ap_c: ap_pbkdf2_hmac_sha256 a ap_pbkdf2_hmac_sha512 (od 11400)") {
     CHECK(ap_pbkdf2_hmac_sha256(bytes(pwd), pwd.size(), bytes(salt), salt.size(), 1, 0, &out) == AP_INVALID_ARGUMENT);
     CHECK(ap_pbkdf2_hmac_sha256(bytes(pwd), pwd.size(), bytes(salt), salt.size(), 1, 32, nullptr) == AP_INVALID_ARGUMENT);
     CHECK(ap_pbkdf2_hmac_sha512(nullptr, 4, bytes(salt), salt.size(), 1, 32, &out) == AP_INVALID_ARGUMENT);
+}
+
+TEST_CASE("ap_c: Crockford bitovy proud, STRICT_CI, SHA-256, HMAC-SHA256, UTF-8/NFC a sanitize_filename") {
+    ap_buffer out{};
+
+    // Crockford STRICT_CI: prijme mala pismena a pomlcky, ale prisne odmitne I, L, O, U.
+    const std::string encoded = "91jp-rv3f";
+    REQUIRE(ap_crockford_decode(encoded.data(), encoded.size(), AP_CROCKFORD_STRICT_CI, &out) == AP_OK);
+    CHECK(take(out) == "Hello");
+    const std::string with_i = "91jp-rv3i";
+    CHECK(ap_crockford_decode(with_i.data(), with_i.size(), AP_CROCKFORD_STRICT_CI, &out) == AP_FORMAT);
+    CHECK(ap_crockford_decode(encoded.data(), encoded.size(), 99, &out) == AP_INVALID_ARGUMENT);
+
+    // Bitovy Crockford Base32 (MSB-first, 20 bitu = 4 znaky po 2; dolni 4 bity 3. bajtu se nuluji).
+    const std::array<uint8_t, 3> bits = {0xAB, 0xCD, 0xEF};
+    REQUIRE(ap_crockford_encode_bits(bits.data(), bits.size(), 4, 2, &out) == AP_OK);
+    const std::string grouped = take(out);
+    CHECK(grouped.size() == 5);   // "XX-XX"
+    CHECK(grouped[2] == '-');
+    const std::string spaced = " " + grouped + "\n";
+    REQUIRE(ap_crockford_decode_bits(spaced.data(), spaced.size(), 4, AP_CROCKFORD_STRICT_CI, 1, &out) == AP_OK);
+    REQUIRE(out.size == 3);
+    CHECK(out.data[0] == 0xAB);
+    CHECK(out.data[1] == 0xCD);
+    CHECK(out.data[2] == 0xE0);   // 4 * 5 = 20 bitu -> horni 4 bity (0xE0) zachovany, dolni 4 bity = 0
+    ap_buffer_free(&out);
+    CHECK(ap_crockford_decode_bits(spaced.data(), spaced.size(), 4, AP_CROCKFORD_STRICT_CI, 0, &out) == AP_FORMAT);
+    CHECK(ap_crockford_decode_bits(grouped.data(), grouped.size(), 5, AP_CROCKFORD_CANONICAL, 0, &out) == AP_FORMAT);
+    CHECK(ap_crockford_encode_bits(bits.data(), 1, 4, 0, &out) == AP_INVALID_ARGUMENT);
+
+    // Jednorazovy SHA-256 a HMAC-SHA256.
+    const std::string abc = "abc";
+    REQUIRE(ap_sha256(bytes(abc), abc.size(), &out) == AP_OK);
+    REQUIRE(out.size == 32);
+    std::array<uint8_t, 32> sha256_abc{};
+    REQUIRE(ithaca::core::parseHexFixed("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", sha256_abc));
+    CHECK(std::memcmp(out.data, sha256_abc.data(), 32) == 0);
+    ap_buffer_free(&out);
+    CHECK(ap_sha256(nullptr, 1, &out) == AP_INVALID_ARGUMENT);
+    CHECK(ap_sha256(bytes(abc), abc.size(), nullptr) == AP_INVALID_ARGUMENT);
+
+    const std::string key = "Jefe";
+    const std::string msg = "what do ya want for nothing?";
+    REQUIRE(ap_hmac_sha256(bytes(key), key.size(), bytes(msg), msg.size(), &out) == AP_OK);
+    REQUIRE(out.size == 32);
+    std::array<uint8_t, 32> hmac_expected{};
+    REQUIRE(ithaca::core::parseHexFixed("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", hmac_expected));
+    CHECK(std::memcmp(out.data, hmac_expected.data(), 32) == 0);
+    ap_buffer_free(&out);
+    CHECK(ap_hmac_sha256(nullptr, 1, bytes(msg), msg.size(), &out) == AP_INVALID_ARGUMENT);
+
+    // UTF-8 validace a NFC normalizace (e + U+0301 -> U+00E9).
+    const std::string nfd = "caf\x65\xCC\x81";
+    const std::string nfc = "caf\xC3\xA9";
+    int32_t valid = 0;
+    REQUIRE(ap_utf8_is_valid(bytes(nfd), nfd.size(), &valid) == AP_OK);
+    CHECK(valid == 1);
+    const std::array<uint8_t, 2> bad_utf8 = {0xC0, 0xAF};
+    REQUIRE(ap_utf8_is_valid(bad_utf8.data(), bad_utf8.size(), &valid) == AP_OK);
+    CHECK(valid == 0);
+    CHECK(ap_utf8_is_valid(bytes(nfd), nfd.size(), nullptr) == AP_INVALID_ARGUMENT);
+
+    REQUIRE(ap_utf8_normalize_nfc(bytes(nfd), nfd.size(), &out) == AP_OK);
+    CHECK(take(out) == nfc);
+    CHECK(ap_utf8_normalize_nfc(bad_utf8.data(), bad_utf8.size(), &out) == AP_FORMAT);
+    CHECK(out.data == nullptr);
+
+    // Sanitizace nazvu souboru (traversal, BiDi RLO U+202E, Windows CON).
+    const std::string malicious = "../tajny\xE2\x80\xAEgpj.exe";
+    REQUIRE(ap_sanitize_filename(bytes(malicious), malicious.size(), 64, "fallback", 8, &out) == AP_OK);
+    const std::string safe = take(out);
+    CHECK(safe.find('/') == std::string::npos);
+    CHECK(safe.find("..") == std::string::npos);
+    CHECK(safe.find("\xE2\x80\xAE") == std::string::npos);
+    CHECK_FALSE(safe.empty());
+
+    const std::string dots = "...";
+    REQUIRE(ap_sanitize_filename(bytes(dots), dots.size(), 0, "vychozi", 7, &out) == AP_OK);
+    CHECK(take(out) == "vychozi");
+    const std::string con = "CON.txt";
+    REQUIRE(ap_sanitize_filename(bytes(con), con.size(), 0, nullptr, 0, &out) == AP_OK);
+    CHECK(take(out) != "CON.txt");
+}
+
+TEST_CASE("ap_c: strankove a chunkovane AEAD (AES-256-GCM i ChaCha20-Poly1305)") {
+    const std::array<uint8_t, 32> master = {
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+        17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32};
+    const std::string domain = "ithaca.test.page";
+
+    ap_buffer subkey_buf{};
+    REQUIRE(ap_aead_derive_subkey(master.data(), master.size(), domain.data(), domain.size(), &subkey_buf) == AP_OK);
+    REQUIRE(subkey_buf.size == 32);
+    const std::vector<uint8_t> subkey(subkey_buf.data, subkey_buf.data + subkey_buf.size);
+    ap_buffer_free(&subkey_buf);
+    CHECK(ap_aead_derive_subkey(nullptr, 0, domain.data(), domain.size(), &subkey_buf) == AP_INVALID_ARGUMENT);
+    CHECK(ap_aead_derive_subkey(master.data(), master.size(), "", 0, &subkey_buf) == AP_INVALID_ARGUMENT);
+
+    const std::string plain = "stranka tajnych dat 12345";
+    for (const int32_t alg : {AP_AEAD_AES_256_GCM, AP_AEAD_CHACHA20_POLY1305}) {
+        // Strankove AEAD
+        ap_buffer record_buf{};
+        REQUIRE(ap_aead_seal_page(subkey.data(), subkey.size(), domain.data(), domain.size(), 2, 42,
+                                  bytes(plain), plain.size(), alg, &record_buf) == AP_OK);
+        REQUIRE(record_buf.size == plain.size() + 28);
+        std::vector<uint8_t> record(record_buf.data, record_buf.data + record_buf.size);
+        ap_buffer_free(&record_buf);
+
+        ap_buffer opened{};
+        REQUIRE(ap_aead_open_page(subkey.data(), subkey.size(), domain.data(), domain.size(), 2, 42,
+                                  record.data(), record.size(), alg, &opened) == AP_OK);
+        CHECK(take(opened) == plain);
+
+        // Nesoulad AAD (role, page_index, domain) a poruseny tag -> AP_VERIFICATION_FAILED.
+        CHECK(ap_aead_open_page(subkey.data(), subkey.size(), domain.data(), domain.size(), 3, 42,
+                                record.data(), record.size(), alg, &opened) == AP_VERIFICATION_FAILED);
+        CHECK(ap_aead_open_page(subkey.data(), subkey.size(), domain.data(), domain.size(), 2, 43,
+                                record.data(), record.size(), alg, &opened) == AP_VERIFICATION_FAILED);
+        CHECK(ap_aead_open_page(subkey.data(), subkey.size(), "other.domain", 12, 2, 42,
+                                record.data(), record.size(), alg, &opened) == AP_VERIFICATION_FAILED);
+        std::vector<uint8_t> tampered = record;
+        tampered.back() ^= 0x01;
+        CHECK(ap_aead_open_page(subkey.data(), subkey.size(), domain.data(), domain.size(), 2, 42,
+                                tampered.data(), tampered.size(), alg, &opened) == AP_VERIFICATION_FAILED);
+        CHECK(ap_aead_open_page(subkey.data(), subkey.size(), domain.data(), domain.size(), 2, 42,
+                                record.data(), 10, alg, &opened) == AP_INVALID_ARGUMENT);
+
+        // Chunkovane AEAD: vlozeny nahodny nonce (nonce == NULL, size == 0)
+        const std::string ctx = "blob-ctx-1";
+        ap_buffer chunk_buf{};
+        REQUIRE(ap_aead_seal_chunk(subkey.data(), subkey.size(), nullptr, 0, domain.data(), domain.size(),
+                                   bytes(ctx), ctx.size(), 7, 1, bytes(plain), plain.size(), alg, &chunk_buf) == AP_OK);
+        REQUIRE(chunk_buf.size == plain.size() + 28);
+        const std::vector<uint8_t> embedded(chunk_buf.data, chunk_buf.data + chunk_buf.size);
+        ap_buffer_free(&chunk_buf);
+        REQUIRE(ap_aead_open_chunk(subkey.data(), subkey.size(), nullptr, 0, domain.data(), domain.size(),
+                                   bytes(ctx), ctx.size(), 7, 1, embedded.data(), embedded.size(), alg, &opened) == AP_OK);
+        CHECK(take(opened) == plain);
+        CHECK(ap_aead_open_chunk(subkey.data(), subkey.size(), nullptr, 0, domain.data(), domain.size(),
+                                 bytes(ctx), ctx.size(), 7, 0, embedded.data(), embedded.size(), alg, &opened) ==
+              AP_VERIFICATION_FAILED);
+
+        // Chunkovane AEAD: deterministicky externi nonce (nonce != NULL, 12 B)
+        const std::array<uint8_t, 12> base_nonce = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+        ap_buffer derived_buf{};
+        REQUIRE(ap_aead_derive_chunk_nonce(base_nonce.data(), base_nonce.size(), 7, &derived_buf) == AP_OK);
+        REQUIRE(derived_buf.size == 12);
+        const std::vector<uint8_t> derived(derived_buf.data, derived_buf.data + derived_buf.size);
+        ap_buffer_free(&derived_buf);
+        CHECK(derived[11] == static_cast<uint8_t>(12u ^ 7u));
+
+        REQUIRE(ap_aead_seal_chunk(subkey.data(), subkey.size(), derived.data(), derived.size(),
+                                   domain.data(), domain.size(), bytes(ctx), ctx.size(), 7, 0,
+                                   bytes(plain), plain.size(), alg, &chunk_buf) == AP_OK);
+        REQUIRE(chunk_buf.size == plain.size() + 16);
+        std::vector<uint8_t> ext_ct(chunk_buf.data, chunk_buf.data + chunk_buf.size);
+        ap_buffer_free(&chunk_buf);
+        REQUIRE(ap_aead_open_chunk(subkey.data(), subkey.size(), derived.data(), derived.size(),
+                                   domain.data(), domain.size(), bytes(ctx), ctx.size(), 7, 0,
+                                   ext_ct.data(), ext_ct.size(), alg, &opened) == AP_OK);
+        CHECK(take(opened) == plain);
+        ext_ct.back() ^= 0x80;
+        CHECK(ap_aead_open_chunk(subkey.data(), subkey.size(), derived.data(), derived.size(),
+                                 domain.data(), domain.size(), bytes(ctx), ctx.size(), 7, 0,
+                                 ext_ct.data(), ext_ct.size(), alg, &opened) == AP_VERIFICATION_FAILED);
+    }
+
+    // Neplatny algoritmus a neplatny base_nonce.
+    ap_buffer bad_out{};
+    CHECK(ap_aead_seal_page(subkey.data(), subkey.size(), domain.data(), domain.size(), 0, 0,
+                            bytes(plain), plain.size(), 42, &bad_out) == AP_INVALID_ARGUMENT);
+    CHECK(ap_aead_derive_chunk_nonce(subkey.data(), 11, 0, &bad_out) == AP_INVALID_ARGUMENT);
 }

@@ -6,24 +6,24 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_crypto_platform["crypto_platform"]
-        n_include_ithaca_crypto_platform_device_keys_h["<b>platform_device_keys.h</b><br/>deviceKeyStorageName()<br/>PlatformDeviceKeys<br/>Options<br/>open()<br/>profileIdFromDirectory()<br/>deleteKeys()<br/>sign()<br/>signingPublicKey()<br/>… +7"]:::c54
-        n_include_ithaca_crypto_platform_secret_store_h["<b>platform_secret_store.h</b><br/>PlatformSecretStore<br/>deleteSecret()<br/>backendName()"]:::c54
-        n_src_crypto_platform_device_keys_cpp["<b>device_keys.cpp</b><br/>kindId()<br/>Slot<br/>validate()<br/>okStatus()<br/>slotOf()<br/>scalarSlot()<br/>markerDigest()<br/>material()<br/>… +27"]:::c54
-        n_src_crypto_platform_linux_store_cpp["<b>linux_store.cpp</b><br/>hexOf()<br/>recordDigest()<br/>sha256()<br/>record()<br/>Decoded<br/>secretAttributes()<br/>StoredSecret<br/>readSecretRecord()<br/>… +23"]:::c54
-        n_src_crypto_platform_linux_store_h["<b>linux_store.h</b><br/>backendName()<br/>storeSecret()<br/>storeSecretIfAbsent()<br/>loadSecret()<br/>deleteSecret()<br/>nativeKinds()<br/>deleteKeys()<br/>setSecretServiceForTesting()"]:::c54
-        n_src_crypto_platform_os_store_h["<b>os_store.h</b><br/>slotHex()<br/>readPrivateSmallFile()<br/>classifyPairPresence()<br/>SecretSlot<br/>secretBackendName()<br/>storeSecret()<br/>storeSecretIfAbsent()<br/>loadSecret()<br/>… +13"]:::c54
-        n_src_crypto_platform_os_store_common_cpp["<b>os_store_common.cpp</b><br/>readPrivateSmallFile()<br/>io::readPrivateFile()<br/>classifyPairPresence()"]:::c54
-        n_src_crypto_platform_os_store_linux_cpp["<b>os_store_linux.cpp</b><br/>serviceMutex()<br/>overrideSlot()<br/>currentService()<br/>lock()<br/>linux_store::setSecretServiceForTesting()<br/>secretBackendName()<br/>storeSecretIfAbsent()<br/>linux_store::storeSecretIfAbsent()<br/>… +8"]:::c54
-        n_src_crypto_platform_os_store_macos_cpp["<b>os_store_macos.cpp</b><br/>CfOwned<br/>reset()<br/>out()<br/>keychainMutex()<br/>newDictionary()<br/>cfString()<br/>cfData()<br/>passwordQuery()<br/>… +29"]:::c54
-        n_src_crypto_platform_os_store_native_at_cpp["<b>os_store_native_at.cpp</b><br/>openNativeAt()<br/>openNative()<br/>createNativeAt()<br/>createNative()<br/>deleteNativeAt()<br/>deleteNative()"]:::c54
-        n_src_crypto_platform_os_store_none_cpp["<b>os_store_none.cpp</b><br/>unsupported()<br/>makeError()"]:::c54
-        n_src_crypto_platform_os_store_windows_cpp["<b>os_store_windows.cpp</b><br/>ncryptStatus()<br/>envelopePath()<br/>util::u8str()<br/>entropyOf()<br/>entropy()<br/>sealEnvelope()<br/>envelope()<br/>storeSecret()<br/>… +24"]:::c54
-        n_src_crypto_platform_secret_file_posix_cpp["<b>secret_file_posix.cpp</b><br/>Fd<br/>release()<br/>checkName()<br/>okStatus()<br/>openPrivateDir()<br/>owned()<br/>checkOpenedFile()<br/>writeAll()<br/>… +12"]:::c54
-        n_src_crypto_platform_secret_file_posix_h["<b>secret_file_posix.h</b><br/>checkPrivateDirectory()<br/>createExclusive()<br/>replace()<br/>read()<br/>remove()"]:::c54
-        n_src_crypto_platform_secret_service_h["<b>secret_service.h</b><br/>SecretAttribute<br/>SecretService<br/>probe()<br/>store()<br/>lookup()<br/>clear()<br/>systemSecretService()<br/>secretServiceImplementationName()"]:::c54
-        n_src_crypto_platform_secret_service_libsecret_cpp["<b>secret_service_libsecret.cpp</b><br/>schema()<br/>libsecretMutex()<br/>sessionBusPresent()<br/>serviceMissing()<br/>fromGError()<br/>makeError()<br/>noBus()<br/>attributeTable()<br/>… +7"]:::c54
-        n_src_crypto_platform_secret_service_none_cpp["<b>secret_service_none.cpp</b><br/>unsupported()<br/>makeError()<br/>NoSecretService"]:::c54
-        n_src_crypto_platform_secret_store_cpp["<b>secret_store.cpp</b><br/>slotHex()<br/>slotOf()<br/>checkSize()<br/>okStatus()<br/>makeError()<br/>platform::storeSecret()<br/>platform::loadSecret()<br/>PlatformSecretStore::deleteSecret()<br/>… +1"]:::c54
+        n_include_ithaca_crypto_platform_device_keys_h["<b>platform_device_keys.h</b><br/>deviceKeyStorageName()<br/>PlatformDeviceKeys<br/>Options<br/>open()<br/>profileIdFromDirectory()<br/>deleteKeys()<br/>sign()<br/>signingPublicKey()<br/>… +7"]:::c55
+        n_include_ithaca_crypto_platform_secret_store_h["<b>platform_secret_store.h</b><br/>PlatformSecretStore<br/>deleteSecret()<br/>backendName()"]:::c55
+        n_src_crypto_platform_device_keys_cpp["<b>device_keys.cpp</b><br/>kindId()<br/>Slot<br/>validate()<br/>okStatus()<br/>slotOf()<br/>scalarSlot()<br/>markerDigest()<br/>material()<br/>… +27"]:::c55
+        n_src_crypto_platform_linux_store_cpp["<b>linux_store.cpp</b><br/>hexOf()<br/>recordDigest()<br/>sha256()<br/>record()<br/>Decoded<br/>secretAttributes()<br/>StoredSecret<br/>readSecretRecord()<br/>… +23"]:::c55
+        n_src_crypto_platform_linux_store_h["<b>linux_store.h</b><br/>backendName()<br/>storeSecret()<br/>storeSecretIfAbsent()<br/>loadSecret()<br/>deleteSecret()<br/>nativeKinds()<br/>deleteKeys()<br/>setSecretServiceForTesting()"]:::c55
+        n_src_crypto_platform_os_store_h["<b>os_store.h</b><br/>slotHex()<br/>readPrivateSmallFile()<br/>classifyPairPresence()<br/>SecretSlot<br/>secretBackendName()<br/>storeSecret()<br/>storeSecretIfAbsent()<br/>loadSecret()<br/>… +13"]:::c55
+        n_src_crypto_platform_os_store_common_cpp["<b>os_store_common.cpp</b><br/>readPrivateSmallFile()<br/>io::readPrivateFile()<br/>classifyPairPresence()"]:::c55
+        n_src_crypto_platform_os_store_linux_cpp["<b>os_store_linux.cpp</b><br/>serviceMutex()<br/>overrideSlot()<br/>currentService()<br/>lock()<br/>linux_store::setSecretServiceForTesting()<br/>secretBackendName()<br/>storeSecretIfAbsent()<br/>linux_store::storeSecretIfAbsent()<br/>… +8"]:::c55
+        n_src_crypto_platform_os_store_macos_cpp["<b>os_store_macos.cpp</b><br/>CfOwned<br/>reset()<br/>out()<br/>keychainMutex()<br/>newDictionary()<br/>cfString()<br/>cfData()<br/>passwordQuery()<br/>… +29"]:::c55
+        n_src_crypto_platform_os_store_native_at_cpp["<b>os_store_native_at.cpp</b><br/>openNativeAt()<br/>openNative()<br/>createNativeAt()<br/>createNative()<br/>deleteNativeAt()<br/>deleteNative()"]:::c55
+        n_src_crypto_platform_os_store_none_cpp["<b>os_store_none.cpp</b><br/>unsupported()<br/>makeError()"]:::c55
+        n_src_crypto_platform_os_store_windows_cpp["<b>os_store_windows.cpp</b><br/>ncryptStatus()<br/>envelopePath()<br/>util::u8str()<br/>entropyOf()<br/>entropy()<br/>sealEnvelope()<br/>envelope()<br/>storeSecret()<br/>… +24"]:::c55
+        n_src_crypto_platform_secret_file_posix_cpp["<b>secret_file_posix.cpp</b><br/>Fd<br/>release()<br/>checkName()<br/>okStatus()<br/>openPrivateDir()<br/>owned()<br/>checkOpenedFile()<br/>writeAll()<br/>… +12"]:::c55
+        n_src_crypto_platform_secret_file_posix_h["<b>secret_file_posix.h</b><br/>checkPrivateDirectory()<br/>createExclusive()<br/>replace()<br/>read()<br/>remove()"]:::c55
+        n_src_crypto_platform_secret_service_h["<b>secret_service.h</b><br/>SecretAttribute<br/>SecretService<br/>probe()<br/>store()<br/>lookup()<br/>clear()<br/>systemSecretService()<br/>secretServiceImplementationName()"]:::c55
+        n_src_crypto_platform_secret_service_libsecret_cpp["<b>secret_service_libsecret.cpp</b><br/>schema()<br/>libsecretMutex()<br/>sessionBusPresent()<br/>serviceMissing()<br/>fromGError()<br/>makeError()<br/>noBus()<br/>attributeTable()<br/>… +7"]:::c55
+        n_src_crypto_platform_secret_service_none_cpp["<b>secret_service_none.cpp</b><br/>unsupported()<br/>makeError()<br/>NoSecretService"]:::c55
+        n_src_crypto_platform_secret_store_cpp["<b>secret_store.cpp</b><br/>slotHex()<br/>slotOf()<br/>checkSize()<br/>okStatus()<br/>makeError()<br/>platform::storeSecret()<br/>platform::loadSecret()<br/>PlatformSecretStore::deleteSecret()<br/>… +1"]:::c55
     end
     subgraph n_sg_ap_c["ap_c"]
         n_src_ap_c_api_ap_c_cpp["ap_c.cpp"]:::c3
@@ -40,22 +40,22 @@ flowchart LR
         n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c52
     end
     subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
-        n_tests_crypto_platform_example_crypto_platform_cpp["example_crypto_platform.cpp"]:::c55
-        n_tests_crypto_platform_linux_fake_secret_service_h["fake_secret_service.h"]:::c55
-        n_tests_crypto_platform_linux_test_secret_file_cpp["test_secret_file.cpp"]:::c55
-        n_tests_crypto_platform_linux_test_store_cpp["test_store.cpp"]:::c55
-        n_tests_crypto_platform_os_keystore_os_keystore_test_h["os_keystore_test.h"]:::c55
-        n_tests_crypto_platform_os_keystore_test_device_keys_cpp["test_device_keys.cpp"]:::c55
-        n_tests_crypto_platform_os_keystore_test_secret_store_cpp["test_secret_store.cpp"]:::c55
-        n_tests_crypto_platform_test_device_keys_cpp["test_device_keys.cpp"]:::c55
-        n_tests_crypto_platform_test_pair_presence_cpp["test_pair_presence.cpp"]:::c55
-        n_tests_crypto_platform_test_secret_store_cpp["test_secret_store.cpp"]:::c55
+        n_tests_crypto_platform_example_crypto_platform_cpp["example_crypto_platform.cpp"]:::c56
+        n_tests_crypto_platform_linux_fake_secret_service_h["fake_secret_service.h"]:::c56
+        n_tests_crypto_platform_linux_test_secret_file_cpp["test_secret_file.cpp"]:::c56
+        n_tests_crypto_platform_linux_test_store_cpp["test_store.cpp"]:::c56
+        n_tests_crypto_platform_os_keystore_os_keystore_test_h["os_keystore_test.h"]:::c56
+        n_tests_crypto_platform_os_keystore_test_device_keys_cpp["test_device_keys.cpp"]:::c56
+        n_tests_crypto_platform_os_keystore_test_secret_store_cpp["test_secret_store.cpp"]:::c56
+        n_tests_crypto_platform_test_device_keys_cpp["test_device_keys.cpp"]:::c56
+        n_tests_crypto_platform_test_pair_presence_cpp["test_pair_presence.cpp"]:::c56
+        n_tests_crypto_platform_test_secret_store_cpp["test_secret_store.cpp"]:::c56
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c68
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c69
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c96
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c97
     end
     n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_crypto_device_keys_h
@@ -233,6 +233,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

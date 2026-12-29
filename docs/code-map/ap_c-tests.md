@@ -8,7 +8,7 @@ flowchart LR
     subgraph n_sg_ap_c_tests["ap_c-tests"]
         n_tests_ap_c_api_header_check_c["<b>header_check.c</b><br/>ap_c_header_check()<br/>ap_api_version()"]:::c4
         n_tests_ap_c_api_header_order_check_c["<b>header_order_check.c</b><br/>ap_c_header_order_check()"]:::c4
-        n_tests_ap_c_api_test_ap_c_cpp["<b>test_ap_c.cpp</b><br/>take()<br/>text()<br/>lastError()<br/>hex()<br/>MockHsm<br/>hexField()<br/>user_private()<br/>pairing_id()<br/>… +3"]:::c4
+        n_tests_ap_c_api_test_ap_c_cpp["<b>test_ap_c.cpp</b><br/>take()<br/>text()<br/>lastError()<br/>hex()<br/>MockHsm<br/>hexField()<br/>user_private()<br/>pairing_id()<br/>… +4"]:::c4
         n_tests_ap_c_api_test_ap_c_event_json_cpp["<b>test_ap_c_event_json.cpp</b><br/>sampleId()"]:::c4
         n_tests_ap_c_api_test_ap_c_extension_cpp["<b>test_ap_c_extension.cpp</b><br/>FakeHardware<br/>callbacksFor()"]:::c4
     end
@@ -141,6 +141,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -148,6 +149,6 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/ap/c_api/header_check.c` | Overeni, ze hlavicka ap_c.h jde prelozit cistym C a ze kody chyb maji ocekavane hodnoty. | ap_c | – | `ap_c_header_check()`, `ap_api_version()` |
 | `tests/ap/c_api/header_order_check.c` | Overeni, ze core/c_buffer.h, crypto/c_device_keys.h a ap_c.h jdou v cistem C includovat v poradi c_buffer.h + c_device_keys.h, pak ap_c.h (opacne poradi kryje test_ap_c.cpp) a ze typy ap_buffer i ap_device_keys_callbacks jsou jedine. | core, crypto, ap_c | – | `ap_c_header_order_check()` |
-| `tests/ap/c_api/test_ap_c.cpp` | Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello, funkce nad siti proti zavrenemu portu. | core, crypto, ap_c | – | `take()`, `text()`, `lastError()`, `hex()`, `MockHsm`, `hexField()`, `user_private()`, `pairing_id()`, `nonce_a()`, `nonce_b()`, `add()` |
+| `tests/ap/c_api/test_ap_c.cpp` | Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello, funkce nad siti proti zavrenemu portu. | core, crypto, ap_c | – | `take()`, `text()`, `lastError()`, `hex()`, `MockHsm`, `hexField()`, `user_private()`, `pairing_id()`, `nonce_a()`, `nonce_b()`, `add()`, `subkey()` |
 | `tests/ap/c_api/test_ap_c_event_json.cpp` | JSON udalosti fasady v C API: device_add_started nese pairing_id (od 11100) a device_add_ended reason a pairing_id. | ap_c | – | `sampleId()` |
 | `tests/ap/c_api/test_ap_c_extension.cpp` | Test verejneho c_extension::makeCallbackDeviceKeys: povinna zpetna volani, chyby, podpis a dohoda klicem z tabulky C, jmeno uloziste a pravidlo ozbrojeni (destroy jen po out_arm, prave jednou). | crypto, ap_c | – | `FakeHardware`, `callbacksFor()` |

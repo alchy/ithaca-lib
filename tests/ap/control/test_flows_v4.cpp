@@ -366,9 +366,6 @@ TEST_CASE("ap_control v4: stary podpis ap-ka/1 i neplatny podpis maji tutez chyb
     CHECK(random_bytes.code == ErrorCode::VerificationFailed);
     CHECK(bit_flip.code == ErrorCode::VerificationFailed);
     CHECK(old_form.code == random_bytes.code);
-    // Overeni bez uctu (ap-ka/1) uz neprojde nikdy, ani se starym podpisem.
-    CHECK(secure::verifyKeyAgreementSignature(keys->signingPublicKey(), keys->keyAgreementPublicKey(), v1.value()).code ==
-          ErrorCode::VerificationFailed);
 }
 
 // ---- (e) klient pod verzi 4 ------------------------------------------------------------------------

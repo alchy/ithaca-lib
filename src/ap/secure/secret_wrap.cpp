@@ -154,21 +154,6 @@ Result<std::vector<uint8_t>> wrapUserKey(ByteView user_private_key, std::string_
     return wrapSecret(user_private_key, user_id, device_id.value(), kWrapPurposeUserKey, recipient_key_agreement_key, random);
 }
 
-Result<std::vector<uint8_t>> wrapUserKey(ByteView user_private_key, std::string_view user_id,
-                                         const crypto::P256PublicKey& recipient_signing_key,
-                                         const crypto::P256PublicKey& recipient_key_agreement_key,
-                                         const crypto::P256Signature& recipient_key_agreement_signature,
-                                         RandomSource* random) {
-    // Zastarale: bez uctu nejde overit podpis ap-ka/2, proto se nikdy nic neobali (vzdy VerificationFailed).
-    (void)user_private_key;
-    (void)user_id;
-    (void)recipient_signing_key;
-    (void)recipient_key_agreement_key;
-    (void)recipient_key_agreement_signature;
-    (void)random;
-    return makeError(ErrorCode::VerificationFailed, "recipient key_agreement_signature is not bound to an account");
-}
-
 Result<crypto::SecretBytes> unwrapUserKey(ByteView wrapped_user_key, std::string_view user_id,
                                           crypto::DeviceKeys& device_keys,
                                           const crypto::P256PublicKey& expected_user_public_key) {

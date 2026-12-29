@@ -1,5 +1,5 @@
 // @component ap_secure
-// @purpose   Implementace podpisu s kontextem: vstup podpisu handshaku, podpis dohodoveho klice (ap-ka/1, ap-ka/2) a podpis uctu pri pridani zarizeni.
+// @purpose   Implementace podpisu s kontextem: vstup podpisu handshaku, podpis dohodoveho klice vazany na ucet (ap-ka/2) a podpis uctu pri pridani zarizeni.
 // @depends   -
 // @thread    any
 #include <ithaca/ap/secure/signatures.h>
@@ -75,18 +75,6 @@ Result<crypto::P256Signature> signKeyAgreementKey(crypto::DeviceKeys& device_key
     const Result<DeviceId> device_id = deviceIdOf(device_keys.signingPublicKey());
     if (!device_id.ok()) return device_id.error();
     return device_keys.sign(keyAgreementSignatureInput(device_id.value(), device_keys.keyAgreementPublicKey()));
-}
-
-// Podpis bez uctu (ap-ka/1) uz nikde neplati: zaznam zarizeni musi byt vazany na ucet (ap-ka/2,
-// verifyKeyAgreementSignatureForAccount). Vraci vzdy VerificationFailed - stejne jako neplatny podpis,
-// aby stary tvar nesel od neplatneho rozlisit.
-Status verifyKeyAgreementSignature(const crypto::P256PublicKey& signing_key,
-                                   const crypto::P256PublicKey& key_agreement_key,
-                                   const crypto::P256Signature& key_agreement_signature) {
-    (void)signing_key;
-    (void)key_agreement_key;
-    (void)key_agreement_signature;
-    return makeError(ErrorCode::VerificationFailed, "key agreement signature is not bound to an account");
 }
 
 Result<std::vector<uint8_t>> keyAgreementSignatureInputForAccount(const DeviceId& device_id,

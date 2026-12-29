@@ -6,19 +6,38 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_python_core["python-core"]
-        n_python_ithaca__cffi_loader_py["<b>_cffi_loader.py</b><br/>platform_library_name()<br/>extract_cdef_between_markers()<br/>find_header()<br/>find_shared_library()<br/>take_c_buffer_bytes()"]:::c84
+        n_python_ithaca___init___py["<b>__init__.py</b>"]:::c85
+        n_python_ithaca__cffi_loader_py["<b>_cffi_loader.py</b><br/>platform_library_name()<br/>extract_cdef_between_markers()<br/>find_header()<br/>find_shared_library()<br/>take_c_buffer_bytes()"]:::c85
     end
     subgraph n_sg_ap_python["ap-python"]
         n_python_ithaca_ap__native_py["_native.py"]:::c0
     end
+    subgraph n_sg_ap_python_tests["ap-python-tests"]
+        n_python_tests_ap_api_test_api_py["test_api.py"]:::c1
+        n_python_tests_ap_api_test_device_py["test_device.py"]:::c1
+        n_python_tests_ap_api_test_device_add_v4_py["test_device_add_v4.py"]:::c1
+        n_python_tests_ap_api_test_flows_py["test_flows.py"]:::c1
+        n_python_tests_ap_api_test_network_py["test_network.py"]:::c1
+        n_python_tests_ap_api_test_platform_py["test_platform.py"]:::c1
+        n_python_tests_ap_api_test_primitives_py["test_primitives.py"]:::c1
+        n_python_tests_ap_api_test_session_py["test_session.py"]:::c1
+    end
     subgraph n_sg_gui_python["gui-python"]
-        n_python_ithaca_gui__native_py["_native.py"]:::c58
+        n_python_ithaca_gui__native_py["_native.py"]:::c59
     end
     subgraph n_sg_python_core_tests["python-core-tests"]
-        n_python_tests_test_cffi_loader_py["test_cffi_loader.py"]:::c85
+        n_python_tests_test_cffi_loader_py["test_cffi_loader.py"]:::c86
     end
     n_python_ithaca_ap__native_py --> n_python_ithaca__cffi_loader_py
     n_python_ithaca_gui__native_py --> n_python_ithaca__cffi_loader_py
+    n_python_tests_ap_api_test_api_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_device_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_device_add_v4_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_flows_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_network_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_platform_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_primitives_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_session_py --> n_python_ithaca___init___py
     n_python_tests_test_cffi_loader_py --> n_python_ithaca__cffi_loader_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -127,9 +146,11 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `python/ithaca/__init__.py` | Koren balicku `ithaca` s linym nacitanim sub-balicku (`ap`, `crypto`, `gui`, `cb11`) bez predcasneho nacitani nativnich sdilenych knihoven. | – | – | – |
 | `python/ithaca/_cffi_loader.py` | Spolecne funkce pro vyhledani hlavicky C ABI a sdilene knihovny, extrakci cdef mezi znackami a prevod C bufferu pro balicky ithaca.ap, ithaca.gui i nadstavbove aplikace. | – | – | `platform_library_name()`, `extract_cdef_between_markers()`, `find_header()`, `find_shared_library()`, `take_c_buffer_bytes()` |

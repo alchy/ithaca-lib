@@ -1,5 +1,5 @@
 // @component process
-// @purpose   Podproces na POSIX (macOS, Linux): posix_spawn s vlastni skupinou procesu, roury, poll, SIGTERM a SIGKILL.
+// @purpose   Podproces na POSIX (macOS, Linux, Android): posix_spawn (a fork+chdir zaloha pro Android API < 34) s vlastni skupinou procesu, rourami, poll, SIGTERM a SIGKILL.
 // @depends   log
 // @thread    worker
 //
@@ -80,18 +80,195 @@ bool makePipe(int fds[2]) {
     return true;
 }
 
-// Pracovni slozka ditete. Pouziva se varianta _np: je na macOS od 10.15 i v glibc od 2.29.
-// Novejsi SDK macOS ji znaci jako zastaralou ve prospech stejne funkce bez pripony, ta ale na
-// starsich systemech chybi - proto je varovani tady vypnute.
+// Android Bionic pridal posix_spawn_file_actions_addchdir_np az od API 34. Na starsim API (napr.
+// minSdk 26..33) se pri neprazdnem working_dir pouzije bezpecna POSIX zaloha fork + chdir + execve
+// se stavovou rourou FD_CLOEXEC pro presny prenos errno z ditete zpet rodici.
+// Zaloha se preklada na vsech POSIX systemech (overitelna unit testy na macOS/Linux bez bitrotu).
+#if defined(ITHACA_PROCESS_FORCE_FORK_CHDIR) || (defined(__ANDROID__) && (__ANDROID_API__ < 34))
+#  define ITHACA_PROCESS_HAS_SPAWN_CHDIR 0
+#else
+#  define ITHACA_PROCESS_HAS_SPAWN_CHDIR 1
+#endif
+
+std::atomic<bool> g_force_fork_chdir_for_tests{false};
+
+#if ITHACA_PROCESS_HAS_SPAWN_CHDIR
+// Pracovni slozka ditete. Pouziva se varianta _np: je na macOS od 10.15, v glibc od 2.29 a v Android
+// Bionic od API 34. Novejsi SDK macOS ji znaci jako zastaralou ve prospech varianty bez pripony,
+// ta ale na starsich systemech chybi - proto je varovani tady vypnute.
 void addChdir(posix_spawn_file_actions_t* actions, const char* dir) {
-#if defined(__clang__)
-#  pragma clang diagnostic push
-#  pragma clang diagnostic ignored "-Wdeprecated-declarations"
-#endif
+#  if defined(__clang__)
+#    pragma clang diagnostic push
+#    pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#  endif
     posix_spawn_file_actions_addchdir_np(actions, dir);
-#if defined(__clang__)
-#  pragma clang diagnostic pop
+#  if defined(__clang__)
+#    pragma clang diagnostic pop
+#  endif
+}
 #endif
+
+[[noreturn]] void reportChildErrorAndExit(int status_fd, int err) noexcept {
+    const int code = err != 0 ? err : EIO;
+    const auto* ptr = reinterpret_cast<const uint8_t*>(&code);
+    size_t      written = 0;
+    while (written < sizeof(code)) {
+        const ssize_t n = ::write(status_fd, ptr + written, sizeof(code) - written);
+        if (n > 0) {
+            written += static_cast<size_t>(n);
+        } else if (n < 0 && errno == EINTR) {
+            continue;
+        } else {
+            break;
+        }
+    }
+    ::close(status_fd);
+    ::_exit(127);
+}
+
+// Presune deskriptor nad STDERR_FILENO (s FD_CLOEXEC), aby nekolizoval s dup2(0/1/2).
+int moveFdAboveStdio(int fd, int status_fd) noexcept {
+    if (fd < 0 || fd > STDERR_FILENO) return fd;
+    const int moved = ::fcntl(fd, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
+    if (moved < 0) reportChildErrorAndExit(status_fd, errno);
+    ::close(fd);
+    return moved;
+}
+
+// Bezpecna zaloha pro platformy bez posix_spawn_file_actions_addchdir_np (Android API < 34):
+// fork() + presmerovani stdin/stdout/stderr + obnova signalu a skupiny procesu + chdir() + execve().
+// Chyba chdir/execve jde pres CLOEXEC stavovou rouru jako presny errno zpet rodici; pri uspechu
+// execve rouru automaticky zavre a rodic cte EOF.
+int spawnWithForkAndChdir(pid_t& out_child,
+                          const ProcessSpec& spec,
+                          const std::vector<const char*>& exec_candidates,
+                          char* const* argv,
+                          char* const* envp,
+                          const int out_pipe[2],
+                          const int err_pipe[2],
+                          const int in_pipe[2]) {
+    int status_pipe[2] = {-1, -1};
+    if (!makePipe(status_pipe)) return errno != 0 ? errno : EIO;
+
+    // Presun zapisoveho konce stavove roury nad fd 2, aby nekolizoval s dup2(0/1/2).
+    if (status_pipe[1] <= STDERR_FILENO) {
+        const int moved = ::fcntl(status_pipe[1], F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
+        if (moved < 0) {
+            const int err = errno;
+            closeFd(status_pipe[0]);
+            closeFd(status_pipe[1]);
+            return err;
+        }
+        ::close(status_pipe[1]);
+        status_pipe[1] = moved;
+    }
+
+    const pid_t pid = ::fork();
+    if (pid < 0) {
+        const int err = errno;
+        closeFd(status_pipe[0]);
+        closeFd(status_pipe[1]);
+        return err;
+    }
+
+    if (pid == 0) {
+        // Dite: pouze async-signal-safe volani, zadne alokace.
+        ::close(status_pipe[0]);
+        const int status_fd = status_pipe[1];
+
+        ::setpgid(0, 0);
+
+        struct sigaction sa{};
+        sa.sa_handler = SIG_DFL;
+        sigemptyset(&sa.sa_mask);
+        sa.sa_flags = 0;
+        ::sigaction(SIGPIPE, &sa, nullptr);
+        ::sigaction(SIGINT, &sa, nullptr);
+        ::sigaction(SIGTERM, &sa, nullptr);
+        sigset_t empty_mask;
+        sigemptyset(&empty_mask);
+        ::sigprocmask(SIG_SETMASK, &empty_mask, nullptr);
+
+        // Zajisti, ze zdrojove konce rour nelezi na fd 0/1/2 (napr. kdyz rodic stdio zavrel).
+        const int child_in = spec.open_stdin ? moveFdAboveStdio(in_pipe[0], status_fd) : -1;
+        const int child_out = moveFdAboveStdio(out_pipe[1], status_fd);
+        const int child_err = spec.merge_stderr ? child_out : moveFdAboveStdio(err_pipe[1], status_fd);
+
+        if (spec.open_stdin) {
+            if (::dup2(child_in, STDIN_FILENO) < 0) reportChildErrorAndExit(status_fd, errno);
+        } else {
+            const int devnull = ::open("/dev/null", O_RDONLY);
+            if (devnull < 0) reportChildErrorAndExit(status_fd, errno);
+            if (devnull != STDIN_FILENO) {
+                if (::dup2(devnull, STDIN_FILENO) < 0) reportChildErrorAndExit(status_fd, errno);
+                ::close(devnull);
+            }
+        }
+        if (::dup2(child_out, STDOUT_FILENO) < 0) reportChildErrorAndExit(status_fd, errno);
+        if (::dup2(child_err, STDERR_FILENO) < 0) reportChildErrorAndExit(status_fd, errno);
+
+        // Zavreme vsechny konce rour krome stdin/stdout/stderr a stavove roury.
+        const int to_close[] = {out_pipe[0], child_out, err_pipe[0], child_err, child_in, in_pipe[1]};
+        for (size_t i = 0; i < sizeof(to_close) / sizeof(to_close[0]); ++i) {
+            const int fd = to_close[i];
+            if (fd <= STDERR_FILENO || fd == status_fd) continue;
+            bool duplicate = false;
+            for (size_t j = 0; j < i; ++j) {
+                if (to_close[j] == fd) duplicate = true;
+            }
+            if (!duplicate) ::close(fd);
+        }
+
+        if (::chdir(spec.working_dir.c_str()) != 0) {
+            reportChildErrorAndExit(status_fd, errno);
+        }
+
+        int final_err = ENOENT;
+        bool saw_eacces = false;
+        for (const char* candidate : exec_candidates) {
+            ::execve(candidate, argv, envp);
+            const int err = errno;
+            if (err == EACCES) {
+                saw_eacces = true;
+            } else if (err != ENOENT && err != ENOTDIR) {
+                final_err = err;
+                saw_eacces = false;
+                break;
+            }
+        }
+        reportChildErrorAndExit(status_fd, saw_eacces ? EACCES : final_err);
+    }
+
+    // Rodic: cte presny errno z ditete (EOF = execve uspel).
+    closeFd(status_pipe[1]);
+    int    child_err = 0;
+    auto*  dst = reinterpret_cast<uint8_t*>(&child_err);
+    size_t got = 0;
+    while (got < sizeof(child_err)) {
+        const ssize_t n = ::read(status_pipe[0], dst + got, sizeof(child_err) - got);
+        if (n > 0) {
+            got += static_cast<size_t>(n);
+        } else if (n == 0) {
+            break;
+        } else if (errno == EINTR) {
+            continue;
+        } else {
+            child_err = errno;
+            got = sizeof(child_err);
+            break;
+        }
+    }
+    closeFd(status_pipe[0]);
+
+    if (got > 0) {
+        // Dite selhalo pred nebo pri execve: sklidime jej ihned, zadna zombie.
+        int wstatus = 0;
+        while (::waitpid(pid, &wstatus, 0) < 0 && errno == EINTR) {}
+        out_child = 0;
+        return child_err != 0 ? child_err : EIO;
+    }
+    out_child = pid;
+    return 0;
 }
 
 // Prostredi ditete: prostredi rodice s pridanymi / prepsanymi promennymi.
@@ -116,6 +293,52 @@ std::vector<std::string> buildEnvironment(const std::vector<std::pair<std::strin
 }
 
 }  // namespace
+
+namespace detail {
+
+// Priprava kandidatu cesty k programu PRED fork() (v diteti se pak uz nic nealokuje).
+std::vector<std::string> resolveExecCandidates(const std::string& program, const std::vector<std::string>& env) {
+    if (program.find('/') != std::string::npos) return {program};
+    std::string path_value;
+    bool        found_path = false;
+    for (const std::string& entry : env) {
+        if (entry.rfind("PATH=", 0) == 0) {
+            path_value = entry.substr(5);
+            found_path = true;
+            break;
+        }
+    }
+    if (!found_path) {
+        const char* parent_path = ::getenv("PATH");
+        path_value = (parent_path != nullptr && *parent_path != '\0') ? parent_path : "/system/bin:/bin:/usr/bin";
+    }
+    std::vector<std::string> candidates;
+    size_t                   pos = 0;
+    while (true) {
+        const size_t sep = path_value.find(':', pos);
+        const std::string dir = (sep == std::string::npos) ? path_value.substr(pos) : path_value.substr(pos, sep - pos);
+        if (dir.empty()) {
+            candidates.push_back("./" + program);
+        } else if (dir.back() == '/') {
+            candidates.push_back(dir + program);
+        } else {
+            candidates.push_back(dir + "/" + program);
+        }
+        if (sep == std::string::npos) break;
+        pos = sep + 1;
+    }
+    return candidates;
+}
+
+void setForceForkChdirForTests(bool enable) noexcept {
+    g_force_fork_chdir_for_tests.store(enable, std::memory_order_release);
+}
+
+bool forceForkChdirForTests() noexcept {
+    return g_force_fork_chdir_for_tests.load(std::memory_order_acquire);
+}
+
+}  // namespace detail
 
 struct Process::Impl {
     ProcessSpec        spec;
@@ -262,6 +485,15 @@ Status Process::start(const ProcessSpec& spec) {
     std::vector<char*> envp;
     for (const std::string& entry : environment) envp.push_back(const_cast<char*>(entry.c_str()));
     envp.push_back(nullptr);
+    const bool use_fork_chdir =
+        !spec.working_dir.empty() && (!ITHACA_PROCESS_HAS_SPAWN_CHDIR || detail::forceForkChdirForTests());
+    std::vector<std::string> exec_candidates;
+    std::vector<const char*> exec_ptrs;
+    if (use_fork_chdir) {
+        exec_candidates = detail::resolveExecCandidates(impl.spec.args[0], environment);
+        exec_ptrs.reserve(exec_candidates.size());
+        for (const std::string& path : exec_candidates) exec_ptrs.push_back(path.c_str());
+    }
 
     int out_pipe[2] = {-1, -1};
     int err_pipe[2] = {-1, -1};
@@ -276,35 +508,42 @@ Status Process::start(const ProcessSpec& spec) {
         if (pipes_ok && spec.open_stdin) pipes_ok = makePipe(in_pipe);
 
         if (pipes_ok) {
-            posix_spawn_file_actions_t actions;
-            posix_spawn_file_actions_init(&actions);
-            if (spec.open_stdin) posix_spawn_file_actions_adddup2(&actions, in_pipe[0], STDIN_FILENO);
-            else posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
-            posix_spawn_file_actions_adddup2(&actions, out_pipe[1], STDOUT_FILENO);
-            posix_spawn_file_actions_adddup2(&actions, spec.merge_stderr ? out_pipe[1] : err_pipe[1], STDERR_FILENO);
-            if (!spec.working_dir.empty()) addChdir(&actions, spec.working_dir.c_str());
-
-            posix_spawnattr_t attributes;
-            posix_spawnattr_init(&attributes);
-            short flags = POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK;
-#if defined(__APPLE__)
-            flags |= POSIX_SPAWN_CLOEXEC_DEFAULT;          // dite dostane jen stdin, stdout, stderr
+            if (use_fork_chdir) {
+                spawn_error = spawnWithForkAndChdir(child, spec, exec_ptrs, argv.data(), envp.data(),
+                                                    out_pipe, err_pipe, in_pipe);
+            } else {
+                posix_spawn_file_actions_t actions;
+                posix_spawn_file_actions_init(&actions);
+                if (spec.open_stdin) posix_spawn_file_actions_adddup2(&actions, in_pipe[0], STDIN_FILENO);
+                else posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+                posix_spawn_file_actions_adddup2(&actions, out_pipe[1], STDOUT_FILENO);
+                posix_spawn_file_actions_adddup2(&actions, spec.merge_stderr ? out_pipe[1] : err_pipe[1], STDERR_FILENO);
+#if ITHACA_PROCESS_HAS_SPAWN_CHDIR
+                if (!spec.working_dir.empty()) addChdir(&actions, spec.working_dir.c_str());
 #endif
-            posix_spawnattr_setflags(&attributes, flags);
-            posix_spawnattr_setpgroup(&attributes, 0);     // dite = vedouci nove skupiny procesu
-            sigset_t default_signals;
-            sigemptyset(&default_signals);
-            sigaddset(&default_signals, SIGPIPE);
-            sigaddset(&default_signals, SIGINT);
-            sigaddset(&default_signals, SIGTERM);
-            posix_spawnattr_setsigdefault(&attributes, &default_signals);
-            sigset_t empty_mask;
-            sigemptyset(&empty_mask);
-            posix_spawnattr_setsigmask(&attributes, &empty_mask);
 
-            spawn_error = ::posix_spawnp(&child, argv[0], &actions, &attributes, argv.data(), envp.data());
-            posix_spawnattr_destroy(&attributes);
-            posix_spawn_file_actions_destroy(&actions);
+                posix_spawnattr_t attributes;
+                posix_spawnattr_init(&attributes);
+                short flags = POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK;
+#if defined(__APPLE__)
+                flags |= POSIX_SPAWN_CLOEXEC_DEFAULT;          // dite dostane jen stdin, stdout, stderr
+#endif
+                posix_spawnattr_setflags(&attributes, flags);
+                posix_spawnattr_setpgroup(&attributes, 0);     // dite = vedouci nove skupiny procesu
+                sigset_t default_signals;
+                sigemptyset(&default_signals);
+                sigaddset(&default_signals, SIGPIPE);
+                sigaddset(&default_signals, SIGINT);
+                sigaddset(&default_signals, SIGTERM);
+                posix_spawnattr_setsigdefault(&attributes, &default_signals);
+                sigset_t empty_mask;
+                sigemptyset(&empty_mask);
+                posix_spawnattr_setsigmask(&attributes, &empty_mask);
+
+                spawn_error = ::posix_spawnp(&child, argv[0], &actions, &attributes, argv.data(), envp.data());
+                posix_spawnattr_destroy(&attributes);
+                posix_spawn_file_actions_destroy(&actions);
+            }
         }
         // Konce rour, ktere patri diteti, rodic zavre jeste pod zamkem.
         closeFd(out_pipe[1]);

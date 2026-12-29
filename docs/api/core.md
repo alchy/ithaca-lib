@@ -62,8 +62,8 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 ## Kódování textu: Base32, Crockford Base32, Base45
 
 Hlavičky `ithaca/core/base32.h` a `ithaca/core/base45.h`, jmenný prostor `ithaca::core`. Bez I/O
-a bez třetích stran (je to převod textu, ne kryptografie). Z Pythonu: `ithaca.ap.primitives`
-([ap_python](ap_python.md#12-primitiva-pod-protokolem-ithacaapprimitives)).
+a bez třetích stran (je to převod textu, ne kryptografie). Z Pythonu: `ithaca.crypto` a
+`ithaca.ap.primitives` ([ap_python](ap_python.md#9-přehled-primitiv-ithacacrypto-a-ithacaapprimitives)).
 
 Typy: `data` je `std::span<const uint8_t>` (vznikne z `std::vector<uint8_t>`, `std::array`,
 `SecretBytes::view()`), `text` je `std::string_view`, `output` je `std::span<uint8_t>`.
@@ -237,11 +237,15 @@ const uint8_t* frame; size_t frame_size;
    int32_t ap_base32_decode(const char* text, size_t text_size, int32_t padding, ap_buffer* out_data);
            padding: 1 = s výplní '=', 0 = bez výplně
    int32_t ap_crockford_encode(const uint8_t* data, size_t size, ap_buffer* out_text);
-   int32_t ap_crockford_decode(const char* text, size_t text_size, int32_t human, ap_buffer* out_data);
-           human: 0 = kanonický text, 1 = text od člověka
+   int32_t ap_crockford_decode(const char* text, size_t text_size, int32_t mode, ap_buffer* out_data);
+           mode: AP_CROCKFORD_CANONICAL (0) | AP_CROCKFORD_HUMAN (1) | AP_CROCKFORD_STRICT_CI (2)
+   int32_t ap_crockford_encode_bits(const uint8_t* msb_bits, size_t bits_size, size_t symbol_count,
+                                    size_t group_size, ap_buffer* out_text);
+   int32_t ap_crockford_decode_bits(const char* text, size_t text_size, size_t expected_symbols,
+                                    int32_t mode, int32_t skip_whitespace, ap_buffer* out_msb_bits);
    int32_t ap_base45_encode(const uint8_t* data, size_t size, ap_buffer* out_text);
    int32_t ap_base45_decode(const char* text, size_t text_size, ap_buffer* out_data);
-   Text na výstupu je bez koncové nuly; mezery na okrajích C neořezává – ořízne volající. */
+   Text na výstupu je bez koncové nuly; mezery na okrajích C neořezává (vyjma skip_whitespace u decode_bits). */
 #include <stdio.h>
 #include <string.h>
 
@@ -423,7 +427,7 @@ když je dostupné `<jni.h>` (`__ANDROID__`, `ITHACA_WITH_JNI`, `__has_include(<
 | `JniThreadEnv(JavaVM*)` | získá `JNIEnv*` pro aktuální vlákno; pokud nebylo připojené, zavolá `AttachCurrentThread` (sjednocuje signaturu Android NDK i desktop JDK) a v destruktoru `DetachCurrentThread` |
 | `ScopedCBuffer<BufferT, FreeFn>` | RAII vlastník C ABI bufferu (`ap_buffer` + vlastní `*_buffer_free`), podporuje přesun (`move`) |
 | `ScopedJniSecretBytes(env, jbyteArray)` | zkopíruje tajné bajty přes `GetByteArrayRegion` (nepinuje GC) a v destruktoru je vynuluje přes `wipeMemory` |
-| `ScopedJniSecretCString(env, jstring)` | přečte tajné heslo do UTF-8 přes `GetStringUTFRegion` (nevytváří nekontrolovanou kopii v JVM) a v destruktoru provede `wipeString` |
+| `ScopedJniSecretCString(env, jstring)` | přečte tajné heslo přes `GetStringUTFRegion` (nevytváří nekontrolovanou kopii v JVM; kódování je JNI Modified UTF-8, pro non-BMP hesla předávaná do RFC 3629 UTF-8 / NFC převeďte v Javě na UTF-8 `byte[]` a použijte `ScopedJniSecretBytes` + `wipeJavaByteArray`) a v destruktoru provede `wipeString` |
 | `ScopedJniUtfChars(env, jstring)` | RAII obal nad `GetStringUTFChars` / `ReleaseStringUTFChars` pro netajné texty |
 | `wipeJavaByteArray(env, jbyteArray)` | přepíše obsah Java `byte[]` nulami po 256 B blocích bez heap alokace |
 | `makeJavaByteArray(env, data, size)` / `utf8ToJavaByteArray(env, text)` | vytvoří nové Java `byte[]` s kontrolou výjimek a přetečení `jsize` |

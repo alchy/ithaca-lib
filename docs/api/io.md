@@ -218,8 +218,8 @@ zůstane) a **bez značky odmítne cokoli smazat** – překlep v cestě tak nes
 ## Soukromý soubor: čtení a skartace
 
 Doplněk hlavičky `ithaca/io/private_file.h` – protějšek `writePrivateFile` pro klíče a stav, které
-nesmí číst jiný účet. Z Pythonu: `primitives.read_private_file`, `primitives.shred_file`
-([ap_python](ap_python.md#12-primitiva-pod-protokolem-ithacaapprimitives)).
+nesmí číst jiný účet. Z Pythonu: `ithaca.crypto` / `ithaca.ap.primitives` (`read_private_file`,
+`shred_file`, [ap_python](ap_python.md#9-přehled-primitiv-ithacacrypto-a-ithacaapprimitives)).
 
 Výsledky (`Result`, `Status`), `SecretBytes` a mapování chyb do Pythonu a C popisuje
 [společný oddíl primitiv](crypto.md#společné-pro-všechna-primitiva-výsledek-chyby-bajty-tajemství).

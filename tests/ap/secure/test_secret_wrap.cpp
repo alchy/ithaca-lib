@@ -162,25 +162,6 @@ TEST_CASE("wrapUserKey: obaluje se jen na dohodovy klic s podpisem platnym pro u
     CHECK(wrapUserKey(secret, "Ap", fixture.user_id, signing, agreement, valid).error().code == ErrorCode::InvalidArgument);
 }
 
-TEST_CASE("wrapUserKey bez realm (zastarale): vzdy VerificationFailed, nic se neobali") {
-    const Fixture fixture;
-    auto recipient = ap_test::deviceKeys(fixture.wrap.at("recipient"));
-    const std::vector<uint8_t> secret = hexBytes(fixture.wrap.at("secret"));
-    for (const crypto::P256Signature& signature : {signKeyAgreementKey(*recipient).value(),
-                                                   signKeyAgreementKeyForAccount(*recipient, "ap", fixture.user_id).value()}) {
-        const Result<std::vector<uint8_t>> wrapped = wrapUserKey(secret, fixture.user_id, recipient->signingPublicKey(),
-                                                                 recipient->keyAgreementPublicKey(), signature);
-        REQUIRE_FALSE(wrapped.ok());
-        CHECK(wrapped.error().code == ErrorCode::VerificationFailed);
-    }
-    // I pri spatne delce klice je chyba stejna (zastarala funkce nic nekontroluje ani neobali).
-    const Result<std::vector<uint8_t>> short_key =
-        wrapUserKey(std::vector<uint8_t>(31, 1), fixture.user_id, recipient->signingPublicKey(),
-                    recipient->keyAgreementPublicKey(), signKeyAgreementKey(*recipient).value());
-    REQUIRE_FALSE(short_key.ok());
-    CHECK(short_key.error().code == ErrorCode::VerificationFailed);
-}
-
 TEST_CASE("wrapSecret / unwrapSecret: meze, ucel a nahoda") {
     const Fixture fixture;
     auto keys = ap_test::deviceKeys(fixture.wrap.at("recipient"));

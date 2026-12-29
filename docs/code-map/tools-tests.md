@@ -6,13 +6,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tools_tests["tools/tests"]
-        n_tools_ap_test_vectors_py["<b>test_vectors.py</b><br/>ApVectorsTest<br/>test_generator_matches_stored_vectors()"]:::c95
-        n_tools_tests_test_doc_examples_py["<b>test_doc_examples.py</b><br/>blocks_of()<br/>check()<br/>ExtractTest<br/>test_languages_and_lines()<br/>test_indented_fence_in_list()<br/>test_skip_directive()<br/>test_stub_directive()<br/>test_comment_not_directly_before_block_is_ignored()<br/>… +8"]:::c95
-        n_tools_tests_test_lint_temporaries_py["<b>test_lint_temporaries.py</b><br/>LintTemporaries<br/>test_two_calls_of_value_accessor_are_reported()<br/>test_pointer_chain_is_reported()<br/>test_reference_accessors_and_single_copy_are_clean()<br/>test_different_calls_are_not_a_range_of_one_object()<br/>test_call_with_arguments_is_reported()<br/>test_chained_calls_are_reported()<br/>test_std_begin_end_is_reported()<br/>… +7"]:::c95
+        n_tools_ap_test_vectors_py["<b>test_vectors.py</b><br/>ApVectorsTest<br/>test_generator_matches_stored_vectors()"]:::c96
+        n_tools_tests_test_doc_examples_py["<b>test_doc_examples.py</b><br/>blocks_of()<br/>check()<br/>ExtractTest<br/>test_languages_and_lines()<br/>test_indented_fence_in_list()<br/>test_skip_directive()<br/>test_stub_directive()<br/>test_comment_not_directly_before_block_is_ignored()<br/>… +8"]:::c96
+        n_tools_tests_test_lint_temporaries_py["<b>test_lint_temporaries.py</b><br/>LintTemporaries<br/>test_two_calls_of_value_accessor_are_reported()<br/>test_pointer_chain_is_reported()<br/>test_reference_accessors_and_single_copy_are_clean()<br/>test_different_calls_are_not_a_range_of_one_object()<br/>test_call_with_arguments_is_reported()<br/>test_chained_calls_are_reported()<br/>test_std_begin_end_is_reported()<br/>… +7"]:::c96
     end
     subgraph n_sg_tools["tools"]
-        n_tools_doc_examples_py["doc_examples.py"]:::c94
-        n_tools_lint_temporaries_py["lint_temporaries.py"]:::c94
+        n_tools_doc_examples_py["doc_examples.py"]:::c95
+        n_tools_lint_temporaries_py["lint_temporaries.py"]:::c95
     end
     n_tools_tests_test_doc_examples_py --> n_tools_doc_examples_py
     n_tools_tests_test_lint_temporaries_py --> n_tools_lint_temporaries_py
@@ -123,6 +123,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

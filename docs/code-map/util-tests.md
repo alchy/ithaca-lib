@@ -6,43 +6,43 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_util_tests["util-tests"]
-        n_tests_util_example_util_cpp["<b>example_util.cpp</b><br/>startApplication()<br/>file()<br/>ithaca::okStatus()<br/>temp()"]:::c97
-        n_tests_util_test_config_dir_cpp["<b>test_config_dir.cpp</b><br/>blockedPath()<br/>readFile()<br/>file()<br/>writeFile()<br/>endsWith()<br/>entryCount()<br/>temp()<br/>by_parameter()<br/>… +1"]:::c97
-        n_tests_util_test_console_input_cpp["<b>test_console_input.cpp</b><br/>OwnConsole<br/>type()<br/>readGuarded()<br/>lineGuarded()<br/>inputGuarded()"]:::c97
-        n_tests_util_test_crash_handler_cpp["<b>test_crash_handler.cpp</b><br/>fakeBlackBox()<br/>readFile()<br/>file()<br/>countFiles()<br/>options()<br/>dir()"]:::c97
-        n_tests_util_test_crc32_cpp["<b>test_crc32.cpp</b><br/>referenceCrc32()<br/>data()"]:::c97
-        n_tests_util_test_endian_cpp["<b>test_endian.cpp</b><br/>roundTripBe32()<br/>util::getBe32()<br/>roundTripLe64()<br/>util::getLe64()"]:::c97
-        n_tests_util_test_i18n_cpp["<b>test_i18n.cpp</b><br/>sampler()"]:::c97
-        n_tests_util_test_i18n_threads_cpp["<b>test_i18n_threads.cpp</b>"]:::c97
-        n_tests_util_test_rt_retire_queue_cpp["<b>test_rt_retire_queue.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>TrackedItem<br/>TrackedItem()<br/>resetTrackedCounters()<br/>new()"]:::c97
-        n_tests_util_test_safe_filename_cpp["<b>test_safe_filename.cpp</b>"]:::c97
-        n_tests_util_test_system_cpp["<b>test_system.cpp</b><br/>hits()"]:::c97
-        n_tests_util_test_triple_buffer_cpp["<b>test_triple_buffer.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>NonDefault<br/>ThrowOnAssign<br/>ThrowOnAssign()<br/>StressFrame<br/>… +5"]:::c97
-        n_tests_util_test_utf8_cpp["<b>test_utf8.cpp</b><br/>out()<br/>small()<br/>bad_out()"]:::c97
-        n_tests_util_test_utf8_path_cpp["<b>test_utf8_path.cpp</b><br/>temp()<br/>in()"]:::c97
-        n_tests_util_util_test_dir_h["<b>util_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>setEnv()"]:::c97
+        n_tests_util_example_util_cpp["<b>example_util.cpp</b><br/>startApplication()<br/>file()<br/>ithaca::okStatus()<br/>temp()"]:::c98
+        n_tests_util_test_config_dir_cpp["<b>test_config_dir.cpp</b><br/>blockedPath()<br/>readFile()<br/>file()<br/>writeFile()<br/>endsWith()<br/>entryCount()<br/>temp()<br/>by_parameter()<br/>… +1"]:::c98
+        n_tests_util_test_console_input_cpp["<b>test_console_input.cpp</b><br/>OwnConsole<br/>type()<br/>readGuarded()<br/>lineGuarded()<br/>inputGuarded()"]:::c98
+        n_tests_util_test_crash_handler_cpp["<b>test_crash_handler.cpp</b><br/>fakeBlackBox()<br/>readFile()<br/>file()<br/>countFiles()<br/>options()<br/>dir()"]:::c98
+        n_tests_util_test_crc32_cpp["<b>test_crc32.cpp</b><br/>referenceCrc32()<br/>data()"]:::c98
+        n_tests_util_test_endian_cpp["<b>test_endian.cpp</b><br/>roundTripBe32()<br/>util::getBe32()<br/>roundTripLe64()<br/>util::getLe64()"]:::c98
+        n_tests_util_test_i18n_cpp["<b>test_i18n.cpp</b><br/>sampler()"]:::c98
+        n_tests_util_test_i18n_threads_cpp["<b>test_i18n_threads.cpp</b>"]:::c98
+        n_tests_util_test_rt_retire_queue_cpp["<b>test_rt_retire_queue.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>TrackedItem<br/>TrackedItem()<br/>resetTrackedCounters()<br/>new()"]:::c98
+        n_tests_util_test_safe_filename_cpp["<b>test_safe_filename.cpp</b>"]:::c98
+        n_tests_util_test_system_cpp["<b>test_system.cpp</b><br/>hits()"]:::c98
+        n_tests_util_test_triple_buffer_cpp["<b>test_triple_buffer.cpp</b><br/>countedAlloc()<br/>countedAlignedAlloc()<br/>alignedFree()<br/>AllocationCounter<br/>NonDefault<br/>ThrowOnAssign<br/>ThrowOnAssign()<br/>StressFrame<br/>… +5"]:::c98
+        n_tests_util_test_utf8_cpp["<b>test_utf8.cpp</b><br/>out()<br/>small()<br/>bad_out()"]:::c98
+        n_tests_util_test_utf8_path_cpp["<b>test_utf8_path.cpp</b><br/>temp()<br/>in()"]:::c98
+        n_tests_util_util_test_dir_h["<b>util_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>setEnv()"]:::c98
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c96
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c96
-        n_include_ithaca_util_console_input_h["console_input.h"]:::c96
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c96
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c96
-        n_include_ithaca_util_denormals_h["denormals.h"]:::c96
-        n_include_ithaca_util_endian_h["endian.h"]:::c96
-        n_include_ithaca_util_i18n_h["i18n.h"]:::c96
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c96
-        n_include_ithaca_util_parallel_h["parallel.h"]:::c96
-        n_include_ithaca_util_rt_priority_h["rt_priority.h"]:::c96
-        n_include_ithaca_util_rt_retire_queue_h["rt_retire_queue.h"]:::c96
-        n_include_ithaca_util_safe_filename_h["safe_filename.h"]:::c96
-        n_include_ithaca_util_sysinfo_h["sysinfo.h"]:::c96
-        n_include_ithaca_util_triple_buffer_h["triple_buffer.h"]:::c96
-        n_include_ithaca_util_utf8_h["utf8.h"]:::c96
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c96
+        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c97
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c97
+        n_include_ithaca_util_console_input_h["console_input.h"]:::c97
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c97
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c97
+        n_include_ithaca_util_denormals_h["denormals.h"]:::c97
+        n_include_ithaca_util_endian_h["endian.h"]:::c97
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c97
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c97
+        n_include_ithaca_util_parallel_h["parallel.h"]:::c97
+        n_include_ithaca_util_rt_priority_h["rt_priority.h"]:::c97
+        n_include_ithaca_util_rt_retire_queue_h["rt_retire_queue.h"]:::c97
+        n_include_ithaca_util_safe_filename_h["safe_filename.h"]:::c97
+        n_include_ithaca_util_sysinfo_h["sysinfo.h"]:::c97
+        n_include_ithaca_util_triple_buffer_h["triple_buffer.h"]:::c97
+        n_include_ithaca_util_utf8_h["utf8.h"]:::c97
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c97
     end
     n_tests_util_example_util_cpp --> n_include_ithaca_core_result_h
     n_tests_util_example_util_cpp --> n_include_ithaca_util_config_dir_h
@@ -179,6 +179,7 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

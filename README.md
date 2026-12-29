@@ -44,7 +44,7 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 | `ithaca::ap_connection` | spojení nad skutečnou sítí: `fetchCompat`, řídicí spojení `ControlConnection`, relace nad datovou nohou `SessionConnection` | [ap_connection](docs/api/ap_connection.md) |
 | `ithaca::ap_profile` | profil zařízení na disku: identita, nastavení, účet, připnutý klíč služby, zámek | [ap_profile](docs/api/ap_profile.md) |
 | `ithaca::ap_device` | **fasáda L6**: `Device` – zařízení s profilem, spojením a relacemi; registrace, přidání zařízení, seznam, odvolání; rozhraní pro klientské i serverové aplikace; relace `Session` v samostatné hlavičce `session.h` s probuzením `wake()` | [ap_device](docs/api/ap_device.md) |
-| `ithaca::ap_shared` | sdílená knihovna `ap` s plochým C API (`ap_c.h`); nad ní balíček Pythonu `ithaca.ap` (včetně primitiv `ithaca.ap.primitives`) | [ap_c](docs/api/ap_c.md), [ap_python](docs/api/ap_python.md) |
+| `ithaca::ap_shared` | sdílená knihovna `ap` s plochým C API (`ap_c.h`, `AP_API_VERSION 11500`, výchozí protokol v4); nad ní Python knihovna `ithaca` (`pip install -e python`, `ithaca.ap`, samostatný modul `ithaca.crypto`, `py.typed`, bez `numpy`) | [ap_c](docs/api/ap_c.md), [ap_python](docs/api/ap_python.md) |
 
 Poslední skupina (`crypto`, `net` a `ap_*`) je **protokol ap** – staví se jen s volbou
 `ITHACA_LIB_WITH_AP=ON`. Zadání protokolu je v [`docs/ap/design.md`](docs/ap/design.md),
@@ -171,7 +171,7 @@ Pomocné funkce CMake pro aplikace popisuje
 | `cmake/` | volby, cíle cizích knihoven, pomocné funkce |
 | `docs/` | návrh, stránky API, závazné formáty a protokoly, mapa kódu |
 | `tools/` | kontrola příkladů v dokumentaci (`doc_examples.py`), referenční generátor formátů ap (`tools/ap/`) |
-| `python/`, `orchestrator/`, `examples/` | moduly Pythonu (`ithaca._cffi_loader` sdílený CFFI loader, `ithaca_artifact` pro artefakty, `ithaca.ap` nad C API protokolu, `ithaca.gui` nad `libithaca_gui`), orchestrátor – samostatný nástroj: pasivní projektový portál pro vývoj s AI agenty, jeden vstupní bod `orchestrator/orchestrator.py`, k němu mapa kódu a lint hlaviček a vrstev `orchestrator/codemap.py` (není součástí knihovny, potřebuje jen Python 3.9+; zprovoznění v jiném repozitáři: [orchestrator/README.md](orchestrator/README.md)), ukázky |
+| `python/`, `orchestrator/`, `examples/` | Python balíček `ithaca` (`pyproject.toml`, `py.typed`, bez `numpy` pro `ithaca.ap`, `ithaca.crypto`, `ithaca.gui` a `ithaca._cffi_loader`; volitelná extras `cb11`, `artifact`, `test`), orchestrátor – samostatný nástroj: pasivní projektový portál pro vývoj s AI agenty, jeden vstupní bod `orchestrator/orchestrator.py`, k němu mapa kódu a lint hlaviček a vrstev `orchestrator/codemap.py` (není součástí knihovny, potřebuje jen Python 3.9+; zprovoznění v jiném repozitáři: [orchestrator/README.md](orchestrator/README.md)), ukázky |
 
 ## Pro toho, kdo knihovnu mění
 

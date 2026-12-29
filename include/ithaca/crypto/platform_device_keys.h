@@ -3,7 +3,6 @@
 // @depends   core, crypto
 // @thread    any
 //
-// Doplnek S19 bod 17 (nalez auditu C-07: klice zarizeni byly na desktopu softwarove soubory).
 // Kde klice lezi (storeKind(), jmena = KeyStoreKind kanonu):
 //   "macos_secure_enclave"  oba klice P-256 v Secure Enclave; vyzaduje podepsanou aplikaci s entitlementem
 //                           (bez nej, napr. CLI nebo test, OS vrati -34018 a pouzije se Keychain)
@@ -44,7 +43,7 @@ namespace ithaca::crypto {
 //   Enclave  = macos_secure_enclave, Tpm = windows_tpm, Keychain = macos_keychain,
 //   File     = windows_cng (softwarovy KSP, klice v souboru profilu Windows chranene DPAPI) a
 //              linux_file (skalary v souboru profilu 0600),
-//   Keyring  = linux_keyring (doplnek add/linux-keys; hodnota pridana na konec vyctu).
+//   Keyring  = linux_keyring (Secret Service / D-Bus).
 enum class DeviceKeyStorage { Enclave, Tpm, Keychain, File, Keyring };
 
 // "enclave" | "tpm" | "keychain" | "file" | "keyring". Chybu nehlasi.
@@ -58,9 +57,9 @@ public:
         std::string metadata_dir;            // slozka pro znacku; zalozi se jako soukroma (io::ensurePrivateDirectory)
         bool        create_if_missing = true;   // false: kdyz klice nejsou, NotFound
         bool        use_hardware = true;        // jen pri zakladani; false: rovnou macos_keychain / windows_cng. Existujici znacka se otevre v ulozisti, ktere uvadi.
-        // Doplnek add/linux-keys: false = softwarove klice v souboru ("linux_file") se nepouziji. Bez
-        // trezoru open() vrati Unsupported a nic nezalozi; existujici profil linux_file take Unsupported
-        // (nic se nesmaze, prechod na trezor = deleteKeys + novy open). deleteKeys volbu ignoruje.
+        // false = softwarove klice v souboru ("linux_file") se nepouziji: bez trezoru open() vrati
+        // Unsupported a nic nezalozi; existujici profil linux_file take Unsupported (nic se nesmaze,
+        // prechod na trezor = deleteKeys + novy open). deleteKeys volbu ignoruje.
         bool        allow_software_file = true;
     };
 

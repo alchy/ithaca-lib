@@ -1631,17 +1631,13 @@ void ControlClient::handleDeviceAddPending(const DeviceAddPending& pending, uint
                              idBytes(pending.pairing_id)});
         return;
     }
-    // Verze 4: zadost podpis dohodoveho klice nenese (prijde az pro ucet v device_add_signature); klice
-    // musi byt platne body. Pod verzi 4 by nesla jen ap-ka/1, ktery uz neplati nikde - zadost se zamitne.
+    // Verze 4: zadost podpis dohodoveho klice nenese (prijde az pro ucet v device_add_signature);
+    // klice musi byt platne body. Pod verzi 4 se zadost vzdy zamitne (ap-ka/1 neplati).
     const bool signature_valid =
         new_device_id.ok() &&
-        (protocol_version_ >= kControlProtocolVersionAccountBinding
-             ? !pending.key_agreement_signature.has_value() &&
-                   crypto::p256ParsePublicKey(pending.key_agreement_key).ok()
-             : pending.key_agreement_signature.has_value() &&
-                   secure::verifyKeyAgreementSignature(pending.signing_key, pending.key_agreement_key,
-                                                       *pending.key_agreement_signature)
-                       .ok());
+        protocol_version_ >= kControlProtocolVersionAccountBinding &&
+        !pending.key_agreement_signature.has_value() &&
+        crypto::p256ParsePublicKey(pending.key_agreement_key).ok();
     if (!signature_valid) {
         // Klice noveho zarizeni nesedi: zadost se zamitne bez dotazu na uzivatele.
         refusePending(pending, device_id, "key_agreement_signature_invalid", now_ms);

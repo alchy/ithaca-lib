@@ -116,8 +116,10 @@ Na co implementace POSIX pamatuje (každý bod má test):
 | zápis do stdin mrtvého procesu zabije aplikaci (`SIGPIPE`) | macOS `F_SETNOSIGPIPE`; zápis vrátí `Io` |
 | proces nečte stdin, roura se zaplní | neblokující zápis; po 2 s `Timeout` |
 | potomek potomka drží rouru otevřenou | konec se pozná podle konce procesu; zbytek výstupu se čte nejvýš 200 ms |
+| Android NDK API < 34 nemá `posix_spawn_file_actions_addchdir_np` | při neprázdném `working_dir` bezpečná POSIX záloha `fork` + `setpgid` + `chdir` + `execve` (přesný přenos `errno` zpět rodiči `FD_CLOEXEC` stavovou rourou, před-fork příprava kandidátů `PATH`, bez alokací v dítěti); záloha se překládá na všech POSIX systémech a ověřuje ji unit test na macOS/Linuxu |
 
-**Platformy.** POSIX (`process_posix.cpp`): **ověřeno testy na macOS**; větve pro Linux
+**Platformy.** POSIX (`process_posix.cpp`): **ověřeno testy na macOS** (včetně přímého testu
+zálohy `fork+chdir+execve` pro Android API < 34); větve pro Linux
 (ignorování `SIGPIPE`) jsou neověřené. Windows (`process_win.cpp`: `CreateProcessW`, anonymní
 roury, Job Object s `KILL_ON_JOB_CLOSE`): **ověřeno testy na Windows 11 (MSVC).** Rozdíly:
 ukončení je okamžité (`TerminateJobObject`, bez obdoby `SIGTERM`); pád procesu se pozná podle

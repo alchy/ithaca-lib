@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-    n_ap_python["<b>ap-python</b><br/>9 souboru"]:::c0
+    n_ap_python["<b>ap-python</b><br/>8 souboru"]:::c0
     n_ap_python_tests["<b>ap-python-tests</b><br/>12 souboru"]:::c1
     n_ap_tests["<b>ap-tests</b><br/>2 souboru"]:::c2
     n_ap_c["<b>ap_c</b><br/>11 souboru"]:::c3
@@ -57,63 +57,66 @@ flowchart LR
     n_core["<b>core</b><br/>10 souboru"]:::c50
     n_core_tests["<b>core-tests</b><br/>9 souboru"]:::c51
     n_crypto["<b>crypto</b><br/>38 souboru"]:::c52
-    n_crypto_tests["<b>crypto-tests</b><br/>17 souboru"]:::c53
-    n_crypto_platform["<b>crypto_platform</b><br/>18 souboru"]:::c54
-    n_crypto_platform_tests["<b>crypto_platform-tests</b><br/>11 souboru"]:::c55
-    n_examples["<b>examples</b><br/>8 souboru"]:::c56
-    n_gui["<b>gui</b><br/>35 souboru"]:::c57
-    n_gui_python["<b>gui-python</b><br/>2 souboru"]:::c58
-    n_gui_python_tests["<b>gui-python-tests</b><br/>1 souboru"]:::c59
-    n_gui_tests["<b>gui-tests</b><br/>13 souboru"]:::c60
-    n_gui_c["<b>gui_c</b><br/>2 souboru"]:::c61
-    n_gui_c_tests["<b>gui_c-tests</b><br/>2 souboru"]:::c62
-    n_hooks["<b>hooks</b><br/>6 souboru"]:::c63
-    n_hooks_tests["<b>hooks-tests</b><br/>4 souboru"]:::c64
-    n_hud3d_holo_chat["<b>hud3d/holo-chat</b><br/>1 souboru"]:::c65
-    n_hud3d_holo_primitives["<b>hud3d/holo-primitives</b><br/>1 souboru"]:::c66
-    n_hud3d_sbs_stereo_stage["<b>hud3d/sbs-stereo-stage</b><br/>1 souboru"]:::c67
-    n_io["<b>io</b><br/>28 souboru"]:::c68
-    n_io_tests["<b>io-tests</b><br/>16 souboru"]:::c69
-    n_log["<b>log</b><br/>8 souboru"]:::c70
-    n_log_tests["<b>log-tests</b><br/>12 souboru"]:::c71
-    n_midi["<b>midi</b><br/>5 souboru"]:::c72
-    n_midi_tests["<b>midi-tests</b><br/>3 souboru"]:::c73
-    n_midi_port["<b>midi_port</b><br/>6 souboru"]:::c74
-    n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c75
-    n_net["<b>net</b><br/>8 souboru"]:::c76
-    n_net_tests["<b>net-tests</b><br/>6 souboru"]:::c77
-    n_orchestrator["<b>orchestrator</b><br/>32 souboru"]:::c78
-    n_orchestrator_gui["<b>orchestrator/gui</b><br/>2 souboru"]:::c79
-    n_orchestrator_gui3d["<b>orchestrator/gui3d</b><br/>1 souboru"]:::c80
-    n_orchestrator_tests["<b>orchestrator/tests</b><br/>11 souboru"]:::c81
-    n_process["<b>process</b><br/>16 souboru"]:::c82
-    n_process_tests["<b>process-tests</b><br/>10 souboru"]:::c83
-    n_python_core["<b>python-core</b><br/>1 souboru"]:::c84
-    n_python_core_tests["<b>python-core-tests</b><br/>1 souboru"]:::c85
-    n_render["<b>render</b><br/>7 souboru"]:::c86
-    n_render_tests["<b>render-tests</b><br/>2 souboru"]:::c87
-    n_render_api["<b>render_api</b><br/>2 souboru"]:::c88
-    n_tasks["<b>tasks</b><br/>8 souboru"]:::c89
-    n_tasks_tests["<b>tasks-tests</b><br/>5 souboru"]:::c90
-    n_testkit["<b>testkit</b><br/>8 souboru"]:::c91
-    n_testkit_tests["<b>testkit-tests</b><br/>5 souboru"]:::c92
-    n_third_party_tests["<b>third_party-tests</b><br/>8 souboru"]:::c93
-    n_tools["<b>tools</b><br/>12 souboru"]:::c94
-    n_tools_tests["<b>tools/tests</b><br/>3 souboru"]:::c95
-    n_util["<b>util</b><br/>31 souboru"]:::c96
-    n_util_tests["<b>util-tests</b><br/>15 souboru"]:::c97
-    n_view["<b>view</b><br/>15 souboru"]:::c98
-    n_view_tests["<b>view-tests</b><br/>12 souboru"]:::c99
-    n_view3d["<b>view3d</b><br/>2 souboru"]:::c100
-    n_view3d_tests["<b>view3d-tests</b><br/>3 souboru"]:::c101
-    n_view3d_core["<b>view3d_core</b><br/>5 souboru"]:::c102
-    n_view3d_core_tests["<b>view3d_core-tests</b><br/>5 souboru"]:::c103
-    n_workflow["<b>workflow</b><br/>10 souboru"]:::c104
-    n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c105
-    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c106
+    n_crypto_python["<b>crypto-python</b><br/>1 souboru"]:::c53
+    n_crypto_tests["<b>crypto-tests</b><br/>17 souboru"]:::c54
+    n_crypto_platform["<b>crypto_platform</b><br/>18 souboru"]:::c55
+    n_crypto_platform_tests["<b>crypto_platform-tests</b><br/>11 souboru"]:::c56
+    n_examples["<b>examples</b><br/>8 souboru"]:::c57
+    n_gui["<b>gui</b><br/>35 souboru"]:::c58
+    n_gui_python["<b>gui-python</b><br/>2 souboru"]:::c59
+    n_gui_python_tests["<b>gui-python-tests</b><br/>1 souboru"]:::c60
+    n_gui_tests["<b>gui-tests</b><br/>13 souboru"]:::c61
+    n_gui_c["<b>gui_c</b><br/>2 souboru"]:::c62
+    n_gui_c_tests["<b>gui_c-tests</b><br/>2 souboru"]:::c63
+    n_hooks["<b>hooks</b><br/>6 souboru"]:::c64
+    n_hooks_tests["<b>hooks-tests</b><br/>4 souboru"]:::c65
+    n_hud3d_holo_chat["<b>hud3d/holo-chat</b><br/>1 souboru"]:::c66
+    n_hud3d_holo_primitives["<b>hud3d/holo-primitives</b><br/>1 souboru"]:::c67
+    n_hud3d_sbs_stereo_stage["<b>hud3d/sbs-stereo-stage</b><br/>1 souboru"]:::c68
+    n_io["<b>io</b><br/>28 souboru"]:::c69
+    n_io_tests["<b>io-tests</b><br/>16 souboru"]:::c70
+    n_log["<b>log</b><br/>8 souboru"]:::c71
+    n_log_tests["<b>log-tests</b><br/>12 souboru"]:::c72
+    n_midi["<b>midi</b><br/>5 souboru"]:::c73
+    n_midi_tests["<b>midi-tests</b><br/>3 souboru"]:::c74
+    n_midi_port["<b>midi_port</b><br/>6 souboru"]:::c75
+    n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c76
+    n_net["<b>net</b><br/>8 souboru"]:::c77
+    n_net_tests["<b>net-tests</b><br/>6 souboru"]:::c78
+    n_orchestrator["<b>orchestrator</b><br/>32 souboru"]:::c79
+    n_orchestrator_gui["<b>orchestrator/gui</b><br/>2 souboru"]:::c80
+    n_orchestrator_gui3d["<b>orchestrator/gui3d</b><br/>1 souboru"]:::c81
+    n_orchestrator_tests["<b>orchestrator/tests</b><br/>11 souboru"]:::c82
+    n_process["<b>process</b><br/>16 souboru"]:::c83
+    n_process_tests["<b>process-tests</b><br/>10 souboru"]:::c84
+    n_python_core["<b>python-core</b><br/>2 souboru"]:::c85
+    n_python_core_tests["<b>python-core-tests</b><br/>1 souboru"]:::c86
+    n_render["<b>render</b><br/>7 souboru"]:::c87
+    n_render_tests["<b>render-tests</b><br/>2 souboru"]:::c88
+    n_render_api["<b>render_api</b><br/>2 souboru"]:::c89
+    n_tasks["<b>tasks</b><br/>8 souboru"]:::c90
+    n_tasks_tests["<b>tasks-tests</b><br/>5 souboru"]:::c91
+    n_testkit["<b>testkit</b><br/>8 souboru"]:::c92
+    n_testkit_tests["<b>testkit-tests</b><br/>5 souboru"]:::c93
+    n_third_party_tests["<b>third_party-tests</b><br/>8 souboru"]:::c94
+    n_tools["<b>tools</b><br/>12 souboru"]:::c95
+    n_tools_tests["<b>tools/tests</b><br/>3 souboru"]:::c96
+    n_util["<b>util</b><br/>31 souboru"]:::c97
+    n_util_tests["<b>util-tests</b><br/>15 souboru"]:::c98
+    n_view["<b>view</b><br/>15 souboru"]:::c99
+    n_view_tests["<b>view-tests</b><br/>12 souboru"]:::c100
+    n_view3d["<b>view3d</b><br/>2 souboru"]:::c101
+    n_view3d_tests["<b>view3d-tests</b><br/>3 souboru"]:::c102
+    n_view3d_core["<b>view3d_core</b><br/>5 souboru"]:::c103
+    n_view3d_core_tests["<b>view3d_core-tests</b><br/>5 souboru"]:::c104
+    n_workflow["<b>workflow</b><br/>10 souboru"]:::c105
+    n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c106
+    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c107
     n_ap_python -->|1| n_python_core
-    n_ap_python_tests -->|40| n_ap_python
+    n_ap_python_tests -->|32| n_ap_python
     n_ap_python_tests -->|2| n_ap_transport_tests
+    n_ap_python_tests -->|1| n_crypto_python
+    n_ap_python_tests -->|8| n_python_core
     n_ap_tests -->|1| n_ap_codec
     n_ap_tests -->|2| n_crypto
     n_ap_tests -->|2| n_io
@@ -126,11 +129,12 @@ flowchart LR
     n_ap_c -->|2| n_ap_identity
     n_ap_c -->|6| n_ap_secure
     n_ap_c -->|1| n_ap_transport
-    n_ap_c -->|5| n_core
-    n_ap_c -->|11| n_crypto
+    n_ap_c -->|6| n_core
+    n_ap_c -->|13| n_crypto
     n_ap_c -->|3| n_crypto_platform
     n_ap_c -->|2| n_io
     n_ap_c -->|2| n_log
+    n_ap_c -->|2| n_util
     n_ap_c_tests -->|4| n_ap_c
     n_ap_c_tests -->|3| n_core
     n_ap_c_tests -->|3| n_crypto
@@ -287,6 +291,7 @@ flowchart LR
     n_cmake_tests -->|3| n_core
     n_core_tests -->|14| n_core
     n_crypto -->|16| n_core
+    n_crypto_python -->|2| n_ap_python
     n_crypto_tests -->|14| n_core
     n_crypto_tests -->|31| n_crypto
     n_crypto_platform -->|6| n_core
@@ -539,12 +544,13 @@ flowchart LR
     classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c105 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c106 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c107 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Komponenta | Souborů | Mapa |
 |---|---|---|
-| `ap-python` | 9 | [ap-python.md](ap-python.md) |
+| `ap-python` | 8 | [ap-python.md](ap-python.md) |
 | `ap-python-tests` | 12 | [ap-python-tests.md](ap-python-tests.md) |
 | `ap-tests` | 2 | [ap-tests.md](ap-tests.md) |
 | `ap_c` | 11 | [ap_c.md](ap_c.md) |
@@ -597,6 +603,7 @@ flowchart LR
 | `core` | 10 | [core.md](core.md) |
 | `core-tests` | 9 | [core-tests.md](core-tests.md) |
 | `crypto` | 38 | [crypto.md](crypto.md) |
+| `crypto-python` | 1 | [crypto-python.md](crypto-python.md) |
 | `crypto-tests` | 17 | [crypto-tests.md](crypto-tests.md) |
 | `crypto_platform` | 18 | [crypto_platform.md](crypto_platform.md) |
 | `crypto_platform-tests` | 11 | [crypto_platform-tests.md](crypto_platform-tests.md) |
@@ -628,7 +635,7 @@ flowchart LR
 | `orchestrator/tests` | 11 | [orchestrator-tests.md](orchestrator-tests.md) |
 | `process` | 16 | [process.md](process.md) |
 | `process-tests` | 10 | [process-tests.md](process-tests.md) |
-| `python-core` | 1 | [python-core.md](python-core.md) |
+| `python-core` | 2 | [python-core.md](python-core.md) |
 | `python-core-tests` | 1 | [python-core-tests.md](python-core-tests.md) |
 | `render` | 7 | [render.md](render.md) |
 | `render-tests` | 2 | [render-tests.md](render-tests.md) |
