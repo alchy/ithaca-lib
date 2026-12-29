@@ -11,6 +11,7 @@
 #   build          jen konfigurace a preklad
 #   test           preklad (jen co je potreba) a testy
 #   clean          smaze slozku sestaveni a vse prelozi a otestuje znovu
+#   cross-windows  krizovy preklad pro Windows x86_64 (MinGW-w64) vcetne GUI a gui_embedded
 #   help           tato napoveda
 #
 # Volby CMake (napr. -DITHACA_LIB_WITH_AP=ON) se predaji konfiguraci. Bez nich plati vychozi
@@ -23,21 +24,27 @@
 # Generator: Ninja, kdyz je nainstalovany, jinak "Unix Makefiles" (make).
 #
 # Promenne prostredi (nepovinne):
-#   ITHACA_JOBS            pocet vlaken prekladu a testu (vychozi: polovina jader stroje -
-#                          pravidlo projektu: nejvys polovina CPU pro vsechny procesy dohromady)
-#   ITHACA_LIB_BUILD_TYPE  typ sestaveni CMake (vychozi Release); zmena se projevi po "clean"
-#   ITHACA_LIB_BUILD_DIR   slozka sestaveni (vychozi ./build)
+#   ITHACA_JOBS                 pocet vlaken prekladu a testu (vychozi: polovina jader stroje -
+#                               pravidlo projektu: nejvys polovina CPU pro vsechny procesy dohromady)
+#   ITHACA_LIB_BUILD_TYPE       typ sestaveni CMake (vychozi Release); zmena se projevi po "clean"
+#   ITHACA_LIB_BUILD_DIR        slozka sestaveni (vychozi ./build)
+#   ITHACA_LIB_CROSS_BUILD_DIR  slozka krizoveho sestaveni pro Windows (vychozi ./build-win64)
 #
-# Slozka sestaveni: ./build/ (neni v Gitu). Preklad nic nestahuje - cizi kod je v 3rd-party/.
-# Logy: ./logs/ithaca-lib-build.log (konfigurace a preklad), ./logs/ithaca-lib-test.log (testy).
+# Slozka sestaveni: ./build/ (krizovy preklad Windows: ./build-win64/; nejsou v Gitu).
+# Preklad nic nestahuje - cizi kod je v 3rd-party/.
+# Logy: ./logs/ithaca-lib-build.log (konfigurace a preklad), ./logs/ithaca-lib-test.log (testy),
+#       ./logs/ithaca-lib-cross-win64.log (krizovy preklad pro Windows x86_64).
 # Pozn.: skript musi bezet i ve starem bash 3.2 na macOS (zadna asociativni pole apod.).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD="${ITHACA_LIB_BUILD_DIR:-$ROOT/build}"
+CROSS_BUILD="${ITHACA_LIB_CROSS_BUILD_DIR:-$ROOT/build-win64}"
 LOGS="$ROOT/logs"
 BUILD_LOG="$LOGS/ithaca-lib-build.log"
 TEST_LOG="$LOGS/ithaca-lib-test.log"
+CROSS_LOG="$LOGS/ithaca-lib-cross-win64.log"
+TOOLCHAIN_MINGW="$ROOT/cmake/toolchains/mingw-w64-x86_64.cmake"
 SYSTEM="$(uname -s)"   # Darwin = macOS, Linux
 # Vychozi pocet vlaken = polovina jader (nejmene 1). Bezi-li soubezne vic buildu, sniz ITHACA_JOBS.
 # (V kontejneru s omezenym CPU hlasi system jadra hostitele - nastav ITHACA_JOBS rucne.)
@@ -163,11 +170,59 @@ cmd_clean() {
   cmd_test
 }
 
+# Krizovy preklad pro Windows x86_64 pres MinGW-w64 (vcetne GUI, gui_embedded a testovacich binarek).
+cmd_cross_windows() {
+  check_tools
+  command -v x86_64-w64-mingw32-g++ >/dev/null 2>&1 \
+    || fail "chybi krizovy prekladac x86_64-w64-mingw32-g++ (MinGW-w64)" \
+            "$(install_hint mingw-w64 mingw64-gcc-c++ g++-mingw-w64-x86-64)"
+  command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1 \
+    || fail "chybi krizovy prekladac x86_64-w64-mingw32-gcc (MinGW-w64)" \
+            "$(install_hint mingw-w64 mingw64-gcc gcc-mingw-w64-x86-64)"
+  command -v x86_64-w64-mingw32-windres >/dev/null 2>&1 \
+    || fail "chybi x86_64-w64-mingw32-windres (MinGW-w64)" \
+            "$(install_hint mingw-w64 mingw64-binutils binutils-mingw-w64-x86-64)"
+  [ -f "$TOOLCHAIN_MINGW" ] || fail "chybi soubor toolchainu $TOOLCHAIN_MINGW" ""
+
+  if [ ! -f "$CROSS_BUILD/CMakeCache.txt" ]; then
+    local options="-DITHACA_LIB_WITH_GUI=ON$CMAKE_OPTIONS"
+    echo "konfiguruji Windows x86_64 ($GENERATOR, MinGW-w64, $BUILD_TYPE, $options) ..."
+    echo "$(stamp) === krizova konfigurace Windows x86_64: $GENERATOR, $BUILD_TYPE, $options ===" >>"$CROSS_LOG"
+    # $options se zamerne deli na slova (kazda volba -D je jedno slovo).
+    # shellcheck disable=SC2086
+    cmake -S "$ROOT" -B "$CROSS_BUILD" -G "$GENERATOR" \
+      -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
+      -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_MINGW" \
+      $options >>"$CROSS_LOG" 2>&1 \
+      || { tail -n 20 "$CROSS_LOG" >&2; fail "krizova konfigurace CMake pro Windows selhala" "viz $CROSS_LOG"; }
+  elif [ -n "$CMAKE_OPTIONS" ]; then
+    echo "pozn.: slozka $CROSS_BUILD uz je nakonfigurovana, volby -D se pouziji az po jejim smazani"
+  fi
+
+  local start_seconds=$SECONDS
+  local step_log="$CROSS_BUILD/last-build.log"
+  echo "$(stamp) === krizovy preklad Windows x86_64, $JOBS vlaken ===" >>"$CROSS_LOG"
+  if ! cmake --build "$CROSS_BUILD" -j "$JOBS" >"$step_log" 2>&1; then
+    cat "$step_log" >>"$CROSS_LOG"
+    grep -E "error|FAILED|Error " "$step_log" | head -n 20 >&2 || true
+    fail "krizovy preklad pro Windows selhal" "cely vypis je v $CROSS_LOG"
+  fi
+  cat "$step_log" >>"$CROSS_LOG"
+  local elapsed=$((SECONDS - start_seconds))
+  echo "$(stamp) krizovy preklad Windows x86_64 hotov za ${elapsed} s" >>"$CROSS_LOG"
+  if ! grep -qE "Building |Linking " "$step_log"; then
+    echo "krizovy preklad Windows x86_64: neni co prekladat, vse je aktualni ($CROSS_BUILD)"
+  else
+    echo "krizovy preklad Windows x86_64: hotovo za ${elapsed} s ($CROSS_BUILD, log: $CROSS_LOG)"
+  fi
+}
+
 case "$COMMAND" in
   all) cmd_test ;;
   build) cmd_build ;;
   test) cmd_test ;;
   clean) cmd_clean ;;
+  cross-windows) cmd_cross_windows ;;
   help|-h|--help) sed -n '/^# Spoustec sdilene/,/^set -euo/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' ;;
   *) fail "neznamy prikaz: $COMMAND" "./ithaca-lib-run.sh help" ;;
 esac

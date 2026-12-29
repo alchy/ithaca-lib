@@ -13,9 +13,12 @@
 #   ithaca::3p_stb        INTERFACE  stb_image, stb_image_write (implementaci vklada jeden .cpp)
 #   ithaca::3p_miniaudio  INTERFACE  miniaudio (implementaci vklada jeden .cpp)   [WITH_AUDIO]
 #   ithaca::3p_rtmidi     STATIC     RtMidi: CoreMIDI (macOS), WinMM (Windows)    [WITH_MIDI]
-#   ithaca::3p_glad       STATIC     zavadec OpenGL 3.3 core                      [WITH_GUI]
-#   SDL3::SDL3-static     STATIC     SDL3 (vlastni CMakeLists v 3rd-party/sdl3)   [WITH_GUI]
-#   ithaca::3p_imgui      STATIC     Dear ImGui + backendy sdl3 a opengl3         [WITH_GUI]
+#   ithaca::3p_glad           STATIC  zavadec OpenGL 3.3 core                         [WITH_GUI]
+#   SDL3::SDL3-static         STATIC  SDL3 (vlastni CMakeLists v 3rd-party/sdl3)      [WITH_GUI]
+#   ithaca::3p_imgui_core     STATIC  Dear ImGui jadro bez SDL3 a bez OpenGL          [WITH_GUI]
+#   ithaca::3p_imgui_metal    STATIC  Dear ImGui Metal backend (macOS)                [WITH_GUI]
+#   ithaca::3p_imgui_win32_dx11 STATIC Dear ImGui Win32 + DX11 backendy (Windows)     [WITH_GUI]
+#   ithaca::3p_imgui          STATIC  Dear ImGui + backendy sdl3 a opengl3            [WITH_GUI]
 #   ithaca::3p_mbedtls    STATIC     mbedTLS 3.6 (PSA Crypto, bez TLS)            [WITH_AP]
 #   ithaca::3p_argon2     STATIC     Argon2 reference (Argon2id, BLAKE2b), bez vlaken [WITH_AP]
 #
@@ -123,6 +126,7 @@ if(ITHACA_LIB_WITH_GUI)
     add_library(ithaca_3p_glad STATIC "${ITHACA_LIB_3RD_PARTY_DIR}/glad/src/gl.c")
     add_library(ithaca::3p_glad ALIAS ithaca_3p_glad)
     target_include_directories(ithaca_3p_glad SYSTEM PUBLIC "${ITHACA_LIB_3RD_PARTY_DIR}/glad/include")
+    set_target_properties(ithaca_3p_glad PROPERTIES POSITION_INDEPENDENT_CODE ON)
     ithaca_3p_silence(ithaca_3p_glad)
 
     # SDL3 ma vlastni CMakeLists.txt; pripoji se staticky, bez testu, prikladu a instalace.
@@ -150,21 +154,66 @@ if(ITHACA_LIB_WITH_GUI)
         endif()
     endif()
 
-    # Dear ImGui: jadro + backendy SDL3 a OpenGL3. Cil je definovany tady, ne v 3rd-party/.
+    # Dear ImGui: ciste jadro bez SDL3 a bez OpenGL (sdilene mezi ithaca::gui_core,
+    # ithaca::gui_embedded a ithaca::gui). Cile jsou definovane tady, ne v 3rd-party/.
     ithaca_3p_require(imgui/imgui.cpp)
     set(_imgui_dir "${ITHACA_LIB_3RD_PARTY_DIR}/imgui")
-    add_library(ithaca_3p_imgui STATIC
+    add_library(ithaca_3p_imgui_core STATIC
         "${_imgui_dir}/imgui.cpp"
         "${_imgui_dir}/imgui_draw.cpp"
         "${_imgui_dir}/imgui_tables.cpp"
         "${_imgui_dir}/imgui_widgets.cpp"
-        "${_imgui_dir}/imgui_demo.cpp"
+        "${_imgui_dir}/imgui_demo.cpp")
+    add_library(ithaca::3p_imgui_core ALIAS ithaca_3p_imgui_core)
+    target_include_directories(ithaca_3p_imgui_core SYSTEM PUBLIC "${_imgui_dir}")
+    target_compile_features(ithaca_3p_imgui_core PRIVATE cxx_std_17)
+    set_target_properties(ithaca_3p_imgui_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    ithaca_3p_silence(ithaca_3p_imgui_core)
+    if(APPLE)
+        target_compile_options(ithaca_3p_imgui_core PRIVATE -fapplication-extension)
+    endif()
+
+    # Nativni backendy Dear ImGui pro vlozeny pohled (ithaca::gui_embedded): bez SDL3 a bez OpenGL.
+    if(APPLE)
+        ithaca_3p_require(imgui/backends/imgui_impl_metal.mm)
+        add_library(ithaca_3p_imgui_metal STATIC
+            "${_imgui_dir}/backends/imgui_impl_metal.mm")
+        add_library(ithaca::3p_imgui_metal ALIAS ithaca_3p_imgui_metal)
+        set_source_files_properties("${_imgui_dir}/backends/imgui_impl_metal.mm" PROPERTIES
+            LANGUAGE CXX
+            COMPILE_OPTIONS "-xobjective-c++;-fobjc-arc;-fapplication-extension")
+        target_include_directories(ithaca_3p_imgui_metal SYSTEM PUBLIC "${_imgui_dir}" "${_imgui_dir}/backends")
+        target_link_libraries(ithaca_3p_imgui_metal
+            PUBLIC ithaca::3p_imgui_core
+            PRIVATE "-framework Metal" "-framework QuartzCore" "-framework Foundation")
+        target_compile_features(ithaca_3p_imgui_metal PRIVATE cxx_std_17)
+        set_target_properties(ithaca_3p_imgui_metal PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        ithaca_3p_silence(ithaca_3p_imgui_metal)
+    elseif(WIN32)
+        ithaca_3p_require(imgui/backends/imgui_impl_win32.cpp)
+        ithaca_3p_require(imgui/backends/imgui_impl_dx11.cpp)
+        add_library(ithaca_3p_imgui_win32_dx11 STATIC
+            "${_imgui_dir}/backends/imgui_impl_win32.cpp"
+            "${_imgui_dir}/backends/imgui_impl_dx11.cpp")
+        add_library(ithaca::3p_imgui_win32_dx11 ALIAS ithaca_3p_imgui_win32_dx11)
+        target_include_directories(ithaca_3p_imgui_win32_dx11 SYSTEM PUBLIC "${_imgui_dir}" "${_imgui_dir}/backends")
+        target_link_libraries(ithaca_3p_imgui_win32_dx11
+            PUBLIC ithaca::3p_imgui_core
+            PRIVATE d3d11 dxgi d3dcompiler dwmapi imm32 gdi32 user32)
+        target_compile_features(ithaca_3p_imgui_win32_dx11 PRIVATE cxx_std_17)
+        set_target_properties(ithaca_3p_imgui_win32_dx11 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        ithaca_3p_silence(ithaca_3p_imgui_win32_dx11)
+    endif()
+
+    # Dear ImGui + backendy SDL3 a OpenGL3 (zpetne kompatibilni cil pro standalone ithaca::gui).
+    add_library(ithaca_3p_imgui STATIC
         "${_imgui_dir}/backends/imgui_impl_sdl3.cpp"
         "${_imgui_dir}/backends/imgui_impl_opengl3.cpp")
     add_library(ithaca::3p_imgui ALIAS ithaca_3p_imgui)
     target_include_directories(ithaca_3p_imgui SYSTEM PUBLIC "${_imgui_dir}" "${_imgui_dir}/backends")
-    target_link_libraries(ithaca_3p_imgui PUBLIC SDL3::SDL3-static)
+    target_link_libraries(ithaca_3p_imgui PUBLIC ithaca::3p_imgui_core SDL3::SDL3-static)
     target_compile_features(ithaca_3p_imgui PRIVATE cxx_std_17)
+    set_target_properties(ithaca_3p_imgui PROPERTIES POSITION_INDEPENDENT_CODE ON)
     ithaca_3p_silence(ithaca_3p_imgui)
     if(APPLE)
         # OpenGL je na macOS oznacene jako zastarale; backend opengl3 ho pouziva.
