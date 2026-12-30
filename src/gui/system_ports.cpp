@@ -29,6 +29,7 @@ std::unique_ptr<SystemPort> makeNullSystemPort() { return std::make_unique<NullS
 
 #if !defined(__APPLE__)
 void activateCurrentProcessWindow() {}
+void setProcessApplicationIcon(const io::Image&) {}
 #endif
 
 #if !defined(__APPLE__) && !defined(_WIN32)

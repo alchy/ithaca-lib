@@ -73,6 +73,7 @@ struct AppSpec {
     std::string config_dir;              // presmerovani slozky konfigurace (testy: docasna slozka);
                                          // prazdne = ITHACA_CONFIG_DIR nebo vychozi (util/config_dir.h)
     ThemeId theme = ThemeId::N1;         // motiv pri startu
+    io::Image window_icon;               // volitelna RGBA8 ikona okna a Docku / hlavniho panelu OS
     // Port systemove integrace (ikona v oznamovaci oblasti, notifikace, zamceni relace, necinnost).
     // nullptr = adapter OS jen u viditelneho okna; skryte okno a beh bez okna dostanou prazdny port
     // (vse Unsupported), aby testy nic neukazovaly. Testy sem davaji FakeSystemPort.

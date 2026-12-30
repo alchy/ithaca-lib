@@ -28,6 +28,10 @@ std::unique_ptr<SystemPort> makeNullSystemPort();
 // kde samotne SDL_RaiseWindow neprevezme fokus nad aktivnim rodicovskym oknem). Vlakno: GUI.
 void activateCurrentProcessWindow();
 
+// Nastavi ikonu procesu v Docku / prepinaci aplikaci OS (na macOS pres NSApp.applicationIconImage;
+// na ostatnich platformach ikonu resi SDL_SetWindowIcon). Vlakno: GUI.
+void setProcessApplicationIcon(const io::Image& icon);
+
 // Zkontroluje ikonu pred predanim portu (RGBA8 16..256 bodu, tooltip, pocet polozek, neprazdna a
 // jedinecna id a texty polozek). Vlakno: libovolne. Chyba: InvalidArgument.
 Status validateTrayIcon(const TrayIcon& tray);

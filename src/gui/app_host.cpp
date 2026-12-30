@@ -542,6 +542,16 @@ Status AppHost::Impl::openWindow() {
     if (spec.resizable) flags |= SDL_WINDOW_RESIZABLE;
     window = SDL_CreateWindow(spec.title.c_str(), width, height, flags);
     if (window == nullptr) return makeError(ErrorCode::Unsupported, std::string("SDL_CreateWindow: ") + SDL_GetError());
+    if (!spec.hidden && spec.window_icon.valid() && spec.window_icon.format == io::PixelFormat::Rgba8) {
+        SDL_Surface* icon_surface = SDL_CreateSurfaceFrom(
+            spec.window_icon.width, spec.window_icon.height, SDL_PIXELFORMAT_RGBA32,
+            const_cast<uint8_t*>(spec.window_icon.pixels.data()), spec.window_icon.stride);
+        if (icon_surface != nullptr) {
+            SDL_SetWindowIcon(window, icon_surface);
+            SDL_DestroySurface(icon_surface);
+        }
+        setProcessApplicationIcon(spec.window_icon);
+    }
     if (spec.min_width > 0 && spec.min_height > 0) SDL_SetWindowMinimumSize(window, spec.min_width, spec.min_height);
     if (spec.display_index >= 0) {
         const auto list = displays();

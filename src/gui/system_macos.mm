@@ -269,4 +269,28 @@ void activateCurrentProcessWindow() {
 #pragma clang diagnostic pop
 }
 
+void setProcessApplicationIcon(const io::Image& icon) {
+    if (NSApp == nil || !icon.valid() || icon.format != io::PixelFormat::Rgba8) return;
+    NSBitmapImageRep* rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
+                                                                    pixelsWide:icon.width
+                                                                    pixelsHigh:icon.height
+                                                                 bitsPerSample:8
+                                                               samplesPerPixel:4
+                                                                      hasAlpha:YES
+                                                                      isPlanar:NO
+                                                                colorSpaceName:NSDeviceRGBColorSpace
+                                                                  bitmapFormat:NSBitmapFormatAlphaNonpremultiplied
+                                                                   bytesPerRow:icon.width * 4
+                                                                  bitsPerPixel:32];
+    if (rep == nil || [rep bitmapData] == nullptr) return;
+    for (int y = 0; y < icon.height; ++y) {
+        memcpy([rep bitmapData] + static_cast<size_t>(y) * static_cast<size_t>(icon.width) * 4,
+               icon.pixels.data() + static_cast<size_t>(y) * static_cast<size_t>(icon.stride),
+               static_cast<size_t>(icon.width) * 4);
+    }
+    NSImage* image = [[NSImage alloc] initWithSize:NSMakeSize(icon.width, icon.height)];
+    [image addRepresentation:rep];
+    [NSApp setApplicationIconImage:image];
+}
+
 }  // namespace ithaca::gui
