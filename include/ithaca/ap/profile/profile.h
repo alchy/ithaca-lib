@@ -168,6 +168,10 @@ public:
     Status setAccountLost(bool lost);
     // Smaze ucet z profilu (identita zarizeni a pripnuty klic sluzby zustavaji). Chyba: Io.
     Status clearAccount();
+    // Vymeni softwarove klice a device_id neregistrovaneho profilu (napr. po bye_revoked z
+    // nedokonceneho parovani, ktere druhe zarizeni schvalilo a pak odvolalo). Chyba:
+    // InvalidArgument (profil uz drzi ucet nebo uvolnil soubory), Unsupported (vnejsi HW klice), Io.
+    Status rotateUnregisteredKeys();
 
     // ---- Klic sluzby relay ----
     std::optional<ServicePin> servicePin() const;

@@ -436,6 +436,32 @@ Status PlatformDeviceKeys::deleteStoredKeys() {
     return deleteKeys(impl_->options);
 }
 
+Status PlatformDeviceKeys::rotateStoredKeys() {
+    const std::lock_guard<std::mutex> lock(impl_->mutex);
+    impl_->native.reset();
+    impl_->sign_private = SecretBytes();
+    impl_->agree_private = SecretBytes();
+    impl_->deleted = true;
+    if (const Status deleted = deleteKeys(impl_->options); !deleted.ok()) return deleted;
+
+    Options create_opts = impl_->options;
+    create_opts.create_if_missing = true;
+    Result<std::unique_ptr<PlatformDeviceKeys>> fresh = open(create_opts);
+    if (!fresh.ok()) return fresh.error();
+
+    Impl& next = *fresh.value()->impl_;
+    impl_->kind = std::move(next.kind);
+    impl_->created = true;
+    impl_->fallback_reason = std::move(next.fallback_reason);
+    impl_->sign_public = next.sign_public;
+    impl_->agree_public = next.agree_public;
+    impl_->sign_private = std::move(next.sign_private);
+    impl_->agree_private = std::move(next.agree_private);
+    impl_->native = std::move(next.native);
+    impl_->deleted = false;
+    return okStatus();
+}
+
 std::string PlatformDeviceKeys::storeKind() const {
     const std::lock_guard<std::mutex> lock(impl_->mutex);
     return impl_->kind;

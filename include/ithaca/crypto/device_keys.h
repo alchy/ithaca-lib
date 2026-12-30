@@ -43,6 +43,12 @@ public:
     virtual Status deleteStoredKeys() {
         return makeError(ErrorCode::Unsupported, "device keys do not support hardware key deletion");
     }
+
+    // Smaze stavajici klice ve vnejsim ulozisti a na stejnem slotu vygeneruje novou dvojici P-256.
+    // Pouziva se vyhradne u neregistrovaneho profilu po bye_revoked z nedokonceneho parovani.
+    virtual Status rotateStoredKeys() {
+        return makeError(ErrorCode::Unsupported, "device keys do not support hardware key rotation");
+    }
 };
 
 }  // namespace ithaca::crypto

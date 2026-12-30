@@ -674,3 +674,23 @@ TEST_CASE("profile: po releaseFiles kazdy zapis vrati InvalidArgument a nic se n
     CHECK(opened->registrationState() == profile::RegistrationState::Unregistered);   // ucet se neulozil
     CHECK(openError(dir.str()).code == ErrorCode::Busy);   // zamek profilu drzi dal
 }
+
+TEST_CASE("profile: rotateUnregisteredKeys obmeni identitu jen pred registraci") {
+    test_support::TempDir dir("ap-profile-rotate-unreg");
+    control::DeviceId first_id{};
+    control::DeviceId second_id{};
+    {
+        const std::unique_ptr<profile::Profile> opened = openProfile(dir.str());
+        first_id = opened->deviceId();
+        REQUIRE(opened->rotateUnregisteredKeys().ok());
+        second_id = opened->deviceId();
+        CHECK(second_id != first_id);
+
+        const TestAccount test(*opened);
+        REQUIRE(opened->storeAccount(test.account, test.realm).ok());
+        CHECK(opened->rotateUnregisteredKeys().code == ErrorCode::InvalidArgument);
+        CHECK(opened->deviceId() == second_id);
+    }
+    const std::unique_ptr<profile::Profile> reopened = openProfile(dir.str());
+    CHECK(reopened->deviceId() == second_id);
+}

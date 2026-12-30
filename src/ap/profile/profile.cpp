@@ -97,19 +97,33 @@ public:
         const std::lock_guard<std::mutex> lock(mutex_);
         return keys_->sign(message);
     }
-    crypto::P256PublicKey signingPublicKey() const override { return keys_->signingPublicKey(); }
+    crypto::P256PublicKey signingPublicKey() const override {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return keys_->signingPublicKey();
+    }
     Result<crypto::SecretBytes> agree(crypto::ByteView peer_public_key) override {
         const std::lock_guard<std::mutex> lock(mutex_);
         return keys_->agree(peer_public_key);
     }
-    crypto::P256PublicKey keyAgreementPublicKey() const override { return keys_->keyAgreementPublicKey(); }
+    crypto::P256PublicKey keyAgreementPublicKey() const override {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return keys_->keyAgreementPublicKey();
+    }
     Status deleteStoredKeys() override {
         const std::lock_guard<std::mutex> lock(mutex_);
         return keys_->deleteStoredKeys();
     }
+    Status rotateStoredKeys() override {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return keys_->rotateStoredKeys();
+    }
+    void replace(std::shared_ptr<crypto::DeviceKeys> keys) {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        keys_ = std::move(keys);
+    }
 
 private:
-    std::mutex                          mutex_;
+    mutable std::mutex                  mutex_;
     std::shared_ptr<crypto::DeviceKeys> keys_;
 };
 
@@ -707,6 +721,51 @@ Status Profile::clearAccount() {
     }
     removeFile(file(kUserKeySuffix));
     removeFile(file(kListSuffix));
+    return okStatus();
+}
+
+Status Profile::rotateUnregisteredKeys() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (files_released_) return filesReleasedError();
+    if (state_ != RegistrationState::Unregistered || account_.has_value()) {
+        return fail(ErrorCode::InvalidArgument, "cannot rotate device keys of a profile with an account");
+    }
+    if (external_keys_ != nullptr) {
+        if (keys_ == nullptr) return fail(ErrorCode::InvalidArgument, "external device keys are not initialized");
+        const Status rotated = keys_->rotateStoredKeys();
+        if (!rotated.ok()) return rotated;
+        const Result<control::DeviceId> next_id = secure::deviceIdOf(keys_->signingPublicKey());
+        if (!next_id.ok()) return next_id.error();
+        const control::DeviceId previous_id = device_id_;
+        device_id_ = next_id.value();
+        const Status state_written = writeState();
+        if (!state_written.ok()) {
+            device_id_ = previous_id;
+            return state_written;
+        }
+        return okStatus();
+    }
+    Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> generated = crypto::SoftwareDeviceKeys::generate();
+    if (!generated.ok()) return generated.error();
+    const Result<control::DeviceId> next_id = secure::deviceIdOf(generated.value()->signingPublicKey());
+    if (!next_id.ok()) return next_id.error();
+
+    const Status keys_written = writeKeys(file(kKeysSuffix), *generated.value());
+    if (!keys_written.ok()) return keys_written;
+
+    const control::DeviceId previous_id = device_id_;
+    device_id_ = next_id.value();
+    const Status state_written = writeState();
+    if (!state_written.ok()) {
+        device_id_ = previous_id;
+        return state_written;
+    }
+    std::shared_ptr<crypto::DeviceKeys> shared_keys(generated.take().release());
+    if (auto* locked = dynamic_cast<LockedDeviceKeys*>(keys_.get())) {
+        locked->replace(std::move(shared_keys));
+    } else {
+        keys_ = std::make_unique<LockedDeviceKeys>(std::move(shared_keys));
+    }
     return okStatus();
 }
 

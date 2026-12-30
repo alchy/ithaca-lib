@@ -92,6 +92,7 @@ public:
     Result<SecretBytes>   agree(ByteView peer_public_key) override;
     P256PublicKey         keyAgreementPublicKey() const override;
     Status                deleteStoredKeys() override;   // = deleteKeys(options) teto instance
+    Status                rotateStoredKeys() override;   // deleteKeys(options) + open(options) v miste
 
     // Druh uloziste (jmena vyse). Chybu nehlasi.
     std::string storeKind() const;

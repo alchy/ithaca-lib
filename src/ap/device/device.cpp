@@ -820,12 +820,22 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             [&](const control::ConnectionClosed& closed) {
                 connected = false;
                 close_reason = closed.reason;
-                if (closed.reason == control::CloseReason::ByeRevoked &&
-                    profile->registrationState() == profile::RegistrationState::Registered) {
-                    const Status status = profile->setAccountLost(true);
-                    if (!status.ok()) push(StorageFailed{"account", status.message});
-                    revocation_work = collectAccountLostLocked();
-                    push(AccountLost{});
+                if (closed.reason == control::CloseReason::ByeRevoked) {
+                    if (profile->registrationState() == profile::RegistrationState::Registered) {
+                        const Status status = profile->setAccountLost(true);
+                        if (!status.ok()) push(StorageFailed{"account", status.message});
+                        revocation_work = collectAccountLostLocked();
+                        push(AccountLost{});
+                    } else if (profile->registrationState() == profile::RegistrationState::Unregistered) {
+                        // Neregistrovany profil s odvolanym device_id (napr. nedokoncene parovani
+                        // schvalene na A, odmitnute na B a nasledne odvolane z A): vygeneruj novou
+                        // identitu zarizeni (softwarove i PlatformDeviceKeys), aby neskoncil ve smycce
+                        // bye_revoked. Nikdy neposilat falesne AccountLost (profil zadny ucet nedrzi).
+                        const Status rotated = profile->rotateUnregisteredKeys();
+                        if (!rotated.ok()) {
+                            push(StorageFailed{"device_keys", rotated.message});
+                        }
+                    }
                 }
             },
             [&](const control::InviteCreated& ev) { push(ev); },
