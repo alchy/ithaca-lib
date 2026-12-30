@@ -402,6 +402,7 @@ struct AppHost::Impl final : AppServices {
                 SDL_ShowWindow(window);
                 SDL_RestoreWindow(window);
                 SDL_RaiseWindow(window);
+                activateCurrentProcessWindow();
             } else {
                 SDL_HideWindow(window);
             }
@@ -906,8 +907,12 @@ bool AppHost::frame() {
     }
 
     // Strop snimku za sekundu: zbytek casu snimku se prospi (jen tempo kresleni, ne cekani na vypocet).
-    if (impl.pacing.max_fps > 0.f) {
-        const float budget_ms = 1000.f / impl.pacing.max_fps;
+    // U skryteho okna (napr. --ipc-stdio helper cekajici na open_ui) SDL_GL_SwapWindow neblokuje na VSync,
+    // takze se tempo vzdy zastropuje aspon na 30 FPS (0 % zbytecne spotreby CPU).
+    const float effective_max_fps =
+        (impl.windowed && !impl.system_state.window_visible && impl.pacing.max_fps <= 0.f) ? 30.f : impl.pacing.max_fps;
+    if (effective_max_fps > 0.f) {
+        const float budget_ms = 1000.f / effective_max_fps;
         const float spent_ms = millisecondsSince(frame_start);
         if (spent_ms < budget_ms) std::this_thread::sleep_for(std::chrono::duration<float, std::milli>(budget_ms - spent_ms));
     }

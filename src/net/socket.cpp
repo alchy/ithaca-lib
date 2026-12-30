@@ -10,7 +10,12 @@
 
 #include <algorithm>
 #include <chrono>
+#include <condition_variable>
 #include <cstring>
+#include <memory>
+#include <mutex>
+#include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -49,6 +54,15 @@ bool platformReady() {
     }();
     return ready;
 }
+// Sdilena knihovna se nesmi vyjmout z pameti pod bezicim odpojenym vlaknem DNS.
+void pinModule() noexcept {
+    static const bool pinned = [] {
+        HMODULE module = nullptr;
+        return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                  reinterpret_cast<LPCWSTR>(&platformReady), &module) != 0;
+    }();
+    (void)pinned;
+}
 int  lastError() noexcept { return WSAGetLastError(); }
 bool wouldBlock(int code) noexcept { return code == WSAEWOULDBLOCK || code == WSAEINPROGRESS; }
 bool interrupted(int code) noexcept { return code == WSAEINTR; }
@@ -74,6 +88,7 @@ using SocketLength = socklen_t;
 constexpr NativeSocket kInvalid = -1;
 
 bool platformReady() { return true; }
+void pinModule() noexcept {}
 int  lastError() noexcept { return errno; }
 bool wouldBlock(int code) noexcept { return code == EAGAIN || code == EWOULDBLOCK || code == EINPROGRESS; }
 bool interrupted(int code) noexcept { return code == EINTR; }
@@ -243,10 +258,104 @@ WaitResult waitOn(NativeSocket socket, bool want_read, bool want_write, int time
 
 struct AddressList {
     addrinfo* head = nullptr;
+    AddressList() noexcept = default;
     ~AddressList() {
         if (head != nullptr) freeaddrinfo(head);
     }
+    AddressList(const AddressList&) = delete;
+    AddressList& operator=(const AddressList&) = delete;
+    AddressList(AddressList&& other) noexcept : head(std::exchange(other.head, nullptr)) {}
+    AddressList& operator=(AddressList&& other) noexcept {
+        if (this != &other) {
+            if (head != nullptr) freeaddrinfo(head);
+            head = std::exchange(other.head, nullptr);
+        }
+        return *this;
+    }
 };
+
+struct ResolveState {
+    std::mutex              mutex;
+    std::condition_variable cv;
+    bool                    done = false;
+    int                     error = 0;
+    AddressList             addresses;
+};
+
+// Preklad jmena ohraniceny `deadline` s rychlou cestou pro ciselne IP literaly (AI_NUMERICHOST:
+// zadne vlakno ani DNS dotaz). Pokud getaddrinfo blokuje pres deadline, vraci Timeout a odpojene
+// vlakno uvolni AddressList samo ve sdilenem stavu, jakmile getaddrinfo skonci.
+Result<AddressList> resolveAddresses(const std::string& host, const std::string& service, Clock::time_point deadline,
+                                     Waker* cancel) {
+    {
+        addrinfo numeric_hints{};
+        numeric_hints.ai_family = AF_UNSPEC;
+        numeric_hints.ai_socktype = SOCK_STREAM;
+        numeric_hints.ai_protocol = IPPROTO_TCP;
+        numeric_hints.ai_flags = AI_NUMERICHOST;
+#if defined(AI_NUMERICSERV)
+        numeric_hints.ai_flags |= AI_NUMERICSERV;
+#endif
+        AddressList numeric;
+        if (getaddrinfo(host.c_str(), service.c_str(), &numeric_hints, &numeric.head) == 0 && numeric.head != nullptr) {
+            return numeric;
+        }
+    }
+
+    if (cancel != nullptr && waitOn(kInvalid, false, false, 0, cancel).woken) {
+        return makeError(ErrorCode::Cancelled, "connect was cancelled");
+    }
+    if (remainingMs(deadline) == 0) {
+        return makeError(ErrorCode::Timeout, "DNS resolution timed out");
+    }
+
+    auto state = std::make_shared<ResolveState>();
+    pinModule();
+    try {
+        std::thread([state, host, service]() noexcept {
+            addrinfo hints{};
+            hints.ai_family = AF_UNSPEC;
+            hints.ai_socktype = SOCK_STREAM;
+            hints.ai_protocol = IPPROTO_TCP;
+#if defined(AI_NUMERICSERV)
+            hints.ai_flags = AI_NUMERICSERV;
+#endif
+            addrinfo* head = nullptr;
+            const int rc = getaddrinfo(host.c_str(), service.c_str(), &hints, &head);
+            {
+                std::lock_guard<std::mutex> lock(state->mutex);
+                state->error = rc;
+                state->addresses.head = head;
+                state->done = true;
+            }
+            state->cv.notify_all();
+        }).detach();
+    } catch (const std::system_error&) {
+        return makeError(ErrorCode::Io, "cannot start DNS resolver thread");
+    }
+
+    std::unique_lock<std::mutex> lock(state->mutex);
+    for (;;) {
+        if (state->done) break;
+        if (cancel != nullptr && waitOn(kInvalid, false, false, 0, cancel).woken) {
+            return makeError(ErrorCode::Cancelled, "connect was cancelled");
+        }
+        const int left = remainingMs(deadline);
+        if (left <= 0) {
+            return makeError(ErrorCode::Timeout, "DNS resolution timed out");
+        }
+        const int slice = cancel != nullptr ? std::min(left, 50) : left;
+        state->cv.wait_for(lock, std::chrono::milliseconds(slice), [&] { return state->done; });
+    }
+    const int   resolved = state->error;
+    AddressList addresses = std::move(state->addresses);
+    lock.unlock();
+
+    if (resolved != 0 || addresses.head == nullptr) {
+        return makeError(ErrorCode::NotFound, "cannot resolve host name (resolver error " + std::to_string(resolved) + ")");
+    }
+    return addresses;
+}
 
 // Jeden pokus o spojeni na jednu adresu. Vraci soket, nebo kInvalid a kod chyby / priznak.
 struct Attempt {
@@ -391,21 +500,19 @@ TcpSocket& TcpSocket::operator=(TcpSocket&& other) noexcept {
 Result<TcpSocket> TcpSocket::connect(const std::string& host, uint16_t port, const ConnectOptions& options, Waker* cancel) {
     if (host.empty() || port == 0) return makeError(ErrorCode::InvalidArgument, "host and port are required");
     if (!platformReady()) return makeError(ErrorCode::Io, "network stack is not available");
-
-    addrinfo hints{};
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    hints.ai_protocol = IPPROTO_TCP;
-    AddressList addresses;
-    const std::string service = std::to_string(port);
-    const int resolved = getaddrinfo(host.c_str(), service.c_str(), &hints, &addresses.head);
-    if (resolved != 0 || addresses.head == nullptr) {
-        return makeError(ErrorCode::NotFound, "cannot resolve host name (resolver error " + std::to_string(resolved) + ")");
+    if (cancel != nullptr && waitOn(kInvalid, false, false, 0, cancel).woken) {
+        return makeError(ErrorCode::Cancelled, "connect was cancelled");
     }
+
+    const Clock::time_point deadline = Clock::now() + std::chrono::milliseconds(std::max(options.timeout_ms, 1));
+    const std::string       service = std::to_string(port);
+    Result<AddressList>     resolved = resolveAddresses(host, service, deadline, cancel);
+    if (!resolved.ok()) return resolved.error();
+    const AddressList addresses = resolved.take();
+
     size_t total = 0;
     for (const addrinfo* entry = addresses.head; entry != nullptr; entry = entry->ai_next) ++total;
 
-    const Clock::time_point deadline = Clock::now() + std::chrono::milliseconds(std::max(options.timeout_ms, 1));
     int    last_error = 0;
     bool   timed_out = false;
     size_t index = 0;

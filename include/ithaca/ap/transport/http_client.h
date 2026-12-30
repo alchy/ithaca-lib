@@ -37,4 +37,11 @@ Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_an
 Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, std::string_view accept,
                              const TransportOptions& options, ConnectFailure* failure = nullptr);
 
+// Totez s explicitnim cilem TCP `connect_host` (napr. "1.1.1.1" pro DoH bez UDP DNS).
+// TLS SNI, overeni certifikatu, proxy tunel i hlavicka Host stale pouzivaji `relay.host`.
+// Prazdne `connect_host` se chova stejne jako predesla verze.
+Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, std::string_view accept,
+                             std::string_view connect_host, const TransportOptions& options,
+                             ConnectFailure* failure = nullptr);
+
 }  // namespace ithaca::ap::transport

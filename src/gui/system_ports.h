@@ -24,6 +24,10 @@ std::unique_ptr<SystemPort> makeNativeSystemPort();
 // Vlakno: libovolne. Chybu nehlasi.
 std::unique_ptr<SystemPort> makeNullSystemPort();
 
+// Prenese okno aktualniho procesu do popredi OS (dulezite na macOS pro pomocne procesy jako ap-totp,
+// kde samotne SDL_RaiseWindow neprevezme fokus nad aktivnim rodicovskym oknem). Vlakno: GUI.
+void activateCurrentProcessWindow();
+
 // Zkontroluje ikonu pred predanim portu (RGBA8 16..256 bodu, tooltip, pocet polozek, neprazdna a
 // jedinecna id a texty polozek). Vlakno: libovolne. Chyba: InvalidArgument.
 Status validateTrayIcon(const TrayIcon& tray);

@@ -181,3 +181,63 @@ TEST_CASE("net: par spojenych soketu prenasi bajty obema smery; release() preda 
     net::TcpSocket empty;
     CHECK(empty.release() == net::kNoSocket);
 }
+
+TEST_CASE("net: rychla cesta ciselneho IP literalu (IPv4 i IPv6) a preklad jmena localhost") {
+    // IPv4 literal: AI_NUMERICHOST bez vlakna a bez DNS.
+    Result<TcpListener> v4 = TcpListener::listen("127.0.0.1", 0);
+    REQUIRE(v4.ok());
+    const auto started = std::chrono::steady_clock::now();
+    Result<TcpSocket> c4 = TcpSocket::connect("127.0.0.1", v4.value().port(), ConnectOptions{});
+    REQUIRE(c4.ok());
+    CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(2));
+    CHECK(c4.value().peerAddress() == "127.0.0.1:" + std::to_string(v4.value().port()));
+    REQUIRE(v4.value().accept(2000).ok());
+
+    // Hostname "localhost": projde asynchronni cestou prekladu jmena.
+    Result<TcpSocket> by_name = TcpSocket::connect("localhost", v4.value().port(), ConnectOptions{});
+    REQUIRE(by_name.ok());
+    REQUIRE(v4.value().accept(2000).ok());
+
+    // IPv6 literal "::1", pokud ma system IPv6 smycku.
+    Result<TcpListener> v6 = TcpListener::listen("::1", 0);
+    if (v6.ok()) {
+        Result<TcpSocket> c6 = TcpSocket::connect("::1", v6.value().port(), ConnectOptions{});
+        REQUIRE(c6.ok());
+        CHECK(c6.value().peerAddress() == "[::1]:" + std::to_string(v6.value().port()));
+        REQUIRE(v6.value().accept(2000).ok());
+    }
+}
+
+TEST_CASE("net: preklad neexistujiciho jmena respektuje casovou mez a budik zruseni") {
+    // Predem probuzeny budik zrusi spojeni (i pred DNS) okamzite.
+    Result<std::unique_ptr<Waker>> waker = Waker::create();
+    REQUIRE(waker.ok());
+    waker.value()->wake();
+    {
+        ConnectOptions opts;
+        opts.timeout_ms = 5000;
+        const auto started = std::chrono::steady_clock::now();
+        const Result<TcpSocket> cancelled_ip = TcpSocket::connect("127.0.0.1", 1, opts, waker.value().get());
+        REQUIRE_FALSE(cancelled_ip.ok());
+        CHECK(cancelled_ip.error().code == ErrorCode::Cancelled);
+        CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(2));
+
+        const Result<TcpSocket> cancelled_dns =
+            TcpSocket::connect("nonexistent.ithaca.invalid", 443, opts, waker.value().get());
+        REQUIRE_FALSE(cancelled_dns.ok());
+        CHECK(cancelled_dns.error().code == ErrorCode::Cancelled);
+        CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(2));
+    }
+
+    // Ohranicena casova mez na neexistujici .invalid domenu: skonci do 2 s chybou NotFound nebo Timeout.
+    {
+        ConnectOptions opts;
+        opts.timeout_ms = 300;
+        const auto started = std::chrono::steady_clock::now();
+        const Result<TcpSocket> failed = TcpSocket::connect("nonexistent.ithaca.invalid", 443, opts);
+        const auto elapsed = std::chrono::steady_clock::now() - started;
+        REQUIRE_FALSE(failed.ok());
+        CHECK((failed.error().code == ErrorCode::NotFound || failed.error().code == ErrorCode::Timeout));
+        CHECK(elapsed < std::chrono::seconds(2));
+    }
+}

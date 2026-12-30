@@ -6,6 +6,7 @@
 // Vnitrni hlavicka transportu (neni v include/). Spolecny zaklad klienta HTTP i WebSocketu.
 #pragma once
 
+#include <ithaca/ap/transport/http_client.h>
 #include <ithaca/ap/transport/link.h>
 #include <ithaca/ap/transport/relay_address.h>
 #include <ithaca/ap/transport/transport_options.h>
@@ -16,6 +17,8 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace ithaca::ap::transport {
 
@@ -25,6 +28,16 @@ using SteadyClock = std::chrono::steady_clock;
 int millisecondsUntil(SteadyClock::time_point deadline) noexcept;
 // Hlavicka User-Agent podle voleb.
 std::string userAgentOf(const TransportOptions& options);
+// Zda je `host` verejne DNS jmeno (ne IP literal, ne .localhost/.local/.test/.invalid/.example).
+bool isPublicDnsHost(std::string_view host) noexcept;
+// Rozbor odpovedi DoH JSON (application/dns-json) pro A (1) a AAAA (28): vraci platne ciselne
+// IP literaly overene pres AI_NUMERICHOST (CNAME a neplatne hodnoty ignoruje).
+std::vector<std::string> parseDohAddressResponse(std::string_view json_body);
+// Interni HTTP GET s existujici casovou mezi a budikem zruseni (pouziva httpGet i zalozni DoH).
+Result<HttpResponse> httpGetBounded(const RelayAddress& relay, std::string_view path_and_query, std::string_view accept,
+                                    std::string_view connect_host, const TransportOptions& options,
+                                    SteadyClock::time_point deadline, net::Waker* cancel,
+                                    ConnectFailure* failure = nullptr);
 
 class SecureSocket final : private crypto::ByteStream {
 public:
@@ -33,9 +46,10 @@ public:
         ConnectFailure                failure = ConnectFailure::None;
         Error                         error;
     };
-    // Spoji TCP a dokonci handshake TLS (certifikat je pak overeny) do `deadline`.
+    // Spoji TCP (pri primem spojeni na `connect_host`, je-li neprazdny; jinak `address.host`)
+    // a dokonci handshake TLS (SNI a overeni certifikatu vzdy pro `address.host`) do `deadline`.
     static OpenResult open(const RelayAddress& address, const TransportOptions& options, SteadyClock::time_point deadline,
-                           net::Waker* cancel);
+                           net::Waker* cancel, std::string_view connect_host = {});
     ~SecureSocket() override;
 
     // Neblokujici operace TLS.

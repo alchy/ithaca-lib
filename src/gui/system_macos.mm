@@ -260,4 +260,13 @@ private:
 
 std::unique_ptr<SystemPort> makeNativeSystemPort() { return std::make_unique<MacSystemPort>(); }
 
+void activateCurrentProcessWindow() {
+    if (NSApp == nil) return;
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    [NSApp activateIgnoringOtherApps:YES];
+#pragma clang diagnostic pop
+}
+
 }  // namespace ithaca::gui

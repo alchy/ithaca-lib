@@ -57,11 +57,24 @@ Result<std::optional<std::string>> decodeChunked(std::string_view raw, size_t li
 
 Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, const TransportOptions& options,
                              ConnectFailure* failure) {
-    return httpGet(relay, path_and_query, "application/json", options, failure);
+    return httpGet(relay, path_and_query, "application/json", std::string_view{}, options, failure);
 }
 
 Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, std::string_view accept,
                              const TransportOptions& options, ConnectFailure* failure) {
+    return httpGet(relay, path_and_query, accept, std::string_view{}, options, failure);
+}
+
+Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, std::string_view accept,
+                             std::string_view connect_host, const TransportOptions& options, ConnectFailure* failure) {
+    const SteadyClock::time_point deadline =
+        SteadyClock::now() + std::chrono::milliseconds(std::max(options.open_timeout_ms, 1));
+    return httpGetBounded(relay, path_and_query, accept, connect_host, options, deadline, nullptr, failure);
+}
+
+Result<HttpResponse> httpGetBounded(const RelayAddress& relay, std::string_view path_and_query, std::string_view accept,
+                                    std::string_view connect_host, const TransportOptions& options,
+                                    SteadyClock::time_point deadline, net::Waker* cancel, ConnectFailure* failure) {
     ConnectFailure ignored = ConnectFailure::None;
     ConnectFailure& reason = failure != nullptr ? *failure : ignored;
     reason = ConnectFailure::None;
@@ -80,8 +93,7 @@ Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_an
     });
     if (!ua_valid) return makeError(ErrorCode::InvalidArgument, "HTTP User-Agent contains control characters");
 
-    const SteadyClock::time_point deadline = SteadyClock::now() + std::chrono::milliseconds(std::max(options.open_timeout_ms, 1));
-    SecureSocket::OpenResult opened = SecureSocket::open(relay, options, deadline, nullptr);
+    SecureSocket::OpenResult opened = SecureSocket::open(relay, options, deadline, cancel, connect_host);
     if (opened.socket == nullptr) {
         reason = opened.failure;
         return opened.error;
@@ -94,22 +106,23 @@ Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_an
     request += " HTTP/1.1\r\nHost: " + relay.hostHeader() + "\r\nAccept: " + std::string(accept) + "\r\nConnection: close\r\nUser-Agent: " +
                user_agent + "\r\n\r\n";
     const auto fail = [&](const Error& error) -> Error {
-        reason = error.code == ErrorCode::Timeout ? ConnectFailure::Timeout
-                                                  : (error.code == ErrorCode::Format ? ConnectFailure::WebSocket : ConnectFailure::Tcp);
+        reason = (error.code == ErrorCode::Timeout || error.code == ErrorCode::Cancelled)
+                     ? ConnectFailure::Timeout
+                     : (error.code == ErrorCode::Format ? ConnectFailure::WebSocket : ConnectFailure::Tcp);
         socket.shutdown();
         return error;
     };
-    const Status sent = socket.writeAll(ByteView(reinterpret_cast<const uint8_t*>(request.data()), request.size()), deadline, nullptr);
+    const Status sent = socket.writeAll(ByteView(reinterpret_cast<const uint8_t*>(request.data()), request.size()), deadline, cancel);
     if (!sent.ok()) return fail(sent);
 
     // Hlavicka; co prislo za ni, uz je telo.
-    std::string              raw;
+    std::string               raw;
     std::array<uint8_t, 4096> chunk{};
-    size_t                   head_end = std::string::npos;
-    bool                     closed = false;
+    size_t                    head_end = std::string::npos;
+    bool                      closed = false;
     while (head_end == std::string::npos) {
         if (raw.size() > kHeadMax) return fail(makeError(ErrorCode::Format, "HTTP response header is too long"));
-        const Result<size_t> got = socket.readSome(chunk, deadline, nullptr);
+        const Result<size_t> got = socket.readSome(chunk, deadline, cancel);
         if (!got.ok()) return fail(got.error());
         if (got.value() == 0) return fail(makeError(ErrorCode::Format, "connection closed before the HTTP response header"));
         raw.append(reinterpret_cast<const char*>(chunk.data()), got.value());
@@ -156,7 +169,7 @@ Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_an
             break;
         }
         if (raw.size() > limit + kHeadMax) return fail(tooBig());
-        const Result<size_t> got = socket.readSome(chunk, deadline, nullptr);
+        const Result<size_t> got = socket.readSome(chunk, deadline, cancel);
         if (!got.ok()) return fail(got.error());
         if (got.value() == 0) {
             closed = true;

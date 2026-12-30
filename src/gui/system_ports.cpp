@@ -27,6 +27,10 @@ public:
 
 std::unique_ptr<SystemPort> makeNullSystemPort() { return std::make_unique<NullSystemPort>(); }
 
+#if !defined(__APPLE__)
+void activateCurrentProcessWindow() {}
+#endif
+
 #if !defined(__APPLE__) && !defined(_WIN32)
 // Linux a ostatni: adapter zatim neni (tray pres StatusNotifierItem a notifikace pres D-Bus by
 // potrebovaly dalsi zavislost); aplikace dostane Unsupported a zachova se podle toho.

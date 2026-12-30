@@ -320,6 +320,22 @@ TEST_CASE("http_client: GET s delkou, po castech, do konce spojeni a meze") {
     REQUIRE_FALSE(wrong.ok());
     CHECK(wrong.error().code == ErrorCode::VerificationFailed);
     CHECK(failure == ConnectFailure::Certificate);
+
+    // Explicitni connect_host: TCP se pripoji na 127.0.0.1 bez DNS, ale TLS SNI / overeni certifikatu
+    // a hlavicka Host stale pouzivaji relay.host.
+    const Result<transport::HttpResponse> direct_ip =
+        transport::httpGet(server("good", "localhost"), "/echo-accept", "application/dns-json", "127.0.0.1", options, &failure);
+    REQUIRE_MESSAGE(direct_ip.ok(), errorText(direct_ip.error()));
+    CHECK(failure == ConnectFailure::None);
+    CHECK(direct_ip.value().body == "{\"accept\": \"application/dns-json\"}");
+
+    // Pokud relay.host neodpovida certifikatu serveru, overeni musi selhat i kdyz connect_host (127.0.0.1) v certifikatu je!
+    const Result<transport::HttpResponse> mismatch_sni =
+        transport::httpGet(server("good", "not-in-cert.example.test"), "/echo-accept", "application/dns-json", "127.0.0.1",
+                           options, &failure);
+    REQUIRE_FALSE(mismatch_sni.ok());
+    CHECK(mismatch_sni.error().code == ErrorCode::VerificationFailed);
+    CHECK(failure == ConnectFailure::Certificate);
 }
 
 TEST_CASE("compat: odpoved relay, nekompatibilni verze, omezeni dotazu, spatna verze") {

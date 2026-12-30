@@ -20,8 +20,9 @@ namespace ithaca::ap::connection::detail {
 inline constexpr const char* kDohAccept = "application/dns-json";
 
 struct DohEndpoint {
-    transport::RelayAddress address;            // resolver (host, port)
+    transport::RelayAddress address;            // resolver (host, port) pro TLS SNI, overeni certifikatu a Host
     std::string             path_before_name;   // napr. "/dns-query?name="; za jmeno se prida "&type=TXT"
+    std::string             connect_host{};     // volitelna IP pro TCP (napr. "1.1.1.1"); prazdne = preklad address.host
 };
 
 // Zkousi resolvery po rade; dalsi jen pri Unavailable (chyba spojeni, stav != 200, vadna odpoved).

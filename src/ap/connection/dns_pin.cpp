@@ -504,9 +504,13 @@ DnsPinLookup lookupDnsServiceKeyPin(std::string_view host, const transport::Tran
     doh_options.proxy_password = options.proxy_password;
 
     // Jmeno uz proslo isPublicDnsHostname (jen pismena, cislice, pomlcka, tecka): do URL bez escapovani.
-    static const detail::DohEndpoint kEndpoints[2] = {
-        {transport::RelayAddress{"cloudflare-dns.com", 443}, "/dns-query?name="},
-        {transport::RelayAddress{"dns.google", 443}, "/resolve?name="},
+    // Nejdriv prime IP literaly (0 UDP DNS, AI_NUMERICHOST; TLS SNI/Host zustava domena resolveru),
+    // pak zaloha podle jmena pro ciste IPv6 / NAT64+DNS64 site, kde IPv4 literaly selzou hned ENETUNREACH.
+    static const detail::DohEndpoint kEndpoints[4] = {
+        {transport::RelayAddress{"cloudflare-dns.com", 443}, "/dns-query?name=", "1.1.1.1"},
+        {transport::RelayAddress{"dns.google", 443}, "/resolve?name=", "8.8.8.8"},
+        {transport::RelayAddress{"cloudflare-dns.com", 443}, "/dns-query?name=", ""},
+        {transport::RelayAddress{"dns.google", 443}, "/resolve?name=", ""},
     };
     return detail::lookupDnsPinVia(fqdn, doh_options, kEndpoints);
 }
@@ -522,7 +526,8 @@ DnsPinLookup lookupDnsPinVia(const std::string& fqdn, const transport::Transport
         const std::string path = ep.path_before_name + fqdn + "&type=TXT";
         // Cloudflare JSON API odmita jine Accept stavem 400; Google prijima i tuto hodnotu.
         transport::ConnectFailure             failure = transport::ConnectFailure::None;
-        const Result<transport::HttpResponse> response = transport::httpGet(ep.address, path, kDohAccept, doh_options, &failure);
+        const Result<transport::HttpResponse> response =
+            transport::httpGet(ep.address, path, kDohAccept, ep.connect_host, doh_options, &failure);
         if (!response.ok()) {
             // Druh selhani (dns/tcp/tls/certificate/timeout) jde do textu: aplikace ho zobrazi bez rozboru zpravy.
             last_error += (last_error.empty() ? "" : "; ") + ep.address.host + " [" + transport::connectFailureName(failure) +
