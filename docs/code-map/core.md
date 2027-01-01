@@ -106,6 +106,7 @@ flowchart LR
     subgraph n_sg_ap_transport_tests["ap_transport-tests"]
         n_tests_ap_transport_test_noise_datagram_link_cpp["test_noise_datagram_link.cpp"]:::c25
         n_tests_ap_transport_test_proxy_tunnel_cpp["test_proxy_tunnel.cpp"]:::c25
+        n_tests_ap_transport_test_secure_socket_cpp["test_secure_socket.cpp"]:::c25
         n_tests_ap_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c25
     end
     subgraph n_sg_artifact["artifact"]
@@ -485,6 +486,7 @@ flowchart LR
     n_tests_ap_secure_test_primitives_vectors_cpp --> n_include_ithaca_core_base45_h
     n_tests_ap_transport_test_noise_datagram_link_cpp --> n_include_ithaca_core_result_h
     n_tests_ap_transport_test_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
+    n_tests_ap_transport_test_secure_socket_cpp --> n_include_ithaca_core_result_h
     n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_fixture_set_h --> n_include_ithaca_core_result_h
