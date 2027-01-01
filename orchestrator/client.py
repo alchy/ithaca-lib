@@ -27,7 +27,7 @@ ktera projekt zna. Cteni jmeno nepotrebuje. Pole author, agent a reviewer doplni
 
 @component orchestrator
 @purpose Klient REST API pro prikazovou radku (agenti a koordinator).
-@depends orchestrator
+@depends -
 """
 
 import json

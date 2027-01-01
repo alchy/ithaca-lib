@@ -289,3 +289,4 @@ main.wide-page { max-width: none; padding-left: 16px; padding-right: 16px; }
 .tree-tag-built { color: var(--ok); border-color: var(--ok); }
 .tree-signature { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px ui-monospace, Menlo, Consolas, monospace; }
 #tree-detail[hidden] { display: none; }
+.codemap-bar button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }

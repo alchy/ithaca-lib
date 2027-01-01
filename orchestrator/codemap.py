@@ -2,7 +2,7 @@
 
 @component orchestrator
 @purpose Generator mapy kodu (Mermaid) a lint hlavicek souboru a zavislosti.
-@depends orchestrator
+@depends -
 
 Mapa se generuje z kodu, aby dokumentace nezastarala. Vystup (docs/code-map/):
     overview.md        prehled komponent a vazeb mezi nimi
