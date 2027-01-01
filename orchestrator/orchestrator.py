@@ -296,7 +296,7 @@ COMMANDS = {
     "restart": (command_restart, "", "stop a start"),
     "status": (command_status, "", "bezi portal? adresa, projekt, datova slozka, log; kod 0 = bezi, 1 = nebezi"),
     "open": (command_open, "", "spusti portal, pokud nebezi, a otevre ho v prohlizeci"),
-    "client": (command_client, "<prikaz klienta>", "cteni a zapis: summary, meta, list, get, history, post, patch, state, wait"),
+    "client": (command_client, "<prikaz klienta>", "cteni a zapis: summary, meta, list, get, history, post, patch, state, tree, wait"),
     "init": (command_init, "--target <repo> --title \"<nazev>\" --port <port> [--sections a,b] [--layers x,y] [--web-dir d]",
              "zalozi konfiguraci portalu a kostru projektu (bez projektu)"),
     "check": (command_check, "", "kontrola konfigurace a dokumentu kostry; varovani = kod 1"),

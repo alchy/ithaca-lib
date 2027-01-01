@@ -1,0 +1,265 @@
+"""Stromy z architektury: skladba (vrstva, modul, soubor, typ, funkce a polozka) a zavislosti modulu.
+
+Vstupem jsou zdroje "design" (navrh) a "code" (vycteno z kodu) ve tvaru architecture.parse. Kazdy uzel
+dostane stav:
+    built    je v kodu (a v navrhu, pokud navrh to misto popisuje)
+    planned  jen v navrhu
+    extra    v kodu navic: navrh to misto popisuje a tohle v nem neni
+Kde navrh neni (cely zdroj, nebo typy modulu), nic se za "navic" nepovazuje.
+
+Uzel skladby: {key, label, kind, state, purpose, children, signature?, file?, design_purpose?}.
+
+@component orchestrator
+@purpose Spojeni navrhu a architektury z kodu do stromu skladby a zavislosti.
+@depends -
+"""
+
+import os.path
+import re
+
+FREE_KINDS = ("file", "module")
+METHOD_NAME = re.compile(r"(~?[A-Za-z_]\w*)\s*\(")
+
+
+def method_name(signature):
+    match = METHOD_NAME.search(re.sub(r"<[^<>]*>", "", signature))
+    return match.group(1) if match else signature
+
+
+def _node(key, label, kind, state, purpose="", **extra):
+    node = {"key": key, "label": label, "kind": kind, "state": state, "purpose": purpose, "children": []}
+    node.update({name: value for name, value in extra.items() if value})
+    return node
+
+
+def _pick(code, design):
+    """Popis uzlu: z kodu, jinak z navrhu; lisi-li se, navrhovy se ulozi zvlast."""
+    return code or design, design if code and design and code != design else ""
+
+
+class _Members:
+    """Sberac potomku jednoho uzlu s jedinecnymi klici (pretizene funkce)."""
+
+    def __init__(self, parent):
+        self.parent, self.seen = parent, {}
+
+    def add(self, label, kind, state, purpose="", **extra):
+        count = self.seen[label] = self.seen.get(label, 0) + 1
+        key = f"{self.parent['key']}/{label}" + (f"#{count}" if count > 1 else "")
+        node = _node(key, label, kind, state, purpose, **extra)
+        self.parent["children"].append(node)
+        return node
+
+
+def _module_members(module_node, design, code, mode):
+    """Soubory, typy a clenove jednoho modulu. mode: stav modulu ("built", "planned", "extra")."""
+    design_types = design["types"] if design else []
+    code_types = code["types"] if code else []
+    compare = mode == "built" and bool(design_types) and code is not None
+
+    by_name = {t["name"]: t for t in design_types}
+    functions = {}  # jmeno -> navrhove metody typu, ktery v kodu pod svym jmenem neni
+    code_names = {t["name"] for t in code_types}
+    for item in design_types:
+        if item["name"] not in code_names:
+            for method in item["methods"]:
+                functions.setdefault(method_name(method["signature"]), []).append((item["name"], method))
+    used = set()  # (jmeno navrhoveho typu, jmeno metody nebo polozky)
+
+    paths = [f["path"] for f in (code or {}).get("files", [])] + [t["file"] for t in code_types + design_types if t["file"]]
+    prefix = os.path.commonpath([os.path.dirname(p) for p in paths]) if paths else ""
+    file_purpose = {f["path"]: f["purpose"] for f in (code or {}).get("files", [])}
+    files = {}
+    top = _Members(module_node)
+
+    def file_node(path):
+        if not path:
+            return module_node, top
+        if path not in files:
+            label = path[len(prefix):].lstrip("/") if prefix else path
+            state = mode if path in file_purpose or mode != "built" else "planned"
+            node = top.add(label, "file", state, file_purpose.get(path, ""), file=path)
+            files[path] = (node, _Members(node))
+        return files[path]
+
+    def state_of(found):
+        if mode != "built":
+            return mode
+        return "built" if found or not compare else "extra"
+
+    for path in file_purpose:
+        file_node(path)
+    for item in code_types:
+        parent, members = file_node(item["file"])
+        design_type = by_name.get(item["name"])
+        free = item["kind"] in FREE_KINDS
+        if not free:
+            purpose, other = _pick(item["responsibility"], design_type["responsibility"] if design_type else "")
+            node = members.add(item["name"], item["kind"], state_of(design_type), purpose, design_purpose=other,
+                               file=item["file"])
+            members = _Members(node)
+        for method in item["methods"]:
+            name = method_name(method["signature"])
+            match = None
+            if design_type:
+                match = next((m for m in design_type["methods"] if method_name(m["signature"]) == name), None)
+                if match:
+                    used.add((design_type["name"], name))
+            if not match and free and name in functions:
+                owner, match = functions[name][0]
+                used.add((owner, name))
+            purpose, other = _pick(method["purpose"], match["purpose"] if match else "")
+            members.add(name + "()", "function" if free else "method", state_of(match), purpose,
+                        design_purpose=other, signature=method["signature"], file=item["file"])
+        known = {f["name"]: f for f in design_type["fields"]} if design_type else {}
+        for field in item["fields"]:
+            match = known.get(field["name"])
+            if match:
+                used.add((design_type["name"], field["name"]))
+            purpose, other = _pick(field["purpose"], match["purpose"] if match else "")
+            # polozky se porovnavaji, jen kdyz je navrh u typu vyjmenovava
+            state = state_of(match or not known)
+            members.add(field["name"], "field", state, purpose, design_purpose=other, file=item["file"])
+
+    # zbytek navrhu, ktery v kodu neni
+    nodes = {n["label"]: n for parent, _ in [(module_node, top)] + list(files.values()) for n in parent["children"]}
+    for item in design_types:
+        methods = [m for m in item["methods"] if (item["name"], method_name(m["signature"])) not in used]
+        fields = [f for f in item["fields"] if (item["name"], f["name"]) not in used]
+        in_code = item["name"] in code_names
+        if not methods and not fields and (in_code or item["methods"] or item["fields"]):
+            continue
+        state = "extra" if mode == "extra" else "planned"
+        existing = nodes.get(item["name"]) if in_code else None
+        if existing is None:
+            _, members = file_node(item["file"])
+            existing = members.add(item["name"], item["kind"] or "class", state, item["responsibility"], file=item["file"])
+        members = _Members(existing)
+        members.seen = {c["label"]: 1 for c in existing["children"]}
+        for method in methods:
+            members.add(method_name(method["signature"]) + "()", "method", state, method["purpose"],
+                        signature=method["signature"])
+        for field in fields:
+            members.add(field["name"], "field", state, field["purpose"])
+
+
+def _module_state(design, code, loaded, support):
+    if "design" not in loaded:
+        return "built"
+    if "code" not in loaded:
+        return "planned"
+    if design and code:
+        return "built"
+    if design:
+        return "planned"
+    return "built" if code["id"] in support else "extra"
+
+
+STATE_WORDS = {"planned": "navrzeno", "extra": "v kodu navic"}
+LEAVES = ("method", "function", "field", "class", "struct", "union", "interface")
+
+
+def _line(node, depth):
+    marks = [STATE_WORDS[node["state"]]] if node["state"] in STATE_WORDS else []
+    if not node["purpose"] and node["kind"] in LEAVES:
+        marks.append("bez popisu")
+    purpose = node["purpose"] if len(node["purpose"]) <= 100 else node["purpose"][:99] + "…"
+    text = "  " * depth + node["label"]
+    if marks:
+        text += " [" + ", ".join(marks) + "]"
+    return text + (" - " + purpose if purpose else "")
+
+
+def _differs(node):
+    return node["state"] != "built" or (not node["purpose"] and node["kind"] in LEAVES)
+
+
+def _walk(node, depth, diff, out):
+    below = []
+    for child in node["children"]:
+        _walk(child, depth + 1, diff, below)
+    if not diff or below or _differs(node):
+        out.append(_line(node, depth))
+        out.extend(below)
+
+
+def text(data, module="", diff=False):
+    """Strom jako odsazeny text pro agenta. Bez modulu prehled modulu, s modulem jeho obsah a vazby.
+
+    diff=True vypise jen to, co neni hotove: navrzene, v kodu navic a bez popisu. Vraci None pro neznamy modul.
+    """
+    modules = {m["id"]: m for m in data["modules"]}
+    nodes = {n["label"]: n for layer in data["tree"]["children"] for n in layer["children"]}
+    if module and module not in modules:
+        return None
+
+    def edges(items):
+        return ", ".join(e["id"] + (f" [{STATE_WORDS[e['state']]}]" if e["state"] in STATE_WORDS else "")
+                         for e in items) or "nic"
+
+    out = []
+    if module:
+        info = modules[module]
+        out += [f"modul {module} (vrstva {info['layer']})",
+                "potrebuje: " + edges(info["depends_on"]), "pouzivaji ho: " + edges(info["used_by"]), ""]
+        _walk(nodes[module], 0, diff, out)
+    elif diff:
+        for layer in data["tree"]["children"]:
+            for node in layer["children"]:
+                _walk(node, 0, diff, out)
+    else:
+        for layer in data["tree"]["children"]:
+            out.append("vrstva " + layer["label"])
+            for node in layer["children"]:
+                out.append(_line(node, 1))
+                out.append("      potrebuje: " + edges(modules[node["label"]]["depends_on"]))
+    return "\n".join(out) if out else "bez rozdilu"
+
+
+def build(loaded, title, section_of):
+    """loaded = {"design"?: data, "code"?: data}; vraci {tree, modules, layers, sources}."""
+    sources = {name: {m["id"]: m for m in data["modules"]} for name, data in loaded.items()}
+    design_modules, code_modules = sources.get("design", {}), sources.get("code", {})
+    support = set(loaded.get("design", {}).get("support", []))
+    layers = []
+    for name in ("design", "code"):
+        layers += [layer for layer in loaded.get(name, {}).get("layers", []) if layer not in layers]
+    ids = list(dict.fromkeys(list(design_modules) + list(code_modules)))
+    modules, nodes = [], {}
+    for module_id in ids:
+        design, code = design_modules.get(module_id), code_modules.get(module_id)
+        main = design or code
+        state = _module_state(design, code, loaded, support)
+        purpose, other = _pick((design or {}).get("responsibility", ""), (code or {}).get("responsibility", ""))
+        node = _node("m:" + module_id, module_id, "module", state, purpose, module=module_id)
+        _module_members(node, design, code, state)
+        nodes[module_id] = node
+        edges = []
+        design_depends = set(design["depends_on"]) if design else set()
+        code_depends = set(code["depends_on"]) if code else set()
+        for target in dict.fromkeys((design["depends_on"] if design else []) + (code["depends_on"] if code else [])):
+            if "code" not in loaded or (target in design_depends and target not in code_depends):
+                edge = "planned"
+            elif design and code and target not in design_depends:
+                edge = "extra"
+            else:
+                edge = "built"
+            edges.append({"id": target, "state": edge})
+        modules.append({"id": module_id, "layer": main["layer"], "section": section_of(main), "state": state,
+                        "purpose": purpose, "depends_on": edges, "used_by": []})
+    by_id = {m["id"]: m for m in modules}
+    for module in modules:
+        for edge in module["depends_on"]:
+            if edge["id"] in by_id:
+                by_id[edge["id"]]["used_by"].append({"id": module["id"], "state": edge["state"]})
+    layers += [m["layer"] for m in modules if m["layer"] not in layers]
+    root = _node("root", title, "project", "built" if "code" in loaded else "planned")
+    for layer in layers:
+        inside = [m for m in modules if m["layer"] == layer]
+        if not inside:
+            continue
+        states = {m["state"] for m in inside}
+        group = _node("l:" + layer, layer, "layer", "built" if "built" in states else sorted(states)[0])
+        group["children"] = [nodes[m["id"]] for m in inside]
+        root["children"].append(group)
+    return {"tree": root, "modules": modules, "layers": layers, "sources": list(loaded)}

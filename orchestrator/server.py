@@ -41,6 +41,7 @@ import designtokens  # noqa: E402
 import project  # noqa: E402
 import repository  # noqa: E402
 import workplace  # noqa: E402
+import trees  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
@@ -429,6 +430,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.route_documents(parts[1:], query)
         elif name == "diagrams" and method == "GET":
             self.route_diagrams(parts[1:], query)
+        elif name == "trees" and method == "GET":
+            self.route_trees()
         elif name == "modules" and method == "GET":
             self.route_modules(parts[1:], conn)
         elif name == "repository" and method == "GET":
@@ -663,6 +666,15 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.send_error_json(404, "modul neexistuje")
             return
         self.send_json(200, {"id": module_id, "versions": versions, "errors": errors})
+
+    def route_trees(self):
+        """Stromy skladby a zavislosti z architektury (navrh i kod)."""
+        loaded, errors = architecture.load_all(Path(self.db_path).parent, db.SECTIONS)
+        for source, message in errors.items():
+            self.log_message("architektura (%s): %s", source, message)
+        result = trees.build(loaded, self.project["title"], self.module_section)
+        guide = (HERE / "docs" / "trees.md").read_text(encoding="utf-8")
+        self.send_json(200, result | {"errors": errors, "guide": guide})
 
     def route_repository(self):
         """Sken pracovniho stromu repozitare proti repo_tree z architektury (navrh, jinak kod)."""
