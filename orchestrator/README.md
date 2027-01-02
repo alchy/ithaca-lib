@@ -249,6 +249,10 @@ Kostra vychází z praxe projektů, které portál používají. Každý dokumen
 Stav „hotovo“ a „ověřeno“ portál odvozuje z výsledků testů a bran, které zapisují generátory. Agent je
 ručně nezapisuje.
 
+**Stromy.** Z návrhu a z komentářů v kódu portál skládá node-link stromy (skladba, data, rozhraní ven,
+závislosti) se stavem každého uzlu; agent je čte příkazem `client tree`. Postup „nejdřív strom, potom kód“:
+[docs/trees.md](docs/trees.md).
+
 ## 9. Úpravy a rozšíření
 
 **Jak projekt s nástrojem pracuje.** Projekt si orchestrátor instaluje z repozitáře ithaca-lib (kapitola 5)

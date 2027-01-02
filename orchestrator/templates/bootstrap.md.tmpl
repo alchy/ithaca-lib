@@ -14,6 +14,7 @@ Kroky dělá koordinátor, pokud není uvedeno jinak.
 | 4 | Vrstvy | seznam `layers` v souborech návrhu (kap. 2.4); moduly přibudou v kroku 6 | Moduly, Plachty | `run.sh check` |
 | 5 | Mapa knihoven | `docs/libraries.md` | Knihovny, Knihovna | každý prefix z návrhu je v mapě |
 | 6 | Návrh modulů | `docs/architecture/design/<úsek>.json`, z něj `docs/layers.json` (`run.sh layers`) | Moduly, Úseky | `run.sh check`, `run.sh import`, revize R2 |
+| 6a | Schválení návrhu ve stromu | připomínky zapracované v návrhu | Stromy (Skladba, Data, Rozhraní ven, Závislosti) | otázka v backlogu zodpovězená uživatelem; bez ní se nepokračuje |
 | 7 | Mapy závislostí | generují se z návrhu | Plachty | žádný cyklus, žádný zakázaný směr |
 | 8 | Kontrakty | hlavičky rozhraní v repu, záznamy `contracts` v portálu (kap. 2.3) | Kontrakty | zmrazení koordinátorem |
 | 8a | Design GUI (má-li projekt GUI) | dokument designu, mockupy, katalog obrazovek (`portal-agents.md`, kapitola 11) | GUI design, Mockupy, Shoda GUI | závazná varianta schválená uživatelem |
@@ -105,6 +106,8 @@ knihovny je na konci této kapitoly („Úplný příklad v Pythonu“).
 | `boundary` | jméno hranice, do které modul patří (např. `trezor`); prázdné = žádná. Hranice dostane vlastní plachtu. |
 | `types` | typy modulu: `name` (jméno typu), `kind` (volný text: `class`, `struct`, `interface`, `function`…), `file` (soubor s definicí), `responsibility`, `invariants` (co o typu vždy platí) |
 | `methods` | `signature`, `purpose`, `errors` (názvy chyb oddělené čárkou), `thread` (volný text: kde metoda běží) |
+| `fields` | datové položky typu: `name`, `purpose`; vyjmenuješ-li je, portál hlídá položky navíc |
+| `interfaces` | nepovinné, u modulu: rozhraní ven `{"kind": "route" nebo "command", "name": "GET /api/items", "purpose": "…"}`; v kódu mu odpovídá řádek komentáře `@route …` nebo `@command …` |
 | `tests`, `invariant_checks` | jména testů; věty, které má revizor ověřit |
 | `lint_extra` | nepovinné: komponenty kódu, které nejsou moduly návrhu (testy, skripty), a na čem smějí záviset; přenese se do mapy pro lint. Je to objekt na nejvyšší úrovni souboru (vedle `layers` a `modules`): `{"<komponenta>": ["<id modulu>", …]}`. Smí být v kterémkoli souboru návrhu, každá komponenta ale jen v jednom; komponenty společné celému projektu (`tests`, `scripts`) dej do souboru výchozího úseku (`docs/architecture/design/{{DEFAULT_SECTION}}.json`) |
 | `repo_tree` | nepovinné: seznam složek repa na nejvyšší úrovni souboru. Každá položka je objekt `{"path": "<složka od kořene repa>", "purpose": "<k čemu je>", "module_id": "<id modulu>"}`; `module_id` je nepovinné (složka bez modulu, např. `tests`). Portál podle toho ukáže, co v repu chybí nebo přebývá |
@@ -115,6 +118,8 @@ knihovny je na konci této kapitoly („Úplný příklad v Pythonu“).
   `project-web/run.sh layers` (mapa pro lint, viz níže).
 - V kódu nese každý soubor hlavičku `@component` (id modulu), `@purpose` a `@depends`. Hlavička spojuje
   kód s návrhem: z hlaviček se generuje architektura z kódu a portál ji porovná s návrhem.
+- Veřejný typ, metoda, funkce a položka mají popis přímo u sebe (komentář nad deklarací, v Pythonu docstring);
+  cesta a příkaz řádek `@route GET /cesta - popis` nebo `@command jméno - popis`. Z toho portál skládá stromy.
 
 **Hlavička souboru.** Tři značky v prvních 40 řádcích souboru, každá na začátku řádku (nejvýš za znakem
 komentáře), bez dvojtečky za značkou. `@depends` vyjmenuje komponenty oddělené čárkou; modul bez závislostí

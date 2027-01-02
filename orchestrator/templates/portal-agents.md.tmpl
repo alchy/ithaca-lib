@@ -64,6 +64,8 @@ C() { {{WEB_DIR}}/run.sh client "$@"; }
 | Přečíst otevřené otázky a úkoly | `C list backlog status=open` (rozpracované `status=in_progress`, předané `status=handed_over`) |
 | Přečíst poznámky uživatele | `C list posts kind=note` |
 | Ověřit id modulu nebo funkce | `C list modules` (pole `modules[].id`), `C list features` (pole `features[].id`) |
+| Než sáhnu do modulu | `C tree`, `C tree <id modulu>` (skladba a kdo ho používá); `--data` struktury a klíče, `--api` cesty a příkazy |
+| Po commitu: sedí kód s návrhem? | `{{WEB_DIR}}/run.sh import` a `C tree <id modulu> --diff` (navrženo, v kódu navíc, bez popisu) |
 | Začátek, průběh, konec úlohy | `C post journal section=$S task=<úloha> stream=<id fáze> status=started commit=<hash> branch=<větev> text="…"` (pak `progress`, nakonec `done`, `blocked` nebo `error`) |
 | Úkol | `C post backlog section=$S kind=task stream=<id fáze> title="…" text="…"` |
 | Vzít úkol do práce | `C patch backlog <id> status=in_progress` |
@@ -307,6 +309,11 @@ do zdroje si ho přečti, protože se mezi instalacemi portálu liší.
 - Principy (vrstvy, moduly, třídy a metody, plachty) a tvar návrhu jsou v `bootstrap.md`, kapitola 2.
 - Nejdřív návrh, potom kód. Modul se nejdřív zapíše do návrhu (vrstva, odpovědnost, závislosti, typy, testy,
   invarianty) a nahraje do portálu. Teprve potom se programuje.
+- **Schvaluje se ve stromu.** Nový modul, veřejný typ, metoda, datová položka, cesta nebo příkaz jde nejdřív do
+  návrhu, pak na stránku Stromy. O schválení požádá otázka v backlogu; uživatel připomínkuje uzly
+  (`C list feedback`). Bez odpovědi se kód nepíše.
+- Popisy stojí u věcí v kódu: komentář nad deklarací nebo docstring; cesta `@route GET /cesta - popis`, příkaz
+  `@command jméno - popis`. Co zůstalo bez popisu, vypíše `{{WEB_DIR}}/run.sh lint --descriptions`.
 - Návrh je v repu rozdělený po úsecích. Agent mění jen soubor svého úseku. Po změně modulů nebo jejich
   závislostí se přegeneruje mapa pro lint (`{{WEB_DIR}}/run.sh layers`); `run.sh check` hlásí, když chybí.
 - Rozhraní mezi moduly (kontrakty) se zmrazí před paralelní prací. Zmrazený kontrakt agent nemění, jen požádá

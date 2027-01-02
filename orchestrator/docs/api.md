@@ -230,6 +230,7 @@ project-web/run.sh client post previews section=app step=kotvy-brada \
 | `GET` | `/api/meta` | Popis zdrojů (`fields`, výčtové hodnoty `enums`, měnitelná pole `patch`, pole jen pro založení `fixed`) a projektu (`project`: `title`, `default_section`, `owners`, `actors`, `coordinator`, …) – z něj se skládá webGUI. |
 | `GET` | `/api/docs` | Příručka portálu: `{"markdown": "...", "documents": [{path, title, markdown}]}`; `markdown` je tento dokument, `documents` tento dokument a [web.md](web.md). |
 | `GET` | `/api/check-runs` | Historie běhů kontrol (viz „Výsledek kontroly a historie“): `kind`, `limit` (výchozí 20, max. 500). |
+| `GET` | `/api/trees` | Stromy z architektury (návrh i kód): `{tree, data_tree, interface_tree, modules, layers, sources, errors, guide}`. Uzel stromu: `{key, label, kind, state, purpose, children, signature?, file?, design_purpose?, module?}`; `state` = `built` (v kódu), `planned` (jen navrženo), `extra` (v kódu navíc). `modules[]` nese `depends_on` a `used_by` jako `[{id, state}]`. `guide` je [návod pro práci se stromy](trees.md). |
 
 ## Klient pro příkazovou řádku
 
@@ -264,6 +265,10 @@ project-web/run.sh client wait --since-id 12 --timeout 600
   `ITHACA_ORCH_URL` a `ITHACA_ORCH_PROJECT` mají přednost, jsou-li nastavené.
 - `meta` vypíše `/api/meta` (zdroje, pole, povolené hodnoty, projekt).
 - `history <zdroj> <id>` vypíše historii změn záznamu.
+- `tree [modul] [--data | --api] [--diff]` vypíše strom jako odsazený text pro agenta: bez modulu přehled modulů
+  a jejich závislostí, s modulem jeho skladbu a kdo ho používá; `--data` datové struktury a katalogy klíčů,
+  `--api` rozhraní ven; `--diff` jen to, co je navržené, v kódu navíc nebo bez popisu. Neznámý modul = chyba se
+  seznamem modulů.
 - `wait` čeká jen na události s `actor=user` (zápis z webGUI). `--timeout` je v sekundách (výchozí 3600),
   `--interval` také (výchozí 5); bez `--since-id` se bere `last_event_id` z okamžiku spuštění. Skončí kódem `0`,
   když uživatel něco zapsal (vypíše události), a kódem `2` po vypršení času.
@@ -343,6 +348,7 @@ zkusit příkaz znovu; když neodpovídá dál, ověřit proces (`ps -p <pid> -o
 | `title` | povinné; název projektu v záhlaví a titulku webGUI |
 | `sections` | povinné; úseky (`[a-z0-9_-]`) pro pole `section` všech zdrojů |
 | `default_section` | výchozí hodnota pole `section` (bez klíče `general`); musí být v `sections`; jeho vlastník je koordinátor |
+| `key_catalogs` | nepovinné; `{jméno: cesta}` k souborům JSON s katalogem klíčů pro pohled Data: `{"keys": {"case.status": {"type": "string", "purpose": "…"}}}`, nebo `keys` jako seznam objektů se jménem `name`. Popis se bere z `purpose`, `help` nebo `description`; klíče s tečkami se skládají do stromu. Nečitelný soubor se ukáže jako chyba na stránce |
 | `owners` | úsek → vlastník (jméno agenta); webGUI ho ukazuje u úseků; vlastník `default_section` = koordinátor, vlastníci ostatních úseků jsou agenti svého úseku |
 | `actors` | nepovinné; jméno (`[a-z0-9_-]`) → role `coordinator`, `agent`, `reviewer` nebo `generator` pro jména, která žádný úsek nevlastní (viz [Role a právo zápisu](#role-a-právo-zápisu)) |
 | `repository_root` | kořen repozitáře projektu pro „Struktura repa“ |
@@ -534,7 +540,9 @@ Tvar architektury (`orchestrator/architecture.py`, další klíče se tolerují)
               "responsibility": "…", "depends_on": [],
               "types": [{"name": "Store", "kind": "class", "file": "src/store.h", "responsibility": "…",
                          "methods": [{"signature": "Result<void> open(Path)", "purpose": "…", "errors": "…", "thread": "worker"}],
+                         "fields": [{"name": "path", "purpose": "…"}],
                          "invariants": "…", "replaces_old": "…"}],
+              "interfaces": [{"kind": "route", "name": "GET /api/items", "purpose": "…"}],
               "tests": ["store_open_twice"], "invariant_checks": ["Klíč nikdy neopustí enklávu"]}],
  "repo_tree": [{"path": "src/store", "purpose": "…", "section": "shared-core", "module_id": "store"}]}
 ```
@@ -543,10 +551,16 @@ Tvar architektury (`orchestrator/architecture.py`, další klíče se tolerují)
   doplní, cizí = chyba souboru, soubor se přeskočí); duplicitní id modulu v dalším souboru = chyba, modul se
   přeskočí. Chyby jsou v `errors[zdroj]`, ostatní soubory se načtou.
 - `orchestrator/codemap.py --root <repo> --emit-architecture code.json [--layers layers.json]`: modul = `@component`
-  souboru, vrstva `L<n>` z pravidel vrstev, `depends_on` z `@depends` (jména komponent projektu a z mapy vrstev;
-  externí závislost `<knihovna>:<část>`, např. `ithaca:core`, zůstává vždy, aby šel kód porovnat s návrhem); typy a veřejné metody z hlaviček C++
-  (třídy a struktury, sekce `public:`, deklarace na jednom řádku), Kotlin (`class|interface|object` + `fun`),
-  Swift (`class|struct|protocol|enum|actor|extension` + `func`, bez `private`) a Python (třídy + veřejné `def`).
+  souboru, u modulu `files` (soubor a jeho `@purpose`) a `interfaces` (značky `@route` a `@command`), vrstva `L<n>` z pravidel vrstev, `depends_on` z `@depends` (jména komponent projektu a z mapy vrstev;
+  externí závislost `<knihovna>:<část>`, např. `ithaca:core`, zůstává vždy, aby šel kód porovnat s návrhem).
+- Deklarace s popisem (`orchestrator/declarations.py`): z hlaviček C a C++ (`.h`, `.hpp`) třídy, struktury, veřejné
+  metody, volné funkce a datové položky, popis z komentáře nad deklarací (u položky i za řádkem); z Pythonu totéž
+  (docstring, jinak komentář nad deklarací, u dataclass anotované položky); Kotlin (`class|interface|object` +
+  `fun`) a Swift (`class|struct|protocol|enum|actor|extension` + `func`, bez `private`) jen jména a podpisy.
+- Rozhraní ven: řádek komentáře nebo docstringu `@route GET /cesta - popis` nebo `@command jméno [volby] - popis`,
+  v kterémkoli jazyce; soubory testů se přeskakují.
+- `codemap.py --lint --descriptions` přidá za každý soubor varování s veřejnými jmény bez popisu (`.h`, `.hpp`,
+  `.py`, bez testů); bez přepínače jen jeden souhrnný řádek na chybovém výstupu. Chyby lintu z toho nevznikají.
 - `GET /api/modules` → `{sources, errors, warnings, layers, modules: [{id, layer, language, responsibility,
   depends_on, section, sources: {design|code: {types, methods, …}}}]}`. Úsek modulu: pole `section`, jinak id,
   pokud je to úsek projektu. Neznámé závislosti a moduly bez úseku jsou ve `warnings`.

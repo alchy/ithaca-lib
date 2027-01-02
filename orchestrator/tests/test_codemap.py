@@ -81,6 +81,13 @@ class CodemapTest(unittest.TestCase):
         self.assertTrue(codemap.is_external("ithaca:core"))
         self.assertFalse(any(codemap.is_external(name) for name in ("core", ":core", "ithaca:", "")))
 
+    def test_undocumented_public_names_skip_tests(self):
+        write(self.root, "src/doc/api.py", '"""@component doc"""\n\ndef bare():\n    pass\n\n\ndef told():\n    """Rika."""\n')
+        write(self.root, "src/doc/tests/test_api.py", "def test_bare():\n    pass\n")
+        missing = codemap.undocumented(self.root, EXCLUDE)
+        self.assertEqual(["bare"], missing["src/doc/api.py"])
+        self.assertNotIn("src/doc/tests/test_api.py", missing)
+
     def test_lint_clean(self):
         self.assertEqual(codemap.lint(self.root, 2, EXCLUDE, {}), ([], []))
 

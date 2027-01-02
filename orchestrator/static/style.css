@@ -267,3 +267,26 @@ main.wide-page { max-width: none; padding-left: 16px; padding-right: 16px; }
 .tag.check-stale { color: var(--warn); border-color: var(--warn); }
 .check-history { margin: 4px 0 10px; font-size: 13px; }
 .check-history summary { cursor: pointer; color: var(--muted); }
+
+/* Zalozka Stromy: node-link strom v SVG, barva uzlu = stav. */
+.tree-canvas { overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 0; }
+.tree-svg { display: block; font: 12px ui-monospace, Menlo, Consolas, monospace; fill: var(--ink); }
+.tree-link { fill: none; stroke: var(--line); }
+.tree-note { fill: var(--muted); font-size: 11px; }
+.tree-node circle, .tree-node text { cursor: pointer; }
+.tree-node circle { stroke: var(--c); stroke-width: 2; fill: var(--c); }
+.tree-node circle.hollow { fill: var(--panel); }
+.tree-node.selected text { font-weight: 700; }
+.tree-built { --c: var(--ok); }
+.tree-planned { --c: var(--warn); }
+.tree-extra { --c: var(--bad); }
+.tree-legend { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; font-size: 13px; }
+.tree-legend .hint { color: var(--muted); }
+.tree-key::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--c); }
+.tree-hollow::before { background: none; border: 2px solid var(--muted); width: 5px; height: 5px; }
+.tree-tag-planned { color: var(--warn); border-color: var(--warn); }
+.tree-tag-extra { color: var(--bad); border-color: var(--bad); }
+.tree-tag-built { color: var(--ok); border-color: var(--ok); }
+.tree-signature { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px ui-monospace, Menlo, Consolas, monospace; }
+#tree-detail[hidden] { display: none; }
+.codemap-bar button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }

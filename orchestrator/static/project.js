@@ -34,6 +34,7 @@ const PROJECT_TABS = {
   library: { label: "Knihovna" },
   documents: { label: "Dokumentace" },
   diagrams: { label: "Plachty" },
+  trees: { label: "Stromy" },
   sections: { label: "Úseky" },
   glossary: { label: "Slovníček" },
   features: { label: "Cíle a funkce" },
@@ -45,7 +46,7 @@ const PROJECT_TABS = {
 };
 
 // Globalni navigace projektu; ostatni zalozky jsou uvnitr stranky useku.
-const GLOBAL_NAV = ["overview", "rules", "notes", "features", "gui", "sections", "glossary", "diagrams", "documents", "repository", "library"];
+const GLOBAL_NAV = ["overview", "rules", "notes", "features", "gui", "sections", "glossary", "trees", "diagrams", "documents", "repository", "library"];
 const SECTION_PAGE_TABS = ["modules", "contracts", "findings", "test-results", "gates", "checks", "journal", "backlog", "streams"];
 // Usek koordinatora (default_section) ma navic rozhodovani a komunikaci s uzivatelem.
 const MAIN_PAGE_TABS = ["streams", "backlog", "feedback", "decisions", "contracts", "findings", "test-results", "gates",

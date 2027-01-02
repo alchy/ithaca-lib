@@ -29,7 +29,7 @@ flowchart LR
     n_ap_secure_tests["<b>ap_secure-tests</b><br/>12 souboru"]:::c22
     n_ap_testkit["<b>ap_testkit</b><br/>2 souboru"]:::c23
     n_ap_transport["<b>ap_transport</b><br/>24 souboru"]:::c24
-    n_ap_transport_tests["<b>ap_transport-tests</b><br/>9 souboru"]:::c25
+    n_ap_transport_tests["<b>ap_transport-tests</b><br/>10 souboru"]:::c25
     n_artifact["<b>artifact</b><br/>8 souboru"]:::c26
     n_artifact_python["<b>artifact-python</b><br/>11 souboru"]:::c27
     n_artifact_python_tests["<b>artifact-python-tests</b><br/>12 souboru"]:::c28
@@ -83,10 +83,10 @@ flowchart LR
     n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c76
     n_net["<b>net</b><br/>8 souboru"]:::c77
     n_net_tests["<b>net-tests</b><br/>6 souboru"]:::c78
-    n_orchestrator["<b>orchestrator</b><br/>32 souboru"]:::c79
+    n_orchestrator["<b>orchestrator</b><br/>37 souboru"]:::c79
     n_orchestrator_gui["<b>orchestrator/gui</b><br/>2 souboru"]:::c80
     n_orchestrator_gui3d["<b>orchestrator/gui3d</b><br/>1 souboru"]:::c81
-    n_orchestrator_tests["<b>orchestrator/tests</b><br/>11 souboru"]:::c82
+    n_orchestrator_tests["<b>orchestrator/tests</b><br/>13 souboru"]:::c82
     n_process["<b>process</b><br/>16 souboru"]:::c83
     n_process_tests["<b>process-tests</b><br/>10 souboru"]:::c84
     n_python_core["<b>python-core</b><br/>2 souboru"]:::c85
@@ -246,9 +246,9 @@ flowchart LR
     n_ap_transport -->|14| n_crypto
     n_ap_transport -->|12| n_net
     n_ap_transport_tests -->|9| n_ap_transport
-    n_ap_transport_tests -->|3| n_core
+    n_ap_transport_tests -->|4| n_core
     n_ap_transport_tests -->|1| n_crypto
-    n_ap_transport_tests -->|4| n_net
+    n_ap_transport_tests -->|5| n_net
     n_artifact -->|3| n_core
     n_artifact -->|7| n_io
     n_artifact -->|1| n_log
@@ -363,7 +363,7 @@ flowchart LR
     n_net -->|7| n_core
     n_net_tests -->|3| n_core
     n_net_tests -->|6| n_net
-    n_orchestrator_tests -->|33| n_orchestrator
+    n_orchestrator_tests -->|36| n_orchestrator
     n_process -->|5| n_core
     n_process -->|4| n_log
     n_process -->|2| n_tasks
@@ -575,7 +575,7 @@ flowchart LR
 | `ap_secure-tests` | 12 | [ap_secure-tests.md](ap_secure-tests.md) |
 | `ap_testkit` | 2 | [ap_testkit.md](ap_testkit.md) |
 | `ap_transport` | 24 | [ap_transport.md](ap_transport.md) |
-| `ap_transport-tests` | 9 | [ap_transport-tests.md](ap_transport-tests.md) |
+| `ap_transport-tests` | 10 | [ap_transport-tests.md](ap_transport-tests.md) |
 | `artifact` | 8 | [artifact.md](artifact.md) |
 | `artifact-python` | 11 | [artifact-python.md](artifact-python.md) |
 | `artifact-python-tests` | 12 | [artifact-python-tests.md](artifact-python-tests.md) |
@@ -629,10 +629,10 @@ flowchart LR
 | `midi_port-tests` | 3 | [midi_port-tests.md](midi_port-tests.md) |
 | `net` | 8 | [net.md](net.md) |
 | `net-tests` | 6 | [net-tests.md](net-tests.md) |
-| `orchestrator` | 32 | [orchestrator.md](orchestrator.md) |
+| `orchestrator` | 37 | [orchestrator.md](orchestrator.md) |
 | `orchestrator/gui` | 2 | [orchestrator-gui.md](orchestrator-gui.md) |
 | `orchestrator/gui3d` | 1 | [orchestrator-gui3d.md](orchestrator-gui3d.md) |
-| `orchestrator/tests` | 11 | [orchestrator-tests.md](orchestrator-tests.md) |
+| `orchestrator/tests` | 13 | [orchestrator-tests.md](orchestrator-tests.md) |
 | `process` | 16 | [process.md](process.md) |
 | `process-tests` | 10 | [process-tests.md](process-tests.md) |
 | `python-core` | 2 | [python-core.md](python-core.md) |

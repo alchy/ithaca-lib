@@ -37,7 +37,7 @@ Hodnota, která není port ani místní adresa, se v záhlaví neukáže (zůsta
 ## Záložky, přehled a automatické obnovení
 
 WebGUI má globálně **Přehled**, **Pravidla**, **Poznámky**, **Cíle a funkce**, **GUI design**
-(jen s klíčem `gui`, zvýrazněná), **Úseky**, **Slovníček**, **Plachty**,
+(jen s klíčem `gui`, zvýrazněná), **Úseky**, **Slovníček**, **Stromy**, **Plachty**,
 **Dokumentace**, **Struktura repa** a **Knihovna**. Ostatní záložky jsou uvnitř **stránky úseku** (karta úseku
 v Úsecích): Moduly, Kontrakty, Nálezy, Testy, Brány, Invarianty, Deník, Úkoly a otázky, Roadmapa; úsek
 `default_section` navíc Zpětná vazba, Rozhodnutí, Posty, Odkazy, API a Náhledy; úsek s mockupy navíc Mockupy,
@@ -55,6 +55,22 @@ Tlačítka na kartách posílají `PATCH` se stavem a server na ně uplatní ste
 se ukáže na kartě. Tlačítko **Ověřeno** se proto u nálezu nabízí jen tehdy, když nález už má vyplněné pole `evidence`
 (důkaz zapisuje ten, kdo ověřoval, klientem: `patch findings <id> status=verified evidence="…"`); web pole pro
 důkaz nemá. Přijetí úkolu z webu posílá uložený `commit`, nebo výslovně `bez commitu: …`.
+
+## Stromy
+
+Node-link stromy z architektury (návrh i kód), data z `GET /api/trees`. Postup práce: [trees.md](trees.md)
+(na stránce je i sbalený nahoře).
+
+| Pohled | Co ukazuje | Odkud |
+|---|---|---|
+| Skladba | vrstva, modul, soubor, typ, metody, funkce, položky | `architecture/design`, `architecture/code` |
+| Data | struktury s položkami a katalogy klíčů | totéž + `key_catalogs` |
+| Rozhraní ven | cesty REST a příkazy po modulech | `interfaces` v návrhu, `@route` a `@command` v kódu |
+| Závislosti | co modul potřebuje, nebo kdo ho používá | `depends_on` |
+
+Barva uzlu je stav (zelená v kódu, oranžová navrženo, červená v kódu navíc), prázdný kroužek = bez popisu. Klik na
+kolečko rozbalí, klik na jméno ukáže popis, podpis a soubor a dovolí poslat připomínku (zapíše se jako zpětná
+vazba k modulu). Kromě Závislostí jde strom omezit na jeden úsek.
 
 ## Poznámky
 

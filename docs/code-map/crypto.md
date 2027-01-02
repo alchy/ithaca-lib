@@ -11,7 +11,7 @@ flowchart LR
         n_include_ithaca_crypto_argon2_h["<b>argon2.h</b><br/>Argon2Params<br/>validateArgon2Params()"]:::c52
         n_include_ithaca_crypto_blake2b_h["<b>blake2b.h</b><br/>blake2b()<br/>blake2bKeyed()"]:::c52
         n_include_ithaca_crypto_c_device_keys_h["<b>c_device_keys.h</b>"]:::c52
-        n_include_ithaca_crypto_device_keys_h["<b>device_keys.h</b><br/>DeviceKeys<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>keyAgreementPublicKey()<br/>deleteStoredKeys()"]:::c52
+        n_include_ithaca_crypto_device_keys_h["<b>device_keys.h</b><br/>DeviceKeys<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>keyAgreementPublicKey()<br/>deleteStoredKeys()<br/>rotateStoredKeys()"]:::c52
         n_include_ithaca_crypto_hash_h["<b>hash.h</b><br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()<br/>hmacSha1()<br/>hmacSha512()<br/>Sha256Stream<br/>… +3"]:::c52
         n_include_ithaca_crypto_p256_h["<b>p256.h</b><br/>P256KeyPair<br/>p256GenerateKeyPair()<br/>p256KeyPairFromPrivateKey()<br/>p256ParsePublicKey()<br/>p256Sign()<br/>p256NormalizeLowS()<br/>p256DerToRaw64LowS()<br/>p256Verify()<br/>… +1"]:::c52
         n_include_ithaca_crypto_pbkdf2_h["<b>pbkdf2.h</b>"]:::c52
@@ -550,7 +550,7 @@ flowchart LR
 | `include/ithaca/crypto/argon2.h` | Argon2id (RFC 9106, verze 0x13): odvozeni klice z hesla nebo PINu s volitelnym tajemstvim a pridruzenymi daty. | core | worker | `Argon2Params`, `validateArgon2Params()` |
 | `include/ithaca/crypto/blake2b.h` | BLAKE2b (RFC 7693): hash s volitelnou delkou vystupu 1-64 B, bez klice i s klicem (MAC). | core | any | `blake2b()`, `blake2bKeyed()` |
 | `include/ithaca/crypto/c_device_keys.h` | C11 vtable ap_device_keys_callbacks a C++ tovarna makeCallbackDeviceKeys ve staticke knihovne ithaca::crypto (bez zavislosti na sdilene vrstve ap_c). | core | any | – |
-| `include/ithaca/crypto/device_keys.h` | Port identity zarizeni DeviceKeys ("cip"): podpisovy a dohodovy klic P-256, soukrome klice nevychazeji. | core | any | `DeviceKeys`, `sign()`, `signingPublicKey()`, `agree()`, `keyAgreementPublicKey()`, `deleteStoredKeys()` |
+| `include/ithaca/crypto/device_keys.h` | Port identity zarizeni DeviceKeys ("cip"): podpisovy a dohodovy klic P-256, soukrome klice nevychazeji. | core | any | `DeviceKeys`, `sign()`, `signingPublicKey()`, `agree()`, `keyAgreementPublicKey()`, `deleteStoredKeys()`, `rotateStoredKeys()` |
 | `include/ithaca/crypto/hash.h` | SHA-256 (najednou i po castech), HMAC-SHA1/256/512 a HKDF-SHA256 (RFC 5869: cele, jen extract, jen expand). | core | any | `sha256()`, `hmacSha256()`, `hkdfSha256()`, `hkdfSha256Extract()`, `hkdfSha256Expand()`, `hmacSha1()`, `hmacSha512()`, `Sha256Stream`, `update()`, `finish()`, `reset()` |
 | `include/ithaca/crypto/p256.h` | Krivka P-256: par klicu, deterministicky podpis ECDSA-SHA256 (r//s), overeni, ECDH, validace bodu. | core | any | `P256KeyPair`, `p256GenerateKeyPair()`, `p256KeyPairFromPrivateKey()`, `p256ParsePublicKey()`, `p256Sign()`, `p256NormalizeLowS()`, `p256DerToRaw64LowS()`, `p256Verify()`, `p256SharedSecret()` |
 | `include/ithaca/crypto/pbkdf2.h` | Odvozeni klice z hesla PBKDF2-HMAC-SHA256 a PBKDF2-HMAC-SHA512 (RFC 8018 / RFC 6070). | core | any | – |

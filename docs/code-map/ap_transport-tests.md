@@ -11,6 +11,7 @@ flowchart LR
         n_tests_ap_transport_test_noise_datagram_link_cpp["<b>test_noise_datagram_link.cpp</b><br/>openSocket()<br/>makeSessionId()<br/>makeSecret()<br/>too_short()<br/>too_long()<br/>junk()<br/>video()"]:::c25
         n_tests_ap_transport_test_proxy_tunnel_cpp["<b>test_proxy_tunnel.cpp</b><br/>readRequest()<br/>reply()<br/>FakeProxy<br/>FakeProxy()<br/>step()"]:::c25
         n_tests_ap_transport_test_relay_address_cpp["<b>test_relay_address.cpp</b>"]:::c25
+        n_tests_ap_transport_test_secure_socket_cpp["<b>test_secure_socket.cpp</b>"]:::c25
         n_tests_ap_transport_test_transport_options_cpp["<b>test_transport_options.cpp</b><br/>testTrust()<br/>file()<br/>pem()<br/>sample()<br/>checkSame()<br/>copied()<br/>moved()"]:::c25
         n_tests_ap_transport_test_udp_link_cpp["<b>test_udp_link.cpp</b><br/>socket()<br/>Lossy<br/>run()<br/>DelayLine<br/>Pair<br/>Pair()<br/>pump()<br/>done()<br/>… +6"]:::c25
         n_tests_ap_transport_test_websocket_codec_cpp["<b>test_websocket_codec.cpp</b><br/>serverFrame()<br/>parseAll()<br/>parser()<br/>checkViolation()<br/>two()<br/>part1()<br/>part2()"]:::c25
@@ -54,6 +55,8 @@ flowchart LR
     n_tests_ap_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h
     n_tests_ap_transport_test_relay_address_cpp --> n_include_ithaca_ap_transport_link_h
     n_tests_ap_transport_test_relay_address_cpp --> n_include_ithaca_ap_transport_relay_address_h
+    n_tests_ap_transport_test_secure_socket_cpp --> n_include_ithaca_core_result_h
+    n_tests_ap_transport_test_secure_socket_cpp --> n_include_ithaca_net_socket_h
     n_tests_ap_transport_test_transport_options_cpp --> n_include_ithaca_ap_transport_transport_options_h
     n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_ap_transport_udp_link_h
     n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_core_result_h
@@ -179,6 +182,7 @@ flowchart LR
 | `tests/ap/transport/test_noise_datagram_link.cpp` | Testy DatagramCipher a NoiseDatagramLink: 0-RTT HKDF, AEAD, 64paketove anti-replay okno, out-of-order, falsovani, MTU, loopback UDP a kontrola from == peer_. | ap_transport, net, core | test | `openSocket()`, `makeSessionId()`, `makeSecret()`, `too_short()`, `too_long()`, `junk()`, `video()` |
 | `tests/ap/transport/test_proxy_tunnel.cpp` | CONNECT proti zkusebni proxy v procesu: tunel, Basic, odmitnuti, prvni kolo NTLM, vadne a mlcici odpovedi. | net, core | test | `readRequest()`, `reply()`, `FakeProxy`, `FakeProxy()`, `step()` |
 | `tests/ap/transport/test_relay_address.cpp` | Test adresy relay: rozbor jmena, adresy a portu, hlavicka Host, cesta datove nohy a jmena vyctu podle katalogu logu. | ap_transport | – | – |
+| `tests/ap/transport/test_secure_socket.cpp` | Unit testy rozboru DoH A/AAAA JSON odpovedi, rozliseni verejnych DNS jmen a connect_host pres proxy v SecureSocket. | net, core | test | – |
 | `tests/ap/transport/test_transport_options.cpp` | TransportOptions: zustava agregatem; kopie, presun a prirazeni zachovaji vsechna pole; wipeProxyPassword vynuluje cely buffer hesla. | ap_transport, crypto | – | `testTrust()`, `file()`, `pem()`, `sample()`, `checkSame()`, `copied()`, `moved()` |
 | `tests/ap/transport/test_udp_link.cpp` | Linka po UDP: prenos pres ztraty, prehazeni a duplicity, cizi datagramy, zavreni z obou stran, ticho, mereni propustnosti (loopback, zpozdeni, omezena linka) a ceny znacky datagramu. | ap_transport, net, core, crypto | test | `socket()`, `Lossy`, `run()`, `DelayLine`, `Pair`, `Pair()`, `pump()`, `done()`, `pattern()`, `out()`, `isClosed()`, `pair()`, `junk()`, `echoThroughput()` |
 | `tests/ap/transport/test_websocket_codec.cpp` | Test kodeku WebSocketu bez site: klic a Accept podle RFC 6455, stavba maskovanych ramcu, rozbor ramcu serveru vcetne fragmentu a vsech poruseni protokolu, hlavicka HTTP. | ap_transport | – | `serverFrame()`, `parseAll()`, `parser()`, `checkViolation()`, `two()`, `part1()`, `part2()` |

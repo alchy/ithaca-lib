@@ -41,6 +41,7 @@ import designtokens  # noqa: E402
 import project  # noqa: E402
 import repository  # noqa: E402
 import workplace  # noqa: E402
+import trees  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
@@ -373,13 +374,16 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         name = parts[0] if parts else ""
 
         if name == "summary" and method == "GET":
+            # @route GET /api/summary - prehled pro zahlavi a uvodni stranku
             payload = db.summary(conn)
             # Zahlavi GUI: repozitar, pracovni slozka a porty dalsich aplikaci projektu.
             payload["workplace"] = self.workplace(payload["state"])
             self.send_json(200, payload)
         elif name == "state" and method == "GET":
+            # @route GET /api/state - stav projektu (klic a hodnota)
             self.send_json(200, db.get_state(conn))
         elif name == "state" and method == "PUT":
+            # @route PUT /api/state - zapis jedne hodnoty stavu
             body = self.read_json_body()
             self.authorize("PUT", "state", body)
             if not isinstance(body, dict) or "key" not in body or "value" not in body:
@@ -387,6 +391,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             db.set_state(conn, body["key"], body["value"])
             self.send_json(200, db.get_state(conn))
         elif name == "events" and method == "GET":
+            # @route GET /api/events - udalosti od zadaneho cisla
             rows = db.list_events(
                 conn,
                 since_id=int(query.get("since_id", 0)),
@@ -395,12 +400,14 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             )
             self.send_json(200, rows)
         elif name == "docs" and method == "GET":
+            # @route GET /api/docs - prirucka API a webu
             # "markdown" = reference API (jako driv); "documents" = cela prirucka (API a webGUI).
             documents = [{"path": path.name, "title": markdown_title(path), "markdown": path.read_text(encoding="utf-8")}
                          for path in PORTAL_DOCS if path.is_file()]
             text = next((item["markdown"] for item in documents if item["path"] == API_DOC.name), "")
             self.send_json(200, {"markdown": text, "documents": documents})
         elif name == "meta" and method == "GET":
+            # @route GET /api/meta - popis zdroju, poli a projektu
             # Popis zdroju pro GUI a klienty: pole, vyctove hodnoty, menitelna pole a pole jen pro zalozeni.
             meta = {
                 res: {"fields": list(spec["fields"]), "enums": spec["enums"], "patch": spec["patch"],
@@ -424,37 +431,58 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             }
             self.send_json(200, payload)
         elif name == "codemaps" and method == "GET":
+            # @route GET /api/codemaps - mapy kodu
             self.route_codemaps(parts[1:])
         elif name == "documents" and method == "GET":
+            # @route GET /api/documents - dokumentace repozitaru
             self.route_documents(parts[1:], query)
         elif name == "diagrams" and method == "GET":
+            # @route GET /api/diagrams - diagramy Mermaid z dokumentace
             self.route_diagrams(parts[1:], query)
+        elif name == "trees" and method == "GET":
+            # @route GET /api/trees - stromy skladby, dat, rozhrani a zavislosti
+            self.route_trees()
         elif name == "modules" and method == "GET":
+            # @route GET /api/modules - plachty modulu
             self.route_modules(parts[1:], conn)
         elif name == "repository" and method == "GET":
+            # @route GET /api/repository - struktura repa proti navrhu
             self.route_repository()
         elif name == "library" and method == "GET":
+            # @route GET /api/library - pouziti knihovny
             self.route_library()
         elif name == "glossary" and method == "GET":
+            # @route GET /api/glossary - slovnicek
             self.route_glossary(conn)
         elif name == "features" and method == "GET":
+            # @route GET /api/features - cile a funkce
             self.route_features(conn)
         elif name == "mockups" and method == "GET":
+            # @route GET /api/mockups - navrhy obrazovek
             self.route_mockups(parts[1:])
         elif name == "screens" and method == "GET":
+            # @route GET /api/screens - obrazovky GUI
             self.route_screens(parts[1:], conn)
         elif name == "sails" and method == "GET":
+            # @route GET /api/sails - plachty zavislosti
             self.route_sails()
         elif name == "rules" and method == "GET":
+            # @route GET /api/rules - pravidla projektu
             self.route_rules()
         elif name == "pages" and method == "GET":
+            # @route GET /api/pages - vlastni stranky projektu
             self.route_pages(parts[1:], conn)
         elif name == "gui" and method == "GET":
+            # @route GET /api/gui - navrh GUI
             self.route_gui(parts[1:])
         elif name == "check-runs" and method == "GET":
+            # @route GET /api/check-runs - historie behu kontrol
             # Historie behu kontrol; /api/checks je checklist invariantu (jiny zdroj).
             self.send_json(200, {"runs": checkmeta.history(conn, query.get("kind") or None, query.get("limit", 20))})
         elif name in db.RESOURCES:
+            # @route GET /api/<zdroj> - zaznamy zdroje (nalezy, ukoly, zpetna vazba, ...)
+            # @route POST /api/<zdroj> - novy zaznam
+            # @route PATCH /api/<zdroj>/<id> - zmena zaznamu
             self.route_resource(method, name, parts[1:], query, conn)
         else:
             self.send_error_json(404, "neznama cesta API")
@@ -663,6 +691,21 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.send_error_json(404, "modul neexistuje")
             return
         self.send_json(200, {"id": module_id, "versions": versions, "errors": errors})
+
+    def route_trees(self):
+        """Stromy skladby a zavislosti z architektury (navrh i kod)."""
+        loaded, errors = architecture.load_all(Path(self.db_path).parent, db.SECTIONS)
+        for source, message in errors.items():
+            self.log_message("architektura (%s): %s", source, message)
+        catalogs = {}
+        for name, path in self.project["key_catalogs"].items():
+            try:
+                catalogs[name] = trees.read_catalog(path)
+            except ValueError as exc:
+                errors["klice " + name] = str(exc)
+        result = trees.build(loaded, self.project["title"], self.module_section, catalogs)
+        guide = (HERE / "docs" / "trees.md").read_text(encoding="utf-8")
+        self.send_json(200, result | {"errors": errors, "guide": guide})
 
     def route_repository(self):
         """Sken pracovniho stromu repozitare proti repo_tree z architektury (navrh, jinak kod)."""

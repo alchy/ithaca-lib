@@ -17,7 +17,8 @@ from pathlib import Path
 
 NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 KNOWN_KEYS = {"title", "sections", "default_section", "owners", "actors", "port", "codemap_roots", "document_roots",
-              "repository_root", "glossary", "features", "screens", "data_dir", "mockups", "rules", "gui", "lessons", "pages"}
+              "repository_root", "glossary", "features", "screens", "data_dir", "mockups", "rules", "gui", "lessons", "pages",
+              "key_catalogs"}
 # Role, ktere lze priradit v klici "actors" (jmeno -> role).
 ROLES = ("coordinator", "agent", "reviewer", "generator")
 # Vestavena jmena: webGUI, generatory kostry a predpona revizoru (novy revizor nepotrebuje zmenu konfigurace).
@@ -286,6 +287,7 @@ def load_project(path):
         "lessons": _single_path(raw, "lessons", base),
         "gui": _gui(raw.get("gui"), sections, base),
         "data_dir": _single_path(raw, "data_dir", base),
+        "key_catalogs": _named_paths(raw.get("key_catalogs", {}), "key_catalogs", base),
         "mockups": _mockups(raw.get("mockups", []), sections, base),
         "pages": _pages(raw.get("pages", []), base),
     }

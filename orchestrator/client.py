@@ -11,6 +11,8 @@ projektu pres project-web/run.sh client:
     project-web/run.sh client history backlog 3            # kdo, kdy a co na zaznamu zmenil
     project-web/run.sh client state [key value]
     project-web/run.sh client meta                          # zdroje, pole, povolene hodnoty, projekt
+    project-web/run.sh client tree                          # moduly po vrstvach a co potrebuji
+    project-web/run.sh client tree store --diff             # modul: jen navrzene, navic a bez popisu
     project-web/run.sh client wait --since-id 12 --timeout 600   # ceka na zapis uzivatele z webGUI
 
 Hodnota "@cesta" se nacte ze souboru (dlouhe texty).
@@ -36,6 +38,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+import trees
 
 INT_FIELDS = {"blocking", "priority", "source_post_id", "stream", "position", "progress", "pinned", "replaced_by",
               "supersedes", "finding_id"}
@@ -184,6 +188,25 @@ def command_wait(url, args):
     sys.exit(2)
 
 
+def command_tree(url, args):
+    """Vypise strom jako text. Parametry: [modul] [--data | --api] [--diff]."""
+    diff = "--diff" in args
+    views = [a[2:] for a in args if a in ("--data", "--api")]
+    rest = [a for a in args if a not in ("--diff", "--data", "--api")]
+    if len(rest) > 1 or len(views) > 1 or any(a.startswith("-") for a in rest):
+        sys.exit("CHYBA: pouziti: tree [modul] [--data | --api] [--diff]")
+    status, data = http("GET", url + "/api/trees")
+    if status != 200:
+        finish(status, data)
+    if not data["modules"]:
+        sys.exit("CHYBA: portal nema zadnou architekturu; napis navrh a spust import")
+    result = trees.text(data, rest[0] if rest else "", diff, views[0] if views else "")
+    if result is None:
+        sys.exit(f"CHYBA: modul '{rest[0]}' neexistuje; moduly: " + ", ".join(m["id"] for m in data["modules"]))
+    print(result)
+    sys.exit(0)
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else list(argv)
     if not args or args[0] in ("-h", "--help"):
@@ -194,31 +217,43 @@ def main(argv=None):
     command, rest = args[0], args[1:]
 
     if command == "summary":
+        # @command summary - prehled projektu
         finish(*http("GET", url + "/api/summary"))
     elif command == "meta":
+        # @command meta - popis zdroju a poli
         finish(*http("GET", url + "/api/meta"))
     elif command == "state":
+        # @command state [klic hodnota] - cteni nebo zapis stavu
         if len(rest) == 2:
             warn_without_actor(actor)
             verify_project(url)
             finish(*http("PUT", url + "/api/state", {"key": rest[0], "value": rest[1]}, actor))
         finish(*http("GET", url + "/api/state"))
     elif command == "list" and rest:
+        # @command list <zdroj> [pole=hodnota] - vypis zaznamu
         query = urllib.parse.urlencode(parse_pairs(rest[1:]))
         finish(*http("GET", f"{url}/api/{rest[0]}?{query}"))
     elif command == "get" and len(rest) == 2:
+        # @command get <zdroj> <id> - jeden zaznam
         finish(*http("GET", f"{url}/api/{rest[0]}/{rest[1]}"))
     elif command == "history" and len(rest) == 2:
+        # @command history <zdroj> <id> - historie zaznamu
         finish(*http("GET", f"{url}/api/{rest[0]}/{rest[1]}/history"))
     elif command == "post" and rest:
+        # @command post <zdroj> pole=hodnota - novy zaznam
         warn_without_actor(actor)
         verify_project(url)
         finish(*http("POST", f"{url}/api/{rest[0]}", parse_pairs(rest[1:]), actor))
     elif command == "patch" and len(rest) >= 3:
+        # @command patch <zdroj> <id> pole=hodnota - zmena zaznamu
         warn_without_actor(actor)
         verify_project(url)
         finish(*http("PATCH", f"{url}/api/{rest[0]}/{rest[1]}", parse_pairs(rest[2:]), actor))
+    elif command == "tree":
+        # @command tree [modul] [--data | --api] [--diff] - stromy skladby, dat a rozhrani
+        command_tree(url, rest)
     elif command == "wait":
+        # @command wait - cekani na udalost od uzivatele
         command_wait(url, rest)
     else:
         print(__doc__)

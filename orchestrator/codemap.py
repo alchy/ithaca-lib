@@ -43,6 +43,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+import declarations
+import trees
+
 CODE_SUFFIXES = {".h", ".hpp", ".c", ".cc", ".cpp", ".mm", ".m", ".py", ".js", ".sh", ".ps1"}
 DEFAULT_EXCLUDE = [
     "3rd-party", "vendor", "2refactor", ".git", ".venv", "logs", "node_modules",
@@ -412,6 +415,35 @@ def lint(root, depth, exclude, layers):
     return errors, warnings
 
 
+def is_test(relative):
+    return "tests" in relative.parts[:-1] or relative.name.startswith("test_")
+
+
+def undocumented(root, exclude):
+    """Verejna jmena bez popisu v hlavickach C/C++ a v Pythonu (testy se nepocitaji): {soubor: [jmena]}."""
+    result = {}
+    for relative in scan_files(root, exclude, ARCHITECTURE_SUFFIXES):
+        suffix = relative.suffix.lower()
+        if suffix not in {".h", ".hpp", ".py"} or is_test(relative):
+            continue
+        try:
+            lines = (root / relative).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue  # necitelny soubor hlasi uz lint hlavicek
+        reader = declarations.python_types if suffix == ".py" else declarations.c_types
+        names = []
+        for item in reader(relative.as_posix(), lines) or []:
+            free = item["kind"] in trees.FREE_KINDS
+            prefix = "" if free else item["name"] + "."
+            if not free and not item["responsibility"]:
+                names.append(item["name"])
+            names += [prefix + trees.method_name(m["signature"]) for m in item["methods"] if not m["purpose"]]
+            names += [prefix + f["name"] for f in item["fields"] if not f["purpose"]]
+        if names:
+            result[relative.as_posix()] = list(dict.fromkeys(names))
+    return result
+
+
 def generate(root, title, depth, exclude):
     """Vrati slovnik jmeno souboru -> obsah (bez zapisu na disk)."""
     files, parsed, edges, component = analyze(root, depth, exclude)
@@ -438,8 +470,6 @@ def generate(root, title, depth, exclude):
 # --- Architektura z kodu (--emit-architecture): moduly, typy a verejne metody ---------------
 
 ARCHITECTURE_SUFFIXES = CODE_SUFFIXES | {".kt", ".swift"}
-RE_CPP_CLASS = re.compile(r"^\s*(?:template\s*<.*>\s*)?(class|struct)\s+(?:[A-Z_][A-Z0-9_]+\s+)?(\w+)\s*(?:final\s*)?(?::[^;{]*)?\{?\s*$")
-RE_CPP_ACCESS = re.compile(r"^\s*(public|protected|private)\s*:")
 RE_KOTLIN_TYPE = re.compile(r"^\s*(?:(?:public|internal|data|sealed|abstract|open|enum|annotation)\s+)*(class|interface|object)\s+(\w+)")
 RE_KOTLIN_FUNCTION = re.compile(r"^\s*(?:(?:public|internal|override|suspend|open|inline|operator)\s+)*fun\s+(?:<[^>]*>\s*)?([\w.]+)\s*\(")
 RE_SWIFT_TYPE = re.compile(r"^\s*(?:(?:public|open|internal|final)\s+)*(class|struct|protocol|enum|actor|extension)\s+(\w+)")
@@ -449,30 +479,6 @@ PRIVATE_PREFIXES = ("private", "fileprivate", "protected")
 
 def strip_line_comment(line):
     return line.split("//", 1)[0]
-
-
-def cpp_types(relative, lines):
-    """Tridy a struktury hlavicky s verejnymi metodami (deklarace na jednom radku)."""
-    types, stack, depth = [], [], 0
-    for line in lines:
-        code = strip_line_comment(line)
-        match = RE_CPP_CLASS.match(code)
-        if match and not code.rstrip().endswith(";"):
-            entry = {"name": match.group(2), "kind": match.group(1), "file": relative, "responsibility": "", "methods": []}
-            types.append(entry)
-            stack.append([entry, depth, match.group(1) == "struct"])
-        elif stack and depth == stack[-1][1] + 1:
-            access = RE_CPP_ACCESS.match(code)
-            if access:
-                stack[-1][2] = access.group(1) == "public"
-            elif stack[-1][2]:
-                function = RE_C_FUNCTION.match(code)
-                if function and function.group(1).split("::")[-1] not in C_KEYWORDS and "operator" not in code:
-                    stack[-1][0]["methods"].append({"signature": " ".join(code.strip().rstrip("{;").split())})
-        depth += code.count("{") - code.count("}")
-        while stack and depth <= stack[-1][1] and "}" in code:
-            stack.pop()
-    return types
 
 
 def scripted_types(relative, lines, type_pattern, function_pattern, kind_group=1, name_group=2):
@@ -495,30 +501,6 @@ def scripted_types(relative, lines, type_pattern, function_pattern, kind_group=1
                     target = {"name": Path(relative).stem, "kind": "file", "file": relative, "responsibility": "", "methods": []}
                     types.append(target)
             target["methods"].append({"signature": " ".join(code.strip().rstrip("{").split())})
-    return types
-
-
-def python_types(relative, lines):
-    """Python: tridy s verejnymi metodami, volne verejne funkce jako typ souboru."""
-    types, current = [], None
-    for line in lines:
-        match = RE_PY_DEF.match(line)
-        if not match:
-            continue
-        indent, kind, name = match.groups()
-        if kind == "class" and not indent:
-            current = {"name": name, "kind": "class", "file": relative, "responsibility": "", "methods": []}
-            types.append(current)
-        elif kind == "def" and not name.startswith("_"):
-            target = current if indent else None
-            if target is None:
-                target = next((t for t in types if t["kind"] == "module"), None)
-                if target is None:
-                    target = {"name": Path(relative).stem, "kind": "module", "file": relative, "responsibility": "", "methods": []}
-                    types.append(target)
-            target["methods"].append({"signature": line.strip().rstrip(":")})
-        elif kind == "class":
-            current = None
     return types
 
 
@@ -560,7 +542,8 @@ def emit_architecture(root, depth, exclude, layers):
         name = header.get("component") or component_of(relative, depth)
         layer = f"L{depths[name]}" if name in depths else relative.parts[0] if len(relative.parts) > 1 else "(koren)"
         module = modules.setdefault(name, {"id": name, "layer": layer, "language": "", "responsibility": "",
-                                           "depends_on": [], "section": "", "types": [], "tests": [], "paths": []})
+                                           "depends_on": [], "section": "", "types": [], "tests": [], "paths": [],
+                                           "files": [], "interfaces": []})
         if not module["responsibility"] and header.get("purpose"):
             module["responsibility"] = header["purpose"]
         module["depends_on"] += [d for d in header.get("depends", []) if d != name and d not in module["depends_on"]]
@@ -569,14 +552,20 @@ def emit_architecture(root, depth, exclude, layers):
             module["paths"].append(folder)
         suffix = relative.suffix.lower()
         posix = relative.as_posix()
+        module["files"].append({"path": posix, "purpose": header.get("purpose", "")})
+        if not is_test(relative):  # testy maji znacky jen jako zkusebni data
+            module["interfaces"] += declarations.interfaces(lines)
         if suffix in {".h", ".hpp"}:
-            module["types"] += cpp_types(posix, lines)
+            module["types"] += declarations.c_types(posix, lines)
         elif suffix == ".kt":
             module["types"] += scripted_types(posix, lines, RE_KOTLIN_TYPE, RE_KOTLIN_FUNCTION)
         elif suffix == ".swift":
             module["types"] += scripted_types(posix, lines, RE_SWIFT_TYPE, RE_SWIFT_FUNCTION)
         elif suffix == ".py":
-            module["types"] += python_types(posix, lines)
+            types = declarations.python_types(posix, lines)
+            if types is None:
+                print(f"VAROVANI {posix}: soubor nejde rozebrat (chyba syntaxe), jeho deklarace chybi", file=sys.stderr)
+            module["types"] += types or []
         languages = {".h": "C++", ".hpp": "C++", ".cpp": "C++", ".cc": "C++", ".c": "C", ".kt": "Kotlin",
                      ".swift": "Swift", ".py": "Python", ".mm": "Objective-C++", ".m": "Objective-C"}
         language = languages.get(suffix)
@@ -624,6 +613,8 @@ def main(argv=None):
     parser.add_argument("--exclude", default=",".join(DEFAULT_EXCLUDE))
     parser.add_argument("--check", action="store_true", help="nezapisovat; skoncit 1, kdyz ulozena mapa neodpovida kodu")
     parser.add_argument("--lint", action="store_true", help="zkontrolovat hlavicky souboru a zavislosti; skoncit 1 pri chybe")
+    parser.add_argument("--descriptions", action="store_true",
+                        help="s --lint: vypsat po souborech verejna jmena bez popisu (jen varovani)")
     parser.add_argument("--layers", default=None, help="JSON: komponenta -> seznam povolenych zavislosti")
     parser.add_argument("--emit-architecture", default=None, metavar="SOUBOR",
                         help="zapsat architekturu z kodu (moduly, typy, verejne metody) jako JSON pro projektovy web")
@@ -645,6 +636,14 @@ def main(argv=None):
     if args.lint:
         layers = json.loads(Path(args.layers).read_text(encoding="utf-8")) if args.layers else {}
         errors, warnings = lint(root, args.depth, exclude, layers)
+        missing = undocumented(root, exclude)
+        total = sum(len(names) for names in missing.values())
+        if args.descriptions:
+            for path, names in sorted(missing.items()):
+                shown = ", ".join(names[:5]) + (", …" if len(names) > 5 else "")
+                warnings.append(f"{path}: {len(names)} verejnych jmen bez popisu ({shown})")
+        elif total:
+            print(f"Bez popisu: {total} verejnych jmen v {len(missing)} souborech (vypis: --lint --descriptions).", file=sys.stderr)
         for text in warnings:
             print("VAROVANI", text)
         for text in errors:

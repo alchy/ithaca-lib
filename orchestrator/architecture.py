@@ -12,8 +12,9 @@ Tvar souboru:
                 "section"?,                                    # usek projektu (nalezy, testy, roadmapa)
                 "types": [{"name", "kind", "file", "responsibility",
                            "methods": [{"signature", "purpose", "errors", "thread"}],
-                           "invariants", "replaces_old"}],
+                           "fields"?: [{"name", "purpose"}], "invariants", "replaces_old"}],
                 "tests": [text nebo objekt],
+                "interfaces": [{"kind": "route" | "command", "name", "purpose"}]?,  # rozhrani ven
                 "invariant_checks": [text]?}],                 # body checklistu primarniho invariantu
    "repo_tree": [{"path", "purpose", "section"?, "module_id"?}]}  # volitelne: zamyslena struktura repa
 Dalsi klice se tolerují (format se vyviji), chybi-li povinne, soubor se odmitne.
@@ -70,17 +71,37 @@ def _method(raw, where):
 def _type(raw, where):
     name = _require(raw, "name", where)
     methods = raw.get("methods", [])
-    if not isinstance(methods, list):
-        raise ArchitectureError(f"{where}.methods: ocekavam seznam")
+    fields = raw.get("fields", [])
+    if not isinstance(methods, list) or not isinstance(fields, list):
+        raise ArchitectureError(f"{where}: 'methods' i 'fields' musi byt seznamy")
     return {
         "name": name,
         "kind": _text(raw.get("kind"), where + ".kind"),
         "file": _text(raw.get("file"), where + ".file"),
         "responsibility": _text(raw.get("responsibility"), where + ".responsibility"),
         "methods": [_method(m, f"{where}.methods[{i}]") for i, m in enumerate(methods)],
+        "fields": [_field(f, f"{where}.fields[{i}]") for i, f in enumerate(fields)],
         "invariants": _text(raw.get("invariants"), where + ".invariants"),
         "replaces_old": _text(raw.get("replaces_old"), where + ".replaces_old"),
     }
+
+
+def _field(raw, where):
+    if isinstance(raw, str):
+        raw = {"name": raw}
+    return {"name": _require(raw, "name", where), "purpose": _text(raw.get("purpose"), where + ".purpose")}
+
+
+def _interface(raw, where):
+    if isinstance(raw, str):
+        raw = {"name": raw}
+    name = " ".join(_require(raw, "name", where).split())
+    return {"kind": _text(raw.get("kind"), where + ".kind") or "command", "name": name,
+            "purpose": _text(raw.get("purpose"), where + ".purpose")}
+
+
+def _file(raw, where):
+    return {"path": _require(raw, "path", where), "purpose": _text(raw.get("purpose"), where + ".purpose")}
 
 
 def _test(raw, where):
@@ -133,8 +154,10 @@ def parse(raw):
         types = item.get("types", [])
         tests = item.get("tests", [])
         checks = item.get("invariant_checks", [])
-        if not isinstance(types, list) or not isinstance(tests, list) or not isinstance(checks, list):
-            raise ArchitectureError(f"{where}: 'types', 'tests' i 'invariant_checks' musi byt seznamy")
+        files = item.get("files", [])
+        faces = item.get("interfaces", [])
+        if not all(isinstance(value, list) for value in (types, tests, checks, files, faces)):
+            raise ArchitectureError(f"{where}: 'types', 'tests', 'invariant_checks', 'files' i 'interfaces' musi byt seznamy")
         modules.append({
             "id": module_id,
             "layer": _require(item, "layer", where),
@@ -145,6 +168,10 @@ def parse(raw):
             # Volitelna hranice (napr. "totp-enclave"): vlastni segment plachet pres useky.
             "boundary": _text(item.get("boundary"), where + ".boundary"),
             "types": [_type(t, f"{where}.types[{i}]") for i, t in enumerate(types)],
+            # Volitelne: soubory modulu a jejich ucel (pise je generator z kodu).
+            "files": [_file(f, f"{where}.files[{i}]") for i, f in enumerate(files)],
+            # Volitelne: rozhrani ven (prikazy a REST cesty); v kodu je znaci @command a @route.
+            "interfaces": [_interface(x, f"{where}.interfaces[{i}]") for i, x in enumerate(faces)],
             "tests": [_test(t, f"{where}.tests[{i}]") for i, t in enumerate(tests)],
             "invariant_checks": [_text(c, f"{where}.invariant_checks[{i}]") for i, c in enumerate(checks)],
         })
@@ -171,7 +198,10 @@ def parse(raw):
         f"adresar '{d['path']}' odkazuje na neznamy modul '{d['module_id']}'"
         for d in directories if d["module_id"] and d["module_id"] not in seen
     ]
-    return {"layers": layers, "modules": modules, "repo_tree": directories, "warnings": warnings}
+    # Komponenty kodu, ktere nejsou moduly navrhu (testy, skripty): klic "lint_extra".
+    extra = raw.get("lint_extra", {})
+    return {"layers": layers, "modules": modules, "repo_tree": directories, "warnings": warnings,
+            "support": sorted(extra) if isinstance(extra, dict) else []}
 
 
 def read_raw(path):
@@ -207,7 +237,7 @@ def assign_section(raw, section, where):
 
 def merge_files(files, sections=()):
     """Slouci soubory jednoho zdroje; vraci (data, chyby). Vadny soubor se preskoci a nahlasi."""
-    merged = {"layers": [], "modules": [], "repo_tree": []}
+    merged = {"layers": [], "modules": [], "repo_tree": [], "lint_extra": {}}
     errors, seen = [], {}
     for target in files:
         try:
@@ -227,6 +257,8 @@ def merge_files(files, sections=()):
             seen[module["id"]] = target.name
             merged["modules"].append(module)
         merged["repo_tree"] += raw.get("repo_tree", [])
+        if isinstance(raw.get("lint_extra"), dict):
+            merged["lint_extra"].update(raw["lint_extra"])
         merged["layers"] += [layer for layer in raw.get("layers", []) if layer not in merged["layers"]]
     if not files or (errors and not merged["modules"] and not merged["repo_tree"]):
         return None, errors

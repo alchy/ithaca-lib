@@ -564,7 +564,7 @@ async function renderCodemap() {
 }
 
 // Prekresli aktualni zalozku. Rozepsany formular ani odpoved neprepisuje (viz timer nize).
-const WIDE_TABS = ["gui", "mockups"];
+const WIDE_TABS = ["gui", "mockups", "trees"];
 
 async function refresh() {
   const status = $("status");
@@ -608,6 +608,7 @@ async function refresh() {
     else if (state.tab === "library") await renderLibrary();
     else if (state.tab === "documents") await renderDocuments();
     else if (state.tab === "diagrams") await renderDiagrams();
+    else if (state.tab === "trees") await Trees.render();
     else await renderList();
     RefreshLogic.restoreDrafts(document, state);
   } catch (error) {
@@ -652,7 +653,7 @@ async function redrawPreserving() {
 // Automaticke obnoveni po 5 s: jen pri zmene dat a jen kdyz uzivatel nepise.
 // Dokumenty a platna (mapa kodu, plachty, mockupy) se neobnovuji: prekresleni by zahodilo zoom a posun.
 const STILL_TABS = ["docs", "codemap", "documents", "diagrams", "modules", "repository", "library", "glossary", "features",
-  "mockups", "screens", "rules", "gui"];
+  "mockups", "screens", "rules", "gui", "trees"];
 let polling = false;
 setInterval(async () => {
   if (polling || STILL_TABS.includes(state.tab) || !state.meta) return;
