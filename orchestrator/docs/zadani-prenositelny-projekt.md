@@ -52,3 +52,5 @@ Projekt měl před zavedením vlastní pravidla, předávací dokument a plán.
 - `lint` vyžaduje `@component`, `@purpose`, `@depends`; projekt s jiným zvykem hlaviček dostane stovky chyb.
 - `run.sh test` v místní instanci: 1 z 252 testů padá (`test_library_step_runs_only_when_the_design_depends_on_the_library`), zřejmě proto, že instance nemá vedle sebe knihovnu.
 - Chybí příkaz na obnovu ze zálohy.
+- Test `test_concurrent_writes` občas padá na `Connection reset by peer`: server má frontu spojení jen 5 (`ThreadingHTTPServer.request_queue_size`). Zápis se k serveru nedostane a klient dostane chybu. Návrh: frontu zvětšit.
+- Správce na malém modelu spotřeboval na jednu kontrolu asi 70 tisíc tokenů a našel otázky bez variant a nenastavené pole `blocking`. Obojí umí zkontrolovat stroj (požadavek 7); pak se agent spouští jen nad nálezy.
