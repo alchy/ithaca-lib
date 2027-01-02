@@ -6,12 +6,12 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_architecture_py["<b>architecture.py</b><br/>ArchitectureError<br/>_text()<br/>_require()<br/>_method()<br/>_type()<br/>_field()<br/>_file()<br/>_test()<br/>… +9"]:::c79
+        n_orchestrator_architecture_py["<b>architecture.py</b><br/>ArchitectureError<br/>_text()<br/>_require()<br/>_method()<br/>_type()<br/>_field()<br/>_interface()<br/>_file()<br/>… +10"]:::c79
         n_orchestrator_checkmeta_py["<b>checkmeta.py</b><br/>utc_now()<br/>iso()<br/>parse_iso()<br/>is_stale()<br/>find_git()<br/>_git_dir()<br/>_read_ref()<br/>git_info()<br/>… +6"]:::c79
         n_orchestrator_client_py["<b>client.py</b><br/>http()<br/>project_config()<br/>base_url()<br/>parse_pairs()<br/>writer_name()<br/>warn_without_actor()<br/>verify_project()<br/>finish()<br/>… +3"]:::c79
-        n_orchestrator_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>is_blank()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>… +22"]:::c79
+        n_orchestrator_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>is_blank()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>… +24"]:::c79
         n_orchestrator_db_py["<b>db.py</b><br/>configure()<br/>ValidationError<br/>now_iso()<br/>connect()<br/>_quoted()<br/>init_db()<br/>_coerce()<br/>_add_event()<br/>… +13"]:::c79
-        n_orchestrator_declarations_py["<b>declarations.py</b><br/>clean_comment()<br/>_file_type()<br/>_new_type()<br/>_finish()<br/>_split_code_and_comments()<br/>_comment_above()<br/>_comment_after()<br/>_strip_angles()<br/>… +18"]:::c79
+        n_orchestrator_declarations_py["<b>declarations.py</b><br/>clean_comment()<br/>_file_type()<br/>_new_type()<br/>_finish()<br/>interfaces()<br/>_split_code_and_comments()<br/>_comment_above()<br/>_comment_after()<br/>… +19"]:::c79
         n_orchestrator_designtokens_py["<b>designtokens.py</b><br/>TokensError<br/>unique()<br/>read_css()<br/>parse()<br/>safe_inline()<br/>build_page()"]:::c79
         n_orchestrator_features_py["<b>features.py</b><br/>FeaturesError<br/>split_list()<br/>parse()<br/>close()<br/>load()<br/>latest()<br/>derive()"]:::c79
         n_orchestrator_glossary_py["<b>glossary.py</b><br/>GlossaryError<br/>parse()<br/>close()<br/>load()"]:::c79
@@ -41,7 +41,7 @@ flowchart LR
         n_orchestrator_tests_test_refresh_js_py["<b>test_refresh_js.py</b><br/>RefreshLogicTest<br/>test_refresh_logic()"]:::c79
         n_orchestrator_tests_test_trees_js["<b>test_trees.js</b><br/>node()"]:::c79
         n_orchestrator_tests_test_trees_js_py["<b>test_trees_js.py</b><br/>TreeLogicTest<br/>test_tree_logic()"]:::c79
-        n_orchestrator_trees_py["<b>trees.py</b><br/>method_name()<br/>_node()<br/>_pick()<br/>_Members<br/>add()<br/>_module_members()<br/>file_node()<br/>state_of()<br/>… +7"]:::c79
+        n_orchestrator_trees_py["<b>trees.py</b><br/>method_name()<br/>read_catalog()<br/>_node()<br/>_pick()<br/>_Members<br/>add()<br/>_module_members()<br/>file_node()<br/>… +13"]:::c79
         n_orchestrator_workplace_py["<b>workplace.py</b><br/>_common_dir()<br/>_origin_url()<br/>repository_name()<br/>git_identity()<br/>_port_of()<br/>is_listening()<br/>applications()<br/>describe()"]:::c79
     end
     subgraph n_sg_orchestrator_tests["orchestrator/tests"]
@@ -61,6 +61,7 @@ flowchart LR
     end
     n_orchestrator_client_py --> n_orchestrator_trees_py
     n_orchestrator_codemap_py --> n_orchestrator_declarations_py
+    n_orchestrator_codemap_py --> n_orchestrator_trees_py
     n_orchestrator_launcher_py --> n_orchestrator_project_py
     n_orchestrator_launcher_py --> n_orchestrator_server_py
     n_orchestrator_library_usage_py --> n_orchestrator_architecture_py
@@ -245,12 +246,12 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `orchestrator/architecture.py` | Nacteni a kontrola souboru architektury (moduly, typy, metody). | – | – | `ArchitectureError`, `_text()`, `_require()`, `_method()`, `_type()`, `_field()`, `_file()`, `_test()`, `_directory()`, `is_external()`, `parse()`, `read_raw()`, `load()`, `assign_section()`, `merge_files()`, `source_files()`, `load_all()` |
+| `orchestrator/architecture.py` | Nacteni a kontrola souboru architektury (moduly, typy, metody). | – | – | `ArchitectureError`, `_text()`, `_require()`, `_method()`, `_type()`, `_field()`, `_interface()`, `_file()`, `_test()`, `_directory()`, `is_external()`, `parse()`, `read_raw()`, `load()`, `assign_section()`, `merge_files()`, `source_files()`, `load_all()` |
 | `orchestrator/checkmeta.py` | Metadata kontrol (cas, zdroje, git) a zapis historie behu kontrol jen pri zmene. | – | – | `utc_now()`, `iso()`, `parse_iso()`, `is_stale()`, `find_git()`, `_git_dir()`, `_read_ref()`, `git_info()`, `sources()`, `build()`, `fingerprint()`, `init_table()`, `record()`, `history()` |
 | `orchestrator/client.py` | Klient REST API pro prikazovou radku (agenti a koordinator). | – | – | `http()`, `project_config()`, `base_url()`, `parse_pairs()`, `writer_name()`, `warn_without_actor()`, `verify_project()`, `finish()`, `command_wait()`, `command_tree()`, `main()` |
-| `orchestrator/codemap.py` | Generator mapy kodu (Mermaid) a lint hlavicek souboru a zavislosti. | – | – | `parse_header()`, `is_excluded()`, `git_visible_files()`, `is_blank()`, `scan_files()`, `component_of()`, `first_comment()`, `parse_file()`, `shortest()`, `resolve_python()`, `resolve_references()`, `node_id()`, `clean()`, `class_defs()`, `render_overview()`, `slug()`, `render_component()`, `analyze()`, `lint()`, `generate()`, `strip_line_comment()`, `scripted_types()`, `layer_depths()`, `depth()`, `is_external()`, `emit_architecture()`, `read_normalized()`, `stored_title()`, `stale_outputs()`, `main()` |
+| `orchestrator/codemap.py` | Generator mapy kodu (Mermaid) a lint hlavicek souboru a zavislosti. | – | – | `parse_header()`, `is_excluded()`, `git_visible_files()`, `is_blank()`, `scan_files()`, `component_of()`, `first_comment()`, `parse_file()`, `shortest()`, `resolve_python()`, `resolve_references()`, `node_id()`, `clean()`, `class_defs()`, `render_overview()`, `slug()`, `render_component()`, `analyze()`, `lint()`, `is_test()`, `undocumented()`, `generate()`, `strip_line_comment()`, `scripted_types()`, `layer_depths()`, `depth()`, `is_external()`, `emit_architecture()`, `read_normalized()`, `stored_title()`, `stale_outputs()`, `main()` |
 | `orchestrator/db.py` | Datova vrstva: schema SQLite a obecne operace nad zdroji. | – | – | `configure()`, `ValidationError`, `now_iso()`, `connect()`, `_quoted()`, `init_db()`, `_coerce()`, `_add_event()`, `_decorate()`, `get_row()`, `_exists()`, `_check_rules()`, `new_values()`, `create_row()`, `update_row()`, `list_changes()`, `list_rows()`, `list_events()`, `get_state()`, `set_state()`, `summary()` |
-| `orchestrator/declarations.py` | Cteni verejnych deklaraci a jejich popisu z C, C++ a Pythonu. | – | – | `clean_comment()`, `_file_type()`, `_new_type()`, `_finish()`, `_split_code_and_comments()`, `_comment_above()`, `_comment_after()`, `_strip_angles()`, `_normalize()`, `_access_of()`, `_class_head()`, `_function_name()`, `_field_name()`, `_signature()`, `c_types()`, `visible()`, `current()`, `purpose()`, `add_function()`, `add_field()`, `closing_brace()`, `_python_note()`, `clean_comment_text()`, `_python_signature()`, `_top_level()`, `python_types()` |
+| `orchestrator/declarations.py` | Cteni verejnych deklaraci a jejich popisu z C, C++ a Pythonu. | – | – | `clean_comment()`, `_file_type()`, `_new_type()`, `_finish()`, `interfaces()`, `_split_code_and_comments()`, `_comment_above()`, `_comment_after()`, `_strip_angles()`, `_normalize()`, `_access_of()`, `_class_head()`, `_function_name()`, `_field_name()`, `_signature()`, `c_types()`, `visible()`, `current()`, `purpose()`, `add_function()`, `add_field()`, `closing_brace()`, `_python_note()`, `clean_comment_text()`, `_python_signature()`, `_top_level()`, `python_types()` |
 | `orchestrator/designtokens.py` | Rozbor design-tokens.css zavazneho mockupu a stranka zive ukazky design systemu. | – | – | `TokensError`, `unique()`, `read_css()`, `parse()`, `safe_inline()`, `build_page()` |
 | `orchestrator/features.py` | Katalog funkci aplikaci a odvozeni jejich stavu z vysledku testu a bran. | – | – | `FeaturesError`, `split_list()`, `parse()`, `close()`, `load()`, `latest()`, `derive()` |
 | `orchestrator/glossary.py` | Nacteni slovnicku pojmu projektu z Markdownu. | – | – | `GlossaryError`, `parse()`, `close()`, `load()` |
@@ -280,5 +281,5 @@ flowchart LR
 | `orchestrator/tests/test_refresh_js.py` | Napojeni JS testu static/refresh.js na unittest orchestratoru. | – | – | `RefreshLogicTest`, `test_refresh_logic()` |
 | `orchestrator/tests/test_trees.js` | Jednotkove testy rozlozeni a sbalovani stromu webGUI (static/trees.js). | – | – | `node()` |
 | `orchestrator/tests/test_trees_js.py` | Napojeni JS testu static/trees.js na unittest orchestratoru. | – | – | `TreeLogicTest`, `test_tree_logic()` |
-| `orchestrator/trees.py` | Spojeni navrhu a architektury z kodu do stromu skladby a zavislosti. | – | – | `method_name()`, `_node()`, `_pick()`, `_Members`, `add()`, `_module_members()`, `file_node()`, `state_of()`, `_module_state()`, `_line()`, `_differs()`, `_walk()`, `text()`, `edges()`, `build()` |
+| `orchestrator/trees.py` | Spojeni navrhu a architektury z kodu do stromu skladby a zavislosti. | – | – | `method_name()`, `read_catalog()`, `_node()`, `_pick()`, `_Members`, `add()`, `_module_members()`, `file_node()`, `state_of()`, `_module_state()`, `_line()`, `_differs()`, `_walk()`, `_data_tree()`, `keep()`, `types_of()`, `_key_tree()`, `_interface_nodes()`, `text()`, `edges()`, `build()` |
 | `orchestrator/workplace.py` | Jmeno repozitare, pracovni slozka a porty aplikaci projektu pro zahlavi webGUI. | – | – | `_common_dir()`, `_origin_url()`, `repository_name()`, `git_identity()`, `_port_of()`, `is_listening()`, `applications()`, `describe()` |

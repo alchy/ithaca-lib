@@ -11,7 +11,8 @@
   const SMALL_CHAR = 6.4;
   const ROW = 22;
   const PURPOSE_LIMIT = 70;
-  const LEAVES = ["method", "function", "field", "class", "struct", "union", "interface"];
+  const LEAVES = ["method", "function", "field", "class", "struct", "union", "interface", "key", "route", "command"];
+  const VIEWS = { contain: "tree", data: "data_tree", api: "interface_tree" };
   const STATE_WORDS = { built: "v kódu", planned: "navrženo", extra: "v kódu navíc" };
 
   function short(text) {
@@ -39,7 +40,8 @@
     if (!section) return tree;
     const wanted = new Set(modules.filter((m) => m.section === section).map((m) => "m:" + m.id));
     const layers = tree.children
-      .map((layer) => Object.assign({}, layer, { children: layer.children.filter((m) => wanted.has(m.key)) }))
+      .map((layer) => layer.kind === "catalog" ? layer
+        : Object.assign({}, layer, { children: layer.children.filter((m) => wanted.has(m.key)) }))
       .filter((layer) => layer.children.length);
     return Object.assign({}, tree, { children: layers });
   }
@@ -123,7 +125,7 @@
 
   function currentTree() {
     if (view.kind === "deps") return dependencyTree(view.data.modules, view.focus, view.reverse, view.data.tree.label);
-    return filterSection(view.data.tree, view.data.modules, state.section);
+    return filterSection(view.data[VIEWS[view.kind]], view.data.modules, state.section);
   }
 
   function draw() {
@@ -223,7 +225,7 @@
   function reset(kind) {
     view.kind = kind;
     view.selected = null;
-    view.open = kind === "deps" ? new Set([currentTree().key]) : defaultOpen(view.data.tree);
+    view.open = kind === "deps" ? new Set([currentTree().key]) : defaultOpen(view.data[VIEWS[kind]]);
     show();
   }
 
@@ -246,14 +248,16 @@
 
     const bar = el("div", "codemap-bar");
     bar.append(toolButton("Skladba", view.kind === "contain", () => reset("contain")),
+      toolButton("Data", view.kind === "data", () => reset("data")),
+      toolButton("Rozhraní ven", view.kind === "api", () => reset("api")),
       toolButton("Závislosti", view.kind === "deps", () => reset("deps")));
     const select_ = document.createElement("select");
-    if (view.kind === "contain") {
+    if (view.kind !== "deps") {
       fillSelect(select_, state.meta.sections, state.section, "všechny úseky");
       select_.onchange = () => { state.section = select_.value; draw(); };
       bar.append(select_,
         toolButton("Rozbalit vše", false, () => { view.open = allKeys(currentTree()); draw(); }),
-        toolButton("Sbalit", false, () => { view.open = defaultOpen(data.tree); draw(); }));
+        toolButton("Sbalit", false, () => { view.open = defaultOpen(data[VIEWS[view.kind]]); draw(); }));
     } else {
       fillSelect(select_, data.modules.map((m) => m.id), view.focus, "všechny moduly");
       select_.onchange = () => { view.focus = select_.value; reset("deps"); };
@@ -273,13 +277,16 @@
     const canvas = el("div", "tree-canvas");
     canvas.id = "tree-canvas";
     content.append(detail, canvas);
+    if (view.kind === "api" && !data.interface_tree.children.length) {
+      content.append(el("div", "empty", "Žádné rozhraní ven. Označ ho v komentáři: @route GET /cesta - popis, @command jmeno - popis."));
+    }
     draw();
   }
 
   async function render() {
     view.data = await api("GET", "trees");
     view.selected = null;
-    if (!view.open) view.open = defaultOpen(view.data.tree);
+    if (!view.open) view.open = defaultOpen(view.data[VIEWS[view.kind] || "tree"]);
     show();
   }
 

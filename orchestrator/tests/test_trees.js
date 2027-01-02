@@ -43,4 +43,9 @@ assert.deepStrictEqual(trees.filterSection(tree, [{ id: "a", section: "main" }, 
   .children[0].children.map((c) => c.label), ["b"]);
 assert.strictEqual(trees.filterSection(tree, [], "app").children.length, 0);
 
+// Katalog klicu filtrem useku neprojde pryc; klic bez popisu ma prazdny krouzek.
+const withCatalog = { key: "data", children: [{ key: "k:x", label: "klíče: x", kind: "catalog", children: [{ key: "k:x/a", children: [] }] }] };
+assert.strictEqual(trees.filterSection(withCatalog, [], "core").children.length, 1);
+assert.strictEqual(trees.described({ kind: "key", purpose: "" }), false);
+
 console.log("OK");

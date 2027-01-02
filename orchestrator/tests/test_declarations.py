@@ -180,5 +180,15 @@ class PythonTypesTest(unittest.TestCase):
         self.assertIsNone(declarations.python_types("a.py", ["def broken(:"]))
 
 
+class InterfaceTagTest(unittest.TestCase):
+    def test_tags_in_any_comment_style(self):
+        lines = ["    // @route GET /api/x - vypis", "# @command run [--all] – spusti", "/** @route POST /y */",
+                 "@command plain - v docstringu", '@route("/dekorator")', 'text = "@route GET /z - v retezci"']
+        found = declarations.interfaces(lines)
+        self.assertEqual([("route", "GET /api/x", "vypis"), ("command", "run [--all]", "spusti"),
+                          ("route", "POST /y", ""), ("command", "plain", "v docstringu")],
+                         [(i["kind"], i["name"], i["purpose"]) for i in found])
+
+
 if __name__ == "__main__":
     unittest.main()

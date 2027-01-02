@@ -14,8 +14,10 @@ Uzel skladby: {key, label, kind, state, purpose, children, signature?, file?, de
 @depends -
 """
 
+import json
 import os.path
 import re
+from pathlib import Path
 
 FREE_KINDS = ("file", "module")
 METHOD_NAME = re.compile(r"(~?[A-Za-z_]\w*)\s*\(")
@@ -24,6 +26,21 @@ METHOD_NAME = re.compile(r"(~?[A-Za-z_]\w*)\s*\(")
 def method_name(signature):
     match = METHOD_NAME.search(re.sub(r"<[^<>]*>", "", signature))
     return match.group(1) if match else signature
+
+
+def read_catalog(path):
+    """Katalog klicu z JSON: {"keys": {jmeno: {type?, purpose|help|description?}}} nebo {"keys": [{name, ...}]}."""
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))["keys"]
+        items = raw.items() if isinstance(raw, dict) else [(item["name"], item) for item in raw]
+        result = {}
+        for name, item in items:
+            item = item if isinstance(item, dict) else {}
+            purpose = next((item[k] for k in ("purpose", "help", "description") if item.get(k)), "")
+            result[str(name)] = {"type": str(item.get("type", "")), "purpose": str(purpose)}
+        return result
+    except (OSError, KeyError, TypeError) as exc:
+        raise ValueError(f"{path}: katalog klicu nejde nacist ({type(exc).__name__}: {exc})")
 
 
 def _node(key, label, kind, state, purpose="", **extra):
@@ -156,7 +173,8 @@ def _module_state(design, code, loaded, support):
 
 
 STATE_WORDS = {"planned": "navrzeno", "extra": "v kodu navic"}
-LEAVES = ("method", "function", "field", "class", "struct", "union", "interface")
+LEAVES = ("method", "function", "field", "class", "struct", "union", "interface", "key", "route", "command")
+GROUPS = (("route", "REST"), ("command", "příkazy"))
 
 
 def _line(node, depth):
@@ -183,13 +201,77 @@ def _walk(node, depth, diff, out):
         out.extend(below)
 
 
-def text(data, module="", diff=False):
+def _data_tree(root, catalogs):
+    """Data: struktury s polozkami po vrstvach a modulech (uzly skladby) a katalogy klicu."""
+    def keep(node):
+        """Typ s polozkami (jen s polozkami), nebo None; soubory se preskoci."""
+        fields = [c for c in node["children"] if c["kind"] == "field"]
+        return dict(node, children=fields) if fields else None
+
+    def types_of(node):
+        for child in node["children"]:
+            if child["kind"] == "file":
+                yield from types_of(child)
+            else:
+                found = keep(child)
+                if found:
+                    yield found
+
+    layers = []
+    for layer in root["children"]:
+        modules = [dict(m, children=found) for m in layer["children"] for found in [list(types_of(m))] if found]
+        if modules:
+            layers.append(dict(layer, children=modules))
+    return dict(root, key="data", children=layers + [_key_tree(name, keys) for name, keys in catalogs.items()])
+
+
+def _key_tree(name, keys):
+    """Klice s teckami jako strom casti jmena: case.status -> case / status."""
+    catalog = _node("k:" + name, "klíče: " + name, "catalog", "built")
+    nodes = {(): catalog}
+    for full in sorted(keys):
+        parts = tuple(full.split("."))
+        for end in range(1, len(parts) + 1):
+            if parts[:end] not in nodes:
+                node = _node(f"k:{name}/" + ".".join(parts[:end]), parts[end - 1], "group", "built")
+                nodes[parts[:end - 1]]["children"].append(node)
+                nodes[parts[:end]] = node
+        info = keys[full]
+        nodes[parts].update(kind="key", purpose=info.get("purpose", ""))
+        if info.get("type"):
+            nodes[parts]["signature"] = f"{full}: {info['type']}"
+    return catalog
+
+
+def _interface_nodes(module_id, design, code, mode):
+    """Skupiny REST a prikazy jednoho modulu se stavem proti navrhu."""
+    declared = {(i["kind"], i["name"]): i["purpose"] for i in (design or {}).get("interfaces", [])}
+    found = {(i["kind"], i["name"]): i["purpose"] for i in (code or {}).get("interfaces", [])}
+    compare = mode == "built" and bool(declared) and code is not None
+    groups = {}
+    for kind, name in list(dict.fromkeys(list(declared) + list(found))):
+        state = mode
+        if compare:
+            state = "planned" if (kind, name) not in found else "built" if (kind, name) in declared else "extra"
+        purpose, other = _pick(found.get((kind, name), ""), declared.get((kind, name), ""))
+        label = dict(GROUPS).get(kind, kind)
+        group = groups.setdefault(label, _node(f"m:{module_id}/@{kind}", label, "group", state))
+        if group["state"] != state:
+            group["state"] = "built"
+        group["children"].append(_node(f"m:{module_id}/@{kind}/{name}", name, kind, state, purpose,
+                                       design_purpose=other, module=module_id))
+    return list(groups.values())
+
+
+def text(data, module="", diff=False, view=""):
     """Strom jako odsazeny text pro agenta. Bez modulu prehled modulu, s modulem jeho obsah a vazby.
 
+    view: "" skladba, "data" struktury a klice, "api" rozhrani ven.
     diff=True vypise jen to, co neni hotove: navrzene, v kodu navic a bez popisu. Vraci None pro neznamy modul.
     """
     modules = {m["id"]: m for m in data["modules"]}
-    nodes = {n["label"]: n for layer in data["tree"]["children"] for n in layer["children"]}
+    tree = data[{"": "tree", "data": "data_tree", "api": "interface_tree"}[view]]
+    nodes = {n["label"]: n for layer in tree["children"] if layer["kind"] == "layer" for n in layer["children"]}
     if module and module not in modules:
         return None
 
@@ -198,6 +280,11 @@ def text(data, module="", diff=False):
                          for e in items) or "nic"
 
     out = []
+    if view:
+        for node in [nodes[module]] if module in nodes else [] if module else tree["children"]:
+            _walk(node, 0, diff, out)
+        empty = "bez rozdilu" if diff else "zadna data" if view == "data" else "zadne rozhrani ven"
+        return "\n".join(out) if out else empty
     if module:
         info = modules[module]
         out += [f"modul {module} (vrstva {info['layer']})",
@@ -216,8 +303,10 @@ def text(data, module="", diff=False):
     return "\n".join(out) if out else "bez rozdilu"
 
 
-def build(loaded, title, section_of):
-    """loaded = {"design"?: data, "code"?: data}; vraci {tree, modules, layers, sources}."""
+def build(loaded, title, section_of, catalogs=None):
+    """loaded = {"design"?: data, "code"?: data}, catalogs = {jmeno: {klic: {type, purpose}}}.
+
+    Vraci {tree, data_tree, interface_tree, modules, layers, sources}."""
     sources = {name: {m["id"]: m for m in data["modules"]} for name, data in loaded.items()}
     design_modules, code_modules = sources.get("design", {}), sources.get("code", {})
     support = set(loaded.get("design", {}).get("support", []))
@@ -225,7 +314,7 @@ def build(loaded, title, section_of):
     for name in ("design", "code"):
         layers += [layer for layer in loaded.get(name, {}).get("layers", []) if layer not in layers]
     ids = list(dict.fromkeys(list(design_modules) + list(code_modules)))
-    modules, nodes = [], {}
+    modules, nodes, faces = [], {}, {}
     for module_id in ids:
         design, code = design_modules.get(module_id), code_modules.get(module_id)
         main = design or code
@@ -234,6 +323,9 @@ def build(loaded, title, section_of):
         node = _node("m:" + module_id, module_id, "module", state, purpose, module=module_id)
         _module_members(node, design, code, state)
         nodes[module_id] = node
+        groups = _interface_nodes(module_id, design, code, state)
+        if groups:
+            faces[module_id] = dict(node, children=groups)
         edges = []
         design_depends = set(design["depends_on"]) if design else set()
         code_depends = set(code["depends_on"]) if code else set()
@@ -262,4 +354,8 @@ def build(loaded, title, section_of):
         group = _node("l:" + layer, layer, "layer", "built" if "built" in states else sorted(states)[0])
         group["children"] = [nodes[m["id"]] for m in inside]
         root["children"].append(group)
-    return {"tree": root, "modules": modules, "layers": layers, "sources": list(loaded)}
+    outside = [dict(layer, children=[faces[m["module"]] for m in layer["children"] if m["module"] in faces])
+               for layer in root["children"]]
+    return {"tree": root, "data_tree": _data_tree(root, catalogs or {}),
+            "interface_tree": dict(root, key="api", children=[layer for layer in outside if layer["children"]]),
+            "modules": modules, "layers": layers, "sources": list(loaded)}

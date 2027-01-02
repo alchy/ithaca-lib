@@ -44,6 +44,7 @@ import sys
 from pathlib import Path
 
 import declarations
+import trees
 
 CODE_SUFFIXES = {".h", ".hpp", ".c", ".cc", ".cpp", ".mm", ".m", ".py", ".js", ".sh", ".ps1"}
 DEFAULT_EXCLUDE = [
@@ -414,6 +415,35 @@ def lint(root, depth, exclude, layers):
     return errors, warnings
 
 
+def is_test(relative):
+    return "tests" in relative.parts[:-1] or relative.name.startswith("test_")
+
+
+def undocumented(root, exclude):
+    """Verejna jmena bez popisu v hlavickach C/C++ a v Pythonu (testy se nepocitaji): {soubor: [jmena]}."""
+    result = {}
+    for relative in scan_files(root, exclude, ARCHITECTURE_SUFFIXES):
+        suffix = relative.suffix.lower()
+        if suffix not in {".h", ".hpp", ".py"} or is_test(relative):
+            continue
+        try:
+            lines = (root / relative).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue  # necitelny soubor hlasi uz lint hlavicek
+        reader = declarations.python_types if suffix == ".py" else declarations.c_types
+        names = []
+        for item in reader(relative.as_posix(), lines) or []:
+            free = item["kind"] in trees.FREE_KINDS
+            prefix = "" if free else item["name"] + "."
+            if not free and not item["responsibility"]:
+                names.append(item["name"])
+            names += [prefix + trees.method_name(m["signature"]) for m in item["methods"] if not m["purpose"]]
+            names += [prefix + f["name"] for f in item["fields"] if not f["purpose"]]
+        if names:
+            result[relative.as_posix()] = list(dict.fromkeys(names))
+    return result
+
+
 def generate(root, title, depth, exclude):
     """Vrati slovnik jmeno souboru -> obsah (bez zapisu na disk)."""
     files, parsed, edges, component = analyze(root, depth, exclude)
@@ -513,7 +543,7 @@ def emit_architecture(root, depth, exclude, layers):
         layer = f"L{depths[name]}" if name in depths else relative.parts[0] if len(relative.parts) > 1 else "(koren)"
         module = modules.setdefault(name, {"id": name, "layer": layer, "language": "", "responsibility": "",
                                            "depends_on": [], "section": "", "types": [], "tests": [], "paths": [],
-                                           "files": []})
+                                           "files": [], "interfaces": []})
         if not module["responsibility"] and header.get("purpose"):
             module["responsibility"] = header["purpose"]
         module["depends_on"] += [d for d in header.get("depends", []) if d != name and d not in module["depends_on"]]
@@ -523,6 +553,8 @@ def emit_architecture(root, depth, exclude, layers):
         suffix = relative.suffix.lower()
         posix = relative.as_posix()
         module["files"].append({"path": posix, "purpose": header.get("purpose", "")})
+        if not is_test(relative):  # testy maji znacky jen jako zkusebni data
+            module["interfaces"] += declarations.interfaces(lines)
         if suffix in {".h", ".hpp"}:
             module["types"] += declarations.c_types(posix, lines)
         elif suffix == ".kt":
@@ -581,6 +613,8 @@ def main(argv=None):
     parser.add_argument("--exclude", default=",".join(DEFAULT_EXCLUDE))
     parser.add_argument("--check", action="store_true", help="nezapisovat; skoncit 1, kdyz ulozena mapa neodpovida kodu")
     parser.add_argument("--lint", action="store_true", help="zkontrolovat hlavicky souboru a zavislosti; skoncit 1 pri chybe")
+    parser.add_argument("--descriptions", action="store_true",
+                        help="s --lint: vypsat po souborech verejna jmena bez popisu (jen varovani)")
     parser.add_argument("--layers", default=None, help="JSON: komponenta -> seznam povolenych zavislosti")
     parser.add_argument("--emit-architecture", default=None, metavar="SOUBOR",
                         help="zapsat architekturu z kodu (moduly, typy, verejne metody) jako JSON pro projektovy web")
@@ -602,6 +636,14 @@ def main(argv=None):
     if args.lint:
         layers = json.loads(Path(args.layers).read_text(encoding="utf-8")) if args.layers else {}
         errors, warnings = lint(root, args.depth, exclude, layers)
+        missing = undocumented(root, exclude)
+        total = sum(len(names) for names in missing.values())
+        if args.descriptions:
+            for path, names in sorted(missing.items()):
+                shown = ", ".join(names[:5]) + (", …" if len(names) > 5 else "")
+                warnings.append(f"{path}: {len(names)} verejnych jmen bez popisu ({shown})")
+        elif total:
+            print(f"Bez popisu: {total} verejnych jmen v {len(missing)} souborech (vypis: --lint --descriptions).", file=sys.stderr)
         for text in warnings:
             print("VAROVANI", text)
         for text in errors:

@@ -62,6 +62,22 @@ def _finish(types):
     return types
 
 
+# Rozhrani ven: radek komentare nebo docstringu "@route GET /cesta - popis" nebo "@command jmeno [volby] - popis".
+RE_INTERFACE = re.compile(r"""^\s*(?:///?!?<?|/\*+!?|\*|#|\"\"\"|''')?\s*@(route|command)\s+(.+?)\s*(?:\*/|\"\"\"|''')?\s*$""")
+
+
+def interfaces(lines):
+    """Rozhrani ven oznacena v komentarich; stejny zapis pro vsechny jazyky. Vraci [{kind, name, purpose}]."""
+    out = []
+    for line in lines:
+        match = RE_INTERFACE.match(line)
+        if match:
+            parts = re.split(r"\s[-–]\s", match.group(2), maxsplit=1)
+            name = " ".join(parts[0].split())
+            out.append({"kind": match.group(1), "name": name, "purpose": parts[1].strip() if len(parts) > 1 else ""})
+    return out
+
+
 # ---------------------------------------------------------------------------- C a C++
 
 

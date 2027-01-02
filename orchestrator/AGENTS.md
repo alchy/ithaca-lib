@@ -68,6 +68,8 @@ z `docs/roadmap.json` (klíč je jen začátek názvu fáze před ` · `).
 | Kdy | Příkaz |
 |---|---|
 | Začínám úlohu | `C post journal section=$S task=<úloha> stream=<id fáze> status=started commit=<hash> branch=<větev> text="…"` |
+| Než sáhnu do modulu | `C tree` (přehled) a `C tree <id modulu>` (skladba a kdo ho používá); `--data`, `--api` |
+| Nový modul, veřejná metoda, položka nebo cesta | nejdřív do návrhu (strom), schválení otázkou v backlogu, teprve potom kód; po commitu `run.sh import` a `C tree <id modulu> --diff` |
 | Beru úkol | `C patch backlog <id> status=in_progress` |
 | Ověřený mezivýsledek | totéž co začátek, `status=progress` |
 | Potřebuji rozhodnutí | `C post backlog section=$S kind=question blocking=1 title="…" text=@otazka.md`, pak deník `status=blocked` |
@@ -81,6 +83,9 @@ z `docs/roadmap.json` (klíč je jen začátek názvu fáze před ` · `).
 Před commitem: `project-web/run.sh check` (dokumenty a návrh) a `project-web/run.sh lint` (hlavičky
 souborů a závislosti). Každý zdrojový soubor s kódem má hlavičku `@component`, `@purpose`, `@depends`;
 prázdný soubor (např. prázdný `__init__.py`) hlavičku nemá a lint ho přeskočí.
+
+**Návrh vzniká nejdřív jako strom.** Popisy stojí u věcí, které popisují (komentář nad deklarací, docstring,
+`@route`, `@command`), a portál z nich strom skládá sám. Celý postup je v [docs/trees.md](docs/trees.md).
 
 ## Když portál odmítne zápis
 

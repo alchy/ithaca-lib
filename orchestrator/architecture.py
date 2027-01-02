@@ -14,6 +14,7 @@ Tvar souboru:
                            "methods": [{"signature", "purpose", "errors", "thread"}],
                            "fields"?: [{"name", "purpose"}], "invariants", "replaces_old"}],
                 "tests": [text nebo objekt],
+                "interfaces": [{"kind": "route" | "command", "name", "purpose"}]?,  # rozhrani ven
                 "invariant_checks": [text]?}],                 # body checklistu primarniho invariantu
    "repo_tree": [{"path", "purpose", "section"?, "module_id"?}]}  # volitelne: zamyslena struktura repa
 Dalsi klice se tolerují (format se vyviji), chybi-li povinne, soubor se odmitne.
@@ -91,6 +92,14 @@ def _field(raw, where):
     return {"name": _require(raw, "name", where), "purpose": _text(raw.get("purpose"), where + ".purpose")}
 
 
+def _interface(raw, where):
+    if isinstance(raw, str):
+        raw = {"name": raw}
+    name = " ".join(_require(raw, "name", where).split())
+    return {"kind": _text(raw.get("kind"), where + ".kind") or "command", "name": name,
+            "purpose": _text(raw.get("purpose"), where + ".purpose")}
+
+
 def _file(raw, where):
     return {"path": _require(raw, "path", where), "purpose": _text(raw.get("purpose"), where + ".purpose")}
 
@@ -146,8 +155,9 @@ def parse(raw):
         tests = item.get("tests", [])
         checks = item.get("invariant_checks", [])
         files = item.get("files", [])
-        if not all(isinstance(value, list) for value in (types, tests, checks, files)):
-            raise ArchitectureError(f"{where}: 'types', 'tests', 'invariant_checks' i 'files' musi byt seznamy")
+        faces = item.get("interfaces", [])
+        if not all(isinstance(value, list) for value in (types, tests, checks, files, faces)):
+            raise ArchitectureError(f"{where}: 'types', 'tests', 'invariant_checks', 'files' i 'interfaces' musi byt seznamy")
         modules.append({
             "id": module_id,
             "layer": _require(item, "layer", where),
@@ -160,6 +170,8 @@ def parse(raw):
             "types": [_type(t, f"{where}.types[{i}]") for i, t in enumerate(types)],
             # Volitelne: soubory modulu a jejich ucel (pise je generator z kodu).
             "files": [_file(f, f"{where}.files[{i}]") for i, f in enumerate(files)],
+            # Volitelne: rozhrani ven (prikazy a REST cesty); v kodu je znaci @command a @route.
+            "interfaces": [_interface(x, f"{where}.interfaces[{i}]") for i, x in enumerate(faces)],
             "tests": [_test(t, f"{where}.tests[{i}]") for i, t in enumerate(tests)],
             "invariant_checks": [_text(c, f"{where}.invariant_checks[{i}]") for i, c in enumerate(checks)],
         })

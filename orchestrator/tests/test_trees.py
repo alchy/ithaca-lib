@@ -6,7 +6,9 @@
 """
 
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from support import PortalCase  # nastavi i sys.path na nastroj
 
@@ -124,6 +126,43 @@ class TreeApiTest(PortalCase):
         self.assertEqual(data["sources"], ["design"])
         self.assertIn("client tree", data["guide"])
         self.assertEqual([n["label"] for n in data["tree"]["children"]], ["core", "app"])
+
+
+class DataAndInterfaceTest(unittest.TestCase):
+    def test_data_tree_keeps_structures_and_catalogs(self):
+        design = {"modules": [{"id": "m", "layer": "core", "depends_on": [],
+                               "types": [{"name": "Rec", "kind": "struct", "file": "m/rec.h",
+                                          "fields": [{"name": "size", "purpose": "Velikost."}]},
+                                         {"name": "Empty", "kind": "class", "file": "m/rec.h"}]}]}
+        catalogs = {"saa": {"case.status": {"type": "string", "purpose": "Stav."}, "case": {"type": "", "purpose": ""}}}
+        result = trees.build({"design": architecture.parse(design)}, "p", lambda m: "main", catalogs)
+        keys = [n["key"] for n in flat(result["data_tree"])]
+        self.assertIn("m:m/rec.h/Rec/size", keys)
+        self.assertNotIn("m:m/rec.h/Empty", keys)
+        nodes = {n["key"]: n for n in flat(result["data_tree"])}
+        self.assertEqual("key", nodes["k:saa/case"]["kind"])
+        self.assertEqual("Stav.", nodes["k:saa/case.status"]["purpose"])
+        self.assertIn("status - Stav.", trees.text(result, view="data"))
+
+    def test_interfaces_are_compared_with_design(self):
+        design = {"modules": [{"id": "web", "layer": "app", "depends_on": [], "interfaces": [
+            {"kind": "route", "name": "GET /a", "purpose": "A."}, {"kind": "route", "name": "GET /b"}]}]}
+        code = {"modules": [{"id": "web", "layer": "app", "depends_on": [], "interfaces": [
+            {"kind": "route", "name": "GET /a"}, {"kind": "command", "name": "run", "purpose": "Spusti."}]}]}
+        result = build(design, code)[0]
+        states = {n["label"]: n["state"] for n in flat(result["interface_tree"]) if n["kind"] in ("route", "command")}
+        self.assertEqual({"GET /a": "built", "GET /b": "planned", "run": "extra"}, states)
+        self.assertIn("GET /b [navrzeno", trees.text(result, "web", True, "api"))
+        self.assertEqual("zadne rozhrani ven", trees.text(build()[0], view="api"))
+
+    def test_catalog_file_is_read_and_bad_one_reported(self):
+        with tempfile.TemporaryDirectory() as folder:
+            good = Path(folder) / "keys.json"
+            good.write_text('{"keys": {"a.b": {"type": "string", "help": "Napoveda."}}}', encoding="utf-8")
+            self.assertEqual({"a.b": {"type": "string", "purpose": "Napoveda."}}, trees.read_catalog(good))
+            good.write_text('{"other": 1}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                trees.read_catalog(good)
 
 
 if __name__ == "__main__":
