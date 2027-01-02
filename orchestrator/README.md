@@ -295,6 +295,8 @@ Kam co v kódu patří (všechny cesty jsou v `orchestrator/`):
 | soubor kostry projektu | šablona v `templates/` a řádek v seznamu `DOCUMENTS` v `provision.py`; test v `tests/test_provision.py` |
 | parser dokumentu z repa | po vzoru `features.py`, `glossary.py`, `rules.py`; zapojit do `provision.py`, funkce `check` |
 
+Navržené a zatím nepostavené: [projekt přenositelný i s portálem a správce portálu](docs/zadani-prenositelny-projekt.md).
+
 ## 10. Role a pravidla zápisu
 
 Portál běží vždy nad jedním projektem (`project.json`); režim bez projektu neexistuje. Každý zápis nese jméno
